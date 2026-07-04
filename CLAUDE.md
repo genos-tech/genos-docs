@@ -22,14 +22,20 @@ Genos is split across repos under the `genos-tech` org
 
 ## Where to start
 
-- **Spotlight / Genos AI**: `SPOTLIGHT_ARCHITECTURE.md` (current state) →
-  `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
+Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
+`chat/`, `mvp_roadmap/`); `README.md` + `CLAUDE.md` stay at the root.
+
+- **Spotlight / Genos AI** → `spotlight/`: `SPOTLIGHT_ARCHITECTURE.md` (current
+  state) → `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
   (Tier 1–4 roadmap) → `SPOTLIGHT_Q0_Q2_PROGRESS.md` (execution log).
-- **Search engine**: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
-  `02_opensearch_mvp_search_engine_design.md`, `22_multilingual_search_implementation.md`.
-- **Ops**: `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`, `ENVIRONMENTS.md`,
-  `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`.
-- **Implementation history**: the numbered `NN_*_implementation.md` series.
+- **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
+  `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix. (The MVP search-engine
+  design docs are in `mvp_roadmap/`.)
+- **Ops** → `operations/`: `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`,
+  `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, …
+- **Chat system** → `chat/`.
+- **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
+  (search-engine MVP + agent-phase build-out, in order).
 
 ## Conventions
 
@@ -39,5 +45,6 @@ Genos is split across repos under the `genos-tech` org
   (`../backend_django/...` etc.). Map prefixes to the split repos:
   `backend_django`→api, `backend`→sockets, `backend_collab`→collab,
   `frontend`→frontend. These are historical and mostly not re-pathed.
-- Cross-doc links between files in this repo are plain relative
-  (`[X](X.md)`) and resolve within the repo.
+- **Cross-doc links**: relative, so links between docs in different folders use
+  `../<folder>/<file>.md`. Keep them correct when moving a doc between folders
+  (there's no CI link-check).
