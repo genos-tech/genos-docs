@@ -624,5 +624,5 @@ The single piece of advice that's most reliable: **measure before you build.** [
 
 - Current state: [SPOTLIGHT_ARCHITECTURE.md](SPOTLIGHT_ARCHITECTURE.md)
 - Concrete tuning tasks: [SPOTLIGHT_OPTIMIZATION_ROADMAP.md](SPOTLIGHT_OPTIMIZATION_ROADMAP.md)
-- Hybrid search internals: [appendix_opensearch_hybrid_search_guide.md](appendix_opensearch_hybrid_search_guide.md)
-- Phase-by-phase implementation: [04_spotlight_agentic_ai_implementation.md](04_spotlight_agentic_ai_implementation.md) → [14_agent_phase13_14_implementation.md](14_agent_phase13_14_implementation.md)
+- Hybrid search internals: [appendix_opensearch_hybrid_search_guide.md](../search/appendix_opensearch_hybrid_search_guide.md)
+- Phase-by-phase implementation: [04_spotlight_agentic_ai_implementation.md](../mvp_roadmap/04_spotlight_agentic_ai_implementation.md) → [14_agent_phase13_14_implementation.md](../mvp_roadmap/14_agent_phase13_14_implementation.md)

@@ -8,8 +8,8 @@ can ship one at a time, measure, then decide whether to keep it.
 
 Companion docs:
 
-- Architecture & current implementation: see [04_spotlight_agentic_ai_implementation.md](04_spotlight_agentic_ai_implementation.md) → [14_agent_phase13_14_implementation.md](14_agent_phase13_14_implementation.md)
-- Hybrid-search internals: [appendix_opensearch_hybrid_search_guide.md](appendix_opensearch_hybrid_search_guide.md)
+- Architecture & current implementation: see [04_spotlight_agentic_ai_implementation.md](../mvp_roadmap/04_spotlight_agentic_ai_implementation.md) → [14_agent_phase13_14_implementation.md](../mvp_roadmap/14_agent_phase13_14_implementation.md)
+- Hybrid-search internals: [appendix_opensearch_hybrid_search_guide.md](../search/appendix_opensearch_hybrid_search_guide.md)
 - Demo script (smoke tests): [SPOTLIGHT_DEMO_VIDEO_SCRIPT.md](SPOTLIGHT_DEMO_VIDEO_SCRIPT.md)
 
 ---

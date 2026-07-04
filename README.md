@@ -16,20 +16,17 @@ The system is split across service repos under the [`genos-tech`](https://github
 | [genos-platform](https://github.com/genos-tech/genos-platform) | Infra + local orchestration (docker-compose, Terraform) |
 | **genos-docs** | This repo — all system documentation |
 
-## What's here
+## Layout
 
-- **Architecture & design** — `SPOTLIGHT_ARCHITECTURE.md`,
-  `SPOTLIGHT_QUALITY_ARCHITECTURE.md`, `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
-  (the forward-looking Tier 1–4 roadmap), `SPOTLIGHT_OPTIMIZATION_ROADMAP.md`,
-  `OPENSEARCH_SYSTEM_OVERVIEW.md`, `02_opensearch_mvp_search_engine_design.md`.
-- **Progress logs** — `SPOTLIGHT_Q0_Q2_PROGRESS.md` (the Q0–Q2 + Tier 1/2
-  execution record).
-- **Implementation histories** — the numbered `NN_*_implementation.md` series
-  (agent phases, URL-link modal, PR linkage, web push, multilingual search, …).
-- **Operator runbooks** — `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`,
-  `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `OPENSEARCH_COMMANDS.md`,
-  `HOW_TO_TEST.md`, `FULL_TESTS.md`, `BACKEND_SCALING.md`,
-  `EMAIL_DOMAIN_SETUP.md`.
+Docs are grouped into topic folders:
+
+| Folder | What's in it |
+| --- | --- |
+| [`spotlight/`](spotlight/) | The Spotlight AI agent — current architecture (`SPOTLIGHT_ARCHITECTURE.md`), quality (`SPOTLIGHT_QUALITY_ARCHITECTURE.md`), the Tier 1–4 roadmap (`SPOTLIGHT_FUTURE_ARCHITECTURE.md`), optimization notes, the Q0–Q2 + Tier 1/2 progress log, and the demo script. |
+| [`search/`](search/) | The OpenSearch retrieval layer — system overview, operator commands, and the hybrid-search appendix. |
+| [`operations/`](operations/) | Deploy + ops runbooks — `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, `FULL_TESTS.md`, `BACKEND_SCALING.md`, `EMAIL_DOMAIN_SETUP.md`. |
+| [`chat/`](chat/) | Chat-system docs — v3 migration bug audit, legacy-traffic observability. |
+| [`mvp_roadmap/`](mvp_roadmap/) | Implementation history — the numbered `NN_*` series (the search-engine MVP and the agent-phase build-out, in order). |
 
 ## Note on code references
 

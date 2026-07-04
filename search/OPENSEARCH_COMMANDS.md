@@ -259,7 +259,7 @@ From [index_config.py:21-63](../backend_django/origin/search_engine/index_config
 | `title` | text | BM25-searchable |
 | `search_text` | text | The chunk body embedded as the vector |
 | `snippet_text` | text | Short excerpt for UI display |
-| `embedding` | knn_vector | Dim must match the active provider — see [MODEL_SWITCHING.md](./MODEL_SWITCHING.md) |
+| `embedding` | knn_vector | Dim must match the active provider — see [MODEL_SWITCHING.md](../operations/MODEL_SWITCHING.md) |
 | `embedding_model` | keyword | E.g. `text-embedding-3-small`, `gemini-embedding-001` |
 | `index_schema_version` | keyword | Currently `v1` |
 | `text_hash` | keyword | SHA-256 of `search_text` — drives the re-embed decision |
