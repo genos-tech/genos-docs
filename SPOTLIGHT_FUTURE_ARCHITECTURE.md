@@ -411,6 +411,104 @@ After:   We chose CSS animations over framer-motion [per Bob's spike](task:42).
 
 ---
 
+## 7d. New capability surfaces (Tier 4 candidates)
+
+Everything in §1–§7 makes the *existing* ask→answer loop faster, more accurate, or better-attributed. The patterns here **expand what Spotlight is** — new inputs it can see, new ways it reaches the user, new interfaces it exposes. They're a tier out not because they're merely more expensive, but because each opens a *new product surface* (and its own eval problem), and most only become worthwhile once Tier 1–2 has settled (F1/F2 signal exists, the retrieval core is trusted). This is the most speculative section in the doc — treat it as a menu of directions, not a plan.
+
+### G1. Multimodal retrieval (attachments, images, Figma, PR diffs)
+
+**What**: Index the *non-text* artifacts the workspace already stores — image / PDF attachments, the Figma hero-illustration handoffs tasks reference, screenshots in chat, PR diffs. A vision-language embedding model (CLIP / SigLIP for images, ColPali-style page embeddings for documents) makes "the mockup Carol posted for the hero" or "the error screenshot in the incident thread" retrievable.
+
+**Why it fits here**: The workspace is full of visual artifacts that are currently invisible to search — a task links a Figma frame, a chat has a screenshot, a note embeds a diagram. Today the agent reaches only the *text around* them. This is a whole class of "where's the design for X" queries it structurally can't answer.
+
+**Cost**: A vision embedding model deploy (or a multimodal embedding API), a new chunk type + `entity_type`, an attachment ingestion pipeline (OCR for scanned docs), and image-vector storage. ACL inherits from the parent entity.
+
+**Effort**: 4-6 weeks; image-only retrieval against chat attachments prototypes in ~2.
+
+**References**: CLIP (Radford et al. 2021); SigLIP (2023); ColPali — "Efficient Document Retrieval with Vision Language Models" (2024).
+
+### G2. Text-to-query semantic layer (NL → structured query)
+
+**What**: Instead of ~27 hand-written structured tools (each a Python function the model chooses between), expose ONE constrained query interface: the model emits a structured query (a safe DSL / parameterised query plan) against the workspace schema, which the backend validates + executes. "Overdue high-priority tasks in Website Redesign assigned to Bob, grouped by status" becomes one generated query, not tool-selection + N follow-ups.
+
+**Why it fits here**: The structured tools already ARE thin query wrappers, and their count grows linearly with every new question shape (§1's "tools are atomic" pain). A semantic layer collapses that sprawl and answers compositional filters no single tool covers — the SQL-JOIN-shaped queries B5 gestures at, generalised.
+
+**Cost**: A schema-aware query grammar (whitelisted columns/joins — **never raw SQL**), a validator that stamps the ACL filter onto every generated query, and a much richer eval set (generated queries are a new failure surface: wrong joins, ACL-bypass attempts). High-risk, high-reward.
+
+**Effort**: 6-8 weeks — the safety/ACL story is the hard part, not the generation.
+
+**References**: Spider / BIRD text-to-SQL benchmarks. The standard caution: a validated grammar, not free-form SQL against the DB.
+
+### G3. Proactive / ambient agent (push, not pull)
+
+**What**: The agent runs on a *trigger*, not only a request — a morning digest ("3 tasks went overdue, your spike now blocks 2 more tasks, the roadmap proposal got 4 comments"), anomaly alerts (a dependency-graph change that affects the user), a weekly team summary.
+
+**Why it fits here**: Everything today is pull — the user must think to ask. The graph (A1) and the aggregation tools (workload / throughput / stale-tasks) already compute exactly the signals a digest would surface; they're just never delivered unprompted. Highest *product* leverage on this list. The reindexer cron + inbox / web-push surfaces already exist as substrate.
+
+**Cost**: A trigger/scheduling layer (cron infra exists), a per-user relevance filter (don't spam), and a delivery surface (both present). Needs a "was this useful" loop, so gate on F1.
+
+**Effort**: 3-4 weeks for a daily digest; anomaly triggers are incremental. Caution: notification fatigue — ship opt-in, one digest.
+
+**References**: Generative Agents (Park et al. 2023) for the perceive→reflect→act loop.
+
+### G4. MCP server — expose the workspace to external agents
+
+**What**: Wrap the existing ACL-scoped **read** tools as a Model Context Protocol server, so external agents (Claude Desktop, IDE assistants, a team's own automations) can query the workspace with the user's own permissions.
+
+**Why it fits here**: The ~27 tools + `ToolContext` ACL boundary are *already* an agent-facing API — MCP is mostly a protocol adapter over what exists. It turns Spotlight from a feature into a platform others build on, without re-doing the retrieval/ACL work.
+
+**Cost**: An MCP binding (auth = existing JWT → `ToolContext`), rate limiting, and a hard audit that no write tool is exposed without the same approval gate. Read-only first.
+
+**Effort**: 2-3 weeks for read-only — the tool schemas + ACL are done.
+
+**References**: Anthropic Model Context Protocol (2024) — <https://modelcontextprotocol.io>.
+
+### G5. Generative UI / structured responses
+
+**What**: The agent returns *typed structured output* alongside prose — a task list renders as interactive cards, a throughput answer as a chart, a comparison as a table — instead of everything being markdown + citation chips. Extends D5: the answer's *structure*, not just its citations, becomes machine-readable.
+
+**Why it fits here**: Many answers are inherently structured (`list_tasks` → a table, `get_workload_distribution` → a chart) and get flattened to prose today. Provider structured-output (the same mechanism D3 uses for citation discipline) can emit a small component schema the frontend renders natively.
+
+**Cost**: A response-component schema, per-component frontend renderers, and a prose fallback when the model emits none. Couples answer format to provider structured-output support.
+
+**Effort**: 3-4 weeks (schema + 3-4 renderers). Pairs naturally with D3.
+
+**References**: Vercel "Generative UI" pattern; Anthropic structured tool-use.
+
+### G6. Self-optimizing pipeline (compile the prompt against the eval suite)
+
+**What**: Stop hand-tuning the system prompt + tool cheat-sheet. A DSPy-style optimiser treats the eval suite as the objective and searches prompt / few-shot variants automatically — the eval harness + F2 sampler ARE the reward function it needs.
+
+**Why it fits here**: This workspace is unusually well-positioned: a ~58-case behavior/retrieval suite, a four-axis judge, and live F2 sampling already exist. The prompt is large and hand-tuned; an optimiser could beat manual tuning on exactly the cases the suite measures — and re-optimise *for free* when the default model changes (the trigger the B1/B3 notes keep flagging).
+
+**Cost**: A DSPy (or equivalent) integration, compute for the search, and the discipline to hold out a test split so it doesn't overfit the fixed suite.
+
+**Effort**: 3-4 weeks. Biggest risk is overfitting the 58 cases — needs held-out + F2 confirmation.
+
+**References**: DSPy (Stanford 2023) — graduates here from §10's "worth knowing" to a candidate lever.
+
+### G7. Event-driven incremental index (CDC — retire the cron)
+
+**What**: Replace the 10-minute reindex cron with change-data-capture — a task edit / new message / note save indexes *that entity* within seconds. C1's index-on-completion (a conversation indexed the moment its run finishes) is the first instance of this pattern; generalise it to every entity.
+
+**Why it fits here**: The cron's ≤10-minute staleness is a real freshness ceiling (and the `started_at`-window bug class C1 had to fix). The single-entity path (`_ingest_entity`) already exists and is proven; what's missing is the event wiring, not the indexing logic.
+
+**Cost**: An event/queue layer (the project has **no async runner today** — the same infra gap the C1 note calls out), Django signal → index hooks, and idempotency (the RagChunk hash-diff already provides it).
+
+**Effort**: 3-4 weeks, most of it standing up the async/queue infra the codebase currently lacks.
+
+### G8. Temporal / versioned retrieval (time-travel over history)
+
+**What**: "What did this task look like last week?", "who changed the due date and when?", "what were we saying about the perf budget in May?" — retrieval over the *activity history* already recorded, not just current state.
+
+**Why it fits here**: `TaskActivity` / the activity log already captures the mutations; search only ever sees the latest snapshot. A time-scoped query is a genuinely new question class the current index can't express — and the data is already there.
+
+**Cost**: Either version-stamped chunks (index grows with edit volume) or query-time reconstruction from the activity log (cheaper storage, more compute per query). ACL still applies to historical rows.
+
+**Effort**: 3-4 weeks. Scoping "how far back / how granular" is the design call.
+
+---
+
 ## 8. Recommended sequencing
 
 This is opinion-shaped, not gospel. Adapt to actual user complaints + product priorities.
@@ -451,6 +549,21 @@ This is opinion-shaped, not gospel. Adapt to actual user complaints + product pr
 | D4 | RLHF / fine-tuning | 8-12 weeks; needs F1+ data first |
 | B6 | Tree-of-Thoughts | Empirically rare net-positive in production |
 | B2 | Multi-agent | Anthropic and others recommend against unless you really need it |
+
+### Tier 4 — New capability surfaces (expand what the product is)
+
+These change *what Spotlight can do*, not how well it answers — each opens a new product surface with its own eval problem. Sequence by product pull, not by cost; most want Tier 1–2 settled first (F1/F2 signal, a trusted retrieval core). See §7d for the full write-ups.
+
+| # | Pattern | Why / when |
+|---|---|---|
+| G3 | Proactive / ambient agent | Highest *product* leverage — the graph + aggregation tools already compute the signals; only the push surface is missing. Gate on F1. |
+| G4 | MCP server | Cheapest big surface: the tools + ACL are already an agent API; MCP is a protocol adapter. Read-only first. |
+| G1 | Multimodal retrieval | The one class of queries the text index structurally can't answer (Figma / screenshots / diffs). Needs a vision-embedding deploy. |
+| G5 | Generative UI / structured responses | Stop flattening inherently-structured answers to prose; pairs with D3. |
+| G7 | Event-driven index (CDC) | Retires the cron's ≤10-min staleness; C1's index-on-completion is the first instance. Blocked on the missing async infra. |
+| G6 | Self-optimizing pipeline (DSPy) | This workspace is uniquely ready (eval suite + judge + F2 exist); risk is overfitting the fixed suite. |
+| G8 | Temporal / versioned retrieval | A new question class over history the activity log already records. |
+| G2 | Text-to-query semantic layer | Collapses the 27-tool sprawl, but the ACL-safety story is a real research effort — highest risk here. |
 
 ---
 
