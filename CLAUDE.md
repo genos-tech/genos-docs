@@ -29,7 +29,8 @@ Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
   state) → `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
   (Tier 1–4 roadmap) → `SPOTLIGHT_Q0_Q2_PROGRESS.md` (execution log).
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
-  `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix. (The MVP search-engine
+  `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
+  (relational recall / dependency-graph fusion). (The MVP search-engine
   design docs are in `mvp_roadmap/`.)
 - **Ops** → `operations/`: `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`,
   `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, …
