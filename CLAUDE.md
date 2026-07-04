@@ -28,6 +28,8 @@ Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
 - **Spotlight / Genos AI** → `spotlight/`: `SPOTLIGHT_ARCHITECTURE.md` (current
   state) → `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
   (Tier 1–4 roadmap) → `SPOTLIGHT_Q0_Q2_PROGRESS.md` (execution log).
+  `SPOTLIGHT_EVALS_CI.md` explains the evals-in-CI deploy gate + how the eval
+  suite is refined.
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine

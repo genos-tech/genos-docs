@@ -22,7 +22,7 @@ Docs are grouped into topic folders:
 
 | Folder | What's in it |
 | --- | --- |
-| [`spotlight/`](spotlight/) | The Spotlight AI agent — current architecture (`SPOTLIGHT_ARCHITECTURE.md`), quality (`SPOTLIGHT_QUALITY_ARCHITECTURE.md`), the Tier 1–4 roadmap (`SPOTLIGHT_FUTURE_ARCHITECTURE.md`), optimization notes, the Q0–Q2 + Tier 1/2 progress log, and the demo script. |
+| [`spotlight/`](spotlight/) | The Spotlight AI agent — current architecture (`SPOTLIGHT_ARCHITECTURE.md`), quality (`SPOTLIGHT_QUALITY_ARCHITECTURE.md`), the Tier 1–4 roadmap (`SPOTLIGHT_FUTURE_ARCHITECTURE.md`), optimization notes, the Q0–Q2 + Tier 1/2 progress log, the evals-in-CI quality gate (`SPOTLIGHT_EVALS_CI.md`), and the demo script. |
 | [`search/`](search/) | The OpenSearch retrieval layer — system overview, operator commands, the hybrid-search appendix, and the GraphRAG relational-recall guide (`GRAPH_RAG.md`). |
 | [`operations/`](operations/) | Deploy + ops runbooks — `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, `FULL_TESTS.md`, `BACKEND_SCALING.md`, `EMAIL_DOMAIN_SETUP.md`. |
 | [`chat/`](chat/) | Chat-system docs — v3 migration bug audit, legacy-traffic observability. |
