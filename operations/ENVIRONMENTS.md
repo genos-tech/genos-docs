@@ -91,12 +91,28 @@ Every GCP `deploy` job is gated on a GitHub Actions **variable**:
 - **Unset (the default) ⇒ OFF.** Merges are **Railway-only** and never touch GCP.
   Nothing to set — absence *is* the Railway-only state, and the `deploy` job simply
   shows as *skipped* (green), not failed. Test/eval jobs still run regardless.
-- **Re-enable GCP** by setting one **org-level** variable (covers all four repos):
-  ```bash
-  gh variable set DEPLOY_TO_GCP --org genos-tech --body true
-  # or per-repo for granular control:
-  gh variable set DEPLOY_TO_GCP --repo genos-tech/genos-frontend --body true
-  ```
+- **Toggle it** (`true` = deploy to GCP on merge; anything else, or absent, = OFF),
+  either way:
+
+  - **GitHub UI** — per repo: **Settings → Secrets and variables → Actions → the
+    Variables tab** (the *Variables* tab, not *Secrets*) → edit/add `DEPLOY_TO_GCP`. Direct links:
+    [api](https://github.com/genos-tech/genos-api/settings/variables/actions) ·
+    [frontend](https://github.com/genos-tech/genos-frontend/settings/variables/actions) ·
+    [sockets](https://github.com/genos-tech/genos-sockets/settings/variables/actions) ·
+    [collab](https://github.com/genos-tech/genos-collab/settings/variables/actions)
+  - **CLI**:
+    ```bash
+    # per-repo (repo-admin is enough) — flip all four:
+    for r in genos-api genos-frontend genos-sockets genos-collab; do
+      gh variable set DEPLOY_TO_GCP --repo "genos-tech/$r" --body true; done   # false = off
+    # OR one org-level variable (needs the admin:org scope: gh auth refresh -s admin:org):
+    gh variable set DEPLOY_TO_GCP --org genos-tech --body true --visibility all
+    ```
+
+  It's currently wired **per-repo** (org-level needs `admin:org`, which the
+  maintainer's token lacked). A repo-level value overrides the org one, so if you
+  move to org-level later, delete the four repo copies. Changing the variable
+  affects the **next** merge — it doesn't trigger a deploy by itself.
 
 ## Going Railway-only (cost)
 
