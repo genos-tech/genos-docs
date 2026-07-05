@@ -358,6 +358,7 @@ All have safe defaults. Only set if you want to override.
 | `RAG_USE_RERANKER` | `false` | Enable LLM-as-judge reranking (~500 ms overhead per search) |
 | `RAG_FRESHNESS_HALF_LIFE_DAYS` | `90` | Recency boost half-life in days (`0` = disabled) |
 | `RAG_CHAT_CONTEXT_WINDOW` | `2` | Preceding messages folded into each chat chunk (requires reindex on change) |
+| `AGENT_DISABLED_TOOLS` | *(unset)* | Comma-separated agent tool names to hide from the model (e.g. `search_web,create_task`) — the fail-open per-tool kill-switch. Unset disables nothing; unknown names are logged and ignored. See [`../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md) §4.4 and [`ROLLBACK.md`](ROLLBACK.md) §1 |
 
 ### 4.7 opensearch-reindexer (cron service)
 
