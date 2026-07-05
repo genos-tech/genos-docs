@@ -68,6 +68,13 @@ already-experienced holes:
 Everything else in §4–§6 is real but lower-leverage or higher-cost; §7 says
 explicitly what to defer and why.
 
+> **Implementation status (2026-07-05):** §4.1+§4.2 → genos-api#19 ·
+> §4.3 → genos-api#20 + genos-frontend#16 · §4.4 → genos-api#21 (env var
+> `AGENT_DISABLED_TOOLS`) · §4.5 → genos-api#22 · §5.1 → genos-api#23
+> (baseline bootstrap pending — run the `agent-trajectory-diff` workflow
+> with `write_baseline=true` and commit the artifact) · §5.3 →
+> genos-api#24 + [`../operations/ROLLBACK.md`](../operations/ROLLBACK.md).
+
 ---
 
 ## 4. Do now (cheap, high-leverage, mostly deterministic)
@@ -213,6 +220,11 @@ here (not NOW) because it depends on data we don't yet trust.
 | **Logic** on GCP | Re-route Cloud Run traffic to the previous revision — instant, no rebuild |
 | **Logic** on Railway | Redeploy the prior deployment from the dashboard |
 | Anything | Revert the PR → the eval gate re-runs → auto-redeploy |
+
+Exact commands for each lever:
+[`../operations/ROLLBACK.md`](../operations/ROLLBACK.md). The GCP deploy
+pipeline also auto-reverts traffic itself when the §5.3 post-deploy
+smoke fails.
 
 ---
 
