@@ -239,5 +239,8 @@ not just faith/cite/completeness.
 - Methodology + measurements:
   [`SPOTLIGHT_QUALITY_ARCHITECTURE.md`](SPOTLIGHT_QUALITY_ARCHITECTURE.md),
   [`SPOTLIGHT_Q0_Q2_PROGRESS.md`](SPOTLIGHT_Q0_Q2_PROGRESS.md).
+- Shipping *new* agent capabilities (new tools / controller logic) safely — the
+  change-safety complement to this regression gate:
+  [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](SPOTLIGHT_AGENT_CHANGE_SAFETY.md).
 - A retrieval feature evaluated through this loop end-to-end:
   [`../search/GRAPH_RAG.md`](../search/GRAPH_RAG.md).
