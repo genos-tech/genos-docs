@@ -1,0 +1,134 @@
+# Agent limitations & tunables — what Genos can't (yet) do, and the knobs
+
+A single reference for the **known limits** of the Spotlight / Genos agent:
+the hard caps, the missing capabilities, and — for each — **where it's
+configured** so it can be raised or filled in later. This is a living doc:
+update it whenever a cap moves or a capability lands.
+
+Companion reads: [`SPOTLIGHT_ARCHITECTURE.md`](SPOTLIGHT_ARCHITECTURE.md)
+(how it works today) and
+[`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](SPOTLIGHT_FUTURE_ARCHITECTURE.md) (the
+roadmap). Values below are the **code defaults**; every `SEARCH_ENGINE[...]`
+key can be overridden per-environment via env var (Railway `backend-django`
+is the prod source of truth) without a code change.
+
+> Scope note: everything here was read out of `genos-api` source. File/line
+> references drift — treat them as pointers, re-grep before relying on them.
+
+---
+
+## 1. Reasoning loop
+
+| Limit | Default | Knob | Where |
+|---|---|---|---|
+| Max tool calls per request | **10** | `AGENT_MAX_STEPS` | `apis/settings.py` |
+| Grounding chunks stuffed into the prompt | **12** | `AGENT_CONTEXT_CHUNKS` | `apis/settings.py` |
+
+- When a run hits `AGENT_MAX_STEPS` without a final answer, the controller
+  stops and emits an error — a complex "do X, then Y, then Z" request can
+  run out of steps mid-way.
+- Only the top ~12 retrieved chunks become grounding context, so a question
+  that needs evidence spread across many documents can miss the long tail.
+
+## 2. Conversation memory (session)
+
+| Limit | Default | Knob | Where |
+|---|---|---|---|
+| Prior turns carried **verbatim** | **3** | `SESSION_MAX_PRIOR_TURNS` | `apis/settings.py` |
+| Per-answer size kept in history | **12000 chars** | `SESSION_PRIOR_ANSWER_MAX_CHARS` | `agent_views.py` |
+| Session lifetime | **30 min** | `SESSION_TTL_MINUTES` | `apis/settings.py` |
+| Rolling summary of older turns | **off** | `RAG_SESSION_ROLLING_SUMMARY` | `apis/settings.py` |
+
+- A follow-up that refers to something **4+ turns back** won't see it unless
+  the rolling-summary path is enabled (off by default).
+- The per-answer cap was **400 chars** until it broke "save that answer to my
+  note" — the model only had the first paragraph in context. Raised to 12000
+  so a whole answer survives (still a cap; a ~20k-char answer would clip).
+- After the 30-minute TTL, a new ask starts a fresh session with no memory of
+  the earlier conversation (thread- and note-scoped sessions are exempt from
+  the TTL).
+
+## 3. Model output
+
+| Limit | Default | Knob | Where |
+|---|---|---|---|
+| Max output tokens per turn (Claude) | **4096** | `CLAUDE_MAX_TOKENS` | `apis/settings.py` |
+
+- Gemini uses its own server-side default. Either way, a very long answer can
+  be cut off mid-stream — and, combined with §2, a truncated answer is also
+  what later turns inherit.
+
+## 4. Retrieval / search
+
+- **Typeahead (Cmd-K search) is deliberately lighter than the agent's
+  retrieval.** It never runs the LLM reranker, GraphRAG dependency expansion,
+  or query rewriting — those cost seconds and would blow the sub-100 ms
+  as-you-type budget. Only the agent's `search_knowledge_base` tool
+  (`ai_search` mode) gets the full stack. Net: typeahead is lower-recall by
+  design. (`search_engine/search.py` mode config.)
+- Retrieval is **relevance-thresholded**: results below `RAG_MIN_SCORE` /
+  `RAG_MIN_SCORE_RATIO` of the top hit are dropped. Tuning these trades recall
+  for precision.
+
+## 5. Write capabilities — the biggest gaps
+
+The agent has broad **read/analytics** coverage (tasks, projects, milestones,
+sprints, todos, PRs, calendar, inbox, mentions, blockers, throughput, team).
+Its **write** surface is much narrower. Missing tools (they simply don't exist
+in `search_engine/agent/tools/`):
+
+| Can do | Cannot do |
+|---|---|
+| create / update **task** | **delete** task |
+| create / update **note** (personal, task) | **delete** note; **chat-attached** notes |
+| create / update **todo** | **delete** todo |
+| add **comment** (plain text) | comment with **@mentions** or rich formatting |
+| assign task | — |
+| create / update / **delete** calendar event | — |
+| — | create **project / milestone / sprint** (the containers) |
+| — | **post a chat message** (no send-to-chat tool at all) |
+
+- `create_note` / `update_note` handle only `personal` and `task` notes;
+  chat notes are out of scope (`create_note.py`, `update_note.py`).
+- `add_comment` strips @mentions and rich formatting — plain text only
+  (`add_comment.py`).
+- Calendar is the only entity the agent can **delete**.
+
+## 6. Quotas, metering & gating
+
+- **Per-tier daily quotas** (`TIER_QUOTAS`, `apis/settings.py`), resolved from
+  `CustomUser.tier`. Free ≈ **20 asks/day, 10 web searches/day**, plus
+  per-model daily caps; Pro/Max higher. Exhausting a quota returns a hard
+  **429** with a `category` the client renders.
+- **Web search has three independent gates**: the per-user opt-in toggle
+  (persisted per-account), the metered Tavily key, and the per-tier
+  `web_search_daily` quota. All three must pass.
+- **Ops kill-switch**: any tool can be hidden per-environment via
+  `AGENT_DISABLED_TOOLS` (comma-separated names; currently empty in prod).
+  Fail-open — unset disables nothing.
+
+## 7. Safety & access model
+
+- **All write tools require explicit user approval.** The model *proposes*
+  args; the user sees them and confirms (`requires_approval=True`). The agent
+  never writes autonomously.
+- **Everything is ACL-filtered to the requesting user.** The agent can only
+  read or write what that user can access — a task in a project they're not a
+  member of is invisible to it, even when another entity references it. Graph
+  / blocker tools drop and count entities the user can't see rather than
+  leaking them.
+
+---
+
+## Most likely next raises
+
+1. **`SESSION_MAX_PRIOR_TURNS` (3)** — the single biggest driver of "it forgot
+   what we were talking about." Raising it (or enabling
+   `RAG_SESSION_ROLLING_SUMMARY`) is the highest-leverage memory improvement.
+2. **Missing write tools** — `delete_task` / `delete_note`, `create_project` /
+   `create_milestone`, and a **send-chat-message** tool are the notable holes.
+   Each is a self-contained tool addition; see
+   [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](SPOTLIGHT_AGENT_CHANGE_SAFETY.md) for
+   the checklist to ship one safely.
+3. **`AGENT_MAX_STEPS` (10)** — raise if multi-step "do X then Y then Z"
+   requests start hitting the ceiling.
