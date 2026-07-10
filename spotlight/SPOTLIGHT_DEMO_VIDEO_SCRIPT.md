@@ -17,7 +17,7 @@ A repeatable script for recording a Spotlight (Cmd-K) demo video against a fresh
 
 ## 1. What's in the workspace (1-slide primer for the video)
 
-The seeded team contains **2 projects, 2 milestones, ~18 tasks (incl. subtasks), 3 DM conversations + 1 self-DM, 1 group channel, 2 project channels, threaded discussions on each, 6 notes, and 3 days of todos (15 items across 3 tags + 2 subitems)**. Cast:
+The seeded team contains **2 projects, 3 milestones, ~24 tasks (incl. subtasks), 3 DM conversations + 1 self-DM, 1 group channel, 2 project channels, threaded discussions on each, 6 notes, and 3 days of todos (15 items across 3 tags + 2 subitems)**. Cast:
 
 - **You** (the demo user)
 - **Alice Chen** — Product Lead
@@ -27,14 +27,16 @@ The seeded team contains **2 projects, 2 milestones, ~18 tasks (incl. subtasks),
 
 Projects:
 
-- **Website Redesign · demo-<short>** — pre-launch build of the marketing site. Milestone *v1.0 Public Launch*.
-- **Q2 Roadmap · demo-<short>** — discovery cycle ending in a Q3 bets proposal. Milestone *Q2 Discovery Sprint*.
+- **Website Redesign · demo-<short>** — pre-launch build of the marketing site. Milestone *v1.0 Public Launch*. Contains the *Investigate slow homepage load on mobile Safari* task whose comments read like a checklist ("let's add those as sub-tasks") — the raw material for Act VIII's task-breakdown.
+- **Q2 Roadmap · demo-<short>** — discovery cycle ending in a Q3 bets proposal. Milestones *Q2 Discovery Sprint* and *Billing & Plans Revamp*. The latter is **deliberately messy** — a blocker at Low priority, due dates that contradict the dependency order — the raw material for Act VIII's organize/reprioritize flow.
+
+The **group channel** also carries a *mobile speed* scoping thread ending with "someone turn this thread into a milestone with tasks" — the raw material for Act VII's plan-from-a-thread.
 
 ---
 
-## 2. Demo flow (~8–10 min core, ~11–13 min with all optional acts)
+## 2. Demo flow (~13–15 min core, ~16–18 min with all optional acts)
 
-> Acts I–VI run end-to-end on a freshly-seeded demo workspace. Acts VII–X are optional and have prerequisites (Tavily key, GitHub OAuth, Google Calendar OAuth). Skip the ones whose setup isn't in place — the script flows fine without them.
+> Acts I–IX run end-to-end on a freshly-seeded demo workspace. **Acts VII–IX are the headline of this release — the Work Agent that plans, organizes, and writes notes; every action is a one-click approval.** Acts X–XIII are optional and have prerequisites (Tavily key, GitHub OAuth, Google Calendar OAuth). Skip the ones whose setup isn't in place — the script flows fine without them.
 
 ### Act I — Pure search (typeahead, no AI) · ~45s
 
@@ -208,7 +210,69 @@ Why this whole act shines:
 
 ---
 
-### Act VII — Hybrid internal + web (optional, ~30s)
+### Act VII — Work Agent: build a plan from a chat thread · ~90s
+
+> **Voice-over angle:** "Everything so far was read-only or single writes. Here's the headline: Genos can now do the *organizing*. Describe messy work in a sentence and it proposes a whole plan — a milestone, its tasks, sub-tasks, and the dependencies between them — which you approve in a single click."
+>
+> **Setup:** the group channel has a *mobile speed* scoping thread where the team ends with "someone turn this thread into a milestone with tasks." That's the raw material.
+
+**Prompt 16 — `Create a milestone with tasks from the mobile speed discussion in the group chat.`**
+
+- Tools fired (activity strip): `fetch_chat_thread` → `create_task_plan` (the stream then PAUSES for approval).
+- The approval card is a **structured plan preview**, not a JSON dump: a milestone header (title / due / assignees) above an indented task tree with priority / effort / due chips and *"blocked by …"* sublines. Expand a task to see its templated body.
+- Click **Approve once** → the milestone, every task, and the dependencies appear in the *Website Redesign* task view **without a reload** (the refresh bus).
+- Why it shines: one approval for a whole plan. The old flow was one approval per write — 11 clicks for a milestone + 10 tasks. This is the core unlock.
+
+---
+
+### Act VIII — Work Agent: break down & re-organize · ~90s
+
+> **Voice-over angle:** "Two more shapes of the same propose-approve loop: nesting sub-tasks under work that already exists, and re-prioritizing a messy milestone from its dependency graph."
+
+**Prompt 17 — `Break the "Investigate slow homepage load on mobile Safari" task into sub-tasks based on its comments.`**
+
+- Tools fired: `fetch_task` (reads the task's comments) → `create_task_plan` in **sub-task mode** (`parent_task_id`), paused for approval.
+- The preview header reads *"Sub-tasks of &lt;the task's display id&gt;"* with the proposed children — **no new milestone**.
+- Approve → the sub-tasks nest under the task, inheriting its milestone and sprint.
+- Why it shines: the agent recognizes that the work already lives in a task and nests under it, instead of inventing a milestone. (Contrast this directly with Act VII — same tool, different intent.)
+
+**Prompt 18 — `Reprioritize the tasks in the "Billing & Plans Revamp" milestone: blockers first, fix due dates that contradict the dependency order, and explain each change.`**
+
+- Tools fired: `list_tasks` + `list_task_dependencies` (read current state first) → `update_tasks_bulk` (paused for approval).
+- The approval card is a **diff table**: each changed task with its old value struck through next to the proposed one (priority / due date), plus a one-line rationale per row.
+- Approve once → every priority and due date updates in a single write.
+- Why it shines: the seeded *Billing & Plans Revamp* milestone (in the **Q2 Roadmap** project) is deliberately messy — a blocker sitting at Low priority, due *after* the tasks it blocks. The agent reads the dependency graph and fixes the ordering in one gated batch, with a reason for each change.
+
+---
+
+### Act IX — Work Agent: research, plan & refine notes · ~2 min
+
+> **Voice-over angle:** "The same propose-approve loop writes and maintains your notes — and it's collaboration-safe, so it works even on a note a teammate has open right now."
+
+**Prompt 19 — `Research best practices for accessible color contrast and save it as a note called "Contrast research".`**
+
+- Tools fired: `search_web` (and/or `search_knowledge_base`) → `create_note` (personal, paused).
+- The preview is **"New personal note"** with the proposed body rendered as formatted markdown (Overview / Key findings / Recommendations / Sources, with real web links).
+- Approve → a **note chip** appears below the answer; click it to open the note. Its version history already shows v1.
+- Why it shines: research and filing in one gated step — and the saved note is a first-class, searchable note like any other.
+
+**Prompt 20 — `Write a plan document for the mobile Safari task and save it as a note on that task.`**
+
+- Tools fired: `fetch_task` → `create_note` with `note_type='task'` (paused).
+- The preview is **"New task note"** with project + task chips and a plan body whose **Goal line opens with a link back to the task** ("Plan for &lt;display id&gt; Investigate slow homepage load…").
+- Approve → open the note; that task link is **clickable** and deep-links to the task (Wave 2 note-body entity links). This is a *document*, so the agent picks `create_note`, **not** `create_task_plan`.
+- Why it shines: notes the agent writes can now link back into the workspace, exactly like its chat citations — no more plain-text task titles.
+
+**Prompt 21 — `Refine my "How to get the most out of Spotlight" note — tighten the structure but keep all the content.`**
+
+- **Setup:** open that personal note first (Act I's `Cmd-K` → type *Cmd-K* finds it). For the money shot, open it in a **second browser tab** too.
+- Tools fired: `fetch_note` → `update_note` (paused). The approval card shows the full proposed body as formatted markdown.
+- Approve → the note's body updates **in place, live in both tabs, with no reload**, and a new version row appears (restore-able).
+- Why it shines: a note's body lives in two stores — the saved copy and the live collaborative (Yjs) document. A naive server write would be silently lost the moment someone had the note open; Genos pushes the approved body into the live collaborative doc, so a refine is safe even mid-collaboration. This is the subtle, impressive one — call it out.
+
+---
+
+### Act X — Hybrid internal + web (optional, ~30s)
 
 > Only run if `TAVILY_API_KEY` is configured and `web_search` feature access is granted to the demo user (off by default).
 
@@ -218,9 +282,9 @@ Why this whole act shines:
 
 ---
 
-### Act VIII — Write tools with approval (optional, ~45s)
+### Act XI — Write tools with approval (optional, ~45s)
 
-> Demonstrates that write actions never fire silently — every one shows an Approval card with the proposed arguments.
+> Demonstrates that write actions never fire silently — every one shows an Approval card with the proposed arguments. (Acts VII–IX already showed the composite write tools; this is the simplest single-write case.)
 
 **Prompt 17 — `Add a comment to the responsive nav task: "Let's add a 320px Storybook story before merging."`**
 - Tool fired: `add_comment` (write, gated)
@@ -234,7 +298,7 @@ Why this whole act shines:
 
 ---
 
-### Act IX — GitHub PR archaeology (optional, ~60s)
+### Act XII — GitHub PR archaeology (optional, ~60s)
 
 > Requires the recording account to have GitHub connected via *Settings → Integrations* AND access to at least one PR you can show on camera. **The seeded demo user has no GitHub connection** — record this act on a real account.
 >
@@ -263,7 +327,7 @@ Why this whole act shines:
 
 ---
 
-### Act X — Google Calendar operations (optional, ~90s)
+### Act XIII — Google Calendar operations (optional, ~90s)
 
 > Requires the recording account to have **Google Calendar connected with the calendar.events scope** (*Settings → Tasks → Grant Calendar access*, or the matching button under *Integrations*). **The seeded demo user has no Calendar connection** — record this act on a real account, ideally one with a test calendar so on-camera events aren't sensitive.
 >
@@ -330,6 +394,14 @@ Daily todos (Act VI, read + approval-gated write):
   Mark the framer-motion review todo as done.
   Anything left for Website Redesign today?
 
+Work Agent — plan / organize / notes (Acts VII–IX, one-click approval):
+  Create a milestone with tasks from the mobile speed discussion in the group chat.
+  Break the "Investigate slow homepage load on mobile Safari" task into sub-tasks based on its comments.
+  Reprioritize the tasks in the "Billing & Plans Revamp" milestone: blockers first, fix due dates that contradict the dependency order, and explain each change.
+  Research best practices for accessible color contrast and save it as a note called "Contrast research".
+  Write a plan document for the mobile Safari task and save it as a note on that task.
+  Refine my "How to get the most out of Spotlight" note — tighten the structure but keep all the content.
+
 Hybrid web (if Tavily enabled):
   How can I unblock the framer-motion spike using web best practices?
 
@@ -337,13 +409,13 @@ Write (approval-gated):
   Add a comment to the responsive nav task: "..."
   Create a task in Q2 Roadmap: "Send draft proposal to leadership"
 
-GitHub PR introspection (Act IX, requires GitHub connected):
+GitHub PR introspection (Act XII, requires GitHub connected):
   Summarize PR https://github.com/<owner>/<repo>/pull/<n>
   What's the review discussion on that PR?
   Which files changed and what's the rough scope?
   When was each commit pushed, and by whom?
 
-Google Calendar (Act X, requires Google Calendar connected):
+Google Calendar (Act XIII, requires Google Calendar connected):
   What's on my calendar this week?
   Schedule a 30-minute sync with <email> tomorrow at 3 PM, add a Meet link.
   Move that meeting to 4 PM.
@@ -356,6 +428,8 @@ Google Calendar (Act X, requires Google Calendar connected):
 
 - **The activity strip** under each answer (`✓ search_knowledge_base`, `✓ fetch_task`, etc.) — proves the agent isn't a black box.
 - **Source chips below each answer** — every claim has a citation; clicking a chip deep-links to the matching chat bubble / task / note. Same router as the search-result rows.
+- **The structured approval card** (Acts VII–IX) — for the Work Agent, the pause isn't a raw argument dump: a milestone + task tree, an old→new diff table, or a rendered note body. Linger on it — this is what makes "approve once" trustworthy. Every write, big or small, goes through this gate; nothing fires silently.
+- **Working links inside agent-written notes** (Act IX plan note) — the agent's notes cite workspace entities as real, clickable in-app links, not plain-text titles. Click the task link in the generated plan note to prove it deep-links.
 - **Italicised inline citations** inside the answer — e.g. *Welcome to your demo workspace* — show the agent referencing an entity by its real title rather than a raw `[note:personal:50]`-style token.
 - **Streaming feel** — the answer types character-by-character; emphasise that it's not a pre-canned response.
 - **Cmd-K shortcut** — visible in the macOS overlay or shown briefly via a hotkey overlay app like KeyCastr.
@@ -372,8 +446,11 @@ Google Calendar (Act X, requires Google Calendar connected):
 | Cited source chip click goes to inbox instead of the right page | An older bug — should be fixed; if it recurs, the source dict is missing `task_id` / `chat_id` / `note_id` from the agent's `_ui_source_for_match` mapping | Check the agent's [controller.py](../backend_django/origin/search_engine/agent/controller.py) `_ui_source_for_match` |
 | Demo data is missing some entity (e.g. no DMs) | A seeder step failed silently | Open Django admin and check `CustomUser` count for `is_demo=True` (should be 5); if not, rerun signin |
 | Daily-ask limit hit mid-recording | `AGENT_FREE_DAILY_LIMIT=5` default for non-`unlimited_agent` users | Either set `AGENT_FREE_DAILY_LIMIT=0` for the recording session, or grant the demo user `unlimited_agent` via the `feature_access` management command |
-| Act IX prompts answer "GitHub is not connected" | Recording account hasn't connected GitHub | Connect via *Settings → Integrations*, or skip Act IX for this take |
-| Act X prompts answer "Google is not connected" or "Calendar access hasn't been granted" | Recording account hasn't connected Google (or signed in via Google-Login only — no `calendar.events` scope) | Connect via *Settings → Integrations*, then *Settings → Tasks → Grant Calendar access*. Or skip Act X. The graceful "not connected" answer is itself a nice agent demo if you want to keep it in |
+| Act XII prompts answer "GitHub is not connected" | Recording account hasn't connected GitHub | Connect via *Settings → Integrations*, or skip Act XII for this take |
+| Act XIII prompts answer "Google is not connected" or "Calendar access hasn't been granted" | Recording account hasn't connected Google (or signed in via Google-Login only — no `calendar.events` scope) | Connect via *Settings → Integrations*, then *Settings → Tasks → Grant Calendar access*. Or skip Act XIII. The graceful "not connected" answer is itself a nice agent demo if you want to keep it in |
+| Work-Agent prompts (Acts VII–IX) answer conversationally but never propose a plan / note | The composite tools are turned off via the `AGENT_DISABLED_TOOLS` env kill-switch (their dark-launch lever), so the agent can't call them | Remove `create_task_plan` / `update_tasks_bulk` / `create_note` / `update_note` from `AGENT_DISABLED_TOOLS` on the backend service and restart |
+| Work-Agent plan/note preview shows a raw `key: value` list instead of the structured card | Frontend is older than the approval-preview PRs, or the tool name has no renderer | The composite tools (`create_task_plan`, `update_tasks_bulk`, `create_note`, `update_note`) each need a renderer in `../genos-frontend/src/features/agentQA/approval/approvalRenderers.tsx`; the key:value fallback is harmless but unstructured |
+| Act IX refine says it saved, but the open note doesn't change | genos-collab (the Yjs collaboration service) is down, so the approved body couldn't be pushed into the live document | Confirm the collab service is up in the local stack; the REST body is saved regardless, so a reload shows the refined note |
 | Act VI todos say "No todos for today yet" / are missing the carryover | The demo seeder didn't run, or the user signed in before the todo seeder shipped | Re-seed the workspace (sign out, sign back in with *Try with Demo User*). The seeder writes 3 groups (today, yesterday, 3 days ago); a fresh signin recreates them |
 | `fetch_pr` returns "PR not found or not accessible" | PR is in a private repo the OAuth token can't see | Use a PR in a repo the connected GitHub account has read access to |
 | Thread Ask modal stuck on "Summarising thread…" | LLM provider unreachable (same as Spotlight failures) — `OPENAI_API_KEY` / `GEMINI_API_KEY` unset, or the configured model id is not enabled for the project | Check backend env vars and `SEARCH_ENGINE["MODEL_CATALOG"]`; the modal surfaces the underlying error in the red alert below the spinner |
