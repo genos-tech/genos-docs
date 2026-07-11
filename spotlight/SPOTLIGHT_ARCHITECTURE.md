@@ -612,6 +612,7 @@ The phase docs cover the per-feature implementation details — start with the o
 | [13_agent_phase11_implementation.md](../mvp_roadmap/13_agent_phase11_implementation.md) | Write-tool surface expansion |
 | [14_agent_phase13_14_implementation.md](../mvp_roadmap/14_agent_phase13_14_implementation.md) | Internal tool expansion + web search + feature gating |
 | [15_url_link_modal_implementation.md](../mvp_roadmap/15_url_link_modal_implementation.md) | UrlLinkModal (used by inline-citation preview) |
+| [24_agent_structured_mentions_implementation.md](../mvp_roadmap/24_agent_structured_mentions_implementation.md) | Structured @/# mentions in the agent inputs (prompt channels, mention-aware retrieval boost, picker) |
 
 ### Operational / reference
 
