@@ -24,24 +24,33 @@ plans — and, via team plans (§3), also the small-team plans.
 | Dimension | free | pro | max | enterprise | Cost driver |
 |---|---|---|---|---|---|
 | `llm_ask_daily` | 20 | 100 | 1000 | ∞ | LLM API spend (dominant marginal cost) |
-| `web_search_daily` | 10 | 50 | 500 | ∞ | Tavily metered per call (2 credits/advanced search) |
-| `model_daily` (per model) | Opus 0 (blocked), others 10–20 | Opus 20, others 50–100 | Opus 200, others 500–1000 | ∞ | Opus-class asks ≈10× flash-class cost |
-| `task_create_monthly` | 200 * | 2 000 * | 10 000 * | ∞ | embeddings + OpenSearch rows + Postgres per task |
-| `note_create_monthly` | 100 * | 1 000 * | 5 000 * | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
-| `message_retention_days` | 90 * | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
-| `upload_max_mb` | 10 * | 25 * | 100 * | 200 * | per-file media storage |
+| `web_search_daily` | 10 | 25 | 100 | ∞ | Tavily metered per call (2 credits/advanced search) |
+| `model_daily` — opus-class | 0 (blocked) | 5 | 20 | ∞ | ≈¥15–50/ask — the single biggest cost lever |
+| `model_daily` — sonnet / gemini-pro-class | 10 | 30 | 150 | ∞ | ≈¥3–8/ask |
+| `model_daily` — flash / haiku-class | 20 | 100 | 1000 | ∞ | ≈¥0.5–1/ask — cheap enough to be the headline |
+| `task_create_monthly` | 200 | 2 000 | 10 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
+| `note_create_monthly` | 100 | 1 000 | 5 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
+| `message_retention_days` | 90 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
+| `upload_max_mb` | 10 | 25 | 100 | 200 | per-file media storage |
 
-`*` = **target value, currently dark**: shipped as `None` (unlimited)
-until the deliberate enable PR flips the numbers. The daily AI quotas
-(first three rows) are live today. `None` / missing key always means
-"unlimited" at every enforcement site.
+All dimensions are **live** (the dark-ship phase ended with the enable
+flip, api #94). `None` / missing key always means "unlimited" at every
+enforcement site.
+
+**How the paid-tier numbers are set** (unit economics, 2026-07-17):
+worst-case monthly COGS with every cap burned every day must stay
+within ~2–3× the plan price. `llm_ask_daily` is the generous headline
+number — it's real cost only for flash-class asks; the expensive
+models are bounded by their own `model_daily` caps, which is where the
+economics actually live. Web search has linear per-call cost and no
+caching, hence the tighter caps. Task/note/upload caps are anti-abuse,
+not economics — their marginal cost is negligible.
 
 Thread/note AI summaries are charged against `llm_ask_daily` on
 regeneration (cache hits are free) — no separate dimension.
 
-Indicative self-serve pricing (placeholders for the Stripe phase):
-free ¥0 · pro ~¥1,050 · max ~¥2,340 per user/month · enterprise
-contact-sales.
+Self-serve pricing (live in Stripe): free ¥0 · pro ¥1,200 · max ¥2,500
+per user/month · enterprise contact-sales.
 
 ## 2. Configuration
 
