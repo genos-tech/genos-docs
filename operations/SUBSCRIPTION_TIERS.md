@@ -28,8 +28,8 @@ plans — and, via team plans (§3), also the small-team plans.
 | `model_daily` — opus-class | 0 (blocked) | 5 | 20 | ∞ | ≈¥15–50/ask — the single biggest cost lever |
 | `model_daily` — sonnet / gemini-pro-class | 10 | 30 | 150 | ∞ | ≈¥3–8/ask |
 | `model_daily` — flash / haiku-class | 20 | 100 | 1000 | ∞ | ≈¥0.5–1/ask — cheap enough to be the headline |
-| `task_create_monthly` | 200 | 2 000 | 10 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
-| `note_create_monthly` | 100 | 1 000 | 5 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
+| `task_create_monthly` | 200 | 1 000 | 5 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
+| `note_create_monthly` | 100 | 500 | 3 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 90 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 10 | 25 | 100 | 200 | per-file media storage |
 
