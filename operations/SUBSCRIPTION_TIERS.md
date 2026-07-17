@@ -285,6 +285,45 @@ To replay an event that failed while the code was broken:
 `stripe events resend <evt_id>` — the payment and subscription already
 exist in Stripe, only the tier write was lost.
 
+### 8.1 Cancellation & refund policy (user-facing legal)
+
+The user-facing policy lives at **`https://genosai.dev/legal`** — the
+特定商取引法に基づく表記 page (`genos-frontend/src/lp/LegalPage.tsx`,
+public route, ja operative text + en summary). Policy in force:
+
+- Cancel anytime (portal); effective **at period end**; paid features
+  stay until then; no further charges.
+- **No prorated refunds mid-period by default.** Erroneous / duplicate
+  charges (or operator goodwill): handled individually via
+  genos.support@genosai.dev.
+- Prices stated on the page (¥1,200 / ¥2,500 tax incl.) must be kept
+  in sync if Stripe prices ever change — the page is static text.
+
+**Manual cancel + prorated refund** (the exceptional path, on user
+request): cancel the subscription **immediately** in the dashboard
+(fires `customer.subscription.deleted` → tier `free`), then issue a
+**partial refund** on the charge(s): `charge_amount × unused_days ÷
+period_days` (remember the upgrade proration charge is a separate
+charge and easy to miss). Stripe keeps its processing fee on refunds;
+money returns to the card in 5–10 business days. A refund alone never
+changes the tier — only subscription events do.
+
+Where the policy is wired into Stripe:
+
+- **Customer portal → terms link**: the portal configuration's
+  `business_profile.terms_of_service_url` points at
+  `https://genosai.dev/legal`. Test mode is set; live mode (after the
+  page deploys): dashboard (Test mode OFF) → Settings → Billing →
+  Customer portal → Business information, or via API on the default
+  `billing_portal.Configuration`.
+- **Checkout consent checkbox** (`STRIPE_TOS_CONSENT=true`): adds the
+  required "I agree to the terms" checkbox — auditable acceptance per
+  subscription. **Prerequisite**: set the account's terms-of-service
+  URL in the dashboard (Settings → Business → Public details) first;
+  Stripe rejects session creation without it, exactly like
+  `AUTOMATIC_TAX`. Local dev also needs the compose passthrough
+  (`STRIPE_TOS_CONSENT` in the api `environment:` block).
+
 ## 9. Enabling the limits (the flip)
 
 The four dark dimensions flip from `None` to the §1 targets in a
