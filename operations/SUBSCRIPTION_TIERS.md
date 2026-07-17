@@ -156,22 +156,65 @@ badge + usage bars; "Pro — via team X" when team-granted). The old
 `feature_access grant/revoke/list` subcommands only manage the
 deprecated `UserFeatureAccess` rows and are kept for history.
 
-## 8. Stripe integration point (future billing phase)
+## 8. Stripe billing (self-serve personal subscriptions)
 
-`CustomUser.tier` and `TeamMaster.plan` are the single source of
-truth — a future webhook only performs the same writes the CLI does:
+Implemented in genos-api #95 + genos-frontend #154 (2026-07-17).
+`CustomUser.tier` stays the single source of truth — the webhook
+performs exactly the writes `set-tier` does (tier + effective-tier
+cache evict). Team per-seat subscriptions (→ `TeamMaster.plan`) are a
+later phase; the resolver already supports them.
 
-- Personal subscription events (`customer.subscription.*`) → map the
-  Stripe price id to a tier → set `CustomUser.tier` (+ evict the
-  effective-tier cache, as `set-tier` does).
-- Team (per-seat, quantity-based) subscription → set
-  `TeamMaster.plan` (+ evict members' caches, as `set-team-plan`
-  does).
+### Architecture
 
-Nothing else changes: every enforcement site resolves through
-`get_effective_tier` on the next request. The Settings → Plan & Usage
-tab's disabled "Upgrade plan" button is the intended checkout entry
-point.
+- `origin/services/stripe_billing.py` owns all Stripe logic; views
+  are thin. Endpoints: `GET /api/v2/billing/config/` (what the Plan &
+  Usage tab may offer), `POST /billing/checkout/` (Checkout Session,
+  mode=subscription), `POST /billing/portal/` (customer portal), and
+  `POST /billing/stripe/webhook/` (signature-verified event sink).
+- **Tier changes happen ONLY via verified webhook events** — never on
+  the browser's success redirect. Event map:
+  `checkout.session.completed` → bind `stripe_customer_id` + set tier
+  from session metadata; `customer.subscription.created/updated` →
+  `active`/`trialing` = price→tier, terminal statuses = `free`,
+  `past_due` keeps the tier (dunning grace);
+  `customer.subscription.deleted` → `free` (fires at period end after
+  cancel-at-period-end). Everything is idempotent; unknown users /
+  unmapped prices / other event types are acked + logged.
+- Frontend: free personal tier → checkout buttons; existing personal
+  subscription → the portal only (plan switches with proration, no
+  duplicate subscriptions). Operator-set paid tiers without a Stripe
+  account show neither. Returning from checkout
+  (`/?billing=success|cancelled`) pops a one-shot toast.
+- Operator `set-tier` still works but note: a later subscription
+  event for that user's Stripe customer will overwrite the personal
+  tier. Manage non-Stripe users (enterprise, comps) via tiers/plans
+  that have no Stripe subscription attached.
+
+### Setup runbook
+
+1. **Stripe dashboard**: create products "Genos Pro" and "Genos Max"
+   with recurring monthly JPY prices. (Optional: enable Stripe Tax —
+   set origin address + registrations — before flipping
+   `STRIPE_AUTOMATIC_TAX=true`.)
+2. **Env vars** on the api service (Railway `backend-django` / GCP;
+   local: `genos-platform/docker/.env`):
+   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_MAX`.
+3. **Webhook**: dashboard → Developers → Webhooks → add endpoint
+   `https://<api-host>/api/v2/billing/stripe/webhook/` with events
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`;
+   copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+4. **Customer portal**: dashboard → Settings → Billing → Customer
+   portal — enable it, and allow plan switching between the Pro/Max
+   prices so subscribers can up/downgrade without support tickets.
+5. Verify: `GET /api/v2/billing/config/` returns `enabled: true` with
+   both plans; a test-mode checkout upgrades the tier within seconds
+   of payment (watch the api logs for `stripe webhook ... tier set`).
+
+Local webhook testing: `stripe listen --forward-to
+localhost:8890/api/v2/billing/stripe/webhook/` (the CLI prints a
+temporary `whsec_...` — use it as `STRIPE_WEBHOOK_SECRET` for the dev
+container), then `stripe trigger checkout.session.completed`.
 
 ## 9. Enabling the limits (the flip)
 
