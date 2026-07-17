@@ -190,31 +190,91 @@ later phase; the resolver already supports them.
   tier. Manage non-Stripe users (enterprise, comps) via tiers/plans
   that have no Stripe subscription attached.
 
+### Test mode vs live mode
+
+Stripe's test and live modes are **separate object worlds**: products,
+prices, customers, subscriptions and webhook endpoints created in one
+do not exist in the other, and their ids differ. So each environment
+needs its own matched set:
+
+| | local dev | Railway prod |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_…` | `sk_live_…` |
+| `STRIPE_PRICE_PRO` / `_MAX` | test-mode `price_…` | live-mode `price_…` |
+| `STRIPE_WEBHOOK_SECRET` | from `stripe listen` (per session) | the live endpoint's signing secret |
+| customer portal | configure with Test mode ON | configure again in live mode |
+
+> **A `sk_live_` key in `docker/.env` charges real cards from
+> localhost.** Keep live keys in Railway variables only.
+
+Two id shapes are easy to confuse: `prod_…` is a **product**,
+`price_…` is a **price**. The env vars want **price** ids — the code
+maps incoming subscription events by price id, so a `prod_…` there
+means every webhook logs "unmapped price" and no tier ever changes.
+
 ### Setup runbook
 
 1. **Stripe dashboard**: create products "Genos Pro" and "Genos Max"
-   with recurring monthly JPY prices. (Optional: enable Stripe Tax —
-   set origin address + registrations — before flipping
-   `STRIPE_AUTOMATIC_TAX=true`.)
-2. **Env vars** on the api service (Railway `backend-django` / GCP;
-   local: `genos-platform/docker/.env`):
-   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_MAX`.
-3. **Webhook**: dashboard → Developers → Webhooks → add endpoint
-   `https://<api-host>/api/v2/billing/stripe/webhook/` with events
+   with recurring monthly JPY prices. JPY is **zero-decimal** —
+   ¥1,200 is `unit_amount: 1200`, not `120000`. (Optional: enable
+   Stripe Tax — set origin address + registrations — before flipping
+   `STRIPE_AUTOMATIC_TAX=true`.) Repeat in the other mode; ids differ.
+2. **Env vars** on the api service — Railway `backend-django` / GCP,
+   or `genos-platform/docker/.env` locally:
+   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_MAX`,
+   `STRIPE_WEBHOOK_SECRET`. Locally these must also be listed in the
+   api service's `environment:` block in `docker/docker-compose.yml`
+   (there is no `env_file:` — a var not enumerated there never reaches
+   the container, and billing silently reports `enabled: false`).
+3. **Rebuild the dev image after a dependency change**:
+   `cd genos-platform/docker && docker compose build api`. The dev
+   image bakes deps at build time, so after `stripe` landed in
+   genos-api's `Pipfile.lock` a plain restart leaves the container
+   without the package — `billing_enabled()` stays `False` with no
+   error. (`pip install` inside a running container does NOT survive
+   `compose up`, which recreates it.)
+4. **Webhook**: dashboard → Developers → Webhooks → add endpoint
+   pointing at the **API host, not the frontend** —
+   `https://api.genosai.dev/api/v2/billing/stripe/webhook/`
+   (`genosai.dev` is the SPA; it would return HTML and silently drop
+   every event — see ENVIRONMENTS.md for the host map). Events:
    `checkout.session.completed`, `customer.subscription.created`,
-   `customer.subscription.updated`, `customer.subscription.deleted`;
-   copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-4. **Customer portal**: dashboard → Settings → Billing → Customer
+   `customer.subscription.updated`, `customer.subscription.deleted`.
+   Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+5. **Customer portal**: dashboard → Settings → Billing → Customer
    portal — enable it, and allow plan switching between the Pro/Max
    prices so subscribers can up/downgrade without support tickets.
-5. Verify: `GET /api/v2/billing/config/` returns `enabled: true` with
+   Configure it in **both** modes.
+6. Verify: `GET /api/v2/billing/config/` returns `enabled: true` with
    both plans; a test-mode checkout upgrades the tier within seconds
    of payment (watch the api logs for `stripe webhook ... tier set`).
+   A bare `POST` to the webhook path should answer **400
+   invalid_signature** — that means Django is there and verifying; a
+   404 means the route isn't deployed.
 
-Local webhook testing: `stripe listen --forward-to
-localhost:8890/api/v2/billing/stripe/webhook/` (the CLI prints a
-temporary `whsec_...` — use it as `STRIPE_WEBHOOK_SECRET` for the dev
-container), then `stripe trigger checkout.session.completed`.
+### Local webhook testing
+
+Stripe cannot reach `localhost`, so the dashboard endpoint is
+irrelevant here — use the CLI:
+
+```bash
+brew install stripe/stripe-cli/stripe && stripe login
+stripe listen --forward-to localhost:8890/api/v2/billing/stripe/webhook/
+#   prints "Your webhook signing secret is whsec_…"  ← put THAT in docker/.env
+#   (it is regenerated per session; re-copy it if you restart the CLI)
+docker compose up -d api        # reload env
+stripe trigger checkout.session.completed
+```
+
+Real flow: Settings → Plan & Usage → Upgrade to Pro → card
+`4242 4242 4242 4242`. Checkout buttons only render for
+`personal_tier: "free"` — an account already on a paid tier (e.g. one
+set via `set-tier` during testing) sees the portal button or nothing,
+which looks like a bug but isn't.
+
+To replay an event that failed while the code was broken:
+`stripe events resend <evt_id>` — the payment and subscription already
+exist in Stripe, only the tier write was lost.
 
 ## 9. Enabling the limits (the flip)
 
