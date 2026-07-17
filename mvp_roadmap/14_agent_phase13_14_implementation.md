@@ -2,6 +2,15 @@
 
 Companion to [`13_agent_phase11_implementation.md`](./13_agent_phase11_implementation.md). That doc covers Phase 11 (write-tool surface expansion). This doc covers Phase 13 (7 new internal tools) and Phase 14 (live web search via Tavily, per-user feature gating, and daily usage limits).
 
+> **⚠️ Superseded (feature gating / limits only):** the
+> `UserFeatureAccess` grant model, `AGENT_FREE_DAILY_LIMIT`, and the
+> "Managing subscribers" recipes below were replaced by the
+> subscription-tier system (`CustomUser.tier` / `TeamMaster.plan` +
+> `SEARCH_ENGINE["TIER_QUOTAS"]`). See
+> [`operations/SUBSCRIPTION_TIERS.md`](../operations/SUBSCRIPTION_TIERS.md)
+> for the current model and ops runbook. The Phase 13 tool material in
+> this doc is still accurate history.
+
 ---
 
 ## 1. What was built

@@ -303,35 +303,46 @@ railway variables --service backend-django \
 
 Leave `LLM_PROVIDER` unset to default to Gemini; set `LLM_PROVIDER=claude` to switch.
 
-#### 4.6.5 AI agent — subscription tier
+#### 4.6.5 Subscription tiers (AI quotas + resource limits)
 
-Three tiers control the daily quotas for every AI feature in one shot:
+Four tiers — `free` / `pro` / `max` / `enterprise` — control the
+daily AI quotas AND the resource limits (monthly task/note creation
+caps, message-history retention, per-file upload size) in one config
+table. Full model, current numbers, team plans, and the ops runbook:
+**[SUBSCRIPTION_TIERS.md](./SUBSCRIPTION_TIERS.md)** (canonical — the
+table below is a summary of the live daily AI quotas only).
 
 | Tier | LLM asks / day | Web searches / day | Per-model / day |
 |---|---|---|---|
-| `free` | 10 | 5 | 5–10 |
-| `pro`  | 100 | 50 | 30–100 |
-| `max`  | 1000 | 500 | 500–1000 |
+| `free` | 20 | 10 | 0–20 (Opus blocked) |
+| `pro`  | 100 | 50 | 20–100 |
+| `max`  | 1000 | 500 | 200–1000 |
+| `enterprise` | unlimited | unlimited | unlimited |
 
 Exact numbers live in `SEARCH_ENGINE["TIER_QUOTAS"]` in
-`backend_django/apis/settings.py`. New users land on `free` automatically.
+`backend_django/apis/settings.py` (overridable per environment via the
+`TIER_QUOTAS_JSON` env var). New users land on `free` automatically.
 
-Set a user's tier with one command — this replaces the old
+Set a user's PERSONAL tier with one command — this replaces the old
 `grant` recipes for `unlimited_agent`, `paid_tier`, and `web_search`:
 
 ```bash
 railway run --service backend-django \
   python backend_django/manage.py feature_access set-tier \
-  --email user@example.com --tier pro     # one of: free | pro | max
+  --email user@example.com --tier pro   # free | pro | max | enterprise
 ```
 
-`set-tier` is idempotent. Demoting is the same shape:
+Set a TEAM's plan (one payer, every member inherits the plan as their
+effective tier — see SUBSCRIPTION_TIERS.md for the resolution rules):
 
 ```bash
 railway run --service backend-django \
-  python backend_django/manage.py feature_access set-tier \
-  --email user@example.com --tier free
+  python backend_django/manage.py feature_access set-team-plan \
+  --team-id <team-uuid> --plan pro
 ```
+
+Both commands are idempotent. Demoting is the same shape with a lower
+tier/plan.
 
 > `railway run` is used here because the command only writes to Postgres
 > (via `DATABASE_URL`), which is reachable from your local machine. It
