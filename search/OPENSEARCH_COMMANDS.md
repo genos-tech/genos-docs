@@ -29,6 +29,11 @@ curl -s localhost:9200/_cluster/health | jq
 
 # Node info
 curl -s localhost:9200/_cat/nodes?v
+
+# Deleted-doc bloat + segment health (docs.deleted grows with every
+# re-ingest/purge; the daily `opensearch_maintain` cron reclaims it)
+curl -s 'localhost:9200/knowledge_chunks_current/_stats/docs,store,segments' \
+  | jq '._all.primaries | {docs: .docs.count, deleted: .docs.deleted, segments: .segments.count, bytes: .store.size_in_bytes}'
 ```
 
 ---

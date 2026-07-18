@@ -334,7 +334,55 @@ python manage.py opensearch_reindex --entity-types task
 
 # Dry-run (no embeddings, no writes — just counts)
 python manage.py opensearch_reindex --dry-run
+
+# Index health + deleted-doc reclamation (see "Index maintenance" below)
+python manage.py opensearch_maintain --dry-run   # stats only
+python manage.py opensearch_maintain             # what the daily cron runs
 ```
+
+### Index maintenance (deleted-doc reclamation)
+
+The chunk index is **update-heavy**, not append-only: every re-ingest of
+a changed chunk is a Lucene delete + re-add, and every purge (delete
+hooks + the orphan sweep) is a delete. Deleted docs accumulate inside
+segments until a merge reclaims them — bloating disk and slowing the
+k-NN lane specifically, because deleted vectors stay in each segment's
+HNSW graph, get visited during traversal, and are only filtered from
+results afterwards.
+
+`opensearch_maintain` (daily cron on Railway + GCP, 05:00 UTC) handles
+this:
+
+1. Logs primary-shard health — docs, deleted docs + ratio, segment
+   count, store bytes — so every run leaves a snapshot in the cron logs.
+2. When the whole-index deleted share is ≥ 5% (`--min-deleted-ratio`),
+   runs `_forcemerge?only_expunge_deletes=true`. This rewrites only
+   segments individually above the engine's ~10% deleted floor
+   (`index.merge.policy.expunge_deletes_allowed`) and is safe on a
+   live-written index. Below the threshold the run is stats-only.
+
+Manual knobs:
+
+```bash
+# Merge regardless of the threshold
+python manage.py opensearch_maintain --force
+
+# Full compaction to 1 segment. ONLY right after a full
+# `opensearch_setup --recreate` + reindex while writes are quiet —
+# a maxed-out segment stops merging naturally. Never on a cron.
+python manage.py opensearch_maintain --max-num-segments 1
+```
+
+Failure semantics: unreachable cluster → run fails loud (red cron);
+missing alias → warning only (the reindexer cron owns recreation after
+an OpenSearch restart); client-side merge timeout → warning only (the
+merge continues server-side; reclaim shows in the next run's stats).
+
+Related tuning note: at higher sustained write rates, raising
+`OPENSEARCH_REFRESH_INTERVAL` (default `1s`, e.g. to `30s`) reduces
+tiny-segment churn. Ingestion already defers refresh during bulk runs
+(`RAG_BULK_REFRESH=false` + one refresh at end of run), so this mainly
+matters for in-request writes.
 
 ### Schema migration
 
