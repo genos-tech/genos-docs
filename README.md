@@ -27,6 +27,7 @@ Docs are grouped into topic folders:
 | [`operations/`](operations/) | Deploy + ops runbooks — `RAILWAY_DEPLOY.md`, `GCP_DEPLOY.md`, `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, `FULL_TESTS.md`, `BACKEND_SCALING.md`, `EMAIL_DOMAIN_SETUP.md`. |
 | [`chat/`](chat/) | Chat-system docs — v3 migration bug audit, legacy-traffic observability. |
 | [`mvp_roadmap/`](mvp_roadmap/) | Implementation history — the numbered `NN_*` series (the search-engine MVP and the agent-phase build-out, in order). |
+| [`marketing/`](marketing/) | Launch/marketing content drafts — platform-native founder posts (Reddit, Medium, note, Zenn, Show HN) with a publishing tracker. Not system documentation. |
 
 ## Note on code references
 
