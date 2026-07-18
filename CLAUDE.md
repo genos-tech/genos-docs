@@ -34,8 +34,9 @@ Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine
   design docs are in `mvp_roadmap/`.)
-- **Ops** → `operations/`: `RAILWAY_DEPLOY.md`, `GCP_MIGRATION.md`,
-  `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`, `HOW_TO_TEST.md`, …
+- **Ops** → `operations/`: `RAILWAY_DEPLOY.md`, `GCP_DEPLOY.md`,
+  `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`,
+  `HOW_TO_TEST.md`, …
 - **Chat system** → `chat/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
