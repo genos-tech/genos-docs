@@ -6,7 +6,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
-One Railway project, 10 services:
+One Railway project, 11 services:
 
 | Service                | Root Directory     | Config Path                              | Builder          |
 | ---------------------- | ------------------ | ---------------------------------------- | ---------------- |
@@ -18,8 +18,17 @@ One Railway project, 10 services:
 | `opensearch-reindexer` | `/`                | `backend_django/railway-reindexer.toml`  | Nixpacks (Pipenv)|
 | `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` | Dockerfile     |
 | `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` | Dockerfile    |
+| `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml`    | Dockerfile       |
 | `Postgres`             | n/a                | n/a                                      | Railway plugin   |
 | `Redis`                | n/a                | n/a                                      | Railway plugin   |
+
+> **Path note (repo split).** The `backend_django/…` config paths above are
+> monorepo-era values. A service whose GitHub source is the split
+> **`genos-api`** repo builds from that repo's root, where the toml files now
+> live — so its Config Path is just the filename (e.g.
+> `railway-opensearch-maintenance.toml`), with no `backend_django/` prefix.
+> Setting both a prefixed path and a split-repo source triggers the
+> path-doubling error in Troubleshooting.
 
 The two Python services (`backend-django`, `backend-flask`) share the root `Pipfile` / `Pipfile.lock`, so both build from the repo root and use "Config-as-code Path" to select the right `railway.toml`.
 
@@ -545,6 +554,60 @@ python manage.py agent_judge_sample --report          # day-by-day trend
 python manage.py agent_judge_sample --report --alert   # exit 1 if recent half regressed vs prior
 ```
 
+### 4.11 opensearch-maintenance (cron service)
+
+Daily index maintenance. The chunk index is **update-heavy** — every
+re-ingest of a changed chunk is a Lucene delete + re-add, and every purge
+is a delete — so deleted docs accumulate inside segments, bloating disk
+and slowing the k-NN lane (deleted vectors stay in each segment's HNSW
+graph until a merge). This cron logs index health (docs / deleted ratio /
+segments / disk) every run and issues
+`_forcemerge?only_expunge_deletes=true` when the deleted share is ≥ 5%.
+Full rationale + knobs: genos-docs
+[`../search/OPENSEARCH_SYSTEM_OVERVIEW.md`](../search/OPENSEARCH_SYSTEM_OVERVIEW.md)
+§Index maintenance.
+
+```bash
+railway add --service opensearch-maintenance
+
+railway variables --service opensearch-maintenance \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
+  --set "OPENSEARCH_PORT=9200" \
+  --set "OPENSEARCH_USE_SSL=false"
+```
+
+> Like `demo-user-cleanup`, this job needs **no embedding or LLM keys** —
+> it only reads index stats and triggers merges (`DATABASE_URL` is still
+> required for Django to boot). It deliberately does **not** run
+> `opensearch_setup`: when the index/alias is missing after an OpenSearch
+> restart it logs a warning and exits 0 — recreation is the reindexer's
+> job (§4.7).
+
+**One-time dashboard step:** `railway open` → `opensearch-maintenance` →
+**Settings → Source**:
+- Root Directory: `/` (the `genos-api` repo)
+- Config-as-code Path: `railway-opensearch-maintenance.toml` (repo root —
+  see the Path note under Topology)
+
+The cron schedule (`0 5 * * *` — daily 05:00 UTC, staggered after
+demo-user-cleanup at 03:00 and agent-judge-sampler at 04:00) and start
+command live in that toml. The start command runs through
+`railway-opensearch-maintenance-entrypoint.sh` (a cron's `startCommand`
+replaces the Dockerfile CMD — same pattern as §4.7/§4.10).
+
+Manual runs (dashboard shell on `backend-django` — `railway run` can't
+reach OpenSearch, §7):
+
+```bash
+python manage.py opensearch_maintain --dry-run   # health stats only, no merge
+python manage.py opensearch_maintain --force     # merge even below the 5% threshold
+```
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
@@ -560,6 +623,7 @@ python manage.py agent_judge_sample --report --alert   # exit 1 if recent half r
 | `opensearch-reindexer` | `/`                | `backend_django/railway-reindexer.toml`    |
 | `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` |
 | `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` |
+| `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 
@@ -1046,6 +1110,20 @@ railway variables --service agent-judge-sampler \
   --set "ALLOWED_HOSTS=*" \
   --set "GEMINI_API_KEY=AIza..."
 
+# opensearch-maintenance (set Source config in dashboard after this)
+# Cron: 0 5 * * *  — logs index health + expunges deleted docs at >= 5% share.
+# No embedding/LLM keys needed (stats + merge only, never embeds).
+railway add --service opensearch-maintenance
+railway variables --service opensearch-maintenance \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
+  --set "OPENSEARCH_PORT=9200" \
+  --set "OPENSEARCH_USE_SSL=false"
+
 # frontend
 railway add --service frontend
 railway variables --service frontend \
@@ -1073,6 +1151,7 @@ railway variables --service backend-flask \
 #   - opensearch-reindexer: set Root Directory=/ and Config Path=backend_django/railway-reindexer.toml
 #   - demo-user-cleanup: set Root Directory=/ and Config Path=backend_django/railway-demo-cleanup.toml
 #   - agent-judge-sampler: set Root Directory=/ and Config Path=backend_django/railway-judge-sampler.toml
+#   - opensearch-maintenance: set Root Directory=/ and Config Path=railway-opensearch-maintenance.toml
 railway open
 
 # Deploy (or just push to GitHub — Railway auto-deploys on push)
