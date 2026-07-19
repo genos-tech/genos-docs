@@ -23,11 +23,17 @@ plans — and, via team plans (§3), also the small-team plans.
 
 | Dimension | free | pro | max | enterprise | Cost driver |
 |---|---|---|---|---|---|
-| `llm_ask_daily` | 20 | 100 | 1000 | ∞ | LLM API spend (dominant marginal cost) |
+| `llm_ask_daily` | 20 | 100 | 300 | ∞ | LLM API spend (dominant marginal cost) |
 | `web_search_daily` | 10 | 25 | 100 | ∞ | Tavily metered per call (2 credits/advanced search) |
-| `model_daily` — opus-class | 0 (blocked) | 5 | 20 | ∞ | ≈¥15–50/ask — the single biggest cost lever |
-| `model_daily` — sonnet / gemini-pro-class | 10 | 30 | 150 | ∞ | ≈¥3–8/ask |
-| `model_daily` — flash / haiku-class | 20 | 100 | 1000 | ∞ | ≈¥0.5–1/ask — cheap enough to be the headline |
+| `model_daily` — opus-class | 0 (blocked) | 3 | 9 | ∞ | ≈¥15–50/ask — the single biggest cost lever |
+| `model_daily` — sonnet / gemini-pro-class | 10 | 20 | 60 | ∞ | ≈¥3–8/ask |
+| `model_daily` — flash / haiku-class | 20 | 100 | 300 | ∞ | ≈¥0.5–1/ask — cheap enough to be the headline |
+
+LLM dimensions (`llm_ask_daily` + `model_daily`) retuned 2026-07-19 — pro/max
+are set by the value-based model in
+[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md), not the
+"~2–3× price" rule below. See that doc for the derivation and why max is
+pro × 3 on every LLM dimension rather than pro × 2.
 | `task_create_monthly` | 200 | 1 000 | 5 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
 | `note_create_monthly` | 100 | 500 | 3 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 90 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
@@ -37,7 +43,16 @@ All dimensions are **live** (the dark-ship phase ended with the enable
 flip, api #94). `None` / missing key always means "unlimited" at every
 enforcement site.
 
-**How the paid-tier numbers are set** (unit economics, 2026-07-17):
+**How the paid-tier LLM numbers are set:** superseded 2026-07-19 by
+[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) — the
+"~2–3× price" loss-tolerance rule below no longer applies to the
+`model_daily` LLM dimensions (`llm_ask_daily` + the per-model caps).
+Genos is pre-revenue-scale; that doc sets pro/max LLM limits by a
+value-based X (cost floor) / Y (value fence) / Z (market anchor) model
+instead, with a deliberately bounded — not eliminated — worst-case
+subsidy. The original 2026-07-17 rule, kept below for history, still
+applies as-is to `web_search_daily` and the task/note/upload caps.
+
 worst-case monthly COGS with every cap burned every day must stay
 within ~2–3× the plan price. `llm_ask_daily` is the generous headline
 number — it's real cost only for flash-class asks; the expensive
