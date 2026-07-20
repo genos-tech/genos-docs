@@ -22,7 +22,7 @@ Related docs — read those for what this doc deliberately skips:
 | App code in `genos-api` / `genos-sockets` / `genos-collab` / `genos-frontend` | **Nothing — merge to `main`.** Each repo's CI has a deploy job that ships to Cloud Run automatically (gated on `DEPLOY_TO_GCP`, see below). |
 | Infra (anything under `genos-platform/infra/gcp/*.tf`) | `terraform apply` from `genos-platform/infra/gcp` (§Terraform) |
 | A scheduled job's command/cadence (`jobs.tf`) | `terraform apply` (§Scheduled jobs) |
-| A **newer api image** onto the cron jobs | `gcloud run jobs update <job> --image …/api:latest` per job — `terraform apply` does **not** (see §Scheduled jobs) |
+| A **newer api image** onto the cron jobs | Automatic — CD re-pins them on every deploy (not `terraform apply`). Manual only for toggle-off/emergency: `gcloud run jobs update` (§Scheduled jobs) |
 | A secret's **value** | `gcloud secrets versions add …` (§Secrets) |
 | A **new** secret or new env wiring | Edit `secrets.tf` / `cloudrun.tf` + `terraform apply` |
 
@@ -46,7 +46,11 @@ gcloud run services update-traffic genos-<svc> --to-latest   # self-heal after a
 
 The api job also runs a **post-deploy smoke** (one real streamed
 `/agent/ask/` on the new revision, with rollback to the previous
-revision on failure).
+revision on failure). On smoke success it then **re-pins the four cron
+jobs** (`genos-reindexer`, `genos-demo-cleanup`, `genos-judge-sampler`,
+`genos-os-maintenance`) to the same `:$GITHUB_SHA` image, so the crons
+move in lockstep with the service — they'd otherwise stay pinned to an
+old digest (§Terraform "what apply does").
 
 ### The `DEPLOY_TO_GCP` switch
 
@@ -94,6 +98,12 @@ docker push $AR/api:manual-$(git rev-parse --short HEAD)
 gcloud run deploy genos-api --region asia-northeast1 \
   --image $AR/api:manual-$(git rev-parse --short HEAD)
 gcloud run services update-traffic genos-api --region asia-northeast1 --to-latest
+# Manual deploy bypasses CD, which is what re-pins the crons — so move the
+# jobs onto this image too, or they keep running the old digest:
+for j in genos-reindexer genos-demo-cleanup genos-judge-sampler genos-os-maintenance; do
+  gcloud run jobs update "$j" --region asia-northeast1 \
+    --image $AR/api:manual-$(git rev-parse --short HEAD)
+done
 ```
 
 **Frontend is special — do not hand-type the build args.** `VITE_*`
@@ -137,16 +147,14 @@ What apply does / doesn't touch:
   tag, so config == state == `:latest` and the plan is a **no-op** ("No
   changes") even though the job still runs whatever digest `:latest` resolved
   to at its *last* deploy. (`apply` only re-pins when that tag *string* changes,
-  e.g. you pin `var.images.api` to a specific `:<sha>`.) To move the jobs onto
-  the current build, run **per job**: `gcloud run jobs update <job> --image
-  …/api:latest --region asia-northeast1`. This re-resolves `:latest` to today's
-  digest; it creates no tf drift (live keeps reporting the tag). **CD does not
-  do this today** — the deploy job
-  ships only the api *service*, so a fix that must run inside a cron (e.g. a
-  `cleanup_demo_users` change) needs the jobs re-pinned manually afterwards.
-  Better: fold a `gcloud run jobs update <job> --image "$AR/api:${GITHUB_SHA}"`
-  loop into the CD deploy job (after the post-deploy smoke) so the jobs move in
-  lockstep with the service on every deploy. See §Scheduled jobs.
+  e.g. you pin `var.images.api` to a specific `:<sha>`.) **CD handles this on
+  the normal path** — the `genos-api` deploy job re-pins all four jobs to the
+  image it just built + smoke-verified (`:${GITHUB_SHA}`), so a merged fix
+  reaches the crons in lockstep with the service. You only re-pin by hand for
+  the toggle-off / emergency **manual deploy** (§Manual deploy), or to move a
+  job without a full redeploy — **per job**: `gcloud run jobs update <job>
+  --image …/api:latest --region asia-northeast1` (re-resolves `:latest` to
+  today's digest; no tf drift, live keeps reporting the tag). See §Scheduled jobs.
 
 ---
 
@@ -169,9 +177,10 @@ gcloud run jobs executions list --job genos-os-maintenance --region asia-northea
 gcloud scheduler jobs run genos-os-maintenance --location asia-northeast1  # test the scheduler→job auth path
 gcloud scheduler jobs describe genos-os-maintenance --location asia-northeast1 --format 'value(status)'
 
-# Move a job onto the CURRENT api build (jobs pin the digest at deploy time and
-# go stale; `terraform apply` is a no-op — see §Terraform "what apply does").
-# Do this after any api merge whose fix must run inside a cron:
+# Move a job onto the CURRENT api build. CD already re-pins the jobs on every
+# deploy — run this by hand only for the toggle-off / emergency manual deploy,
+# or to re-pin without a full redeploy. (`terraform apply` is a no-op here —
+# see §Terraform "what apply does".)
 AR=asia-northeast1-docker.pkg.dev/amplified-album-496413-t2/genos
 for j in genos-reindexer genos-demo-cleanup genos-judge-sampler genos-os-maintenance; do
   gcloud run jobs update "$j" --image "$AR/api:latest" --region asia-northeast1
