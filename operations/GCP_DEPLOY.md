@@ -21,7 +21,8 @@ Related docs — read those for what this doc deliberately skips:
 | --- | --- |
 | App code in `genos-api` / `genos-sockets` / `genos-collab` / `genos-frontend` | **Nothing — merge to `main`.** Each repo's CI has a deploy job that ships to Cloud Run automatically (gated on `DEPLOY_TO_GCP`, see below). |
 | Infra (anything under `genos-platform/infra/gcp/*.tf`) | `terraform apply` from `genos-platform/infra/gcp` (§Terraform) |
-| A scheduled job's command/cadence (`jobs.tf`) | `terraform apply` (also re-pins job images — see §Scheduled jobs) |
+| A scheduled job's command/cadence (`jobs.tf`) | `terraform apply` (§Scheduled jobs) |
+| A **newer api image** onto the cron jobs | `gcloud run jobs update <job> --image …/api:latest` per job — `terraform apply` does **not** (see §Scheduled jobs) |
 | A secret's **value** | `gcloud secrets versions add …` (§Secrets) |
 | A **new** secret or new env wiring | Edit `secrets.tf` / `cloudrun.tf` + `terraform apply` |
 
@@ -130,9 +131,22 @@ What apply does / doesn't touch:
 
 - **Cloud Run services**: their `image` is under `ignore_changes` — CI
   owns app versions; apply changes infra only.
-- **Cloud Run jobs** (the crons): **not** under `ignore_changes` — every
-  apply re-pins them to the current `var.images.api` digest. This is the
-  supported way to move jobs onto a newer api build.
+- **Cloud Run jobs** (the crons): `image = var.images.api` (`…/api:latest`),
+  **not** under `ignore_changes` — but `terraform apply` still does **not**
+  move a job onto a newer api build. `var.images.api` is the literal `:latest`
+  tag, so config == state == `:latest` and the plan is a **no-op** ("No
+  changes") even though the job still runs whatever digest `:latest` resolved
+  to at its *last* deploy. (`apply` only re-pins when that tag *string* changes,
+  e.g. you pin `var.images.api` to a specific `:<sha>`.) To move the jobs onto
+  the current build, run **per job**: `gcloud run jobs update <job> --image
+  …/api:latest --region asia-northeast1`. This re-resolves `:latest` to today's
+  digest; it creates no tf drift (live keeps reporting the tag). **CD does not
+  do this today** — the deploy job
+  ships only the api *service*, so a fix that must run inside a cron (e.g. a
+  `cleanup_demo_users` change) needs the jobs re-pinned manually afterwards.
+  Better: fold a `gcloud run jobs update <job> --image "$AR/api:${GITHUB_SHA}"`
+  loop into the CD deploy job (after the post-deploy smoke) so the jobs move in
+  lockstep with the service on every deploy. See §Scheduled jobs.
 
 ---
 
@@ -154,6 +168,14 @@ gcloud run jobs execute genos-os-maintenance --region asia-northeast1   # run no
 gcloud run jobs executions list --job genos-os-maintenance --region asia-northeast1
 gcloud scheduler jobs run genos-os-maintenance --location asia-northeast1  # test the scheduler→job auth path
 gcloud scheduler jobs describe genos-os-maintenance --location asia-northeast1 --format 'value(status)'
+
+# Move a job onto the CURRENT api build (jobs pin the digest at deploy time and
+# go stale; `terraform apply` is a no-op — see §Terraform "what apply does").
+# Do this after any api merge whose fix must run inside a cron:
+AR=asia-northeast1-docker.pkg.dev/amplified-album-496413-t2/genos
+for j in genos-reindexer genos-demo-cleanup genos-judge-sampler genos-os-maintenance; do
+  gcloud run jobs update "$j" --image "$AR/api:latest" --region asia-northeast1
+done
 ```
 
 Job stdout (the reindex/maintenance JSON reports) is in Cloud Logging —
