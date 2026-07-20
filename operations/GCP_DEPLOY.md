@@ -25,6 +25,7 @@ Related docs — read those for what this doc deliberately skips:
 | A **newer api image** onto the cron jobs | Automatic — CD re-pins them on every deploy (not `terraform apply`). Manual only for toggle-off/emergency: `gcloud run jobs update` (§Scheduled jobs) |
 | A secret's **value** | `gcloud secrets versions add …` (§Secrets) |
 | A **new** secret or new env wiring | Edit `secrets.tf` / `cloudrun.tf` + `terraform apply` |
+| The **default emoji** catalog (`genos-api fixtures/default_emoji.zip`) | `gcloud run jobs execute genos-seed-emoji` (§Media storage) |
 
 ---
 
@@ -193,6 +194,63 @@ easiest via Console → Cloud Run → Jobs → job → execution → Logs.
 > Keep the reindexer's `EMBEDDING_PROVIDER` in lockstep with the api
 > (both pinned to Vertex via `local.job_env` in `jobs.tf`). Divergence =
 > document and query vectors in different embedding spaces = k-NN noise.
+
+---
+
+## Media storage (uploads + default emoji)
+
+User uploads — avatars, task attachments, custom + default emoji — are
+`FileField`s under `MEDIA_ROOT`, which Django serves `/media/*` from
+directly (`apis/urls.py` `serve_media`, in prod too — **not** the
+DEBUG-gated `static()` helper). On GCP `MEDIA_ROOT` is backed by a
+**private GCS bucket** (`amplified-album-496413-t2-media`) mounted via a
+**GCS FUSE volume** at `/mnt/media` on the api service
+(`DJANGO_MEDIA_ROOT=/mnt/media`; `execution_environment = GEN2` —
+required for GCS volumes). This is the Cloud Run equivalent of Railway's
+persistent Volume; without it `MEDIA_ROOT` is the **ephemeral
+per-instance disk** and every upload vanishes on redeploy / isn't shared
+across the up-to-4 instances. Defined in `media.tf` + the api service in
+`cloudrun.tf` (`terraform apply`).
+
+### Default emoji catalog
+
+The global defaults (`team=NULL` rows, served like any custom emoji) are
+seeded from `genos-api/origin/fixtures/default_emoji.zip` by the
+`seed_default_emoji` command. It is **manual** — wired into no deploy
+config — so it must be run per environment (fresh GCP had **0** rows). On
+GCP it runs as the on-demand **`genos-seed-emoji`** Cloud Run job (no
+scheduler; it mounts the same media bucket, so the images land where the
+api serves them). Idempotent:
+
+```bash
+gcloud run jobs execute genos-seed-emoji --region asia-northeast1 --wait
+```
+
+After changing `default_emoji.zip`, re-pin the seed job to the new build
+FIRST (its `:latest` is a `terraform apply` no-op, like the crons —
+§Terraform), then execute:
+
+```bash
+AR=asia-northeast1-docker.pkg.dev/amplified-album-496413-t2/genos
+gcloud run jobs update genos-seed-emoji --image "$AR/api:latest" --region asia-northeast1
+gcloud run jobs execute genos-seed-emoji --region asia-northeast1 --wait
+```
+
+Verify (create a throwaway demo user — public + self-cleaning):
+
+```bash
+# objects present in the bucket?
+gcloud storage ls gs://amplified-album-496413-t2-media/team_emoji/global/ | head
+# end-to-end: POST /api/v2/user/demo/ → {access, team_id}; then
+# GET /api/v2/team-emoji/?team_id=<team_id> → non-empty list of isDefault
+# entries whose `url` returns HTTP 200 image/*.
+```
+
+> The `genos-demo-cleanup` cron does **not** mount the bucket, so
+> demo-user-uploaded media orphans there over time — acceptable for this
+> parallel env. If media ever needs CDN-grade delivery, swap to
+> django-storages + signed URLs and drop the volume (see the `MEDIA_ROOT`
+> comment in `genos-api apis/settings.py`).
 
 ---
 
