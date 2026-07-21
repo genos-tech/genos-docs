@@ -70,6 +70,26 @@ is the prod source of truth) without a code change.
   `RAG_MIN_SCORE_RATIO` of the top hit are dropped. Tuning these trades recall
   for precision.
 
+## 4b. Time & event order
+
+The agent **cannot reason about when things happened or in what order**. Two
+independent causes, both missing inputs rather than model limits:
+
+- **No current date is injected into the system prompt.** `system_instruction`
+  is `AGENT_SYSTEM_PROMPT` verbatim (`agent/controller.py` ~L1711), so relative
+  phrasing ("last week", "is this overdue", "how long has this been open")
+  is resolved against the model's training cutoff — silently, with no
+  abstention.
+- **No tool returns a single task's event history.** `TaskActivity` is a
+  complete per-task audit log and three tools already read it
+  (`get_my_throughput`, `get_task_throughput_stats`, `get_top_task_closers`) —
+  but all three reduce it to counts. "What was the sequence of events that got
+  task-A closed?" has no grounding source; `fetch_task` returns current state
+  plus comments only.
+
+Full analysis, fix sizes, and suggested sequencing:
+[`SPOTLIGHT_TEMPORAL_REASONING.md`](SPOTLIGHT_TEMPORAL_REASONING.md).
+
 ## 5. Write capabilities — the biggest gaps
 
 The agent has broad **read/analytics** coverage (tasks, projects, milestones,
