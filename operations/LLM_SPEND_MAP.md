@@ -1,0 +1,267 @@
+# Where the LLM / Vertex money actually goes
+
+Companion to [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md).
+That doc sets **tier limits** from a per-ask cost estimate. This one answers the
+prior question it assumes: **which code paths spend money, when they fire, and
+what a single ask is actually made of.**
+
+**Status:** written 2026-07-23 from a live investigation of a "why am I paying
+¥1,000–1,500/day?" question. Conclusions about *volume* are grounded in code;
+conclusions about *cost* carry the accuracy caveats in §6 — per-call token
+telemetry was **off** until this investigation turned it on.
+
+---
+
+## 0. TL;DR
+
+1. **One Spotlight ask is not one API call.** With current defaults it's
+   **~6–10 LLM calls + ~4 embedding calls** (§2). That multiplier — not the
+   per-token price — is the main reason a "cheap Flash" ask isn't ¥0.1.
+2. **The two biggest multipliers are both ON by default and both invisible:**
+   query rewrite (`RAG_USE_QUERY_REWRITE`, +3 retrieval passes) and the LLM
+   reranker (`RAG_USE_RERANKER`, +1 LLM call per retrieval). Neither is
+   user-visible; both are the first cost levers to reach for (§7).
+3. **`gemini-3.5-flash` is not cheap-Flash.** At **$1.50 in / $9.00 out per 1M**
+   it's 5×/3.6× `gemini-2.5-flash`, and output is billed **including thinking
+   tokens** (§3). Any cost intuition carried over from 2.5-flash is wrong by
+   about 5×.
+4. **Embeddings are financially irrelevant.** `gemini-embedding-001` at
+   $0.15/1M made **¥212 of a ~¥55k month** (§4). Do not spend optimization
+   effort here.
+5. **Spotlight is not the only LLM spender.** Thread summaries, note summaries,
+   multi-turn rolling summaries, the `judge_sampler` cron, and the eval/CI
+   suites all bill to the same Vertex account (§5).
+6. **The fixed infra floor (~¥1,600/day) dwarfs all of it.** Cloud Run + Redis +
+   Cloud SQL + the OpenSearch VM + disk + network run 24/7 regardless of asks.
+   At current volume, **LLM spend is the smaller problem** (§6).
+
+---
+
+## 1. The two billable external services
+
+Everything below routes to one of these. Both bill to GCP project
+`amplified-album-496413-t2` under **Vertex AI**, not the public Gemini API —
+prod sets `GEMINI_USE_VERTEX=true` (`genos-platform/infra/gcp/cloudrun.tf`).
+
+| Service | Billing line | Used for |
+| --- | --- | --- |
+| Vertex Gemini (or Claude via Model Garden) | *Gemini on Agent Platform* / *Agent Platform Model Garden* | every LLM call in §2 and §5 |
+| Vertex Embeddings | *Vertex Embeddings API* | query vectors + indexing vectors |
+
+Provider selection is per-request, not global: `origin/search_engine/llm/__init__.py`
+`get_model_client()` picks the adapter from the user's saved `LlmChoice` first,
+falling back to `SEARCH_ENGINE["LLM_PROVIDER"]`. **A user who picks Claude
+moves their asks onto the Model Garden line** — which historically has been the
+expensive one.
+
+---
+
+## 2. Anatomy of one Spotlight ask
+
+Entry point: `POST /api/v2/agent/ask/` → `AgentAskView` → `agent/controller.py`.
+
+Walking one ask in order, marking each billable call:
+
+| # | Stage | Code | Billable | Fires when |
+| --- | --- | --- | --- | --- |
+| 1 | **Query rewrite** | `query_rewriter.py` | **1 LLM call** | `RAG_USE_QUERY_REWRITE` (default **true**), agent path only — never typeahead |
+| 2 | **Retrieval ×N** | `search.py:569` | **N embedding calls** | once per query variant — see below |
+| 3 | **Rerank** | `reranker.py` | **1 LLM call** per retrieval | `RAG_USE_RERANKER` (default **true**); hard-blocked in typeahead mode |
+| 4 | **Agent loop** | `controller.py` | **1 LLM call per step** | up to `AGENT_MAX_STEPS` (default **10**); each tool call costs a round trip |
+| 5 | **Synthesis** | `controller.py` | included in the loop's final step | always |
+| 6 | **Critique** | `controller.py` | **up to 2 LLM calls** | `RAG_CRITIQUE_MAX_STEPS` (default **2**) |
+| 7 | **Judge sample** | `evals/judge.py` | **1 LLM call, 10% of asks** | `RAG_JUDGE_SAMPLE_RATE` (default **0.1**) — see §5 |
+
+### The N in stage 2 is 4, not 1
+
+`RAG_REWRITE_NUM_VARIANTS` defaults to **3**, and `rewrite_query()` returns
+`[original, *variants]`. `search.py` then loops those and calls `embed_one(variant)`
+**per variant**. So the default ask does **4 embedding calls and 4 retrieval
+passes**, not one. If the reranker runs per retrieval pass, stage 3 multiplies
+with it.
+
+### What makes each call expensive
+
+The controller declares **57 tools** to the model on every turn
+(`_build_tool_declarations`, `controller.py:126`) — full name + description +
+JSON parameter schema each. That block is re-sent on essentially every call in
+stages 3–6, and it dominates input tokens far more than the user's actual
+question does.
+
+**This is also what makes it survivable.** Gemini 3.x has automatic implicit
+caching: a repeated prompt prefix bills at **$0.15/1M instead of $1.50/1M — a
+10× discount**. The system prompt + 57 tool schemas is exactly the kind of
+stable prefix that caches well, so a naive `calls × full_input_price` estimate
+**overstates real cost, potentially by several times**. `gemini_client.py`
+already reads `cached_content_token_count` to measure this; §6 covers why we
+couldn't read it until now.
+
+### Cheap by construction
+
+- **Typeahead (Cmd-K) makes zero LLM calls.** `_MODE_CONFIG["typeahead"]` in
+  `search.py` blocks both the reranker and the rewriter on a sub-100 ms budget.
+  It costs **one embedding call**. Typeahead volume is not a cost concern.
+- `/api/v2/search/` (plain search) likewise: embeddings only.
+- `/agent/usage/`, `/agent/features/`, `/agent/models/`, `/agent/sessions/`,
+  `/agent/runs/<id>/feedback/` are pure DB reads/writes — **no LLM**.
+
+---
+
+## 3. Per-token prices (verify before trusting)
+
+Public list prices, 2026-07. **Vertex rates for the same model normally match
+the public Gemini API sheet, but confirm against the Vertex price list** —
+these came from the public sheet.
+
+| Model | Input /1M | Cached input /1M | Output /1M |
+| --- | ---: | ---: | ---: |
+| `gemini-2.5-flash` | $0.30 | — | $2.50 |
+| **`gemini-3.5-flash`** ← **server default** | **$1.50** | **$0.15** | **$9.00** |
+| `gemini-embedding-001` | $0.15 | — | n/a |
+
+Claude, per `LLM_TIER_COST_OPTIMIZATION.md` §3: Haiku $1/$5, Sonnet $3/$15,
+Opus $5/$25 per 1M in/out.
+
+**Three traps:**
+
+1. **Output is ~6× input on 3.5-flash**, and **includes thinking tokens**. A
+   verbose or heavily-reasoning answer costs far more than a long prompt. Output
+   length is a bigger lever than context trimming.
+2. **The server default was raised to `gemini-3.5-flash`** (`settings.py:561`).
+   Cost intuition from the 2.5-flash era is ~5× low.
+3. **Cached input is 10× cheaper than fresh input** — so a stable prompt prefix
+   is a genuine cost design decision, not just a latency one.
+
+---
+
+## 4. Embeddings: stop optimizing this
+
+Real billing, Jul 1–18 2026 (`LLM_TIER_COST_OPTIMIZATION.md` §1): **Vertex
+Embeddings API = ¥212** of a ~¥55,332 month. Roughly **0.4%**.
+
+The hourly reindexer looks alarming — 24 runs/day — but `ingestion.py` embeds
+**only new and changed chunks** (content-hash diffed against `RagChunk`), so an
+idle hour embeds nothing. Even the 4-embeddings-per-ask multiplier from §2 is
+financially invisible at $0.15/1M.
+
+> Treat any proposal to "reduce embedding calls to save money" as misdirected
+> effort. The reason to reduce them is **latency**, not cost.
+
+---
+
+## 5. LLM spend outside Spotlight ask
+
+These bill to the same Vertex account and are easy to forget:
+
+| Surface | Trigger | Cost shape |
+| --- | --- | --- |
+| **Thread summary** (`agent/thread_summary.py`) | user clicks "Ask about this thread"; `POST /agent/thread-summary/` | 1 LLM call, **cached** on a `(max_msg_id, count, max_ts)` fingerprint — regenerates only when the thread changes |
+| **Note summary** (`agent/note_summary.py`) | "Ask about this note"; `POST /agent/note-summary/` | 1 LLM call, cached on `(ts_updated, body_length, title)` |
+| **Multi-turn rolling summary** (`agent/multi_turn.py`) | follow-up turn once history exceeds `max_verbatim` | 1 LLM call **per turn** — deliberately **not persisted**, so turn N and N+1 each pay for near-identical summaries. Known accepted waste; the module docstring flags it |
+| **`judge_sampler` cron** (`genos-judge-sampler`) | daily 04:00 UTC | judges up to `--limit 50` real `AgentRun`s at `RAG_JUDGE_SAMPLE_RATE=0.1`. Was hourly until 2026-07-07 (cut for cost) |
+| **`reindexer` cron** (`genos-reindexer`) | hourly | embeddings only — see §4 |
+| **Eval / CI suites** | see below | historically the **largest single line** |
+
+### CI eval spend
+
+Four workflows in genos-api call Vertex:
+
+| Workflow | Trigger | Notes |
+| --- | --- | --- |
+| `agent-evals-nightly` | nightly 17:00 UTC | 155-case suite, ~57 LLM-judged, ~55 min/run. **Runs with `RAG_USE_RERANKER` deliberately left ON** for prod parity, unlike the PR gate — so it is the most call-dense eval we run. Disabled 2026-07-23 pending the §6 measurement |
+| `agent-evals` | push to main + eval-relevant PRs | the deploy gate; forces the reranker off for determinism |
+| `agent-trajectory-diff` | PRs touching `agent/**` | |
+| `agent-eval-bakeoff` | manual only | `--judge` doubles spend by design |
+
+> **Historical note.** In Jul 2026 the *Model Garden (Claude)* line was ¥24,771
+> MTD versus ¥1,011 for Gemini — **~24× more** — and it came from one developer
+> running evals against Claude, not from users. When eval spend is a problem it
+> has usually been a *Claude* problem. Keep eval runs on Flash unless the run's
+> purpose is specifically to measure a premium model.
+
+---
+
+## 6. Accuracy caveats — read before quoting any number
+
+**Per-call token telemetry was off until 2026-07-23.** `_log_usage()` in both
+`llm/gemini_client.py` and `llm/claude_client.py` is gated on
+`LLM_LOG_USAGE_METADATA`, default **false**. It was flipped to `true` on the
+genos-api Cloud Run service (genos-platform PR #27) specifically to close this
+gap, and is **intended to be reverted ~2026-07-30**.
+
+Until a week of that data is aggregated, **every per-ask yen figure in this doc
+and in `LLM_TIER_COST_OPTIMIZATION.md` §3 is an estimate**, and the honest
+uncertainty is roughly an order of magnitude. Two independent estimation methods
+disagreed sharply during the investigation that produced this doc:
+
+- **Bottom-up** (calls × assumed tokens × list price) → high, because it can't
+  model the implicit-cache discount on the 57-tool prefix.
+- **Top-down** (divide the actual Vertex billing line by runs) → low, because it
+  can't isolate one consumer from everything else on the same line.
+
+Neither is authoritative. **The `usage_metadata` logs are.** When aggregating,
+compute cost as `(prompt − cached) × $1.50 + cached × $0.15 + (candidates +
+thoughts) × $9.00`, all per 1M — the cached and thoughts terms are exactly what
+the estimates were guessing at.
+
+### The finding that reframes all of the above
+
+The daily bill that started this investigation (~¥1,000–1,500/day) was **not
+primarily LLM spend**. Per `LLM_TIER_COST_OPTIMIZATION.md` §1, fixed infra —
+Cloud Run, Redis, Cloud SQL, the OpenSearch Compute Engine VM, persistent disk,
+network — is **~¥29,085 per 18 days ≈ ¥1,600/day**, and it accrues on
+wall-clock time whether or not anyone asks anything.
+
+**At current usage, LLM optimization cannot fix the bill.** Right-sizing or
+shutting down idle infra can. Revisit LLM cost seriously when either (a) real
+user ask volume grows, or (b) premium models (Claude Sonnet/Opus) become
+common — those are the regimes where §7 starts to matter.
+
+---
+
+## 7. Cost levers, cheapest-first
+
+Ordered by yen saved per unit of effort/risk. Each names the flag; none require
+code changes.
+
+1. **`RAG_REWRITE_NUM_VARIANTS: 3 → 1`, or `RAG_USE_QUERY_REWRITE=false`.**
+   Removes 1 LLM call and 2–3 retrieval passes per ask. Directly cuts the §2
+   multiplier. Measure recall impact with the eval suite first.
+2. **`RAG_RERANKER_MODEL=gemini-2.5-flash`.** The reranker inherits the main
+   synthesis model today. Pinning it to 2.5-flash is a **5×/3.6× price cut on
+   one of the most frequent calls**, and the reranker docstring already notes
+   2.5-flash is ~3× faster at equivalent rerank quality. **Best
+   effort-to-saving ratio on this list.**
+3. **`RAG_REWRITE_MODEL=gemini-2.5-flash`.** Same argument, same rationale —
+   a rewrite is a mechanical task that does not need the premium model.
+4. **`RAG_CRITIQUE_MAX_STEPS: 2 → 1 or 0.** Removes up to 2 calls per ask.
+5. **Cap output tokens.** Output is 6× input and includes thinking; a max-tokens
+   ceiling attacks the dominant term directly.
+6. **`AGENT_MAX_STEPS: 10 → 6`.** Bounds the pathological tail rather than the
+   median ask.
+7. **Persist the multi-turn rolling summary.** Removes a known per-turn
+   recompute (§5). Requires a schema change — the only non-flag item here.
+8. **Nightly evals → weekly**, or pin them to 2.5-flash. Only worth doing if
+   §6's measurement shows the nightly is actually material; it is a **quality
+   signal**, and disabling it to save a few hundred yen is a bad trade.
+
+> **Do not** start with embeddings (§4) or with disabling evals outright. The
+> first saves nothing; the second trades away regression detection for noise.
+
+---
+
+## 8. Open follow-ups
+
+- [ ] **Aggregate a week of `usage_metadata`** (from 2026-07-23) → replace §3/§6
+      estimates with measured per-ask cost per (model, surface). This is
+      `LLM_TIER_COST_OPTIMIZATION.md` §10's own follow-up.
+- [ ] **Revert `LLM_LOG_USAGE_METADATA` to `false`** (~2026-07-30, genos-platform
+      PR #27) once that data is collected.
+- [ ] **Decide `agent-evals-nightly`** — re-enable, or re-enable cheaper (§7.8).
+      Disabled 2026-07-23.
+- [ ] **Right-size the ~¥1,600/day fixed floor** — per §6 this is the larger
+      lever at current volume, and it is out of scope for this doc.
+- [ ] **Terraform drift**: 4 Cloud Run cron jobs are image-pinned live by CI but
+      show as `:latest` in tfstate, so an untargeted `terraform apply` in
+      genos-platform will silently revert the pinning. Always `terraform plan`
+      first there.
