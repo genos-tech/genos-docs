@@ -10,6 +10,12 @@ evidence base; the strategy and limits are §5–6.
 per-user profit. LLM cost is therefore a *bounded subsidy budget*, not a profit
 gate. Limits are set by a **value-based Good-Better-Best tiering model** (§5).
 
+**See also** [`LLM_SPEND_MAP.md`](./LLM_SPEND_MAP.md) — which code paths actually
+spend money, what one ask is made of call-by-call, and the cost levers. It also
+records the 2026-07-23 finding that the per-ask figures in §3 below are
+**estimates with roughly an order of magnitude of uncertainty**, and that the
+daily GCP bill is dominated by the **fixed infra floor**, not LLM spend.
+
 **Supersedes** the *"How the paid-tier numbers are set"* rule in
 [`SUBSCRIPTION_TIERS.md`](./SUBSCRIPTION_TIERS.md) §1 (*"worst-case COGS at cap ≤
 2–3× price"*). That framed limits purely as a loss-tolerance; §5 replaces it with
