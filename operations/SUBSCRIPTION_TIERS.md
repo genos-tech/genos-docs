@@ -333,7 +333,7 @@ public route, ja operative text + en summary). Policy in force:
   genos.support@genosai.dev.
 - Prices stated on the page (¥1,200 / ¥2,500 / ¥4,900 tax incl., plus
   the grandfathering note) must be kept in sync if Stripe prices ever
-  change — the page is static text. See §8.2 step 6.
+  change — the page is static text. See §8.2 step 7.
 
 **Manual cancel + prorated refund** (the exceptional path, on user
 request): cancel the subscription **immediately** in the dashboard
@@ -400,10 +400,31 @@ pins that.
    Check every config surface — Railway `backend-django` variables are
    a separate surface from GCP/Terraform, and whichever one is live
    must carry both the new `PRICE_*` and the `_LEGACY` ids.
-5. Verify: `GET /api/v2/billing/plans/` shows the new amount, and
+5. **Repoint the Customer Portal at the new prices** — Dashboard →
+   Settings → Billing → Customer portal → Products. This is a SEPARATE
+   Stripe-side configuration that the `STRIPE_PRICE_*` env vars do not
+   touch: those control *checkout* only. Miss this step and the app
+   sells the new price while the portal keeps offering the old one — a
+   subscriber clicking "Manage billing" sees the pre-reprice ladder.
+   Symptom to recognise: the portal's plan list shows the OLD amounts
+   while `GET /api/v2/billing/plans/` shows the new ones.
+
+   > ⚠️ **Remove the legacy prices from the portal list.** Leaving them
+   > selectable lets ANY customer switch onto the retired cheap price —
+   > the portal's list is "what you may switch TO", not "what exists".
+   > Grandfathered subscribers keep their rate by *not* switching;
+   > Stripe still displays their own current price to them even when it
+   > isn't in the switchable list.
+
+   Also check each product's **default price** points at the current
+   one. Our code never reads `default_price` (checkout passes an
+   explicit price id), so a stale or missing default won't break
+   billing — but it misleads every other Stripe surface that does read
+   it (payment links, dashboard quick-actions).
+6. Verify: `GET /api/v2/billing/plans/` shows the new amount, and
    `stripe events resend <evt_id>` of a grandfathered subscriber's last
    `customer.subscription.updated` still logs `tier set to <plan>`.
-6. Update the ¥ figures on the **`/legal` page** (`genos-frontend/src/lp/LegalPage.tsx`,
+7. Update the ¥ figures on the **`/legal` page** (`genos-frontend/src/lp/LegalPage.tsx`,
    ja + en) — it is static text and legally required (特定商取引法).
 
 **What subscribers see.** Nothing changes for them until they act. The
