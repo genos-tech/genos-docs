@@ -610,6 +610,161 @@ python manage.py opensearch_maintain --force     # merge even below the 5% thres
 
 ---
 
+### 4.12 AI cost meter + dashboards (env, then three cron services)
+
+The cost meter (`AiSpendEvent` / `AiRequestCost`) writes one row per paid
+provider call. Full design: [`AI_COST_METER.md`](AI_COST_METER.md).
+
+#### Step 1 — turn the meter on (env only)
+
+It ships **off** and collects nothing while off.
+
+```bash
+railway variables --service backend-django      --set "AI_COST_METER=true"
+railway variables --service agent-judge-sampler --set "AI_COST_METER=true"
+railway redeploy --service backend-django --yes
+```
+
+Those two are the services that make **priced** calls — the ask path and
+the nightly judge. `opensearch-reindexer` makes only embedding calls,
+which record as `unpriced` (exact units, zero yen), so turning it on adds
+nothing to the total and a lot of noise to the Coverage section. Add it
+later, when you want the embeddings billing line for reconciliation.
+
+Leave `AI_MONTHLY_BUDGET_JPY`, `AI_REQUEST_MAX_JPY_MILLI` and
+`AI_USER_DAILY_ALERT_JPY` at their `0` defaults until a week of real data
+exists. A threshold guessed before measurement either cries wolf on day
+one or never fires.
+
+**Look at it immediately, without any of the setup below:**
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py ai_cost_dashboard --days 7 --by-user --stdout" > ai_cost.html
+```
+
+(`railway run` will not work — `DATABASE_URL` points at
+`postgres.railway.internal`, unreachable from a laptop.)
+
+> ⚠️ **Expect a non-zero `unattributed` count.** Only `/agent/ask/` binds
+> a `spend_context()` today; plain `/search/`, both summary endpoints and
+> the judge cron do not, so their spend is recorded but attributed to no
+> user. `AI_COST_METER.md` §7 step 3 says this should be zero — that
+> describes the intended end state, not what is deployed.
+
+#### Step 2 — the GCS bucket (one-time)
+
+Railway has no GCS FUSE volume, so the cron uploads over the API. It
+authenticates with the **same service account Vertex already uses**
+(`GEMINI_SA_BASE64` → `/tmp/gemini-sa.json`), which needs write access to
+the bucket:
+
+```bash
+VARS=$(railway variables --service backend-django --kv)
+PROJECT=$(printf '%s\n' "$VARS" | sed -n 's/^GEMINI_PROJECT=//p')
+BUCKET="${PROJECT}-ai-cost-reports"
+
+# The SA the cron will authenticate as — the same one Vertex uses.
+GEMINI_SA_BASE64=$(printf '%s\n' "$VARS" | sed -n 's/^GEMINI_SA_BASE64=//p')
+SA=$(printf '%s' "$GEMINI_SA_BASE64" | base64 -d \
+      | python3 -c "import json,sys; print(json.load(sys.stdin)['client_email'])")
+
+gcloud storage buckets create "gs://${BUCKET}" \
+  --project "$PROJECT" --location asia-northeast1 \
+  --uniform-bucket-level-access --public-access-prevention
+
+gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
+  --member "serviceAccount:${SA}" --role roles/storage.objectAdmin
+```
+
+**Keep that exact bucket name.** `genos-platform/infra/gcp/ai-cost-reports.tf`
+already declares `${project_id}-ai-cost-reports`, so when GCP terraform is
+resumed the bucket must be adopted rather than recreated:
+
+```bash
+terraform import google_storage_bucket.ai_cost_reports "$BUCKET"
+```
+
+Skip that and the next `apply` fails with *"bucket already exists"*.
+
+The IAM grant needs no such care. Railway authenticates as
+`gemini-api-service@…` while Cloud Run jobs use `genos-run@…`, and the
+terraform uses `google_storage_bucket_iam_member`, which is **additive**
+— it will not remove the binding you add here.
+
+> Private on purpose: `--public-access-prevention` and uniform access.
+> These pages carry user ids and per-user spend. Never put them in the
+> media volume — `serve_media` would expose them at a guessable URL.
+
+#### Step 3 — the three cron services
+
+Same image, one entrypoint, three windows. Each writes into its **own**
+directory, because all three produce a `latest.html`:
+
+| Service | Config path | Schedule (UTC) | Window |
+| --- | --- | --- | --- |
+| `ai-cost-dashboard-daily` | `railway-ai-cost-dashboard-daily.toml` | `15 6 * * *` | last 1 day |
+| `ai-cost-dashboard-weekly` | `railway-ai-cost-dashboard-weekly.toml` | `30 6 * * 1` | last 7 days |
+| `ai-cost-dashboard-monthly` | `railway-ai-cost-dashboard-monthly.toml` | `45 6 1 * *` | previous **complete calendar month** |
+
+Monthly is `--last-month`, not "last 31 days": provider invoices are
+calendar months, and reconciling against them is the ledger's purpose.
+
+```bash
+for CADENCE in daily weekly monthly; do
+  railway add --service "ai-cost-dashboard-${CADENCE}"
+
+  railway variables --service "ai-cost-dashboard-${CADENCE}" \
+    --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+    --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+    --set "DJANGO_DEBUG=false" \
+    --set "JWT_SECRET_KEY=$JWT_SECRET" \
+    --set "ALLOWED_HOSTS=*" \
+    --set "AI_COST_METER=true" \
+    --set "AI_COST_ARCHIVE_URI=gs://${BUCKET}/${CADENCE}" \
+    --set "GEMINI_SA_BASE64=$GEMINI_SA_BASE64" \
+    --set "GEMINI_SERVICE_ACCOUNT_FILE=/tmp/gemini-sa.json"
+done
+```
+
+`AI_COST_METER=true` on these services matters even though they make no
+LLM calls: the flag also gates **reading** the ledger, and a job with it
+off renders the "meter is off" empty page instead of your data.
+
+The destination is an env var rather than a value in the toml because the
+bucket differs per environment and config-as-code is committed to the
+repo. The entrypoint **refuses to run** when `AI_COST_ARCHIVE_URI` is
+unset — a cron that silently writes its only output somewhere unexpected
+is worse than one that does not run.
+
+**One-time dashboard step**, per service: `railway open` → the service →
+**Settings → Source** → Root Directory `/`, Config-as-code Path = the
+toml from the table above.
+
+#### Step 4 — verify without waiting for 06:15
+
+```bash
+railway redeploy --service ai-cost-dashboard-daily --yes   # a cron redeploy runs it once
+gcloud storage cat "gs://${BUCKET}/daily/latest.html" | head -5
+gcloud storage ls "gs://${BUCKET}/daily/"
+```
+
+Each run leaves two objects: `ai-cost-YYYY-MM-DD.html` (immutable) and
+`latest.html`. **The date is the last day the report covers, not the day
+it ran** — so the monthly job, firing on the 1st, produces a file stamped
+with the last day of the month it describes.
+
+Common first failures:
+
+- `403` on upload → the service account is missing `objectAdmin` on the
+  bucket (Step 2's second command).
+- `404 The specified bucket does not exist` → `AI_COST_ARCHIVE_URI`
+  points at a bucket that was never created, or at the wrong project.
+- An empty page that says *"the meter is off"* → `AI_COST_METER` is not
+  set **on that cron service**.
+
+---
+
 ## 5. Point each service at its Root Directory (one-time, dashboard)
 
 `railway open` → each service → **Settings → Source**:
