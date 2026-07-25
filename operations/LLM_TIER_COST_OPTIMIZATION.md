@@ -23,8 +23,14 @@ a value-metric tiering model that positions the ladder, with cost as one of
 three inputs.
 
 Self-serve prices (live in Stripe, per user/month, fixed by request): **free ¥0
-· pro ¥1,200 · max ¥2,500 · enterprise contact-sales.** This doc moves only the
-usage limits.
+· core ¥1,200 · pro ¥2,500 · max ¥4,900 · enterprise contact-sales.** This doc
+moves only the usage limits.
+
+> ⚠️ **§6's Pro/Max limits are SUPERSEDED by §12** (2026-07-25), which re-runs
+> the same X/Y/Z model for the new three-tier paid ladder (`core` added, Pro and
+> Max repriced) and the expanded model catalog (a GPT provider + a fourth Claude
+> rung). §1–§5 and §7–§11 still stand: the cost baseline, the tiering model, and
+> the levers are unchanged. Read §12 for the shipped numbers.
 
 ---
 
@@ -47,10 +53,11 @@ usage limits.
    premium access, per persona), **Z · market anchor** (undercut ChatGPT
    Plus / Claude Pro, Good-Better-Best). Max = **2× the price but 3× the
    limits** → reads as "best value per yen," anchoring Pro as the default.
-5. **New limits (§6):** Pro `100 / 20 / 3` and Max `300 / 60 / 9`
-   (total-flash-haiku / gemini-pro-&-sonnet / opus per day) — a clean **×3**
-   Pro→Max ladder. Opus stays single-digit so the deficit tail is bounded even
-   while limits are generous.
+5. **New limits (§6, superseded by §12):** Pro `100 / 20 / 3` and Max
+   `300 / 60 / 9` (total-flash-haiku / gemini-pro-&-sonnet / opus per day) — a
+   clean **×3** Pro→Max ladder. Opus stays single-digit so the deficit tail is
+   bounded even while limits are generous. **§12 replaces these** with the
+   core/pro/max ladder that ships today.
 6. **Deficit is bounded, not unlimited (§6, §7).** Worst-case subsidy ~¥24k/mo
    (pro) / ~¥72k/mo (max) per cap-burning tail user; *typical* users cost ~¥405
    / ~¥2,180. Break-even is a headcount problem — ~**50–100 paying users** cover
@@ -241,7 +248,13 @@ simple ("Max is triple Pro").
 
 ---
 
-## 6. The pro / max limits (value-based)
+## 6. The pro / max limits (value-based) — SUPERSEDED by §12
+
+> **Historical.** These were the 2026-07-19 numbers, set when there were two
+> paid tiers at ¥1,200 / ¥2,500 and six catalog models. Kept because §7's
+> break-even math is derived from them and because the *method* below is what
+> §12 re-runs. The shipped limits are in §12.
+
 
 Personas set by the value fence (Y): **Free** = try-it funnel; **Pro** = the
 daily individual power user (the default we expect most to buy); **Max** = the
@@ -511,6 +524,145 @@ them now so the tier system isn't redesigned from scratch each time.
   (Claude prompt caching) and §8.3 (thinking-token caps) should graduate from
   "next step" to always-on defaults, lowering the cost floor under every future
   pricing decision.
+
+---
+
+## 12. The core / pro / max limits (2026-07-25) — CURRENT
+
+Supersedes §6. Two things changed at once, and they interact:
+
+1. **A third paid tier + a reprice.** `core` ¥1,200 · `pro` ¥2,500 · `max`
+   ¥4,900. Core takes Pro's old entry price; Pro and Max each roughly double.
+2. **The model catalog grew 6 → 9** — a GPT provider (`gpt-5.6-luna` /
+   `-terra` / `-sol`) plus a fourth Claude rung (`claude-opus-4-8`).
+
+### 12.1 Why more models forced the per-model caps DOWN
+
+Worst-case-at-cap is "fill the daily total with the priciest models still
+allowed" (§4's method). With one premium rung, a `3/day` cap meant 3 premium
+asks. With **three** premium rungs, `3/day` each means **9**. Holding the
+per-model number constant while tripling the rung count triples the tail
+exposure for free.
+
+So the caps below are sized on the **class budget** (cap × number of rungs),
+not the per-model number. That is why the entry tier's mid cap reads as a cut
+(20 → 12) while the tier is actually *more* generous: 2 mid rungs × 20 = 40
+became 3 × 12 = 36, at a price point that also bought a bigger `llm_ask_daily`.
+
+Per-ask cost classes used throughout (FX ¥150/USD; §3 method, extended to GPT
+from its published $/1M — luna $1/$6, terra $2.50/$15, sol $5/$30):
+
+| Class | Models | ¥/ask (mid) |
+|---|---|---:|
+| flash | `gemini-3.5-flash`, `claude-haiku-4-5`, `gpt-5.6-luna` | 1–2 |
+| mid | `gemini-3.1-pro-preview`, `claude-sonnet-4-6`, `gpt-5.6-terra` | 10–18 |
+| premium | `claude-opus-4-7`, `claude-opus-4-8`, `gpt-5.6-sol` | 60–70 |
+
+### 12.2 The shipped ladder
+
+| per day | free | **core** | **pro** | **max** | ent |
+|---|---:|---:|---:|---:|---:|
+| price/mo | ¥0 | ¥1,200 | ¥2,500 | ¥4,900 | — |
+| `llm_ask_daily` | 20 | 100 | 250 | 500 | ∞ |
+| `web_search_daily` | 10 | 25 | 60 | 150 | ∞ |
+| flash-class *each* | 20 | 100 | 250 | 500 | ∞ |
+| mid-class *each* | 10/10/0 | 12 | 25 | 50 | ∞ |
+| premium *each* | 0 | 2/0/2 | 4 | 10 | ∞ |
+
+Step ratios — **every LLM dimension steps up by more than the price does**,
+which is the Good-Better-Best pull (Y + Z):
+
+| | core→pro | pro→max |
+|---|---:|---:|
+| price | 2.08× | 1.96× |
+| `llm_ask_daily` | 2.5× | 2.0× |
+| mid | 2.08× | 2.0× |
+| premium | 2.0× | 2.5× |
+
+Two deliberate packaging (not cost) lines:
+
+- **`claude-opus-4-8` is 0 on free and core.** Both Opus rungs cost the same
+  per ask, so exclusive access to the *newest* Opus is a pure value fence for
+  pro/max — it buys differentiation at zero marginal cost.
+- **`gpt-5.6-terra` is 0 on free.** Free's premium taste is a fixed budget
+  (10 gemini-pro + 10 sonnet), not a per-provider entitlement. Granting the new
+  mid rung there would have inflated the free subsidy purely as a side effect of
+  adding a provider; free's worst case stays exactly where it was (~¥280/day).
+
+### 12.3 Worst-case-at-cap — the constraint that set the numbers
+
+The binding constraint was **not** the ×3 story from §6 (which, extended
+naively to a third tier, gives Max `900/180/27` ≈ ¥215k/mo ≈ **44× price** —
+i.e. it reproduces exactly the runaway §4 was written to kill). It is: *keep
+worst-case-at-cap as a multiple of price inside the ~20–29× band the
+2026-07-19 caps already knowingly ran at.*
+
+Filling each tier's daily total priciest-first:
+
+| Tier | Composition | ¥/day | ¥/mo (tail) | ÷ price |
+|---|---|---:|---:|---:|
+| core | 2 sol + 2 opus-4-7 + 12×3 mid + 60 flash | ~872 | ~26.2k | **21.8×** |
+| pro | 4 sol + 4 opus-4-8 + 4 opus-4-7 + 25×3 mid + 163 flash | ~2,073 | ~62.2k | **24.9×** |
+| max | 10 sol + 10 opus-4-8 + 10 opus-4-7 + 50×3 mid + 320 flash | ~4,520 | ~135.6k | **27.7×** |
+
+All three land inside the band (today's pro/max run at 20× / 29×). **The
+accepted subsidy envelope is unchanged in shape — it was not widened to pay for
+either the extra tier or the extra provider.**
+
+### 12.4 Typical users and break-even
+
+Worst case is a rare tail; the server default is still Flash, so typical usage
+is far cheaper (§7's logic, re-run):
+
+| Tier | Typical asks/mo | Mix | COGS/mo | Contribution¹ |
+|---|---:|---|---:|---:|
+| core | 120 | 90% flash / 10% mid | ~¥324 | **+¥726** |
+| pro | 250 | 85/13/2 | ~¥1,106 | **+¥1,244** |
+| max | 600 | 80/17/3 | ~¥3,396 | **+¥1,354** |
+
+¹ price − COGS − ~¥150/user marginal infra (§7 step 3; still the softest input).
+
+Blended at 50% core / 35% pro / 15% max ≈ **+¥1,001/user/month** → break-even
+against the ~¥48,475 fixed floor at **~48 paying users**, roughly half the ~97
+under the old pricing. **The price rise does that work, not the limits** — the
+§8 levers (Claude prompt caching, thinking-token caps) are still unbuilt and
+would push it lower again.
+
+### 12.5 Z — where the market anchor moved
+
+The Z lever is "check the market," not "check it once" (§11). Re-benchmarked
+2026-07-25: the **$20/month anchor has held** across the major assistants and
+is not expected to move before 2027; what changed is that premium tiers
+expanded *upward* ($100–250/mo), and prosumer tools cluster at **$15–50/user**
+while team products sit far higher per seat. The generalised failure mode named
+repeatedly in that literature is **flat pricing meeting power users who consume
+10–50× the average** — which is precisely what §12.3's worst-case column exists
+to bound.
+
+That reshapes the ladder: at ¥1,200 (~$8) Core now undercuts the $20 anchor
+substantially rather than merely matching it, Pro at ¥2,500 (~$17) sits just
+under it, and Max at ¥4,900 (~$33) is the first tier priced *above* the
+incumbents — sold on multi-model choice (three providers now) plus the premium
+caps, and acting as the anchor that makes Pro the default buy.
+
+> Sources for the Z re-benchmark are secondary market write-ups, not vendor
+> price sheets. Treat the $20-anchor and $15–50 prosumer band as directional;
+> re-check against actual competitor pricing pages before the next reprice.
+
+### 12.6 What did NOT change, and the open follow-up
+
+- **§3's per-ask costs are still estimates** with roughly an order of magnitude
+  of uncertainty (§6 caveat, `LLM_SPEND_MAP.md` §6). Every yen figure in §12
+  inherits that. The GPT rows are worse — they are extrapolated from list price
+  alone, with no production telemetry at all.
+- **The §10.5 follow-up is now more valuable, not less**: aggregating real
+  `usage_metadata` per (tier, model) would replace three providers' worth of
+  estimates. GPT's `usage.prompt_tokens_details.cached_tokens` is already wired
+  into the neutral sink, so it lands in the same offline report.
+- **Adding a provider adds a bill, not just a rung.** OpenAI is billed outside
+  GCP entirely — it will not show up in the GCP cost console that §1's baseline
+  came from. Whoever re-runs §1 must add the OpenAI invoice by hand or the
+  variable half of the bill will silently under-report.
 
 ---
 
