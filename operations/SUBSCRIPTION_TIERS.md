@@ -397,6 +397,9 @@ pins that.
 3. Point the plan's current `STRIPE_PRICE_*` var at the NEW id.
 4. Deploy **both env changes together.** Between them, either new
    customers buy at the old price or existing ones stop resolving.
+   Check every config surface — Railway `backend-django` variables are
+   a separate surface from GCP/Terraform, and whichever one is live
+   must carry both the new `PRICE_*` and the `_LEGACY` ids.
 5. Verify: `GET /api/v2/billing/plans/` shows the new amount, and
    `stripe events resend <evt_id>` of a grandfathered subscriber's last
    `customer.subscription.updated` still logs `tier set to <plan>`.
