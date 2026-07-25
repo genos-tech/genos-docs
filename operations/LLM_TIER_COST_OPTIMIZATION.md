@@ -458,9 +458,21 @@ sonnet / opus).
    and **cap thinking tokens (§8.3)** to shrink the max-user subsidy.
 4. **Right-size the fixed floor (§8.6)** — pure waste at zero customers; directly
    lowers the §7 break-even headcount.
-5. **Replace estimates with prod telemetry** — aggregate a week of
-   `usage_metadata` (logged for Gemini; add to the Claude path) into
-   cost-per-(tier, model), then re-tune the caps precisely.
+5. **Replace estimates with prod telemetry — BUILT 2026-07-26, not yet
+   switched on.** The internal cost meter supersedes the
+   "aggregate `usage_metadata`" plan: a persisted ledger covering every
+   paid call on every surface (LLM, embeddings, web search, rerank),
+   priced at write time from a versioned rate card, with `plan` and
+   `effort` denormalized onto each row — so cost-per-(tier, model) is a
+   `GROUP BY`, not a reconstruction. See
+   [`AI_COST_METER.md`](./AI_COST_METER.md);
+   read it with `python manage.py ai_cost_report`.
+
+   ⚠️ It is flag-gated `AI_COST_METER`, **default off**. **Every yen
+   figure in this document remains an estimate with roughly an order of
+   magnitude of uncertainty until that flag is flipped and a week of
+   data exists.** Do not re-tune the §12 caps from the numbers here;
+   re-tune them from the ledger.
 6. **Free-tier premium trim (§9)** and the **future monetization moves (§11)**
    as the customer base grows.
 
