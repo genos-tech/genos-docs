@@ -213,6 +213,43 @@ total can mislead rather than folding them in:
 ground truth; the rollup is derived — which is what makes a pricing bug
 fixable after the fact instead of baked in.
 
+### The dashboard
+
+```
+python manage.py ai_cost_dashboard                        # last 7 days
+python manage.py ai_cost_dashboard --days 30 --by-user
+python manage.py ai_cost_dashboard --month -o /tmp/ai.html
+python manage.py ai_cost_dashboard --stdout > ai.html
+```
+
+The same ledger as an HTML page: KPIs, a daily spend chart, provider /
+purpose / surface / model breakdowns, and the last 25 logical requests
+with their result and shadow credits. **Use the report when you want an
+exit code** — it is the budget alarm. **Use the dashboard when you want
+to see the shape of the spend.**
+
+Output is one self-contained file — no CDN, no external font, no script,
+hand-rolled SVG — so it renders from a laptop, an SSH session or a
+ticket attachment. The default filename is gitignored: a real dashboard
+carries user ids and spend.
+
+Two things about it are load-bearing rather than cosmetic:
+
+- **A bucket whose calls are all unsized renders as "N unsized", never
+  as ¥0.00.** Same reason the report lists `unpriced` separately: a
+  provider that is entirely unpriced sitting at ¥0.00 next to providers
+  that genuinely cost that is how a whole billing line disappears from a
+  figure that still looks about right.
+- **The empty page names which empty state it is** — meter off, or meter
+  on with nothing in the window — and points at `cloudrun.tf` *and*
+  `jobs.tf`. The flag ships off, so the empty page is the first thing
+  most people will ever see.
+
+It is a deliberate second reader of the ledger, not a refactor of the
+report: `ai_cost_report` is a `CronCommand` whose exit code is the alarm,
+and a rendering change must not be able to fire it. They are held to the
+same arithmetic by `test_ai_cost_dashboard.py` instead.
+
 ### Reconciliation procedure
 
 1. `ai_cost_report --month`
