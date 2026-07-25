@@ -295,7 +295,7 @@ code changes.
 1. **`RAG_REWRITE_NUM_VARIANTS: 3 → 1`, or `RAG_USE_QUERY_REWRITE=false`.**
    Removes 1 LLM call and 2–3 retrieval passes per ask. Directly cuts the §2
    multiplier. Measure recall impact with the eval suite first.
-2. **`RAG_RERANKER_MODEL=gemini-3.5-flash-lite`.** The reranker inherits the
+2. **DONE when `AGENT_EFFORT_LEVELS` flips** — the rewrite/rerank/summary calls pin to the user's provider's cheapest rung ([EFFORT_LEVELS.md](./EFFORT_LEVELS.md) §3); the env var below remains the per-subprocess override/rollback. Until the flip: **`RAG_RERANKER_MODEL=gemini-3.5-flash-lite`.** The reranker inherits the
    main synthesis model today. Pinning it to the light rung is a **5×/3×
    price cut on one of the most frequent calls**, and the reranker docstring
    already notes a flash-class model is ~3× faster at equivalent rerank
