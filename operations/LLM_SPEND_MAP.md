@@ -269,9 +269,19 @@ code changes.
    median ask.
 7. **Persist the multi-turn rolling summary.** Removes a known per-turn
    recompute (§5). Requires a schema change — the only non-flag item here.
-8. **Nightly evals → weekly**, or pin them to 2.5-flash. Only worth doing if
-   §6's measurement shows the nightly is actually material; it is a **quality
-   signal**, and disabling it to save a few hundred yen is a bad trade.
+8. **Nightly evals → weekly**, or pin them to 2.5-flash. **The pin is DONE
+   (2026-07-25)** — `agent-evals`, `agent-trajectory-diff` and
+   `agent-evals-nightly` now set `GEMINI_MODEL: gemini-2.5-flash` in their job
+   env instead of inheriting the 3.5-flash server default, so every CI eval
+   call is ~5×/3.6× cheaper. `agent-eval-bakeoff` is deliberately excluded: it
+   exists to compare named models, and pinning its base env would redefine its
+   run-A baseline. The remaining lever is cadence (nightly → weekly), which is
+   only worth doing if §6's measurement shows the nightly is material — it is a
+   **quality signal**, and disabling it to save a few hundred yen is a bad trade.
+
+   > One-time effect: judge scores may step when the pin lands. That is the
+   > cheaper judge model, not a quality regression — re-baseline the trend
+   > rather than investigating it as a defect.
 
 > **Do not** start with embeddings (§4) or with disabling evals outright. The
 > first saves nothing; the second trades away regression detection for noise.
