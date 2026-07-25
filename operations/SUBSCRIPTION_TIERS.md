@@ -224,6 +224,34 @@ later phase; the resolver already supports them.
   duplicate subscriptions). Operator-set paid tiers without a Stripe
   account show neither. Returning from checkout
   (`/?billing=success|cancelled`) pops a one-shot toast.
+- **Only a free user may reach Checkout.** A second Checkout Session on
+  an existing customer creates a *second* subscription rather than
+  changing the first, and `reconcile_from_stripe` takes the **best**
+  active tier — so the app would look entirely healthy while the user
+  was billed twice. The rule is enforced in one place,
+  `genos-frontend/src/features/billing/planCta.ts`, and pinned by test.
+- **Portal deep links** (genos-api #153 / genos-frontend #258) are how
+  a subscriber changes plan. `POST /billing/portal/` takes an optional
+  `flow`, so the plans page can put a real button on every card instead
+  of one generic "Manage billing":
+
+  | `flow` | Stripe `flow_data` | lands on | used by |
+  | --- | --- | --- | --- |
+  | *(omitted)* | — | portal home | banner, invoices/payment method |
+  | `update` + `plan` | `subscription_update_confirm` | confirm-this-switch | per-tier upgrade / switch buttons |
+  | `switch` | `subscription_update` | Stripe's plan picker | team rows (one row, no target tier to name) |
+  | `cancel` | `subscription_cancel` | cancel screen | the Free card, for a subscriber |
+
+  The `update` flow restates `quantity` **explicitly** from the current
+  subscription item: it is 1 personally but the *seat count* for a
+  team, and omitting it would resize the team as a side effect of a
+  plan change. It also always targets the **current** price, never a
+  `_LEGACY` one — grandfathered ids resolve inbound only (§8.2), so
+  switching plan moves the subscriber onto today's price.
+
+  Any flow the portal configuration refuses degrades to the portal home
+  with a logged warning rather than erroring at the user — see the
+  hard requirement in setup step 5.
 - Operator `set-tier` still works but note: a later subscription
   event for that user's Stripe customer will overwrite the personal
   tier. Manage non-Stripe users (enterprise, comps) via tiers/plans
@@ -262,6 +290,21 @@ means every webhook logs "unmapped price" and no tier ever changes.
    in the other mode; ids differ. **Do not edit an existing price's
    amount** — Stripe prices are immutable; a reprice is always a NEW
    price object, which is exactly why §8.2 exists.
+
+   Product descriptions (shown on the Stripe-hosted checkout and in the
+   customer portal). Three distinct adjectives, one per rung, so the
+   ladder reads correctly wherever the three appear together:
+
+   | product | description |
+   | --- | --- |
+   | `genos-core` | Genos Core plan — everyday AI usage limits, unlimited message history, premium AI models included |
+   | `genos-pro` | Genos Pro plan — higher AI usage limits, unlimited message history, larger uploads |
+   | `genos-max` | Genos Max plan — maximum AI usage limits, unlimited message history, largest uploads |
+
+   Core's third clause is *premium models*, not uploads, because that
+   is the honest Free→Core differentiator: free is capped at **0**
+   opus-class asks per day, Core gets 2 (§1). Its upload bump
+   (10 → 25 MB) is the weaker sell.
 2. **Env vars** on the api service — Railway `backend-django` / GCP,
    or `genos-platform/docker/.env` locally:
    `STRIPE_SECRET_KEY`, `STRIPE_PRICE_CORE`, `STRIPE_PRICE_PRO`,
@@ -286,9 +329,22 @@ means every webhook logs "unmapped price" and no tier ever changes.
    `customer.subscription.updated`, `customer.subscription.deleted`.
    Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 5. **Customer portal**: dashboard → Settings → Billing → Customer
-   portal — enable it, and allow plan switching between the Pro/Max
-   prices so subscribers can up/downgrade without support tickets.
-   Configure it in **both** modes.
+   portal. Configure it in **both** modes — it is a dashboard setting,
+   stored per mode, and completely separate from the `STRIPE_PRICE_*`
+   env vars (those drive checkout only). Required:
+   - **Switch plans** enabled, with **all three current prices** listed
+     under Products — Core ¥1,200, Pro ¥2,500, Max ¥4,900. This is what
+     the plans page's per-card upgrade/switch buttons drive; a price
+     missing here makes its button silently fall back to the portal
+     home. **Remove retired prices from this list** — leaving them in
+     is how the portal ended up offering Pro and Max at their old
+     ¥1,200 amounts (2026-07-25) while checkout charged the new ones.
+   - **Cancel subscriptions** enabled. Mode `at_period_end`: the UI
+     copy promises access until the end of the current billing period.
+
+   > Editing a price in the dashboard does not touch this list, and
+   > nothing in the app can read or repair it. Whenever §8.2 runs, this
+   > step runs too — in **both** modes.
 6. Verify: `GET /api/v2/billing/config/` returns `enabled: true` with
    both plans; a test-mode checkout upgrades the tier within seconds
    of payment (watch the api logs for `stripe webhook ... tier set`).
@@ -409,6 +465,14 @@ pins that.
    Symptom to recognise: the portal's plan list shows the OLD amounts
    while `GET /api/v2/billing/plans/` shows the new ones.
 
+   Since genos-frontend #258 this list is load-bearing for the **app's
+   own** plan cards, not just the portal: each per-tier switch button
+   deep-links into `subscription_update_confirm` for that price, which
+   the portal refuses unless the price is listed here. The failure is
+   quiet by design (the button falls back to the portal home and logs
+   `portal flow 'update' failed`), so it will not show up as an error —
+   grep the api logs for that string after any reprice.
+
    > ⚠️ **Remove the legacy prices from the portal list.** Leaving them
    > selectable lets ANY customer switch onto the retired cheap price —
    > the portal's list is "what you may switch TO", not "what exists".
@@ -427,11 +491,13 @@ pins that.
 7. Update the ¥ figures on the **`/legal` page** (`genos-frontend/src/lp/LegalPage.tsx`,
    ja + en) — it is static text and legally required (特定商取引法).
 
-**What subscribers see.** Nothing changes for them until they act. The
-customer portal shows their current price; switching plans there moves
-them onto a current price at the new rate with proration, and there is
-no way back to the legacy price once they leave it. Say so in any
-upgrade prompt — it is a one-way door.
+**What subscribers see.** Nothing changes for them until they act.
+Their own current price is what the portal shows them, whatever the
+switchable list contains. Switching — from the plans page's per-tier
+buttons or from inside the portal — moves them onto a **current** price
+at the new rate with proration, and there is no way back to the legacy
+price once they leave it. Say so in any upgrade prompt: it is a one-way
+door, and the plans page now makes that door a single click.
 
 ## 9. Enabling the limits (the flip)
 
