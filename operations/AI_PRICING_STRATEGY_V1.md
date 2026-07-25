@@ -27,10 +27,10 @@ weighted by what that consumption costs us. Users see one simple number per
 request and a monthly balance.
 
 The expected effect: worst-case exposure falls from ~25× the subscription price
-to **under 1×**, pricing stops being coupled to our model choices, and users get
-a control they understand. Typical-user economics and our break-even headcount
-are essentially unchanged — **this is a risk and fairness change, not a revenue
-grab.**
+to roughly **0.5–0.7×**, pricing stops being coupled to our model choices, and
+users get a control they understand. Typical-user economics and our break-even
+headcount are essentially unchanged — **this is a risk and fairness change, not
+a revenue grab.**
 
 ---
 
@@ -240,16 +240,29 @@ visibly offer more value per yen:
 | Share of price budgeted for AI | — | **50%** | **60%** | **70%** |
 | Monthly AI cost ceiling | ¥150 | ¥600 | ¥1,500 | ¥3,400 |
 | **Credits per month** *(provisional)* | 75 | 300 | 750 | 1,700 |
-| …as default-model requests | 75 | 300 | 750 | 1,700 |
-| …as mid-model requests | ~25 | ~100 | ~250 | ~570 |
-| …as premium-model requests | not offered | ~20 | ~50 | ~115 |
+| …as default-model requests (1 credit each) | 75 | 300 | 750 | 1,700 |
+| …as mid-model requests (~3 credits each) | ~25 | ~100 | ~250 | ~570 |
+| …as premium-model requests (~15 credits each) | not offered | ~20 | ~50 | ~115 |
 | Credit increase vs. price increase | — | — | 2.5× for 2.08× | 2.27× for 1.96× |
 
-The credit numbers are **provisional** and assume one credit ≈ the cost of one
-typical default-model request ≈ ¥2. That ¥2 figure is our current best estimate
-and carries real uncertainty (§6.3); the percentages above do not, and they are
-what actually needs approval. Once we measure the true per-request cost, the
-credit numbers follow arithmetically without revisiting the strategy.
+Two provisional assumptions make that table arithmetic rather than judgement,
+and both are stated so the rows can be checked:
+
+- **One credit ≈ the cost of one typical default-model request ≈ ¥2.** This is
+  our current best estimate and carries real uncertainty (§6.3).
+- **A mid-model request costs about 3 credits and a premium one about 15**,
+  derived from those models' published prices (2× and 3.3× the default model
+  per unit of text respectively) plus the longer answers they produce. Every
+  "…as X requests" row above is simply the credit allowance divided by these.
+
+The percentages, by contrast, carry no uncertainty — and they are what actually
+needs approval. Once we measure the true per-request cost, every credit number
+follows arithmetically without revisiting the strategy.
+
+**A per-request ceiling of 25 credits** applies on every plan. Any single
+request that would cost more than that is capped, and the excess is our cost,
+not the customer's. This does two jobs: it protects customers from a runaway
+request, and it is what makes the worst case in §5.1 a closed number.
 
 The last row is the commercial mechanism: **every step up the ladder gives more
 additional credits than it charges additional yen**, which makes each upgrade
@@ -268,8 +281,12 @@ The cross-subsidy in §3.1 disappears.
 
 **Worst-case exposure becomes small and, for the first time, exactly
 calculable.** Because credits are cost units, the most a user can cost us is
-simply their allowance — no composition analysis, no assumptions about model
-mix. Exposure falls from 21–28× the subscription price to **below 1×**.
+their monthly allowance plus one capped request — no composition analysis, no
+assumptions about model mix, no re-derivation when the model lineup changes.
+Concretely, that is roughly ¥650 on Core, ¥1,550 on Pro and ¥3,450 on Max,
+against prices of ¥1,200 / ¥2,500 / ¥4,900. **Exposure falls from 21–28× the
+subscription price to about 0.5–0.7×** — and unlike today's figure, it is a
+number we can state without a spreadsheet.
 
 **Model changes stop being pricing events.** We can add a provider, swap in a
 newer model, or change our internal architecture, and the pricing model needs no
@@ -309,8 +326,9 @@ request** (anything above it is our cost, not theirs), and monitoring
 
 **We cannot refuse a request before knowing its cost.** Cost is only known once
 the request completes, so a user with 5 credits left can start a request costing
-20. The per-request cap above bounds this, but it means the true worst case is
-"monthly allowance plus one capped request," not exactly the allowance.
+20. This is why the worst case is "allowance plus one capped request" rather
+than exactly the allowance, and why the 25-credit per-request ceiling in §4.4 is
+a requirement of the design rather than a nicety.
 
 **We lose a simple marketing headline.** "250 AI requests per day" is easier to
 put on a pricing page than "750 credits per month." We would need to publish an
@@ -369,6 +387,11 @@ around ¥3,400 of AI per month. The recommended Max budget is also ¥3,400. In
 other words, if that estimate is right, a normal Max user is already consuming
 essentially the entire healthy allowance for their plan.
 
+That estimate deserves a clear health warning: it comes from an **assumed**
+usage profile written when the plans were designed, not from observed customer
+behavior. We have no paying Max users to measure, so it has never been checked
+against reality even once.
+
 Today this is invisible, because daily caps hide it. Under a credit meter it
 becomes a customer hitting a wall in week three.
 
@@ -421,9 +444,13 @@ three, gives customers a control they understand, and passes our efficiency
 improvements through to them automatically.
 
 It is honest to say that this **does not materially improve typical-user
-economics or move our break-even point** (both remain around 48 paying users at
-current prices). What it does is eliminate the tail risk, make the pricing
-defensible, and decouple our commercial model from our technical choices.
+economics or move our break-even point.** Break-even stays where it is because
+credits change what we *charge for*, not what a typical customer actually
+consumes: roughly ¥48,000 of fixed monthly infrastructure divided by roughly
+¥1,000 of profit per customer per month — after AI costs and their share of
+running costs — is **about 48 paying customers**, before and after. What the
+change does is eliminate the tail risk, make the pricing defensible, and
+decouple our commercial model from our technical choices.
 
 **Two decisions are needed to proceed:**
 
