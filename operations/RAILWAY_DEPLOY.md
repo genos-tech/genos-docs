@@ -710,11 +710,20 @@ directory, because all three produce a `latest.html`:
 Monthly is `--last-month`, not "last 31 days": provider invoices are
 calendar months, and reconciling against them is the ledger's purpose.
 
+> 🚫 **Do not paste `GEMINI_SA_BASE64`.** It is a ~3,200-character single
+> line, and hand-copying it into three services is how _both_ failures on
+> the first deploy of these jobs happened: once a stray quote landed in
+> `GEMINI_SERVICE_ACCOUNT_FILE`, and once the key arrived **1,024
+> characters short**. The short one is the nasty case — the remaining
+> length was still a multiple of 4, so `base64 -d` succeeded and wrote a
+> fragment of the private key, and nothing complained until `json.load`.
+> Pipe it instead, as below. Never retype it.
+
 ```bash
 for CADENCE in daily weekly monthly; do
   railway add --service "ai-cost-dashboard-${CADENCE}"
 
-  railway variables --service "ai-cost-dashboard-${CADENCE}" \
+  railway variables --service "ai-cost-dashboard-${CADENCE}" --skip-deploys \
     --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
     --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
     --set "DJANGO_DEBUG=false" \
@@ -722,14 +731,50 @@ for CADENCE in daily weekly monthly; do
     --set "ALLOWED_HOSTS=*" \
     --set "AI_COST_METER=true" \
     --set "AI_COST_ARCHIVE_URI=gs://${BUCKET}/${CADENCE}" \
-    --set "GEMINI_SA_BASE64=$GEMINI_SA_BASE64" \
     --set "GEMINI_SERVICE_ACCOUNT_FILE=/tmp/gemini-sa.json"
+
+  # The key itself, copied from the service where it already works —
+  # never through the clipboard, never through the command line.
+  railway variables --service backend-django --kv \
+    | sed -n 's/^GEMINI_SA_BASE64=//p' | tr -d '\n' \
+    | railway variable set --stdin GEMINI_SA_BASE64 \
+        --service "ai-cost-dashboard-${CADENCE}" --skip-deploys
 done
 ```
+
+`tr -d '\n'` matters: `sed` emits a trailing newline, and `--stdin` takes
+stdin verbatim.
+
+**Verify before deploying anything** — one command, and it never prints
+the secret:
+
+```bash
+for S in backend-django ai-cost-dashboard-daily ai-cost-dashboard-weekly ai-cost-dashboard-monthly; do
+  V=$(railway variables --service "$S" --kv | sed -n 's/^GEMINI_SA_BASE64=//p')
+  printf '%s len=%s sha=%s %s\n' "$S" "${#V}" "$(printf %s "$V" | shasum | cut -c1-8)" \
+    "$(printf %s "$V" | base64 -d 2>/dev/null | python3 -c \
+       "import json,sys; print('OK', json.load(sys.stdin)['client_email'])" 2>/dev/null || echo BROKEN)"
+done
+```
+
+All four lines must show the **same length and the same hash**. A
+differing hash is a corrupt copy, whatever it decodes to.
+
+> **Better still, when you next touch this:** define `GEMINI_SA_BASE64`,
+> `DJANGO_SECRET_KEY` and `JWT_SECRET_KEY` as Railway **shared variables**
+> (dashboard → project **Settings → Shared Variables**) and reference them
+> from each service. One copy to keep correct instead of four. The CLI
+> cannot create shared variables, so it is a dashboard step; the pipe
+> above is the CLI-only equivalent.
 
 `AI_COST_METER=true` on these services matters even though they make no
 LLM calls: the flag also gates **reading** the ledger, and a job with it
 off renders the "meter is off" empty page instead of your data.
+
+Since **genos-api #171** the entrypoint checks both of these before
+Django starts — it decodes the key, parses it, prints the resolved
+`client_email`, and refuses to run with a one-line message naming the
+offending variable instead of a traceback from inside `google-auth`.
 
 The destination is an env var rather than a value in the toml because the
 bucket differs per environment and config-as-code is committed to the
