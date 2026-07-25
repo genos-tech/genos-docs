@@ -34,25 +34,37 @@ telemetry was **off** until this investigation turned it on.
 6. **The fixed infra floor (~¥1,600/day) dwarfs all of it.** Cloud Run + Redis +
    Cloud SQL + the OpenSearch VM + disk + network run 24/7 regardless of asks.
    At current volume, **LLM spend is the smaller problem** (§6).
+7. **Since 2026-07-25 there are THREE billable LLM services, not two** — GPT
+   goes direct to OpenAI, outside GCP, so the GCP cost console is no longer a
+   complete picture of LLM spend (§1).
 
 ---
 
-## 1. The two billable external services
+## 1. The three billable external services
 
-Everything below routes to one of these. Both bill to GCP project
-`amplified-album-496413-t2` under **Vertex AI**, not the public Gemini API —
-prod sets `GEMINI_USE_VERTEX=true` (`genos-platform/infra/gcp/cloudrun.tf`).
+Two bill to GCP project `amplified-album-496413-t2` under **Vertex AI**, not
+the public Gemini API — prod sets `GEMINI_USE_VERTEX=true`
+(`genos-platform/infra/gcp/cloudrun.tf`). **The third does not touch GCP at
+all.**
 
 | Service | Billing line | Used for |
 | --- | --- | --- |
-| Vertex Gemini (or Claude via Model Garden) | *Gemini on Agent Platform* / *Agent Platform Model Garden* | every LLM call in §2 and §5 |
+| Vertex Gemini (or Claude via Model Garden) | *Gemini on Agent Platform* / *Agent Platform Model Garden* | gemini + claude LLM calls in §2 and §5 |
 | Vertex Embeddings | *Vertex Embeddings API* | query vectors + indexing vectors |
+| **OpenAI API (direct)** | **the OpenAI account's own invoice — NOT in GCP billing** | **`gpt-5.6-*` LLM calls (added 2026-07-25)** |
+
+> ⚠️ **GPT spend is invisible in the GCP cost console.** There is no GPT path
+> on Vertex Model Garden, so `openai_client.py` calls api.openai.com directly
+> with `OPENAI_API_KEY`. Anyone re-running the §1 baseline in
+> `LLM_TIER_COST_OPTIMIZATION.md` from GCP billing alone will **under-report
+> total LLM spend** by however much GPT usage there is. Add the OpenAI invoice
+> by hand.
 
 Provider selection is per-request, not global: `origin/search_engine/llm/__init__.py`
 `get_model_client()` picks the adapter from the user's saved `LlmChoice` first,
 falling back to `SEARCH_ENGINE["LLM_PROVIDER"]`. **A user who picks Claude
-moves their asks onto the Model Garden line** — which historically has been the
-expensive one.
+moves their asks onto the Model Garden line** (historically the expensive one);
+**a user who picks GPT moves them off GCP entirely.**
 
 ---
 
@@ -120,7 +132,23 @@ these came from the public sheet.
 | `gemini-embedding-001` | $0.15 | — | n/a |
 
 Claude, per `LLM_TIER_COST_OPTIMIZATION.md` §3: Haiku $1/$5, Sonnet $3/$15,
-Opus $5/$25 per 1M in/out.
+Opus $5/$25 per 1M in/out (Opus 4.7 and 4.8 are the same price — 4.8 is a
+capability rung, not a cost one).
+
+OpenAI list price, 2026-07 (direct API, not Vertex):
+
+| Model | Input /1M | Cached input /1M | Output /1M |
+| --- | ---: | ---: | ---: |
+| `gpt-5.6-luna` | $1.00 | $0.10 | $6.00 |
+| `gpt-5.6-terra` | $2.50 | $0.25 | $15.00 |
+| `gpt-5.6-sol` | $5.00 | $0.50 | $30.00 |
+
+Note GPT's cached-input discount is **10×** (same shape as Gemini's implicit
+cache), and `openai_client.py` already reports
+`prompt_tokens_details.cached_tokens` into the neutral usage sink — so the
+offline aggregator can see it without further work. GPT reasoning tokens are a
+**subset** of `completion_tokens`, not an extra line; summing them would
+over-count the priciest term.
 
 **Three traps:**
 
@@ -241,9 +269,19 @@ code changes.
    median ask.
 7. **Persist the multi-turn rolling summary.** Removes a known per-turn
    recompute (§5). Requires a schema change — the only non-flag item here.
-8. **Nightly evals → weekly**, or pin them to 2.5-flash. Only worth doing if
-   §6's measurement shows the nightly is actually material; it is a **quality
-   signal**, and disabling it to save a few hundred yen is a bad trade.
+8. **Nightly evals → weekly**, or pin them to 2.5-flash. **The pin is DONE
+   (2026-07-25)** — `agent-evals`, `agent-trajectory-diff` and
+   `agent-evals-nightly` now set `GEMINI_MODEL: gemini-2.5-flash` in their job
+   env instead of inheriting the 3.5-flash server default, so every CI eval
+   call is ~5×/3.6× cheaper. `agent-eval-bakeoff` is deliberately excluded: it
+   exists to compare named models, and pinning its base env would redefine its
+   run-A baseline. The remaining lever is cadence (nightly → weekly), which is
+   only worth doing if §6's measurement shows the nightly is material — it is a
+   **quality signal**, and disabling it to save a few hundred yen is a bad trade.
+
+   > One-time effect: judge scores may step when the pin lands. That is the
+   > cheaper judge model, not a quality regression — re-baseline the trend
+   > rather than investigating it as a defect.
 
 > **Do not** start with embeddings (§4) or with disabling evals outright. The
 > first saves nothing; the second trades away regression detection for noise.

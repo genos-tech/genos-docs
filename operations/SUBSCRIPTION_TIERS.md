@@ -8,7 +8,8 @@ ops runbook. Supersedes the tier sections of
 unread).
 
 Implemented across genos-api PRs #88–#93, genos-frontend PRs
-#150–#153 (2026-07-17). Design principle: **only usage volumes and
+#150–#153 (2026-07-17); the `core` tier + repricing + GPT provider
+landed 2026-07-25. Design principle: **only usage volumes and
 retention are limited — never application features.** Every limited
 dimension maps to a real marginal cost: LLM API spend, embedding +
 OpenSearch indexing/storage, Postgres/media storage.
@@ -17,37 +18,50 @@ OpenSearch indexing/storage, Postgres/media storage.
 
 ## 1. The tiers
 
-Four tiers: `free` / `pro` / `max` / `enterprise`. Enterprise is
-contact-sales only (never sold self-serve); Pro/Max are the self-serve
-plans — and, via team plans (§3), also the small-team plans.
+Five tiers: `free` / `core` / `pro` / `max` / `enterprise`. Enterprise is
+contact-sales only (never sold self-serve); **Core / Pro / Max are the three
+self-serve plans** — and, via team plans (§3), also the small-team plans.
 
-| Dimension | free | pro | max | enterprise | Cost driver |
-|---|---|---|---|---|---|
-| `llm_ask_daily` | 20 | 100 | 300 | ∞ | LLM API spend (dominant marginal cost) |
-| `web_search_daily` | 10 | 25 | 100 | ∞ | Tavily metered per call (2 credits/advanced search) |
-| `model_daily` — opus-class | 0 (blocked) | 3 | 9 | ∞ | ≈¥15–50/ask — the single biggest cost lever |
-| `model_daily` — sonnet / gemini-pro-class | 10 | 20 | 60 | ∞ | ≈¥3–8/ask |
-| `model_daily` — flash / haiku-class | 20 | 100 | 300 | ∞ | ≈¥0.5–1/ask — cheap enough to be the headline |
+`core` was added 2026-07-25 alongside a repricing: Pro moved ¥1,200 → ¥2,500
+and Max ¥2,500 → ¥4,900, with Core taking the old ¥1,200 entry price. Existing
+subscribers are **grandfathered** — see §8.2.
 
-LLM dimensions (`llm_ask_daily` + `model_daily`) retuned 2026-07-19 — pro/max
-are set by the value-based model in
-[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md), not the
-"~2–3× price" rule below. See that doc for the derivation and why max is
-pro × 3 on every LLM dimension rather than pro × 2.
-| `task_create_monthly` | 200 | 1 000 | 5 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
-| `note_create_monthly` | 100 | 500 | 3 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
-| `message_retention_days` | 90 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
-| `upload_max_mb` | 10 | 25 | 100 | 200 | per-file media storage |
+| Dimension | free | core | pro | max | enterprise | Cost driver |
+|---|---|---|---|---|---|---|
+| **price / user / month** | ¥0 | **¥1,200** | **¥2,500** | **¥4,900** | contact sales | — |
+| `llm_ask_daily` | 20 | 100 | 250 | 500 | ∞ | LLM API spend (dominant marginal cost) |
+| `web_search_daily` | 10 | 25 | 60 | 150 | ∞ | Tavily metered per call (2 credits/advanced search) |
+| `model_daily` — premium (opus-4-7 / opus-4-8 / gpt-sol), *each* | 0 (blocked) | 2 / 0 / 2 | 4 | 10 | ∞ | ≈¥60–70/ask — the single biggest cost lever |
+| `model_daily` — mid (gemini-pro / sonnet / gpt-terra), *each* | 10 / 10 / 0 | 12 | 25 | 50 | ∞ | ≈¥10–18/ask |
+| `model_daily` — flash-class (flash / haiku / gpt-luna), *each* | 20 | 100 | 250 | 500 | ∞ | ≈¥1–2/ask — cheap enough to be the headline |
+| `task_create_monthly` | 200 | 1 000 | 3 000 | 8 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
+| `note_create_monthly` | 100 | 500 | 1 500 | 4 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
+| `message_retention_days` | 90 | ∞ | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
+| `upload_max_mb` | 10 | 25 | 50 | 100 | 200 | per-file media storage |
+
+The LLM dimensions (`llm_ask_daily` + `model_daily`) are set by the
+value-based model in
+[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12, not
+the "~2–3× price" rule below. That doc carries the derivation, the
+worst-case-at-cap arithmetic, and the break-even.
+
+> ⚠️ **`model_daily` caps are PER MODEL, and a model missing from a tier's
+> dict means UNLIMITED for that tier — not zero.** Both matter more now that
+> there are three providers: the per-model mid caps *shrank* (20 → 12 at the
+> entry tier) precisely because the number of mid rungs went 2 → 3, so the
+> class budget stayed put while the blast radius didn't triple. Any new
+> catalog rung must be added to **every** tier; `test_every_catalog_model_is_capped_in_every_paid_tier`
+> in `test_quota_monthly.py` fails the build if you forget.
 
 All dimensions are **live** (the dark-ship phase ended with the enable
 flip, api #94). `None` / missing key always means "unlimited" at every
 enforcement site.
 
-**How the paid-tier LLM numbers are set:** superseded 2026-07-19 by
+**How the paid-tier LLM numbers are set:** superseded by
 [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) — the
 "~2–3× price" loss-tolerance rule below no longer applies to the
 `model_daily` LLM dimensions (`llm_ask_daily` + the per-model caps).
-Genos is pre-revenue-scale; that doc sets pro/max LLM limits by a
+Genos is pre-revenue-scale; that doc sets core/pro/max LLM limits by a
 value-based X (cost floor) / Y (value fence) / Z (market anchor) model
 instead, with a deliberately bounded — not eliminated — worst-case
 subsidy. The original 2026-07-17 rule, kept below for history, still
@@ -64,8 +78,9 @@ not economics — their marginal cost is negligible.
 Thread/note AI summaries are charged against `llm_ask_daily` on
 regeneration (cache hits are free) — no separate dimension.
 
-Self-serve pricing (live in Stripe): free ¥0 · pro ¥1,200 · max ¥2,500
-per user/month · enterprise contact-sales.
+Self-serve pricing (live in Stripe): free ¥0 · **core ¥1,200 · pro
+¥2,500 · max ¥4,900** per user/month · enterprise contact-sales.
+Grandfathered subscribers keep their original price and plan (§8.2).
 
 ## 2. Configuration
 
@@ -86,9 +101,9 @@ default limits).
 
 - `CustomUser.tier` — the user's PERSONAL tier (default `free`).
 - `TeamMaster.plan` — a TEAM's plan ("one member pays, every member
-  benefits" — the Slack model; Pro/Max ARE the small-team plans).
+  benefits" — the Slack model; Core/Pro/Max ARE the small-team plans).
 - **Effective tier** = `max(personal tier, plan of every active team
-  membership)`, rank `free < pro < max < enterprise`. Resolved by
+  membership)`, rank `free < core < pro < max < enterprise`. Resolved by
   `origin.search_engine.quota.get_effective_tier`, cached 60 s per
   user in Redis (the CLI mutations below evict the cache so changes
   land immediately; organic changes propagate within a minute).
@@ -160,8 +175,8 @@ surface a coarse digest to a free viewer. Accepted for v1.
 ## 7. Ops runbook
 
 ```bash
-# Personal tier (free | pro | max | enterprise)
-python manage.py feature_access set-tier --email user@example.com --tier pro
+# Personal tier (free | core | pro | max | enterprise)
+python manage.py feature_access set-tier --email user@example.com --tier core
 
 # Team plan — every active member inherits it as their effective tier
 python manage.py feature_access set-team-plan --team-id <uuid> --plan pro
@@ -209,6 +224,41 @@ later phase; the resolver already supports them.
   duplicate subscriptions). Operator-set paid tiers without a Stripe
   account show neither. Returning from checkout
   (`/?billing=success|cancelled`) pops a one-shot toast.
+- **Only a free user may reach Checkout.** A second Checkout Session on
+  an existing customer creates a *second* subscription rather than
+  changing the first, and `reconcile_from_stripe` takes the **best**
+  active tier — so the app would look entirely healthy while the user
+  was billed twice. The rule is enforced in one place,
+  `genos-frontend/src/features/billing/planCta.ts`, and pinned by test.
+- **Portal deep links** (genos-api #153 / genos-frontend #258) are how
+  a subscriber changes plan. `POST /billing/portal/` takes an optional
+  `flow`, so the plans page can put a real button on every card instead
+  of one generic "Manage billing":
+
+  | `flow` | Stripe `flow_data` | lands on | used by |
+  | --- | --- | --- | --- |
+  | *(omitted)* | — | portal home | banner, invoices/payment method |
+  | `update` + `plan` | `subscription_update_confirm` | confirm-this-switch | per-tier upgrade / switch buttons |
+  | `switch` | `subscription_update` | Stripe's plan picker | team rows (one row, no target tier to name) |
+  | `cancel` | `subscription_cancel` | cancel screen | the Free card, for a subscriber |
+
+  The `update` flow restates `quantity` **explicitly** from the current
+  subscription item: it is 1 personally but the *seat count* for a
+  team, and omitting it would resize the team as a side effect of a
+  plan change. It also always targets the **current** price, never a
+  `_LEGACY` one — grandfathered ids resolve inbound only (§8.2), so
+  switching plan moves the subscriber onto today's price.
+
+  > ⚠️ `switch` and the portal home **do not** carry that guarantee:
+  > they hand the user Stripe's own picker, which offers whatever the
+  > dashboard permits. If a retired price is still selectable there,
+  > anyone can move onto it and `tier_for_price()` will map it happily —
+  > re-grandfathering them at today's click. Archiving retired prices is
+  > the fix (§8.2 step 5); it is not something the app can enforce.
+
+  Any flow the portal configuration refuses degrades to the portal home
+  with a logged warning rather than erroring at the user — see the
+  hard requirement in setup step 5.
 - Operator `set-tier` still works but note: a later subscription
   event for that user's Stripe customer will overwrite the personal
   tier. Manage non-Stripe users (enterprise, comps) via tiers/plans
@@ -224,7 +274,8 @@ needs its own matched set:
 | | local dev | Railway prod |
 |---|---|---|
 | `STRIPE_SECRET_KEY` | `sk_test_…` | `sk_live_…` |
-| `STRIPE_PRICE_PRO` / `_MAX` | test-mode `price_…` | live-mode `price_…` |
+| `STRIPE_PRICE_CORE` / `_PRO` / `_MAX` | test-mode `price_…` | live-mode `price_…` |
+| `STRIPE_PRICE_PRO_LEGACY` / `_MAX_LEGACY` | test-mode `price_…` | live-mode `price_…` |
 | `STRIPE_WEBHOOK_SECRET` | from `stripe listen` (per session) | the live endpoint's signing secret |
 | customer portal | configure with Test mode ON | configure again in live mode |
 
@@ -238,15 +289,34 @@ means every webhook logs "unmapped price" and no tier ever changes.
 
 ### Setup runbook
 
-1. **Stripe dashboard**: create products "Genos Pro" and "Genos Max"
-   with recurring monthly JPY prices. JPY is **zero-decimal** —
-   ¥1,200 is `unit_amount: 1200`, not `120000`. (Optional: enable
-   Stripe Tax — set origin address + registrations — before flipping
-   `STRIPE_AUTOMATIC_TAX=true`.) Repeat in the other mode; ids differ.
+1. **Stripe dashboard**: create products "Genos Core", "Genos Pro" and
+   "Genos Max" with recurring monthly JPY prices (¥1,200 / ¥2,500 /
+   ¥4,900). JPY is **zero-decimal** — ¥1,200 is `unit_amount: 1200`, not
+   `120000`. (Optional: enable Stripe Tax — set origin address +
+   registrations — before flipping `STRIPE_AUTOMATIC_TAX=true`.) Repeat
+   in the other mode; ids differ. **Do not edit an existing price's
+   amount** — Stripe prices are immutable; a reprice is always a NEW
+   price object, which is exactly why §8.2 exists.
+
+   Product descriptions (shown on the Stripe-hosted checkout and in the
+   customer portal). Three distinct adjectives, one per rung, so the
+   ladder reads correctly wherever the three appear together:
+
+   | product | description |
+   | --- | --- |
+   | `genos-core` | Genos Core plan — everyday AI usage limits, unlimited message history, premium AI models included |
+   | `genos-pro` | Genos Pro plan — higher AI usage limits, unlimited message history, larger uploads |
+   | `genos-max` | Genos Max plan — maximum AI usage limits, unlimited message history, largest uploads |
+
+   Core's third clause is *premium models*, not uploads, because that
+   is the honest Free→Core differentiator: free is capped at **0**
+   opus-class asks per day, Core gets 2 (§1). Its upload bump
+   (10 → 25 MB) is the weaker sell.
 2. **Env vars** on the api service — Railway `backend-django` / GCP,
    or `genos-platform/docker/.env` locally:
-   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_MAX`,
-   `STRIPE_WEBHOOK_SECRET`. Locally these must also be listed in the
+   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_CORE`, `STRIPE_PRICE_PRO`,
+   `STRIPE_PRICE_MAX`, `STRIPE_WEBHOOK_SECRET`, and (after a reprice)
+   `STRIPE_PRICE_PRO_LEGACY` / `STRIPE_PRICE_MAX_LEGACY`. Locally these must also be listed in the
    api service's `environment:` block in `docker/docker-compose.yml`
    (there is no `env_file:` — a var not enumerated there never reaches
    the container, and billing silently reports `enabled: false`).
@@ -266,9 +336,22 @@ means every webhook logs "unmapped price" and no tier ever changes.
    `customer.subscription.updated`, `customer.subscription.deleted`.
    Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 5. **Customer portal**: dashboard → Settings → Billing → Customer
-   portal — enable it, and allow plan switching between the Pro/Max
-   prices so subscribers can up/downgrade without support tickets.
-   Configure it in **both** modes.
+   portal. Configure it in **both** modes — it is a dashboard setting,
+   stored per mode, and completely separate from the `STRIPE_PRICE_*`
+   env vars (those drive checkout only). Required:
+   - **Switch plans** enabled, with **all three current prices** listed
+     under Products — Core ¥1,200, Pro ¥2,500, Max ¥4,900. This is what
+     the plans page's per-card upgrade/switch buttons drive; a price
+     missing here makes its button silently fall back to the portal
+     home. **Remove retired prices from this list** — leaving them in
+     is how the portal ended up offering Pro and Max at their old
+     ¥1,200 amounts (2026-07-25) while checkout charged the new ones.
+   - **Cancel subscriptions** enabled. Mode `at_period_end`: the UI
+     copy promises access until the end of the current billing period.
+
+   > Editing a price in the dashboard does not touch this list, and
+   > nothing in the app can read or repair it. Whenever §8.2 runs, this
+   > step runs too — in **both** modes.
 6. Verify: `GET /api/v2/billing/config/` returns `enabled: true` with
    both plans; a test-mode checkout upgrades the tier within seconds
    of payment (watch the api logs for `stripe webhook ... tier set`).
@@ -311,8 +394,9 @@ public route, ja operative text + en summary). Policy in force:
 - **No prorated refunds mid-period by default.** Erroneous / duplicate
   charges (or operator goodwill): handled individually via
   genos.support@genosai.dev.
-- Prices stated on the page (¥1,200 / ¥2,500 tax incl.) must be kept
-  in sync if Stripe prices ever change — the page is static text.
+- Prices stated on the page (¥1,200 / ¥2,500 / ¥4,900 tax incl., plus
+  the grandfathering note) must be kept in sync if Stripe prices ever
+  change — the page is static text. See §8.2 step 7.
 
 **Manual cancel + prorated refund** (the exceptional path, on user
 request): cancel the subscription **immediately** in the dashboard
@@ -338,6 +422,106 @@ Where the policy is wired into Stripe:
   Stripe rejects session creation without it, exactly like
   `AUTOMATIC_TAX`. Local dev also needs the compose passthrough
   (`STRIPE_TOS_CONSENT` in the api `environment:` block).
+
+### 8.2 Repricing & grandfathering (how the price→plan map works)
+
+**Stripe prices are immutable, and Stripe never repoints an existing
+subscription at a new price object.** So a reprice is always: create a
+new price, sell that one to new customers, and leave every existing
+subscription renewing on the id it was bought with.
+
+That is the whole reason `settings.STRIPE` carries two families:
+
+| Env var | Role |
+|---|---|
+| `STRIPE_PRICE_CORE` / `_PRO` / `_MAX` | **Current** prices. What a new checkout is sold at. `price_for_plan()` reads only these. |
+| `STRIPE_PRICE_PRO_LEGACY` / `_MAX_LEGACY` | **Grandfathered** ids (comma-separated). Resolve on incoming webhooks, never offered at checkout. |
+
+`tier_for_price()` is deliberately **many-to-one**: it checks current ids
+first, then the legacy lists. Drop the legacy vars and every
+grandfathered subscriber's next renewal arrives with an id the webhook
+can't map — it logs `unmapped price`, no tier write happens, and the
+user silently decays toward `free`. There is no error and no alert; the
+first signal is a support ticket.
+
+**The 2026-07-25 reprice specifically.** Pro's old price was ¥1,200 —
+numerically identical to what **Core** now costs. The old price id is
+still mapped to `pro`, not `core`, on purpose: a grandfathered
+subscriber keeps the plan and limits they bought, not the plan that
+happens to cost what they pay today. `test_legacy_pro_price_does_not_become_core`
+pins that.
+
+**Runbook for the next reprice:**
+
+1. Create the new price in Stripe (both modes). Never edit the old one.
+2. Append the OLD id to that plan's `_LEGACY` var (comma-separated —
+   it accumulates across reprices; nothing is ever removed while a
+   subscription still renews on it).
+3. Point the plan's current `STRIPE_PRICE_*` var at the NEW id.
+4. Deploy **both env changes together.** Between them, either new
+   customers buy at the old price or existing ones stop resolving.
+   Check every config surface — Railway `backend-django` variables are
+   a separate surface from GCP/Terraform, and whichever one is live
+   must carry both the new `PRICE_*` and the `_LEGACY` ids.
+5. **Repoint the Customer Portal at the new prices** — Dashboard →
+   Settings → Billing → Customer portal → Products. This is a SEPARATE
+   Stripe-side configuration that the `STRIPE_PRICE_*` env vars do not
+   touch: those control *checkout* only. Miss this step and the app
+   sells the new price while the portal keeps offering the old one — a
+   subscriber clicking "Manage billing" sees the pre-reprice ladder.
+   Symptom to recognise: the portal's plan list shows the OLD amounts
+   while `GET /api/v2/billing/plans/` shows the new ones.
+
+   Since genos-frontend #258 this list is load-bearing for the **app's
+   own** plan cards, not just the portal: each per-tier switch button
+   deep-links into `subscription_update_confirm` for that price, which
+   the portal refuses unless the price is listed here. The failure is
+   quiet by design (the button falls back to the portal home and logs
+   `portal flow 'update' failed`), so it will not show up as an error —
+   grep the api logs for that string after any reprice.
+
+   > ⚠️ **Remove the legacy prices from the portal list.** Leaving them
+   > selectable lets ANY customer switch onto the retired cheap price —
+   > the portal's list is "what you may switch TO", not "what exists".
+   > Grandfathered subscribers keep their rate by *not* switching;
+   > Stripe still displays their own current price to them even when it
+   > isn't in the switchable list.
+
+   **Then archive the old price** (dashboard → the product → the price →
+   Archive, i.e. `active: false`). This is the control that actually
+   holds: the portal product list is a presentation setting we can't
+   read back through the API (`subscription_update.products` comes back
+   absent on a dashboard-managed configuration), whereas an archived
+   price cannot be used for a NEW subscription at all. **Archiving does
+   not affect existing subscriptions** — grandfathered subscribers keep
+   renewing on it, which is the whole point, and `tier_for_price()` maps
+   it regardless of `active`.
+
+   > As of 2026-07-25 live mode has the retired prices archived; **test
+   > mode does not** (both ¥1,200 Pro and ¥2,500 Max are still
+   > `active: true`). So a test-mode subscriber opening the portal's own
+   > plan picker may be able to select a retired price — the constrained
+   > `update` deep link can't, but the `switch` picker inherits whatever
+   > the dashboard permits.
+
+   Also check each product's **default price** points at the current
+   one. Our code never reads `default_price` (checkout passes an
+   explicit price id), so a stale or missing default won't break
+   billing — but it misleads every other Stripe surface that does read
+   it (payment links, dashboard quick-actions).
+6. Verify: `GET /api/v2/billing/plans/` shows the new amount, and
+   `stripe events resend <evt_id>` of a grandfathered subscriber's last
+   `customer.subscription.updated` still logs `tier set to <plan>`.
+7. Update the ¥ figures on the **`/legal` page** (`genos-frontend/src/lp/LegalPage.tsx`,
+   ja + en) — it is static text and legally required (特定商取引法).
+
+**What subscribers see.** Nothing changes for them until they act.
+Their own current price is what the portal shows them, whatever the
+switchable list contains. Switching — from the plans page's per-tier
+buttons or from inside the portal — moves them onto a **current** price
+at the new rate with proration, and there is no way back to the legacy
+price once they leave it. Say so in any upgrade prompt: it is a one-way
+door, and the plans page now makes that door a single click.
 
 ## 9. Enabling the limits (the flip)
 
