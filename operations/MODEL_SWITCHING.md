@@ -176,18 +176,65 @@ docker compose up -d api    # recreate so the container re-reads docker/.env
 
 Note: the service account must have `roles/aiplatform.user`.
 
-### B4. Same provider, different model version
+### B4. Same provider, different **server default** model
 
-Example: bump `GEMINI_MODEL=gemini-3.5-flash` → `gemini-3.1-pro-preview`, or `CLAUDE_MODEL=claude-sonnet-4-6` → `claude-opus-4-7`. (Both must exist in `MODEL_CATALOG` if user-selectable.)
+This changes what users with **no saved preference** get. It does not add or remove anything from the picker — for that see B5.
 
 ```bash
 GEMINI_MODEL=gemini-3.1-pro-preview
 GEMINI_LLM_LOCATION=global   # *-preview models are typically global-only on Vertex
 # or
-CLAUDE_MODEL=claude-opus-4-7
+CLAUDE_MODEL=claude-opus-5
 
 docker compose up -d api    # recreate so the container re-reads docker/.env
 ```
+
+The value **must exist in the catalog** (B5). `test_default_models_are_in_catalog` enforces that for the committed defaults, but an env override bypasses it: `_server_default_choice()` deliberately does *not* validate, as an operator escape hatch. A stale override therefore ships silently — the loop runs a model the picker never offers, and it may be retired at the provider.
+
+> If that test fails on your machine and not in CI, check your local `docker/.env` for a stale `GEMINI_MODEL` / `CLAUDE_MODEL` pin.
+
+---
+
+### B5. Adding, removing or swapping a **user-selectable** model
+
+Since genos-api #154 the catalog lives in **[`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml)** — one file, hand-editable, loaded at boot. Each provider offers exactly three rungs: **light / middle / highend**.
+
+**The edit is the whole job:**
+
+```yaml
+- model: gemini-3.6-flash        # exact id sent to the provider API
+  class: middle                  # light | middle | highend
+  label: Gemini 3.6 Flash        # shown in the Settings picker
+  note: Balanced speed and quality — the default.
+  price: { input: 1.50, output: 7.50, cached_input: 0.15 }   # USD / 1M
+```
+
+No migration, no frontend change (labels and notes are served from here via `GET /agent/models/`), and **no per-tier quota edit** — daily caps are declared per *class* in the same file, so a swapped model inherits its predecessor's cap.
+
+That last point is the reason the caps moved out of `settings.py`. **A model missing from `model_daily` is UNLIMITED, not zero.** Under the old hand-written table, adding a rung and forgetting one of four tiers silently uncapped a premium model — no error, no 429, just an unbounded subsidy that only showed up on the invoice. Deriving caps from the catalog makes that mistake unexpressible.
+
+**Rules the loader enforces at boot** (it raises rather than starting — every one of these fails silently otherwise):
+
+| Rule | Why |
+| --- | --- |
+| Each provider's list is ordered **cheapest first** | `cheaper_models_same_provider()` treats list order *as* cost order. A rung in the wrong slot makes quota fallback step **up** in price while reporting a step down. Equal-priced capability rungs are allowed. |
+| Every tier declares a cap for all three classes | A missing class = unlimited for every model in it. |
+| `caps:` overrides name a real tier | A tier typo would be a silent no-op — the intended exception just never applies. |
+| No duplicate model ids, all fields present | — |
+
+**Before adding a Claude model**, confirm Vertex **Model Garden** serves it — prod reaches Claude that way, and an id the Garden doesn't serve turns a user's pick into a runtime 404. There is no GPT path on Model Garden at all; OpenAI models go direct and bill outside GCP.
+
+**Existing users' saved preferences.** A user whose saved model you removed keeps their **provider** — they resolve to that provider's server default, not to the global one. Without that, every catalog refresh would silently move all Claude and GPT users onto Gemini while the picker still displayed their old choice. Pinned by `test_stale_model_KEEPS_a_non_default_provider`.
+
+**Extended-thinking models.** Some model families reject `temperature` with a hard 400. Declare `supports_temperature: false` on those entries — `claude_client.py` reads it from the catalog. It used to be a `startswith("claude-opus-4-7")` string test in the adapter, which stopped covering the family the moment a new thinking model was added, i.e. on the next swap.
+
+**Checklist:**
+
+1. Edit `apis/llm_models.yaml`.
+2. Update `GEMINI_MODEL` / `CLAUDE_MODEL` / `OPENAI_MODEL` in `settings.py` if you removed a default.
+3. `docker compose up -d api` — a bad catalog fails the boot loudly.
+4. Run the api tests.
+5. If the new model's cost class differs from the one it replaced, re-check [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12 — caps are sized on the **priciest model in each class**, so a more expensive rung widens the subsidy envelope without changing a single number.
 
 ---
 

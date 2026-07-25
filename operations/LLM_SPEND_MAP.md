@@ -21,10 +21,12 @@ telemetry was **off** until this investigation turned it on.
    query rewrite (`RAG_USE_QUERY_REWRITE`, +3 retrieval passes) and the LLM
    reranker (`RAG_USE_RERANKER`, +1 LLM call per retrieval). Neither is
    user-visible; both are the first cost levers to reach for (§7).
-3. **`gemini-3.5-flash` is not cheap-Flash.** At **$1.50 in / $9.00 out per 1M**
-   it's 5×/3.6× `gemini-2.5-flash`, and output is billed **including thinking
-   tokens** (§3). Any cost intuition carried over from 2.5-flash is wrong by
-   about 5×.
+3. **"Flash" does not mean cheap — check the actual rate every time.**
+   `gemini-3.5-flash` (the server default until 2026-07-25) was **$1.50 in /
+   $9.00 out per 1M**, i.e. 5×/3.6× `gemini-2.5-flash`, and output is billed
+   **including thinking tokens** (§3). The 2026-07-25 catalog refresh split
+   that: the light rung is now `gemini-3.5-flash-lite` ($0.30/$2.50) and the
+   default is `gemini-3.6-flash` ($1.50/$7.50). Two rungs, one word.
 4. **Embeddings are financially irrelevant.** `gemini-embedding-001` at
    $0.15/1M made **¥212 of a ~¥55k month** (§4). Do not spend optimization
    effort here.
@@ -49,22 +51,43 @@ all.**
 
 | Service | Billing line | Used for |
 | --- | --- | --- |
-| Vertex Gemini (or Claude via Model Garden) | *Gemini on Agent Platform* / *Agent Platform Model Garden* | gemini + claude LLM calls in §2 and §5 |
+| Vertex Gemini | *Gemini on Agent Platform* | `gemini-*` LLM calls in §2 and §5 |
 | Vertex Embeddings | *Vertex Embeddings API* | query vectors + indexing vectors |
+| **Anthropic API (direct)** | **the Anthropic account's own invoice — NOT in GCP billing** | **`claude-*` LLM calls** |
 | **OpenAI API (direct)** | **the OpenAI account's own invoice — NOT in GCP billing** | **`gpt-5.6-*` LLM calls (added 2026-07-25)** |
 
-> ⚠️ **GPT spend is invisible in the GCP cost console.** There is no GPT path
-> on Vertex Model Garden, so `openai_client.py` calls api.openai.com directly
-> with `OPENAI_API_KEY`. Anyone re-running the §1 baseline in
+> **Correction (2026-07-25).** This table previously listed Claude as *"via
+> Model Garden"*, billing to GCP. **It does not.**
+> [`llm/claude_client.py`](../../genos-api/origin/search_engine/llm/claude_client.py)
+> builds `anthropic.Anthropic(api_key=CLAUDE_API_KEY)` — a first-party
+> `sk-ant-…` key, direct to api.anthropic.com. There is no Vertex branch in
+> the file. Verified by reading the client and calling it.
+>
+> Consequences worth propagating:
+>
+> - **Two** of the three LLM services are outside GCP, not one. The GCP cost
+>   console shows Gemini + embeddings only.
+> - The §5 historical note about a ¥24,771 *Model Garden* line being "a Claude
+>   problem" is at best mis-attributed — whatever produced that line, it was
+>   not this code path.
+> - **Model Garden availability is not a constraint on adding a Claude model.**
+>   Anything the Anthropic API serves works. (This is why `claude-opus-5` and
+>   `claude-sonnet-5` are now in the catalog: they were previously withheld on
+>   the mistaken belief that Model Garden had to serve them first.)
+
+> ⚠️ **GPT *and Claude* spend are invisible in the GCP cost console.**
+> `openai_client.py` calls api.openai.com with `OPENAI_API_KEY` and
+> `claude_client.py` calls api.anthropic.com with `CLAUDE_API_KEY`. Anyone
+> re-running the §1 baseline in
 > `LLM_TIER_COST_OPTIMIZATION.md` from GCP billing alone will **under-report
-> total LLM spend** by however much GPT usage there is. Add the OpenAI invoice
-> by hand.
+> total LLM spend** by however much Claude + GPT usage there is. Add the
+> Anthropic and OpenAI invoices by hand.
 
 Provider selection is per-request, not global: `origin/search_engine/llm/__init__.py`
 `get_model_client()` picks the adapter from the user's saved `LlmChoice` first,
-falling back to `SEARCH_ENGINE["LLM_PROVIDER"]`. **A user who picks Claude
-moves their asks onto the Model Garden line** (historically the expensive one);
-**a user who picks GPT moves them off GCP entirely.**
+falling back to `SEARCH_ENGINE["LLM_PROVIDER"]`. **A user who picks Claude or
+GPT moves their asks off GCP entirely** — only Gemini and embeddings land on
+the GCP bill.
 
 ---
 
@@ -125,23 +148,40 @@ Public list prices, 2026-07. **Vertex rates for the same model normally match
 the public Gemini API sheet, but confirm against the Vertex price list** —
 these came from the public sheet.
 
-| Model | Input /1M | Cached input /1M | Output /1M |
-| --- | ---: | ---: | ---: |
-| `gemini-2.5-flash` | $0.30 | — | $2.50 |
-| **`gemini-3.5-flash`** ← **server default** | **$1.50** | **$0.15** | **$9.00** |
-| `gemini-embedding-001` | $0.15 | — | n/a |
+**Since 2026-07-25 the catalog is [`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml)**,
+and each entry carries its own `price:` block. That file is the source of
+truth; the tables below are a reading copy and go stale the moment someone
+swaps a model. **Check the YAML before quoting a number.**
 
-Claude, per `LLM_TIER_COST_OPTIMIZATION.md` §3: Haiku $1/$5, Sonnet $3/$15,
-Opus $5/$25 per 1M in/out (Opus 4.7 and 4.8 are the same price — 4.8 is a
-capability rung, not a cost one).
+Three rungs per provider — light / middle / highend:
 
-OpenAI list price, 2026-07 (direct API, not Vertex):
+| Class | Gemini (Vertex) | Claude (Model Garden) | OpenAI (direct) |
+| --- | --- | --- | --- |
+| **light** | `gemini-3.5-flash-lite` $0.30 / $2.50 | `claude-haiku-4-5` $1 / $5 | `gpt-5.6-luna` $1 / $6 |
+| **middle** | `gemini-3.6-flash` $1.50 / $7.50 ← **server default** | `claude-sonnet-5` $3 / $15 | `gpt-5.6-terra` $2.50 / $15 |
+| **highend** | `gemini-3.1-pro-preview` $2 / $12 | `claude-opus-5` $5 / $25 | `gpt-5.6-sol` $5 / $30 |
 
-| Model | Input /1M | Cached input /1M | Output /1M |
-| --- | ---: | ---: | ---: |
-| `gpt-5.6-luna` | $1.00 | $0.10 | $6.00 |
-| `gpt-5.6-terra` | $2.50 | $0.25 | $15.00 |
-| `gpt-5.6-sol` | $5.00 | $0.50 | $30.00 |
+Cached input: `gemini-3.6-flash` $0.15, GPT $0.10 / $0.25 / $0.50 — a **10×**
+discount in both cases, which matters more here than the headline rate (§2).
+`gemini-embedding-001` is $0.15/1M (§4 — irrelevant).
+
+Retired 2026-07-25: `gemini-3.5-flash` ($1.50/$9.00), `gemini-2.5-flash`
+($0.30/$2.50), `claude-sonnet-4-6`, `claude-opus-4-7`, `claude-opus-4-8`.
+
+**Two caveats on that table:**
+
+- **`gemini-3.1-pro-preview` steps to $4.00 / $18.00 above 200K context.**
+  Genos re-sends 57 tool schemas on every call, so ordinary asks reach long
+  contexts and the *effective* rate is often the higher one. It is also the
+  weakest highend rung — `gemini-3.6-flash` reportedly beats it on coding at
+  lower cost, so "highend" here means thinking depth, not dominance.
+- **`claude-sonnet-5` is on intro pricing** ($2/$10) through 2026-08-31. The
+  list rate above is what caps are sized against, so nothing has to move when
+  the intro ends.
+
+**Claude Fable 5 ($10/$50) is deliberately not in the catalog** — 2× Opus for
+a workload that is agentic tool-calling and RAG synthesis, not the long-form
+creative work it is actually best at.
 
 Note GPT's cached-input discount is **10×** (same shape as Gemini's implicit
 cache), and `openai_client.py` already reports
@@ -255,13 +295,16 @@ code changes.
 1. **`RAG_REWRITE_NUM_VARIANTS: 3 → 1`, or `RAG_USE_QUERY_REWRITE=false`.**
    Removes 1 LLM call and 2–3 retrieval passes per ask. Directly cuts the §2
    multiplier. Measure recall impact with the eval suite first.
-2. **`RAG_RERANKER_MODEL=gemini-2.5-flash`.** The reranker inherits the main
-   synthesis model today. Pinning it to 2.5-flash is a **5×/3.6× price cut on
-   one of the most frequent calls**, and the reranker docstring already notes
-   2.5-flash is ~3× faster at equivalent rerank quality. **Best
-   effort-to-saving ratio on this list.**
-3. **`RAG_REWRITE_MODEL=gemini-2.5-flash`.** Same argument, same rationale —
-   a rewrite is a mechanical task that does not need the premium model.
+2. **`RAG_RERANKER_MODEL=gemini-3.5-flash-lite`.** The reranker inherits the
+   main synthesis model today. Pinning it to the light rung is a **5×/3×
+   price cut on one of the most frequent calls**, and the reranker docstring
+   already notes a flash-class model is ~3× faster at equivalent rerank
+   quality. **Best effort-to-saving ratio on this list.** (Was written for
+   `gemini-2.5-flash`; `3.5-flash-lite` is the same price, current, and in
+   the catalog.)
+3. **`RAG_REWRITE_MODEL=gemini-3.5-flash-lite`.** Same argument, same
+   rationale — a rewrite is a mechanical task that does not need the premium
+   model.
 4. **`RAG_CRITIQUE_MAX_STEPS: 2 → 1 or 0.** Removes up to 2 calls per ask.
 5. **Cap output tokens.** Output is 6× input and includes thinking; a max-tokens
    ceiling attacks the dominant term directly.

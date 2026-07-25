@@ -529,6 +529,11 @@ them now so the tier system isn't redesigned from scratch each time.
 
 ## 12. The core / pro / max limits (2026-07-25) — CURRENT
 
+> **Model names in this section are superseded by §13** (the 2026-07-25
+> catalog refresh). Every *number* below still holds — the refresh was
+> designed not to move them — but the models filling each class changed.
+> §13 shows the mapping.
+
 Supersedes §6. Two things changed at once, and they interact:
 
 1. **A third paid tier + a reprice.** `core` ¥1,200 · `pro` ¥2,500 · `max`
@@ -666,6 +671,92 @@ caps, and acting as the anchor that makes Pro the default buy.
 
 ---
 
+## 13. The 2026-07-25 model refresh — caps unchanged, and why
+
+The catalog moved out of `settings.py` into
+[`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml) so
+models can be swapped as providers ship them. The first refresh went in at the
+same time. **Not one cap number changed**, and that was the design goal — the
+§12 derivation was hard-won and re-running it on every model release is not a
+sustainable process.
+
+### 13.1 What each class now contains
+
+| Class (¥/ask) | Before | After |
+| --- | --- | --- |
+| **light** ~1–2 | `gemini-3.5-flash`, `claude-haiku-4-5`, `gpt-5.6-luna` | `gemini-3.5-flash-lite`, **`gemini-3.6-flash`**, `claude-haiku-4-5`, `gpt-5.6-luna` |
+| **middle** ~10–18 | `gemini-3.1-pro-preview`, `claude-sonnet-4-6`, `gpt-5.6-terra` | `gemini-3.1-pro-preview`, **`claude-sonnet-5`**, `gpt-5.6-terra` |
+| **highend** ~60–70 | `claude-opus-4-7`, `claude-opus-4-8`, `gpt-5.6-sol` | **`claude-opus-5`**, `gpt-5.6-sol` |
+
+**Why the numbers survive**, checked against §12.3's method:
+
+- **The worst case in each class is unchanged.** light is still `gpt-5.6-luna`
+  ($1/$6); middle is still $3/$15 (`claude-sonnet-5` replacing
+  `claude-sonnet-4-6` at the same price); highend is still `gpt-5.6-sol`
+  ($5/$30). Worst-case-at-cap only ever sees the priciest allowed model.
+- **Premium rungs went 3 → 2.** `claude-opus-4-7` and `-4-8` were the same
+  price ($5/$25) — two rungs for one cost step — and collapse into
+  `claude-opus-5`. §12.1's argument runs in reverse here: fewer premium rungs
+  at a constant per-model cap means *less* tail exposure, not more.
+- **Mid rungs stay at 3**, so the class budget that set `12 / 25 / 50` is
+  untouched.
+- **The extra light rung is free.** Adding `gemini-3.5-flash-lite` alongside
+  `gemini-3.6-flash` costs nothing in the worst case: light caps already equal
+  the umbrella `llm_ask_daily`, so no combination of light models can exceed a
+  budget the umbrella already bounds.
+
+Net: worst-case-at-cap is **flat to slightly down**, and the 21.8× / 24.9× /
+27.7× ratios in §12.3 still stand as an upper bound.
+
+### 13.2 The one number that genuinely improved
+
+The **server default dropped ~5× in per-ask cost**: `gemini-3.5-flash`
+($1.50/$9.00) → `gemini-3.6-flash` ($1.50/$7.50), with
+`gemini-3.5-flash-lite` ($0.30/$2.50) available beneath it. Since Gemini is
+the default provider and carries most volume, this is a real reduction in the
+*variable* half of the bill — unlike the cap changes, which only move the
+theoretical ceiling.
+
+It also lands §7 levers 2 and 3 of [`LLM_SPEND_MAP.md`](./LLM_SPEND_MAP.md) on
+a current model: `RAG_RERANKER_MODEL` / `RAG_REWRITE_MODEL` should point at
+`gemini-3.5-flash-lite`. Those remain **unset** — flipping them changes answer
+quality on every ask and wants an eval run first.
+
+### 13.3 Two packaging lines dissolved
+
+§12.2 listed two deliberate non-cost fences. One is gone, one remains:
+
+- ~~`claude-opus-4-8` is 0 on free and core~~ — **gone.** It existed only
+  because there were two same-priced Opus rungs to differentiate. With one
+  Opus, `claude-opus-5` follows the plain class caps (0 / 2 / 4 / 10), so
+  **core gains newest-Opus access** it did not have. That is a small,
+  deliberate giveaway at the entry tier, not an oversight.
+- `gpt-5.6-terra` is 0 on free — **kept**, for the original reason: free's
+  premium taste is a fixed budget, not a per-provider entitlement.
+
+Free's composition shifts slightly (`gemini-3.1-pro-preview` at 10/day is now
+its top rung rather than one of two mid rungs) but its worst case is
+unchanged at ~¥280/day.
+
+### 13.4 Gemini has no premium rung — on purpose
+
+Google's priciest model here is `gemini-3.1-pro-preview` at $2/$12, which is
+**mid-cost**, not premium. It is Gemini's *top* rung in the picker (list
+position) while carrying cost class `middle`.
+
+Those two are deliberately different things: **`class` picks a cap and must
+track ¥/ask; the user-facing rung is list position.** Classing Gemini's top
+model as `highend` for symmetry would meter a $2/$12 model as though it cost
+¥60/ask. The same distinction going the other way is what keeps
+`gemini-3.6-flash` — the server default — on light caps that equal the
+umbrella, instead of being throttled to 12 asks/day on core.
+
+Watch for a genuine Gemini premium model in a future release; until then the
+absence is a fact about Google's lineup.
+
+---
+
 **Related:** [`SUBSCRIPTION_TIERS.md`](./SUBSCRIPTION_TIERS.md) ·
+[`MODEL_SWITCHING.md`](./MODEL_SWITCHING.md) §B5 (how to swap a model) ·
 [`genos-eval-workflow`] · [`gcp-cost-rightsizing`] ·
-[`gcp-deploy-cd-gaps`] · `genos-api/apis/settings.py` `TIER_QUOTAS`
+[`gcp-deploy-cd-gaps`] · `genos-api/apis/llm_models.yaml`

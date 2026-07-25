@@ -31,17 +31,29 @@ subscribers are **grandfathered** — see §8.2.
 | **price / user / month** | ¥0 | **¥1,200** | **¥2,500** | **¥4,900** | contact sales | — |
 | `llm_ask_daily` | 20 | 100 | 250 | 500 | ∞ | LLM API spend (dominant marginal cost) |
 | `web_search_daily` | 10 | 25 | 60 | 150 | ∞ | Tavily metered per call (2 credits/advanced search) |
-| `model_daily` — premium (opus-4-7 / opus-4-8 / gpt-sol), *each* | 0 (blocked) | 2 / 0 / 2 | 4 | 10 | ∞ | ≈¥60–70/ask — the single biggest cost lever |
-| `model_daily` — mid (gemini-pro / sonnet / gpt-terra), *each* | 10 / 10 / 0 | 12 | 25 | 50 | ∞ | ≈¥10–18/ask |
-| `model_daily` — flash-class (flash / haiku / gpt-luna), *each* | 20 | 100 | 250 | 500 | ∞ | ≈¥1–2/ask — cheap enough to be the headline |
+| `model_daily` — **highend** (opus-5 / gpt-sol), *each* | 0 (blocked) | 2 | 4 | 10 | ∞ | ≈¥60–70/ask — the single biggest cost lever |
+| `model_daily` — **middle** (gemini-pro / sonnet-5 / gpt-terra), *each* | 10 / 10 / 0 | 12 | 25 | 50 | ∞ | ≈¥10–18/ask |
+| `model_daily` — **light** (flash-lite / 3.6-flash / haiku / gpt-luna), *each* | 20 | 100 | 250 | 500 | ∞ | ≈¥1–2/ask — cheap enough to be the headline |
 | `task_create_monthly` | 200 | 1 000 | 3 000 | 8 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
 | `note_create_monthly` | 100 | 500 | 1 500 | 4 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 90 | ∞ | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 10 | 25 | 50 | 100 | 200 | per-file media storage |
 
+`model_daily` is **not written by hand** — it is derived per cost class from
+[`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml), the
+single file that also defines the model picker. A model absent from
+`model_daily` counts as *unlimited*, so hand-maintaining both lists meant one
+forgotten tier silently uncapped a premium model. Swapping a model is now a
+one-file edit — see [`MODEL_SWITCHING.md`](./MODEL_SWITCHING.md) §B5.
+
+> `class` in that file is a **cost bucket** (¥/ask), which is not always the
+> rung users see. Gemini's top rung, `gemini-3.1-pro-preview` at $2/$12, is
+> cost class `middle` — Google ships nothing in the premium band.
+
 The LLM dimensions (`llm_ask_daily` + `model_daily`) are set by the
 value-based model in
-[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12, not
+[`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12 (model
+lineup refreshed in §13), not
 the "~2–3× price" rule below. That doc carries the derivation, the
 worst-case-at-cap arithmetic, and the break-even.
 
