@@ -234,7 +234,8 @@ That last point is the reason the caps moved out of `settings.py`. **A model mis
 2. Update `GEMINI_MODEL` / `CLAUDE_MODEL` / `OPENAI_MODEL` in `settings.py` if you removed a default.
 3. `docker compose up -d api` — a bad catalog fails the boot loudly.
 4. Run the api tests.
-5. If the new model's cost class differs from the one it replaced, re-check [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12 — caps are sized on the **priciest model in each class**, so a more expensive rung widens the subsidy envelope without changing a single number.
+5. **Effort interplay** (`AGENT_EFFORT_LEVELS`): effort = list position, so a swap remaps efforts automatically — but **rung 1 of the default provider IS the default experience** (the medium invariant in [EFFORT_LEVELS.md](./EFFORT_LEVELS.md)); swapping that slot is a default-model change with the usual eval bar.
+6. If the new model's cost class differs from the one it replaced, re-check [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md) §12 — caps are sized on the **priciest model in each class**, so a more expensive rung widens the subsidy envelope without changing a single number.
 
 ---
 

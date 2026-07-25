@@ -21,8 +21,8 @@ is the prod source of truth) without a code change.
 
 | Limit | Default | Knob | Where |
 |---|---|---|---|
-| Max tool calls per request | **10** | `AGENT_MAX_STEPS` | `apis/settings.py` |
-| Grounding chunks stuffed into the prompt | **12** | `AGENT_CONTEXT_CHUNKS` | `apis/settings.py` |
+| Max tool calls per request | **10** (per-effort under `AGENT_EFFORT_LEVELS` — see [EFFORT_LEVELS.md](../operations/EFFORT_LEVELS.md)) | `AGENT_MAX_STEPS` | `apis/settings.py` |
+| Grounding chunks per entity | **3** × the per-tool entity limit | `max_chunks_per_entity` (code) | `search.py` — the old `AGENT_CONTEXT_CHUNKS` setting was dead code and was removed (api #155) |
 
 - When a run hits `AGENT_MAX_STEPS` without a final answer, the controller
   stops and emits an error — a complex "do X, then Y, then Z" request can
