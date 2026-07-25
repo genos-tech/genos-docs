@@ -177,10 +177,48 @@ no FX assumption), **report in JPY** (the normalized internal view).
 | `unpriced` | no rate for this model or unit. Cost is 0 **and meaningless** — never fold it into a total |
 | `incomplete` | the call died before the provider reported usage. Billed, but we cannot size it |
 
-Web search, embeddings and rerank are `unpriced` **by design**: they bill
-per unit against their own invoices, and putting an invented per-unit
-estimate into a table whose entire value proposition is that it contains
-no estimates would defeat the purpose. They carry exact `units`.
+Web search and rerank are `unpriced` **by design**: they bill per unit
+against their own invoices, and putting an invented per-unit estimate
+into a table whose entire value proposition is that it contains no
+estimates would defeat the purpose. They carry exact `units`.
+
+**Embeddings are priced** (since genos-api #172). They were originally
+in that list on the stated grounds that "there is no token count to
+price here" — which was simply wrong. Both providers return one on every
+response, and the code was discarding it:
+
+| Provider | Field | For a 9-token input |
+| --- | --- | --- |
+| OpenAI | `resp.usage` | `Usage(prompt_tokens=9, total_tokens=9)` |
+| Vertex | `emb.statistics` | `token_count=9.0` (**per embedding** — sum them) |
+| Vertex | `resp.metadata` | `billable_character_count=35` |
+
+`units` still counts **texts** — what the call *did*. `prompt_tokens` is
+what it *cost*. Merging the two makes "how many things did we embed"
+permanently unanswerable.
+
+Rates live in their own `embeddings:` section of `llm_models.yaml`,
+never under `providers:` — that section drives the Settings picker and
+the per-tier daily caps, so an embedding model listed there would appear
+as something a user can pick to chat with. The loader refuses to boot if
+a model appears in both, or if the section is missing entirely.
+
+They **do** join the rate-card fingerprint, so changing an embedding
+rate separates old rows from new ones on its own.
+
+> ⚠️ **The Vertex rate is a starting rate, not a verified one.**
+> $0.15/1M input tokens is the published *Gemini Developer API* figure;
+> production runs Vertex, which bills through GCP on a page it has not
+> been confirmed against. Confirm it against the first GCP invoice
+> (§ Reconciliation) and correct it in the YAML if it differs. Three
+> things make that cheap rather than a rewrite: embeddings are ~0.4% of
+> spend, every row carries its `rate_card_version`, and `--rebuild`
+> re-derives the rollups. The events also store `billable_units` —
+> Vertex's own `billable_character_count` — so even a change of *billing
+> unit* is recoverable from data already captured.
+
+An embedding model on the `unpriced` line therefore no longer means
+"by design"; it means that model has **no entry** under `embeddings:`.
 
 ---
 
