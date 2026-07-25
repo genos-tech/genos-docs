@@ -333,11 +333,26 @@ code changes.
 
 ## 8. Open follow-ups
 
-- [ ] **Aggregate a week of `usage_metadata`** (from 2026-07-23) → replace §3/§6
-      estimates with measured per-ask cost per (model, surface). This is
-      `LLM_TIER_COST_OPTIMIZATION.md` §10's own follow-up.
+- [x] **SUPERSEDED (2026-07-26) — "aggregate a week of `usage_metadata`".**
+      Replaced by the internal cost meter: a persisted ledger
+      (`AiSpendEvent` / `AiRequestCost`) covering **every** paid call on
+      **every** surface, priced at write time from a versioned rate card,
+      read via `python manage.py ai_cost_report`. See
+      [`AI_COST_METER.md`](./AI_COST_METER.md).
+
+      Aggregating log lines was never going to be enough for what §6 asks
+      for. `LLM_LOG_USAGE_METADATA` emits per-call tokens with **no
+      user_id, no run_id and no team**, so a rewriter or judge call could
+      not be attributed to a request even in principle — and it covered
+      only the paths that reach an adapter with logging on, not
+      embeddings, Tavily or Cohere.
+
+      ⚠️ The ledger is flag-gated `AI_COST_METER`, **default off**. Until
+      it is flipped in `cloudrun.tf` *and* `jobs.tf`, it collects nothing
+      and every yen figure in this doc remains an estimate.
 - [ ] **Revert `LLM_LOG_USAGE_METADATA` to `false`** (~2026-07-30, genos-platform
-      PR #27) once that data is collected.
+      PR #27). Now genuinely redundant rather than merely noisy — the
+      ledger records the same numbers and can attribute them.
 - [ ] **Decide `agent-evals-nightly`** — re-enable, or re-enable cheaper (§7.8).
       Disabled 2026-07-23.
 - [ ] **Right-size the ~¥1,600/day fixed floor** — per §6 this is the larger
