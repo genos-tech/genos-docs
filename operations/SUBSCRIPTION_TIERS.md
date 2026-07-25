@@ -249,6 +249,13 @@ later phase; the resolver already supports them.
   `_LEGACY` one — grandfathered ids resolve inbound only (§8.2), so
   switching plan moves the subscriber onto today's price.
 
+  > ⚠️ `switch` and the portal home **do not** carry that guarantee:
+  > they hand the user Stripe's own picker, which offers whatever the
+  > dashboard permits. If a retired price is still selectable there,
+  > anyone can move onto it and `tier_for_price()` will map it happily —
+  > re-grandfathering them at today's click. Archiving retired prices is
+  > the fix (§8.2 step 5); it is not something the app can enforce.
+
   Any flow the portal configuration refuses degrades to the portal home
   with a logged warning rather than erroring at the user — see the
   hard requirement in setup step 5.
@@ -479,6 +486,23 @@ pins that.
    > Grandfathered subscribers keep their rate by *not* switching;
    > Stripe still displays their own current price to them even when it
    > isn't in the switchable list.
+
+   **Then archive the old price** (dashboard → the product → the price →
+   Archive, i.e. `active: false`). This is the control that actually
+   holds: the portal product list is a presentation setting we can't
+   read back through the API (`subscription_update.products` comes back
+   absent on a dashboard-managed configuration), whereas an archived
+   price cannot be used for a NEW subscription at all. **Archiving does
+   not affect existing subscriptions** — grandfathered subscribers keep
+   renewing on it, which is the whole point, and `tier_for_price()` maps
+   it regardless of `active`.
+
+   > As of 2026-07-25 live mode has the retired prices archived; **test
+   > mode does not** (both ¥1,200 Pro and ¥2,500 Max are still
+   > `active: true`). So a test-mode subscriber opening the portal's own
+   > plan picker may be able to select a retired price — the constrained
+   > `update` deep link can't, but the `switch` picker inherits whatever
+   > the dashboard permits.
 
    Also check each product's **default price** points at the current
    one. Our code never reads `default_price` (checkout passes an
