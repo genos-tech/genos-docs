@@ -95,41 +95,49 @@ the GCP bill.
 
 Entry point: `POST /api/v2/agent/ask/` → `AgentAskView` → `agent/controller.py`.
 
-Walking one ask in order, marking each billable call:
+Walking one ask, marking each billable call. **Two corrections
+(2026-07-27) to how this table used to read** — both verified against the
+call sites and the per-request ledger during the cost-anatomy work:
+
+1. **Rewrite / retrieval / rerank are not one-time pre-loop stages.** They
+   fire **per search-tool call, inside the loop**: `search_knowledge_base`
+   AND `search_past_conversations` each invoke `search(...)`, which runs the
+   rewrite LLM call, the per-variant embeds, and the rerank LLM call every
+   time. An ask whose loop searches three times pays three rewrites, three
+   reranks and 3×(1+V) embeds.
+2. **Judge sampling is a cron (`agent_judge_sample`), not an in-request
+   stage.** It never fires from `AgentAskView`; amortize it as out-of-request
+   spend (~0.1 judge calls per ask equivalent).
 
 | # | Stage | Code | Billable | Fires when |
 | --- | --- | --- | --- | --- |
-| 1 | **Query rewrite** | `query_rewriter.py` | **1 LLM call** | `RAG_USE_QUERY_REWRITE` (default **true**), agent path only — never typeahead |
-| 2 | **Retrieval ×N** | `search.py:569` | **N embedding calls** | once per query variant — see below |
-| 3 | **Rerank** | `reranker.py` | **1 LLM call** per retrieval | `RAG_USE_RERANKER` (default **true**); hard-blocked in typeahead mode |
-| 4 | **Agent loop** | `controller.py` | **1 LLM call per step** | up to `AGENT_MAX_STEPS` (default **10**); each tool call costs a round trip |
+| 1 | **Agent loop** | `controller.py` | **1 LLM call per step** | up to `AGENT_MAX_STEPS` / the effort profile's `max_steps`; each tool call costs a round trip |
+| 2 | **Query rewrite** | `query_rewriter.py` | **1 LLM call per search-tool call** | `RAG_USE_QUERY_REWRITE` (default **true**) / profile `rewrite_variants > 0`; never typeahead |
+| 3 | **Retrieval ×(1+V)** | `search.py` | **1+V embedding calls per search-tool call** | V = rewrite variants (profile: 1 at low, 3 at medium/high) |
+| 4 | **Rerank** | `reranker.py` | **1 LLM call per search-tool call** | `RAG_USE_RERANKER` (default **true**); hard-blocked in typeahead mode |
 | 5 | **Synthesis** | `controller.py` | included in the loop's final step | always |
-| 6 | **Critique** | `controller.py` | **up to 2 LLM calls** | `RAG_CRITIQUE_MAX_STEPS` (default **2**) |
-| 7 | **Judge sample** | `evals/judge.py` | **1 LLM call, 10% of asks** | `RAG_JUDGE_SAMPLE_RATE` (default **0.1**) — see §5 |
+| 6 | **Critique** | `controller.py` | **up to 2 LLM calls** | `RAG_AGENT_SELF_CRITIQUE` (default **false**) |
 
-### The N in stage 2 is 4, not 1
-
-`RAG_REWRITE_NUM_VARIANTS` defaults to **3**, and `rewrite_query()` returns
-`[original, *variants]`. `search.py` then loops those and calls `embed_one(variant)`
-**per variant**. So the default ask does **4 embedding calls and 4 retrieval
-passes**, not one. If the reranker runs per retrieval pass, stage 3 multiplies
-with it.
+With effort levels live, the rewrite/rerank/summary calls run on the
+provider's **rung-0 model** (the `subprocesses` pins), which is why the
+measured anatomy (see `AGENT_COST_OPTIMIZATION.md`) has the whole
+rewrite+rerank+embed slice at **0.4% of request cost** — the loop is 99%+.
 
 ### What makes each call expensive
 
 The controller declares **57 tools** to the model on every turn
 (`_build_tool_declarations`, `controller.py:126`) — full name + description +
-JSON parameter schema each. That block is re-sent on essentially every call in
-stages 3–6, and it dominates input tokens far more than the user's actual
-question does.
+JSON parameter schema each. That block is re-sent on every loop step, and it
+dominates input tokens far more than the user's actual question does.
 
-**This is also what makes it survivable.** Gemini 3.x has automatic implicit
-caching: a repeated prompt prefix bills at **$0.15/1M instead of $1.50/1M — a
-10× discount**. The system prompt + 57 tool schemas is exactly the kind of
-stable prefix that caches well, so a naive `calls × full_input_price` estimate
-**overstates real cost, potentially by several times**. `gemini_client.py`
-already reads `cached_content_token_count` to measure this; §6 covers why we
-couldn't read it until now.
+**Implicit caching helps less than assumed.** Gemini 3.x bills a cached
+prompt prefix at **$0.15/1M instead of $1.50/1M — a 10× discount** — but the
+cache is best-effort, and the 2026-07-26 per-call ledger reads found it
+missing on **~half of medium's loop calls with no pattern** (three consecutive
+full-price misses inside one request; a first call of a request hitting at
+83%). The measured cached share of loop input at medium was 38%. That
+unreliability is why explicit `CachedContent` is lever #1 in
+`AGENT_COST_OPTIMIZATION.md`.
 
 ### Cheap by construction
 
