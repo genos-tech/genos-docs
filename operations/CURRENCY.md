@@ -140,10 +140,32 @@ a silent fallback would bill a euro buyer in yen.
 
 ### How the buyer's currency is chosen
 
-Explicit `?currency=` wins; otherwise the configured default.
-**Deliberately not geo-inferred**: guessing from an IP shows a
-travelling customer the wrong currency and quietly changes what they are
-about to be billed in.
+Explicit `?currency=` wins. Otherwise the client infers one from the
+browser's **IANA time zone** (`Asia/Tokyo` → JPY, everything else →
+USD) and sends it; the server falls back to its default for anything it
+has no prices for.
+
+**Geography, not language.** An earlier version derived this from
+LOCALE, which is wrong for currency specifically: plenty of people in
+Japan run their tools in English, and they were shown dollars for a
+product they would be billed for in yen. Language is what someone chose
+to *read* in; currency is about which market they are *buying* in, and
+that is a question about where they are.
+
+Time zone rather than the Geolocation API or a server-side IP lookup:
+no permission prompt (a pricing page asking for your location is its own
+problem), no network call, no GeoIP dependency. `Intl` is already in
+the browser.
+
+Its limits, stated rather than discovered: a traveller and a VPN user
+get their *apparent* location. Both are display-only and both are one
+click from corrected — which is why the picker matters more than the
+guess does. **Nothing inferred here touches billing currency**, which is
+fixed at checkout and read off the subscription thereafter.
+
+Adding a market is one line in `ZONE_CURRENCY` plus its Stripe prices.
+A zone mapped to a currency with no prices degrades to the default
+rather than producing a dead checkout.
 
 ---
 
