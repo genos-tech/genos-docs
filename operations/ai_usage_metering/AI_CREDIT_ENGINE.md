@@ -251,6 +251,69 @@ against, with nothing to surface the divergence.
 
 ---
 
+## 7b. Phase 2 — credits as the customer's limit
+
+`AI_CREDITS_AUTHORITATIVE` (default off, **requires
+`AI_CREDITS_SHADOW`**) makes the balance the limit and retires the
+daily ask count as a customer-facing number.
+
+| | before the flip | after |
+| --- | --- | --- |
+| ask + summary limit | `llm_ask_daily` | credit **balance vs the request's quoted max** |
+| per-model daily caps | enforced | **not enforced** |
+| web-search daily cap | enforced | **not enforced** (priced into credits since #174) |
+| Free daily counter | the plan limit | **abuse breaker only**, never shown as a limit |
+| `/agent/features/` | daily blocks | daily blocks **+ a `credits` block** |
+
+**Why the per-model and web-search caps go.** Both are *cost-shaping*
+devices: they ration expensive calls to bound worst-case spend. Credits
+bound that spend directly and per request, so keeping the caps would
+refuse a request the customer has the credits to pay for — the "asks
+per day" model leaking through the thing meant to replace it. The
+web-search cap would additionally charge twice: once in credits, once
+against an allowance the user is no longer shown.
+
+**Why the check is against the QUOTE, not a typical cost.** Cost is
+only known after a request runs. Gating on the quoted maximum is what
+stops a user starting a request they cannot pay for; anything above it
+is absorbed. That is the whole reason a quote exists.
+
+**Why it refuses to enforce without the shadow flag.** With no ledger
+being written, no charge is ever posted, so every balance reads full
+forever. Enforcing on that would look like it works and gate nobody.
+
+**Free keeps a daily circuit breaker** (V2 §4.3). The monthly credit
+cap already bounds what a free account can *cost*; the breaker bounds
+how fast it burns, which is what makes scripted signup farms
+unattractive. It is never presented as a plan limit, and its copy
+mentions neither credits nor upgrading — the user's balance is fine, so
+"upgrade your plan" would be wrong advice.
+
+### The frontend switch is the payload, not a flag
+
+`credits` appears in `/agent/features/` and `/agent/models/` **only**
+when the server enforces credits, and its presence is what makes the UI
+render a balance instead of ask counts — the same contract `efforts[]`
+uses. Either side can deploy first, and a client showing credits while
+the server still enforced ask counts would be describing a limit that
+isn't limiting anyone.
+
+The UI **replaces** the daily rows rather than joining them: under
+credits those counters still increment but describe nothing the user is
+subject to, and two limits on screen when one applies is worse than the
+old UI.
+
+Two details worth preserving if that UI is ever rewritten:
+
+- the low-balance warning fires when the balance can no longer cover
+  **one request's quoted max** — the moment asking starts failing. A
+  percentage threshold would stay silent through every failure on a
+  10-credit plan;
+- balances keep 2 decimals. A request can cost 0.11 credits, so
+  rounding tells someone with 0.4 left that they have "0".
+
+---
+
 ## 8. Rollout
 
 1. Merge everything. All of it is inert: `AI_CREDITS_SHADOW` defaults
@@ -262,6 +325,8 @@ against, with nothing to surface the divergence.
 4. Run `ai_credit_benchmark` and record the measured per-request cost.
 5. Read `ai_credit_report` weekly. **Only then** decide whether ¥15 per
    credit and 10/40/100/200 survive.
+6. Phase 2: flip `AI_CREDITS_AUTHORITATIVE` (web **and** crons). The
+   frontend needs no deploy — it switches on the payload.
 
 Rollback is `AI_CREDITS_SHADOW=false`. The tables stay; nothing new is
 written. Note that posted entries are never deleted — that is the point
@@ -274,8 +339,14 @@ should not be one typo away.
 
 ## 9. Known gaps, named
 
-- **The quote is flat**, not per-class (§3) — pending benchmark
-  distributions.
+- **The quote is flat**, not per-class (§3). The first benchmark run
+  (2026-07-26, 36 live cells) measured **~0.60 credits per request**,
+  max 2.28 — so the 5-credit cap sits at roughly 2x the worst real
+  request and never bound. Per-class quotes still need more cells.
+- **Invoice reconciliation has not happened** (V2 §6.5 gate 2). The
+  credit unit rests on that benchmark and on three provisional rates
+  (Vertex, Tavily, Cohere). Confirm against the first invoices before
+  treating any allowance as settled.
 - **Periods are UTC calendar months**, not Stripe billing anchors:
   nothing local stores an anchor (`current_period_end` is fetched live
   per call), and no shadow number depends on it. Revisit at Phase 2.
