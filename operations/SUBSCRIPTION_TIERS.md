@@ -26,6 +26,20 @@ self-serve plans** — and, via team plans (§3), also the small-team plans.
 and Max ¥2,500 → ¥4,900, with Core taking the old ¥1,200 entry price. Existing
 subscribers are **grandfathered** — see §8.2.
 
+**2026-07-26 — non-AI caps revised.** Task/note creation tightened on
+free/core/pro and **removed entirely on max**; free message retention
+*loosened* 90 → 180 days; free upload cap tightened 10 → 5 MB. The
+direction is deliberate: with AI credits now the customer's real limit
+(see [`ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md`](./ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md)),
+these caps are anti-abuse rather than the product's shape, so the ones
+that shaped behaviour got looser and the ones that bound cost got
+tighter. On Max the AI allowance binds long before a create count ever
+could, so a second cap there only ever surprises somebody.
+
+⚠️ **These four numbers are asserted by tests** — `test_quota_monthly`,
+`test_message_retention`, `test_upload_size_tiers` all read the table
+below. Changing one means changing the doc AND the test, on purpose.
+
 | Dimension | free | core | pro | max | enterprise | Cost driver |
 |---|---|---|---|---|---|---|
 | **price / user / month** | ¥0 | **¥1,200** | **¥2,500** | **¥4,900** | contact sales | — |
@@ -34,10 +48,10 @@ subscribers are **grandfathered** — see §8.2.
 | `model_daily` — **highend** (opus-5 / gpt-sol), *each* | 0 (blocked) | 2 | 4 | 10 | ∞ | ≈¥60–70/ask — the single biggest cost lever |
 | `model_daily` — **middle** (gemini-pro / sonnet-5 / gpt-terra), *each* | 10 / 10 / 0 | 12 | 25 | 50 | ∞ | ≈¥10–18/ask |
 | `model_daily` — **light** (flash-lite / 3.6-flash / haiku / gpt-luna), *each* | 20 | 100 | 250 | 500 | ∞ | ≈¥1–2/ask — cheap enough to be the headline |
-| `task_create_monthly` | 200 | 1 000 | 3 000 | 8 000 | ∞ | embeddings + OpenSearch rows + Postgres per task |
-| `note_create_monthly` | 100 | 500 | 1 500 | 4 000 | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
-| `message_retention_days` | 90 | ∞ | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
-| `upload_max_mb` | 10 | 25 | 50 | 100 | 200 | per-file media storage |
+| `task_create_monthly` | 100 | 500 | 1 500 | ∞ | ∞ | embeddings + OpenSearch rows + Postgres per task |
+| `note_create_monthly` | 50 | 300 | 1 000 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
+| `message_retention_days` | 180 | ∞ | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
+| `upload_max_mb` | 5 | 25 | 50 | 100 | 200 | per-file media storage |
 
 `model_daily` is **not written by hand** — it is derived per cost class from
 [`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml), the
@@ -155,7 +169,7 @@ Slack's model: messages older than the viewing user's window are
 **hidden from reads, never deleted**. Upgrading (or a team buying a
 plan) restores full history instantly — no destructive cron exists.
 Retention is **per-viewer**: in a shared channel, a free member sees
-90 days while a pro member sees everything.
+180 days while a pro member sees everything.
 
 - Delta endpoints filter `ts_sent_at >= cutoff` AFTER the
   reaction-union (a fresh reaction can't resurrect an out-of-window
