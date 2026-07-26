@@ -859,6 +859,52 @@ response to someone hitting a ceiling is a manual grant
 > and fingerprinted with the rest of the commercial numbers. Changing a
 > customer's limit is a code review, deliberately.
 
+### 4.14 Making credits the customer's limit (Phase 2)
+
+This is a **commercial act**: it changes what a customer is allowed to
+do. Everything below §4.13 is measurement; this is enforcement.
+
+```bash
+railway variables --service backend-django      --set "AI_CREDITS_AUTHORITATIVE=true"
+railway variables --service agent-judge-sampler --set "AI_CREDITS_AUTHORITATIVE=true"
+railway redeploy --service backend-django --yes
+```
+
+Requires `AI_CREDITS_SHADOW` (§4.13) — the code refuses to enforce
+without it, because with no ledger being written every balance reads
+full forever.
+
+**No frontend deploy is needed.** The UI switches on the payload: the
+API starts returning a `credits` block and the client renders a balance
+instead of ask counts. That also means it reverts cleanly — unset the
+variable and the daily rows come back.
+
+What changes for users the moment you flip it:
+
+- the limit becomes their monthly credit balance (Free 10 / Core 40 /
+  Pro 100 / Max 200);
+- per-model daily caps and the web-search daily cap stop applying;
+- Free keeps a quiet daily circuit breaker as abuse protection only.
+
+Before flipping, read the shadow evidence you have been collecting:
+
+```bash
+railway ssh --service backend-django "python manage.py ai_credit_report"
+```
+
+The **Plans** section answers the question that matters — how many
+users would already have hit 100% of their allowance, and on what day
+of the month. If that number is uncomfortable, change the allowances
+in `credit_policy.yaml` *before* the flip, not after: entitlements are
+fingerprinted, so a change afterwards splits your data into two
+regimes.
+
+> ⚠️ Rolling back is `AI_CREDITS_AUTHORITATIVE=false`, and it is
+> immediate — but **posted charges are never unwound** (the ledger is
+> append-only by design). A user charged during an authoritative window
+> keeps that history. Use `ai_credit_grant --user … --credits … --reason
+> …` to make someone whole rather than trying to erase it.
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
