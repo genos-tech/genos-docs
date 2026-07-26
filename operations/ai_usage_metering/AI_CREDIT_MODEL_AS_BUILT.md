@@ -30,6 +30,7 @@ stage needs production data we do not have yet — see
 | Where we were going | [`..._ROADMAP_V2_EN.md`](./AI_USAGE_METERING_STRATEGY_AND_STAGE_ROADMAP_V2_EN.md) |
 | Flags, deploys, the flip | [`RAILWAY_DEPLOY.md`](../RAILWAY_DEPLOY.md) §4.13–4.14 |
 | Plan tiers and their other limits | [`SUBSCRIPTION_TIERS.md`](../SUBSCRIPTION_TIERS.md) |
+| Selling in another currency | [`CURRENCY.md`](../CURRENCY.md) |
 
 ---
 
@@ -40,15 +41,15 @@ request they make consumes credits in proportion to what it actually
 cost us to serve.
 
 ```
-   1 credit  =  ¥15 of eligible direct AI cost
+   1 credit  =  $0.10 of eligible direct AI cost
 ```
 
-| Plan | Credits / month | Measured requests* | Internal ¥ ceiling |
+| Plan | Credits / month | Measured requests* | Internal cost ceiling |
 | --- | ---: | ---: | ---: |
-| Free | 10 | ~17 | ¥150 |
-| Core | 40 | ~67 | ¥600 |
-| Pro | 100 | ~168 | ¥1,500 |
-| Max | 200 | ~336 | ¥3,000 |
+| Free | 10 | ~17 | $1 |
+| Core | 40 | ~67 | $4 |
+| Pro | 100 | ~168 | $10 |
+| Max | 200 | ~336 | $20 |
 | Enterprise | unlimited | — | none |
 
 \* At the measured mean of **~0.60 credits per request** ([§7](#7-the-numbers)).
@@ -71,11 +72,18 @@ decision that could have gone the other way:
 
 ### What a credit is *not*
 
-It is not money, and is never shown as money. `¥15` is an internal
+It is not money, and is never shown as money. `$0.10` is an internal
 conversion parameter. Customer-facing copy says credits and only
-credits — a yen figure is something the customer never agreed to and
-cannot act on. There is a test asserting the refusal message contains
-no `¥`.
+credits — a currency figure is something the customer never agreed to
+and cannot act on. There is a test asserting the refusal message
+contains no `¥`.
+
+**Denominated in USD, and carrying no exchange rate at all.** It used to
+be ¥15, computed `usd → (×150) jpy → (÷15) credits`, which baked the FX
+rate into every posted charge and made what a credit *meant* drift with
+the yen. ¥15 at the pinned ¥150/$ is exactly $0.10, so the
+re-denomination moved no number and no balance. See
+[`CURRENCY.md`](../CURRENCY.md).
 
 ---
 
@@ -88,11 +96,11 @@ Six layers, each a separate concern, in the order they run.
          |                                     (never rewritten)
   2. ACTUAL COST    priced, summed per request AiRequestCost
          |                                     (derived, rebuildable)
-  3. ELIGIBLE COST  what a customer may carry  AiRequestCost.eligible_jpy_milli
+  3. ELIGIBLE COST  what a customer may carry  AiRequestCost.eligible_usd_micro
          |
-  4. CREDITS        eligible ¥ -> credits      AiRequestCost.shadow_credits_milli
+  4. CREDITS        eligible $ -> credits      AiRequestCost.shadow_credits_milli
          |
-  5. RESERVATION    checked while it runs      SpendContext.credit_budget_jpy_milli
+  5. RESERVATION    checked while it runs      SpendContext.credit_budget_usd_micro
          |
   6. THE CHARGE     posted once, immutable     AiCreditEntry
 ```
@@ -136,7 +144,7 @@ order:
    itself, so forgetting to classify a new one fails in the customer's
    favour.
 2. **Non-billable result → 0.** See [§4](#4-what-is-and-is-not-billable).
-3. **Cap at the per-request maximum** (5 credits = ¥75). Anything above
+3. **Cap at the per-request maximum** (5 credits = $0.50). Anything above
    is `absorbed` — ours.
 
 When a request also made *unpriced* calls, its computed cost is a lower
@@ -145,7 +153,7 @@ metering gap must never overcharge.
 
 ### Layer 4 — credits
 
-`eligible_milli_yen / 15`, kept in **milli-credits**. Fractional
+`eligible_micro_usd / 0.10`, kept in **milli-credits**. Fractional
 throughout: a request can genuinely cost 0.11 credits, and rounding at
 storage time is how drift becomes permanent.
 
@@ -341,6 +349,7 @@ measurement window, not after.
 | Policy loader, fingerprints, boot validation | `genos-api/apis/credit_policy.py` |
 | Provider prices + rate card | `genos-api/apis/llm_models.yaml` |
 | Credit arithmetic (pure) | `origin/search_engine/credits.py` |
+| Currency: base unit, conversion, formatting | `origin/search_engine/money.py` |
 | Ledger, balances, grants | `origin/search_engine/credit_ledger.py` |
 | Event recording, rollups, settlement | `origin/search_engine/spend_recorder.py` |
 | Request lifecycle for non-streaming surfaces | `origin/search_engine/metered.py` |
@@ -427,7 +436,7 @@ benchmark.
 
 The right-hand column is not a like-for-like comparison — nobody made
 600 asks a month — but it does show that the *felt* limit changes a
-lot, most sharply on Free. Bounding free-tier exposure to ¥150/month is
+lot, most sharply on Free. Bounding free-tier exposure to $1/month is
 the stated goal and this achieves it.
 
 ### How much of this is trustworthy
@@ -436,7 +445,7 @@ the stated goal and this achieves it.
 | --- | --- | --- |
 | Relative cost between request classes | **High** | Directly measured, consistent across providers |
 | Absolute yen per request | **Medium** | Depends on the rate card; three rates are provisional |
-| ¥15 per credit | **Low** | A round number chosen before measurement, never reconciled against an invoice |
+| $0.10 per credit | **Low** | A round number chosen before measurement, never reconciled against an invoice |
 | Requests-per-month figures | **Low–medium** | 36 cells of synthetic traffic, no real user mix |
 
 ---
@@ -549,7 +558,7 @@ and no amount of further building produces it:
    compared ([§5](#5-versioning-two-fingerprints-and-why-they-are-separate)).
 
 So the sequence is: **accumulate real usage → reconcile against the
-first invoices → decide whether ¥15 and 10/40/100/200 survive → only
+first invoices → decide whether $0.10 and 10/40/100/200 survive → only
 then build further.**
 
 ### What to watch, and what would change a decision
@@ -630,6 +639,7 @@ environment.
 | Command | Use |
 | --- | --- |
 | `ai_credit_report` | Consumption, exhaustion, blocked counts. **The one to read.** |
+| `ai_credit_report --currency jpy` | Same, read in ¥/€/£. Refuses an unpinned currency rather than inventing a rate. |
 | `ai_credit_report --compare-policy <f>` | Replay under a candidate policy, read-only |
 | `ai_cost_report` | Yen view: providers, purposes, surfaces, coverage |
 | `ai_cost_report --rebuild` | Re-derive rollups. Never touches the ledger. |
