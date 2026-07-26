@@ -646,11 +646,14 @@ railway ssh --service backend-django \
 (`railway run` will not work — `DATABASE_URL` points at
 `postgres.railway.internal`, unreachable from a laptop.)
 
-> ⚠️ **Expect a non-zero `unattributed` count.** Only `/agent/ask/` binds
-> a `spend_context()` today; plain `/search/`, both summary endpoints and
-> the judge cron do not, so their spend is recorded but attributed to no
-> user. `AI_COST_METER.md` §7 step 3 says this should be zero — that
-> describes the intended end state, not what is deployed.
+> **`unattributed` should read clean.** Every paid surface binds a
+> `spend_context()` since genos-api #173 — plain `/search/`, both summary
+> endpoints, the judge cron, the `/decide/` resume leg and the post-run
+> conversation embed included. A line appearing there now means a
+> genuinely new entry point is missing a bind, and its `purpose` names
+> the caller. (Before #173 a non-zero count was expected and meaningless,
+> which is exactly why it had to be fixed before credits could charge
+> anything.)
 
 #### Step 2 — the GCS bucket (one-time)
 
@@ -807,6 +810,54 @@ Common first failures:
   points at a bucket that was never created, or at the wrong project.
 - An empty page that says *"the meter is off"* → `AI_COST_METER` is not
   set **on that cron service**.
+
+### 4.13 Shadow credits (env only)
+
+Phase 1 of the metering strategy. Computes what a customer _would_ be
+charged and posts it to an immutable ledger, while the daily ask limits
+stay authoritative and **nothing is shown to any user**. Full design:
+[`ai_usage_metering/AI_CREDIT_ENGINE.md`](ai_usage_metering/AI_CREDIT_ENGINE.md).
+
+Requires the meter — without `AI_COST_METER` there is no rollup to
+derive a charge from, and the flag does nothing.
+
+```bash
+railway variables --service backend-django      --set "AI_CREDITS_SHADOW=true"
+railway variables --service agent-judge-sampler --set "AI_CREDITS_SHADOW=true"
+railway redeploy --service backend-django --yes
+```
+
+Same lockstep rule as the meter, and the same reason: a service posting
+charges while the crons do not produces a ledger that disagrees with
+itself about which spend was billable.
+
+Read it after a few days:
+
+```bash
+railway ssh --service backend-django "python manage.py ai_credit_report"
+```
+
+The **Plans** section is the whole point — who would have crossed
+50/80/100% of their allowance, and the day it ran out.
+
+Leave the escalation levers alone at first. Over a monthly ceiling
+always logs a WARNING; these two act on it and both default off:
+
+```bash
+# only after reading `ai_cost_report --by-user`
+railway variables --service backend-django --set "AI_CEILING_ROUTE_CHEAPEST=true"
+railway variables --service backend-django --set "AI_CEILING_PAUSE=true"       # strongest
+```
+
+`AI_CEILING_PAUSE` 429s new asks. The strategy is explicit that blocking
+a genuine early user costs more than their spend does — the intended
+response to someone hitting a ceiling is a manual grant
+(`ai_credit_grant --user … --reason … --actor …`) and a conversation.
+
+> ⚠️ The per-account ceiling VALUES (¥150/600/1,500/3,000) are **not**
+> env vars — they live in `genos-api/apis/credit_policy.yaml`, versioned
+> and fingerprinted with the rest of the commercial numbers. Changing a
+> customer's limit is a code review, deliberately.
 
 ---
 
