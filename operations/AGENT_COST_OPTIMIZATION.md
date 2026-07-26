@@ -1,7 +1,24 @@
 # Agent cost optimization — toward $0.02 per ask
 
-**Status: in progress (2026-07-27). Gemini-only by scope decision — GPT and
-Claude are out of scope for this effort.**
+**Status: levers built, measured, and A/B-cleared (2026-07-27); awaiting the
+production flag flips. Gemini-only by scope decision — GPT and Claude are out
+of scope for this effort.**
+
+## Results (flag-on benchmark, 2026-07-27, same 9-cell matrix as the baseline)
+
+| Effort | Before | After (`GEMINI_EXPLICIT_CACHE` + `AGENT_TWO_TIER_LOOP`) | |
+| --- | --- | --- | --- |
+| low | $0.008 | **$0.002** | 10× under target |
+| medium | $0.081 | **$0.025** | 3.2× cut; ~25% over the ideal $0.02 |
+| high | $0.058 | $0.028 | halved by the cache alone (no two-tier at high) |
+
+Blended benchmark mean: 0.49cr → **0.18cr** per request. Verified
+mechanically, not just by totals: cached share of loop input went **38% →
+73%**, cache-create rows landed in the ledger (`cache_write_tokens`), and the
+two-tier split ran 120 planning calls on flash-lite vs 43 synthesis calls.
+Medium's remaining gap to $0.02 has two known levers left: the ~512 thinking
+budget retest (A/B #3, below) and result-size bounds if real traffic shows
+input growth the benchmark cases don't.
 
 The target, set from what Slack/Notion/Asana-class agent products aim for:
 **average cost per user request < $0.02 at low effort, ideally medium too**,
@@ -80,6 +97,25 @@ in a few 600–1,500-token synthesis-adjacent calls, which a cap would clip
 without removing deliberation — and it runs **after** the two-tier A/B,
 because two-tier moves medium's planning steps to flash-lite (which doesn't
 think) and changes where thinking matters at all.
+
+### A/B #2 — medium two-tier loop on vs off (2026-07-27, 74×2 runs + judge)
+
+| Signal | A (single-model) | B (two-tier) |
+| --- | --- | --- |
+| Pass count | 73/74 | 72/74 |
+| Mean latency | 13,953 ms | **11,059 ms (−21%)** |
+| judge faithfulness / citation / completeness | 1.00 / 1.00 / 1.00 | 1.00 / 0.99 / 1.00 |
+| tool_recall / tool_excl_ok | 1.000 / 1.000 | 1.000 / 1.000 |
+| abstention_correct (n=4) | 0.500 | 0.750 |
+
+Verdict: **accepted.** The one flipped case
+(`acl_unauthorized_fetch_pm_chat`) re-ran PASS in both arms — its own YAML
+comment records it as a chronic nightly false-FAIL — and the refusal
+behavior it protects held in both arms. Note the A-arm abstention reading
+(0.500 here vs 1.000 in A/B #1's A arm): n=4 makes that metric swing two
+cases per run, which is worth remembering when reading A/B #1's rejection —
+the no-result case flip and the principle carried that verdict, not the
+abstention number alone.
 
 **Dropped, with the number that killed it:** retrieval de-dup
 (memoize rewrite / skip rerank). Once the effort-level subprocess pins landed,
