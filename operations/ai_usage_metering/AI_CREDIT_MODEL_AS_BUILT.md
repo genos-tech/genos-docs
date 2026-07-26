@@ -487,18 +487,36 @@ which supports reasoning and tools together. That is a much larger
 change and has to be judged against the eval suite rather than a smoke
 test.
 
-### 8.3 Multi-turn summary regeneration
+### 8.3 Multi-turn summary regeneration — **fixed, unproven in prod**
 
-When rolling summaries are enabled, each turn re-summarises the whole
-earlier conversation from scratch: turn N pays for a summary of turns
-1..N-3, turn N+1 pays again for turns 1..N-2. The waste is the
-*regeneration pattern*, not any single call, so it cannot be excluded
-per-row in `excluded_purposes` — the fix has to be an efficiency
-change.
+Each turn used to re-summarise the whole earlier conversation from
+scratch: turn N paid for a summary of turns 1..N-3, turn N+1 paid again
+for 1..N-2. The waste was the *regeneration pattern*, not any single
+call, so it could never be excluded per-row in `excluded_purposes` —
+the fix had to be an efficiency change, and now is one.
 
-**Currently latent, not live:** `RAG_SESSION_ROLLING_SUMMARY` is unset
-in production, so no customer is paying for this today. It must be
-fixed before that flag is turned on.
+The summary is built **incrementally**: each turn folds only the turns
+that newly aged out into the summary it already had, so the prompt is
+`summary + one turn` however long the conversation runs. State lives on
+`AgentSession.rolling_summary_text` / `_through`.
+
+Measured over a simulated 25-turn session:
+
+| Turn | Old prompt | New prompt | Saving |
+| ---: | ---: | ---: | ---: |
+| 4 | 143 chars | 143 chars | 0% *(first summary — from scratch by design)* |
+| 8 | 399 | 318 | 21% |
+| 12 | 655 | 318 | 52% |
+| 20 | 1,200 | 323 | 74% |
+| 25 | 1,540 | 323 | 80% |
+
+**63% fewer summary-prompt characters across the session**, and the new
+figure is flat — the old one grows without bound.
+
+**Still unproven where it counts:** `RAG_SESSION_ROLLING_SUMMARY` is
+unset in production, so this is verified by tests and a simulation, and
+has never run against real traffic. Watch the `summary` purpose line in
+`ai_cost_report` after enabling it.
 
 ### 8.4 The quote is flat
 
@@ -597,10 +615,14 @@ Nothing here is started, and nothing should start before
 
 **Independent of the pause**
 
-- Fixing OpenAI (§8.2) and multi-turn waste (§8.3).
+- **Invoice reconciliation (§8.1)** — this is the unblocker, not a task
+  waiting on one. Do it first.
+- Porting the OpenAI adapter to `/v1/responses` so its effort rungs
+  reason again (§8.2). Eval-gated.
+- Enabling `RAG_SESSION_ROLLING_SUMMARY` now that the regeneration
+  waste is fixed (§8.3) — and watching the `summary` purpose line
+  afterwards, since the fix has only ever run in tests.
 - Localising the credit strings (§8.6).
-- Invoice reconciliation (§8.1) — this is the unblocker, not a task
-  waiting on one.
 
 ---
 
