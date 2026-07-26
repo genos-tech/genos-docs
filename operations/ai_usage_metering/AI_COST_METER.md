@@ -373,19 +373,33 @@ Rollback is `AI_COST_METER=false`. The tables stay; nothing is written.
 - **Claude/OpenAI aborted streams record zero tokens.** They read usage
   only from a final message. Gemini — the default provider — captures
   partial usage. Deferred, not forgotten.
-- **`unpriced` units are outside the yen total** by design (§3).
 - **A 5xx arriving after prompt processing** is billed but unrecorded.
   Provider retries fire on 429 and rejected requests are not billed, so
   `attempt_no` exists to keep that invariant demonstrable rather than
   assumed.
-- **No retention policy.** Roughly 10–40 event rows per ask once every
-  surface is instrumented. Pruning is a Phase 1 item.
-- **Percentiles and top-1% are not reported.** The strategy puts them in
-  Phase 1; at current volume they are noise.
+
+### Closed since, in Phase 1
+
+- ~~`unpriced` units are outside the yen total.~~ Web search and rerank
+  are priced from `unit_prices:` in `llm_models.yaml` (published list
+  rates, joined to the rate-card fingerprint). An `unpriced` line now
+  always means a **missing entry**, never a policy — see §3.
+- ~~No retention policy.~~ `ai_cost_prune` (see
+  [`AI_CREDIT_ENGINE.md`](./AI_CREDIT_ENGINE.md) §7) deletes events
+  only, and refuses three things structurally: the reconciliation
+  window, events with no rollup, and events belonging to a request with
+  a posted credit charge.
+- ~~Percentiles are not reported.~~ `ai_credit_report` reports
+  P50/75/90/95/max per request, and `ai_credit_benchmark` reports them
+  per provider × effort cell.
+- ~~Coverage gaps.~~ Plain `/search/`, both summary endpoints, the judge
+  cron, the `/decide/` resume leg and the post-run conversation embed
+  all bind a spend context now; `unattributed` should read clean.
 
 ---
 
-**Related:** [`AI_USAGE_METERING_STRATEGY_REVIEW_EN.md`](./AI_USAGE_METERING_STRATEGY_REVIEW_EN.md)
+**Related:** [`AI_CREDIT_ENGINE.md`](./AI_CREDIT_ENGINE.md)
+· [`AI_USAGE_METERING_STRATEGY_REVIEW_EN.md`](./AI_USAGE_METERING_STRATEGY_REVIEW_EN.md)
 · [`AI_PRICING_STRATEGY_V1.md`](./AI_PRICING_STRATEGY_V1.md)
 · [`LLM_SPEND_MAP.md`](./LLM_SPEND_MAP.md)
 · [`LLM_TIER_COST_OPTIMIZATION.md`](./LLM_TIER_COST_OPTIMIZATION.md)

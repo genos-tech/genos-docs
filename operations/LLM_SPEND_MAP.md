@@ -350,6 +350,18 @@ code changes.
       ⚠️ The ledger is flag-gated `AI_COST_METER`, **default off**. Until
       it is flipped in `cloudrun.tf` *and* `jobs.tf`, it collects nothing
       and every yen figure in this doc remains an estimate.
+
+      **2026-07-26 (Phase 1):** the remaining coverage and pricing gaps
+      are closed — plain `/search/`, both summary endpoints, the judge
+      cron, the `/decide/` resume leg and the post-run conversation embed
+      all attribute now, and web search + rerank are priced from
+      `unit_prices:` rather than filed `unpriced`. So a per-ask figure
+      from `ai_cost_report` is no longer a lower bound on the paths this
+      doc estimates. **Replace the §3/§5 estimates with measured numbers
+      once a week of metered traffic exists** — that is the remaining
+      work here, and `ai_credit_benchmark` produces the same shape
+      without waiting for traffic. See
+      [`ai_usage_metering/AI_CREDIT_ENGINE.md`](./ai_usage_metering/AI_CREDIT_ENGINE.md).
 - [ ] **Revert `LLM_LOG_USAGE_METADATA` to `false`** (~2026-07-30, genos-platform
       PR #27). Now genuinely redundant rather than merely noisy — the
       ledger records the same numbers and can attribute them.
