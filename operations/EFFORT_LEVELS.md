@@ -24,8 +24,17 @@ Everything below derives from `genos-api/apis/llm_models.yaml`
 | reranker | on (pinned rung 0) | on (pinned rung 0) | on (pinned rung 0) |
 | critique budget¹ | 1 | 2 | 2 |
 | output cap | 4096 | provider default | provider default |
+| `thinking_budget`² | 0 | null (model default) | null |
+| `loop_rung`³ | null (single-model) | 0 (plan on rung 0) | null |
 
 ¹ Only consulted when `RAG_AGENT_SELF_CRITIQUE` is on (off by default).
+² Gemini-only; inert until `AGENT_THINKING_BUDGETS` is on. Medium's
+value is decided by A/B, and **0 was rejected** (abstention halved
+despite a −45% latency win) — see
+`AGENT_COST_OPTIMIZATION.md`.
+³ The two-tier loop (B3 split steered per effort): planning steps on
+`loop_rung`, synthesis on the effort's own rung. Inert until
+`AGENT_TWO_TIER_LOOP` is on; `RAG_PLANNING_MODEL` env wins over it.
 
 **`rung` is a LIST INDEX** into the provider's cheapest-first model
 list, clamped to the list end — NOT the `class` cost bucket (gemini is
