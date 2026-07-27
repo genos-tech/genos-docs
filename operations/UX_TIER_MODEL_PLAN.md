@@ -1,5 +1,8 @@
 # UX tier model — implementation plan
 
+**日本語版:** [`UX_TIER_MODEL_PLAN_JA.md`](UX_TIER_MODEL_PLAN_JA.md)
+(this EN doc is the source of truth; if the two disagree, EN wins)
+
 **Status:** approved, not started. Written 2026-07-27.
 **Supersedes:** the volume-based rows in `SUBSCRIPTION_TIERS.md` §1 (that doc stays
 the reference for tier *resolution*, Stripe, and ops — only the limit table changes).
