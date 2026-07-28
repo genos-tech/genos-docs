@@ -119,6 +119,11 @@ Worth stating plainly, because the gaps below are narrow and the base is not bad
 The only `.blacklist()` call in the codebase is `auth_views.py:425`, and it acts
 on the single refresh token presented in the cookie.
 
+⚠️ **PR 1 turns the password-reset row green. It does not turn the logout row
+green** — it only shrinks that gap from 24h to the new access-token lifetime.
+Closing it needs `sessions_valid_from` (§3.1, §3.2). Don't read "revocation is
+handled" off the first row alone.
+
 `is_active` works on every request because simplejwt's `get_user` re-reads the
 user row and checks it. **That is the important structural fact for §3.1**: we
 already pay for a DB read of the user on every authenticated request, so adding
@@ -166,12 +171,35 @@ Four things to know before flipping it:
   password field is stable and the claim is stable with it.
 - **It's a change-detector, not a security primitive.** md5 over an already-slow
   password hash is fine for this purpose; it never sees the plaintext.
-- **It only covers password *changes*.** It does not give you "sign out
-  everywhere" or admin-initiated revocation. If we want those, add a
-  `sessions_valid_from` timestamp on `CustomUser` and compare it to the token's
-  `iat` in a `JWTAuthentication` subclass — free, for the reason in §2.3. I'd
-  defer that until 2FA lands, since "sign out everywhere" belongs on the same
-  security-settings screen.
+- **It only covers password *changes*.** It does **not** cover logout, "sign out
+  everywhere", or admin-initiated revocation — see §3.2, which PR 1 shrinks but
+  does not close. For those, add a `sessions_valid_from` timestamp on
+  `CustomUser` and compare it to the token's `iat` in a `JWTAuthentication`
+  subclass — free, for the reason in §2.3. I'd defer that until 2FA lands, since
+  "sign out everywhere" belongs on the same security-settings screen.
+
+**One thing PR 1 must ship with, or it degrades UX instead of improving it.**
+`CookieTokenRefreshView` (`auth_views.py:347`) validates only the refresh token's
+signature and expiry — `TokenRefreshSerializer` never calls `get_user`, so it
+doesn't see the hash claim. A revoked session therefore gets **200 with a fresh
+access token**, and that token then 401s on every real call. Correct as security;
+bad as behaviour, because of how the frontend is wired:
+
+- `AuthContext.forceSignOut` fires only when the **refresh endpoint** returns
+  401/403 (`AuthContext.tsx:160`).
+- The global axios interceptor **deliberately skips 401** — "that's the
+  auth-refresh path (AuthContext retries / signs out)" (`services/api.ts:55`).
+
+So neither path triggers. A user who changes their password on device A leaves
+device B in a silent zombie state: refresh succeeds, every request 401s, no
+toast, no redirect, app looks broken.
+
+**Fix in PR 1, API-side:** have `CookieTokenRefreshView` compare the refresh
+token's hash claim to the user's current password hash and return **401** on
+mismatch. That keeps the existing frontend contract ("refresh 401 ⇒ sign out")
+intact and needs no frontend change. Doing it frontend-side instead would mean
+teaching the interceptor to distinguish "expired, retry" from "revoked, sign
+out", which is the harder version of the same fix.
 
 **Also worth doing in the same PR:** shorten `ACCESS_TOKEN_LIFETIME` from 24h to
 30–60 min. With `CHECK_REVOKE_TOKEN` on it's no longer the main revocation lever,
@@ -182,8 +210,14 @@ transparently. Low risk, and it shrinks the blast radius of a leaked token.
 
 Same root cause, milder: logout blacklists the refresh token but the access token
 keeps working for up to 24h. On a shared machine, "sign out" doesn't fully sign
-out. Mostly resolved by shortening the access-token lifetime (§3.1); fully
-resolved by `sessions_valid_from`.
+out.
+
+**`CHECK_REVOKE_TOKEN` does not help here** — logout doesn't change the password,
+so the hash claim still matches. PR 1 only shrinks this window (24h → 30-60 min)
+by shortening the token lifetime. **Only `sessions_valid_from` closes it**: bump
+the timestamp on logout, reject any token whose `iat` predates it. Free per §2.3,
+and it's the same field that buys "sign out everywhere" and admin revocation —
+which is why it belongs with the 2FA settings screen rather than in PR 1.
 
 ### 3.3 🟡 genos-collab can mint tokens, not just verify them
 
@@ -403,7 +437,7 @@ usually enough to keep a deal alive.
 
 | PR | Repo | Content | Depends on |
 | --- | --- | --- | --- |
-| 1 | api | `CHECK_REVOKE_TOKEN=True`, `ACCESS_TOKEN_LIFETIME` → 30–60 min, tests proving a password change kills existing access **and** refresh tokens | — |
+| 1 | api | `CHECK_REVOKE_TOKEN=True`, `ACCESS_TOKEN_LIFETIME` → 30–60 min, **401 from `CookieTokenRefreshView` on a stale hash claim** (§3.1 — without it, revoked devices sit in a silent zombie state), tests proving a password change kills existing access **and** refresh tokens | — |
 | 2 | api | `UserMFA` model + enrol/confirm/disable endpoints, Fernet-encrypted secret, hashed recovery codes | 1 |
 | 3 | api | MFA branch in sign-in; pending-token class; auth-class rejection of pending tokens; per-user verify throttle + replay guard | 2 |
 | 4 | fe | Settings → Security: enrol with QR, recovery-code download, disable-with-password | 2 |
