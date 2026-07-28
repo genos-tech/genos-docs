@@ -43,12 +43,16 @@ in this doc, on its own, this week.
 
 | # | Item | Effort | Why this rank |
 | --- | --- | --- | --- |
-| 1 | Session revocation on password change | ~1 line + tests | Closes a live hole. Near-zero cost. |
+| 1 | Session revocation on password change (§3.1) + refuse password reset on OAuth accounts (§3.4) | ~1 day incl. tests | The only two *live, exploitable* defects. Both API-only. **Shipped — api #207.** |
 | 2 | TOTP 2FA, server-enforced | ~1 wk (api + fe) | The actual ask. Meaningful only after #1. |
-| 3 | Asymmetric JWT signing (RS256) | ~2 days, coordinated deploy | genos-collab can currently *mint* tokens (§3.3). |
+| 3 | Asymmetric JWT signing (RS256) | ~2 days, coordinated deploy | genos-collab can currently *mint* tokens (§3.3). Hardening, not an active hole — it needs collab compromised first. |
 | 4 | Org + verified domains → enterprise SSO | weeks | Blocked on a data model that doesn't exist. Do when a deal needs it. |
 
 Okta is item **4**, and it is probably not what you think it is — see §5.
+
+**If you only ever do one thing from this doc, item 1 is it** — those are the two
+findings where an attacker gains something today. Everything below is either
+reducing blast radius (3) or selling to enterprises (4).
 
 ### 1.3 Decisions I need from you
 
@@ -201,10 +205,26 @@ intact and needs no frontend change. Doing it frontend-side instead would mean
 teaching the interceptor to distinguish "expired, retry" from "revoked, sign
 out", which is the harder version of the same fix.
 
-**Also worth doing in the same PR:** shorten `ACCESS_TOKEN_LIFETIME` from 24h to
-30–60 min. With `CHECK_REVOKE_TOKEN` on it's no longer the main revocation lever,
-but 24 hours is a long life for a bearer token and the refresh flow already runs
-transparently. Low risk, and it shrinks the blast radius of a leaked token.
+**Do NOT shorten `ACCESS_TOKEN_LIFETIME` yet.** An earlier draft of this doc
+recommended 30–60 min in the same PR. That is unsafe as the frontend stands, and
+the reason is a pre-existing bug worth knowing about on its own:
+
+**There is no proactive token refresh.** `AuthContext` refreshes only when
+`accessToken` is `null` (`AuthContext.tsx:273-279`), and *nothing sets it to
+null on expiry* — no `exp` watcher, no timer, and the axios interceptor
+deliberately skips 401 because it assumes AuthContext owns that path
+(`services/api.ts:55`). The only `setAccessToken(null)` outside initial state is
+in `forceSignOut`.
+
+So an expired access token silently breaks the session until the user reloads
+the page. At 24h almost everyone reloads first, which is why nobody has reported
+it. At 30 minutes it would happen to every user, twice an hour.
+
+**This is a live (if mild) bug today** — a tab left open past 24h is already
+dead in exactly this way. Fixing it is the prerequisite for shortening the
+lifetime, and the minimal version is a 401 branch that sets `accessToken` null,
+which routes into the existing refresh → 401 → `forceSignOut` path. Frontend
+work, so it's out of scope for a security-only PR.
 
 ### 3.2 🟡 Logout leaves a working access token
 
@@ -249,6 +269,45 @@ This is a coordinated change across api + collab + Terraform + `docker/.env`, no
 a one-liner. Migrate with a dual-accept window: collab verifies RS256 *or* the
 old HS256 secret for one deploy cycle, then drop HS256. Getting the order wrong
 disconnects every open note editor.
+
+### 3.4 🔴 Password reset can give an OAuth-only account a real password
+
+Found while implementing §3.1. Neither `PasswordResetRequestView` nor
+`PasswordResetConfirmView` looks at `primary_auth_provider` — the request view
+filters on `email__iexact` and `is_deleted` only, and confirm filters on the
+token hash and expiry. So a reset run against a Google- or GitHub-signup account
+calls `set_password()` on it and gives it a working email/password login.
+
+Nothing downstream blocks that login: OAuth signups are created with
+`is_email_verified=True`, so the verification gate in `CustomTokenObtainPairView`
+passes, and `check_password` now succeeds because the password is real. Before
+the reset it failed, because `set_unusable_password()` stores a `!`-prefixed hash
+that can never match.
+
+**It is not a takeover on its own.** Anyone can request a reset for a known
+address, but the mail lands in the *owner's* inbox. What it does is expand the
+attack surface badly: it converts "read the victim's email once" into a
+permanent password login that **bypasses everything the provider was doing for
+us** — Google's own MFA, its anomaly detection, and an organisation's ability to
+disable the account centrally. The victim's Google account stays secure and
+their Genos account is still compromised.
+
+This is the same class of bug as the one fixed in api #205 with
+`_can_sign_in_with`: *the existence of an identity never implies it may be used
+to sign in.* That fix covered connected Google accounts; this is the password
+side of the same rule.
+
+**Fix:** refuse the reset unless `primary_auth_provider == "email"`, on **both**
+endpoints — the request side to stop minting tokens, and the confirm side
+because tokens minted before the gate existed stay live for their TTL. The
+request side must still return 200 and stay silent so it remains
+enumeration-safe, and confirm must return the same 400 as an unknown token so it
+adds no signal.
+
+Worth a follow-up: a Google user who clicks "forgot password" now receives
+nothing at all. Emailing them "you signed up with Google, sign in with Google"
+is better UX and leaks nothing, because that mail only ever reaches the real
+owner.
 
 ---
 
@@ -437,7 +496,7 @@ usually enough to keep a deal alive.
 
 | PR | Repo | Content | Depends on |
 | --- | --- | --- | --- |
-| 1 | api | `CHECK_REVOKE_TOKEN=True`, `ACCESS_TOKEN_LIFETIME` → 30–60 min, **401 from `CookieTokenRefreshView` on a stale hash claim** (§3.1 — without it, revoked devices sit in a silent zombie state), tests proving a password change kills existing access **and** refresh tokens | — |
+| 1 | api | ✅ **SHIPPED (api #207).** `CHECK_REVOKE_TOKEN=True`; 401 from `CookieTokenRefreshView` on a stale hash claim (§3.1); password reset refused for OAuth accounts on both endpoints (§3.4); 21 tests. `ACCESS_TOKEN_LIFETIME` deliberately left at 24h — see §3.1 | — |
 | 2 | api | `UserMFA` model + enrol/confirm/disable endpoints, Fernet-encrypted secret, hashed recovery codes | 1 |
 | 3 | api | MFA branch in sign-in; pending-token class; auth-class rejection of pending tokens; per-user verify throttle + replay guard | 2 |
 | 4 | fe | Settings → Security: enrol with QR, recovery-code download, disable-with-password | 2 |
@@ -450,7 +509,14 @@ PR 1 is independent of everything else and should not wait for the 2FA design.
 
 ### Two rollout constraints
 
-- **PR 1 signs everyone out on deploy.** Expected, not a bug — announce it.
+- **PR 1 ends every existing session on deploy** — tokens minted before the flag
+  carry no claim, so they fail. But be precise about what users *see*: because
+  the interceptor skips 401 and nothing nulls `accessToken` (see §3.1), an open
+  tab **zombies** rather than signing out — refresh keeps succeeding, everything
+  else fails — until the user reloads, at which point the new refresh-view 401
+  gives them a clean redirect to sign-in. Most people reload within minutes, so
+  this is acceptable; "everyone gets signed out" would be the wrong thing to
+  tell support.
 - **PR 7 is a coordinated multi-service deploy.** Wrong order disconnects every
   open note editor. The dual-accept window exists precisely so the two deploys
   don't have to be simultaneous.
