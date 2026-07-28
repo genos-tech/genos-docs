@@ -1,0 +1,436 @@
+# Auth & login security — assessment and plan
+
+**Status:** proposal, awaiting decisions in §1.3. Written 2026-07-28.
+**Scope:** how users authenticate (genos-api) and how the other three services
+trust that authentication. Not: authorization/ACL, which is a separate surface.
+
+---
+
+## 0. How to use this doc
+
+1. **§1** — the answer, in short. Read this if you read nothing else.
+2. **§2** — what the code actually does today, verified against the source.
+3. **§3** — the three findings, worst first.
+4. **§4** — 2FA: design, and the traps that make a wrong build worthless.
+5. **§5** — Okta and enterprise SSO: what it really means, and when.
+6. **§6** — build order and PR series.
+
+**Repo conventions:** one branch + PR per change off `main`. Run tests inside
+the docker container. ⚠️ Never run two `manage.py test` at once against
+genos-api. None of this work touches `origin/search_engine/**`, so no billed
+agent-evals on any of it.
+
+---
+
+## 1. The short answer
+
+### 1.1 The headline
+
+**2FA is not the first thing to fix.** There is a live defect that makes 2FA
+partly cosmetic if shipped first:
+
+> Resetting your password does not sign anyone else out.
+
+An attacker holding a stolen session survives the victim's password reset. Not
+for 24 hours — **indefinitely**, because refresh tokens rotate (§3.1). The
+password reset is the action a compromised user takes *specifically* to evict an
+attacker, and today it doesn't.
+
+Fixing that is **one settings line** (§3.1). It should ship before anything else
+in this doc, on its own, this week.
+
+### 1.2 The recommended order
+
+| # | Item | Effort | Why this rank |
+| --- | --- | --- | --- |
+| 1 | Session revocation on password change | ~1 line + tests | Closes a live hole. Near-zero cost. |
+| 2 | TOTP 2FA, server-enforced | ~1 wk (api + fe) | The actual ask. Meaningful only after #1. |
+| 3 | Asymmetric JWT signing (RS256) | ~2 days, coordinated deploy | genos-collab can currently *mint* tokens (§3.3). |
+| 4 | Org + verified domains → enterprise SSO | weeks | Blocked on a data model that doesn't exist. Do when a deal needs it. |
+
+Okta is item **4**, and it is probably not what you think it is — see §5.
+
+### 1.3 Decisions I need from you
+
+- **Does 2FA apply to Google/GitHub logins?** Google already MFA'd them. Most
+  products enforce app-level TOTP on password login only and treat the IdP as
+  sufficient. An enterprise buyer may demand otherwise. (§4.6)
+- **Team-enforced 2FA in this phase, or user-opt-in only?** Enforcement needs a
+  grace period and an admin escape hatch, which roughly doubles the work. (§4.7)
+- **Is anyone actually asking for Okta?** If no named prospect has asked, §5 is
+  a "later" and item 3 outranks it. (§5.4)
+
+---
+
+## 2. What we have today
+
+Verified against source on 2026-07-28. Re-verify anything here that is more than
+a week old.
+
+### 2.1 The stack
+
+- `djangorestframework-simplejwt`, **HS256**, symmetric secret from
+  `JWT_SECRET_KEY` (`apis/settings.py:333-343`).
+- Access token **24h**, refresh **7 days**, `ROTATE_REFRESH_TOKENS=True`,
+  `BLACKLIST_AFTER_ROTATION=True` with the `token_blacklist` app installed.
+- Access token returned in the JSON body (frontend holds it in memory);
+  refresh token in an **HttpOnly** cookie, `Secure` + `SameSite=None` in prod
+  (`auth_views.py:36-47`, `settings.py:442-443`).
+- Three sign-in paths: email/password, Google OAuth, GitHub OAuth.
+
+### 2.2 What is already good
+
+Worth stating plainly, because the gaps below are narrow and the base is not bad:
+
+- **Every anonymous auth endpoint is throttled** — sign-in has both a burst
+  (20/min) and a sustained (300/hr) cap, so the slow-and-low variant is covered
+  too. Signup, password reset, reset-confirm and resend-verification each have
+  their own (`auth_views.py:75-116`).
+- **Password reset tokens** are 256-bit random, stored **SHA-256 hashed**, single
+  use, expiring; the request endpoint always returns 200 so it can't enumerate
+  accounts (`auth_views.py:457-554`).
+- **Email verification** gates password sign-in, and the check runs *before* a
+  token is minted rather than in the UI. The `check_password` guard means the
+  `email_not_verified` response can't be used to enumerate accounts either
+  (`auth_views.py:218-241`). This is the correct shape — §4.2 asks for 2FA to
+  copy it exactly.
+- **Passwords** run Django's full validator chain on reset (`auth_views.py:537`).
+- **CORS** is restricted to an explicit origin list in prod; `CORS_ALLOW_ALL_ORIGINS`
+  is tied to `DEBUG`, which prod must explicitly turn off (`settings.py:113-132`).
+  With `CORS_ALLOW_CREDENTIALS=True` and a `SameSite=None` refresh cookie, this
+  is load-bearing — it is the only thing stopping any site on the internet from
+  driving a credentialed refresh.
+- **Transport**: HSTS 1yr, `SECURE_PROXY_SSL_HEADER`, nosniff, `Referrer-Policy:
+  same-origin` (`settings.py:401-430`).
+- **Prod boot refuses the dev fallback signing keys** (`settings.py:346`).
+- **OAuth tokens are Fernet-encrypted** at rest, and multi-account Google (api
+  #205) correctly separates "login identity" from "API connection" — connecting
+  a calendar account does **not** make it a login credential.
+
+### 2.3 What invalidates a token today
+
+| Event | Access token (24h) | Refresh token (7d) |
+| --- | --- | --- |
+| Logout | ❌ stays valid | ✅ blacklisted |
+| **Password reset** | ❌ stays valid | ❌ **stays valid** |
+| `is_active = False` | ✅ immediate | ✅ immediate |
+| Natural expiry | ✅ | ✅ |
+
+The only `.blacklist()` call in the codebase is `auth_views.py:425`, and it acts
+on the single refresh token presented in the cookie.
+
+`is_active` works on every request because simplejwt's `get_user` re-reads the
+user row and checks it. **That is the important structural fact for §3.1**: we
+already pay for a DB read of the user on every authenticated request, so adding
+a revocation check to that same row costs nothing extra.
+
+---
+
+## 3. The findings
+
+### 3.1 🔴 Password reset does not terminate other sessions
+
+**What happens.** `PasswordResetConfirmView` (`auth_views.py:518-554`) sets the
+new password, clears the reset token, saves. Nothing else. No token blacklisting,
+no invalidation.
+
+**Why it's worse than a 24-hour window.** The attacker's refresh token also
+survives. `ROTATE_REFRESH_TOKENS=True` mints a *fresh* 7-day token on every
+refresh — so an attacker who keeps using the session simply never loses it. The
+victim changes their password, sees a success message, and the attacker is still
+inside. There is no "active sessions" screen for them to notice, either.
+
+**The fix — one line:**
+
+```python
+SIMPLE_JWT = {
+    ...
+    "CHECK_REVOKE_TOKEN": True,   # default False
+}
+```
+
+Verified in the installed version (`settings.py:45-47`, `tokens.py:213`,
+`authentication.py`): with this on, `for_user` stamps an md5 of the user's
+password hash into the token as a `hash_password` claim, and `get_user` rejects
+any token whose claim doesn't match the current password. The claim is **copied
+from refresh → access** (`tokens.py`, `access_token` property), so a stale
+refresh token can only mint stale access tokens that fail on first use.
+
+Four things to know before flipping it:
+
+- **It logs everyone out at deploy.** Existing tokens carry no claim, so they all
+  fail the comparison. Acceptable, but announce it — don't ship it at 09:00 on a
+  Monday.
+- **OAuth users are safe.** `set_unusable_password()` is called only in the
+  signup branch (`oauth_views.py:329`), never on subsequent logins, so their
+  password field is stable and the claim is stable with it.
+- **It's a change-detector, not a security primitive.** md5 over an already-slow
+  password hash is fine for this purpose; it never sees the plaintext.
+- **It only covers password *changes*.** It does not give you "sign out
+  everywhere" or admin-initiated revocation. If we want those, add a
+  `sessions_valid_from` timestamp on `CustomUser` and compare it to the token's
+  `iat` in a `JWTAuthentication` subclass — free, for the reason in §2.3. I'd
+  defer that until 2FA lands, since "sign out everywhere" belongs on the same
+  security-settings screen.
+
+**Also worth doing in the same PR:** shorten `ACCESS_TOKEN_LIFETIME` from 24h to
+30–60 min. With `CHECK_REVOKE_TOKEN` on it's no longer the main revocation lever,
+but 24 hours is a long life for a bearer token and the refresh flow already runs
+transparently. Low risk, and it shrinks the blast radius of a leaked token.
+
+### 3.2 🟡 Logout leaves a working access token
+
+Same root cause, milder: logout blacklists the refresh token but the access token
+keeps working for up to 24h. On a shared machine, "sign out" doesn't fully sign
+out. Mostly resolved by shortening the access-token lifetime (§3.1); fully
+resolved by `sessions_valid_from`.
+
+### 3.3 🟡 genos-collab can mint tokens, not just verify them
+
+`genos-collab/server.js:88` verifies with:
+
+```js
+jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
+```
+
+`JWT_SECRET` is the same value as genos-api's `SIGNING_KEY`. HS256 is symmetric —
+**the key that verifies is the key that signs**. A compromise of the collab
+service (a Node process with a much smaller attack surface, but also much less
+scrutiny) yields the ability to forge a token for any user against the main API.
+
+genos-sockets is **not** affected: `flask_jwt_extended` is initialised but no
+handler decodes anything (`config/config.py:27-30` says so explicitly) — it
+forwards the JWT to genos-api and lets the API decide.
+
+**The fix:** asymmetric signing. genos-api signs with an RS256/ES256 private key;
+collab holds only the public key and can verify but never mint.
+
+```python
+"ALGORITHM": "RS256",
+"SIGNING_KEY": os.environ["JWT_PRIVATE_KEY"],
+"VERIFYING_KEY": os.environ["JWT_PUBLIC_KEY"],
+```
+
+This is a coordinated change across api + collab + Terraform + `docker/.env`, not
+a one-liner. Migrate with a dual-accept window: collab verifies RS256 *or* the
+old HS256 secret for one deploy cycle, then drop HS256. Getting the order wrong
+disconnects every open note editor.
+
+---
+
+## 4. 2FA (TOTP)
+
+### 4.1 Why TOTP and not passkeys
+
+Passkeys/WebAuthn are strictly better security — phishing-resistant, no shared
+secret, no code to retype. But TOTP is what buyers and security questionnaires
+mean by "2FA", it works on any authenticator app with no device-registration UX,
+and it's perhaps a third of the work. **Ship TOTP now, passkeys later as a UX
+upgrade.** They coexist fine.
+
+Library: **`pyotp`** — small, dependency-free, no Django coupling. Not
+`django-otp`, which is built around Django's session auth and fights a JWT API.
+
+### 4.2 The one thing that must be right
+
+**The second factor must be enforced before the token pair is minted.**
+
+The wrong shape — mint access + refresh on correct password, then show a 2FA
+screen in the UI — is a client-side check. Anyone who calls the API directly with
+`curl` skips it entirely, and the 2FA is decorative.
+
+The correct flow:
+
+1. `POST /signin/` with credentials → if the user has TOTP enabled, return a
+   short-lived (~5 min) **MFA-pending token** and **no** access/refresh pair, and
+   **no** refresh cookie.
+2. `POST /signin/mfa/` with the pending token + the 6-digit code → *now* mint the
+   real pair and set the refresh cookie.
+
+Slot the branch exactly where the `is_email_verified` gate already sits
+(`auth_views.py:218-241`), before `super().post()`. That gate is already the
+right shape; this is the same pattern with a second step.
+
+### 4.3 The trap that silently disables 2FA
+
+**The MFA-pending token must not authenticate anything.**
+
+If it's minted as a plain simplejwt `AccessToken` with a short lifetime, it *is*
+a valid bearer token for every endpoint in the API — `DEFAULT_AUTHENTICATION_CLASSES`
+accepts it, `IsAuthenticated` passes, and an attacker who knows the password
+reads and writes everything without ever entering a code. 2FA would be bypassed
+completely while appearing to work in the browser.
+
+Use a distinct token class with a `purpose: "mfa_pending"` claim, and have the
+authentication class **reject any token carrying that claim**. Write the test as
+"pending token against a normal endpoint → 401", not "pending token verifies at
+the MFA endpoint" — the second passes against the broken version.
+
+### 4.4 The rest of the checklist
+
+- **Recovery codes.** 8–10 single-use codes, hashed at rest, shown **once** at
+  enrolment. Without them, a lost phone is a support ticket that ends in manual
+  DB surgery. Consuming one should be marked used atomically.
+- **Throttle the verify endpoint, per user.** Six digits is 1,000,000
+  combinations, but a 30-second window with ±1 step drift means ~3 codes are
+  valid at any moment — that's ~1 in 333,000 per guess, which is *not* safe
+  against an unbounded attacker. Per-IP throttling is not enough (rotate IPs);
+  lock the *account* after ~5 failures. This is the most commonly botched part of
+  a TOTP build.
+- **Reject replay.** Store the last consumed timestep; a code already used inside
+  its window must not work twice.
+- **Require the current password** to enrol *and* to disable. Disabling 2FA from
+  a hijacked live session is otherwise trivial.
+- **Encrypt the TOTP secret at rest** with Fernet — we already do exactly this
+  for OAuth tokens in `ConnectedAccount`, so reuse that helper.
+- **Rate-limit enrolment confirmations** too, and never return the secret again
+  after enrolment completes.
+
+### 4.5 Where it touches
+
+| Repo | Change |
+| --- | --- |
+| genos-api | `UserMFA` model (or fields on `CustomUser`), enrol/confirm/verify/disable/regenerate endpoints, MFA branch in `CustomTokenObtainPairView`, pending-token class + auth-class rejection |
+| genos-frontend | Enrolment flow with QR + recovery-code download in Settings → Security; second step in the sign-in flow |
+| genos-docs | Runbook: what support does when a user loses both phone and recovery codes |
+
+That last row is not filler. Decide the account-recovery policy **before**
+launch, because the answer ("prove identity how?") is a policy question, and the
+absence of an answer becomes a social-engineering hole.
+
+### 4.6 Open decision — OAuth logins
+
+If a user signs in with Google, Google has already applied its own MFA. Enforcing
+our TOTP on top is redundant for most, and reduces sign-in completion. The common
+industry choice is to enforce app-level TOTP on **password** login only. But some
+enterprise checklists want "MFA on all authentication paths" regardless.
+
+My recommendation: **password logins only**, with the model built so we can flip
+it per-team later if a buyer demands it.
+
+### 4.7 Open decision — enforcement
+
+User-opt-in is straightforward. Team-enforced ("this team requires 2FA") needs:
+a team-level setting, a grace period with nagging, a blocking interstitial after
+it expires, an admin exemption path, and a rule for what happens to team members
+who are also in other teams. Roughly double the work.
+
+**Never flip enforcement globally on a live app** — it locks out every user who
+hasn't enrolled, including the ones who can't reach support.
+
+---
+
+## 5. Okta and enterprise SSO
+
+### 5.1 Two different products share the name
+
+This is the part most worth being precise about, because "should we use Okta" is
+really two unrelated questions:
+
+**(a) Okta as *our* identity provider** (Okta Customer Identity, formerly Auth0).
+We'd outsource our entire login system — email/password, Google, GitHub — to
+Okta and hold only a user id.
+
+**Recommendation: no.** It would throw away `ConnectedAccount`,
+`is_login_identity`, `primary_auth_provider`, and the multi-account Google model
+we just shipped in api #205 — which exists because Google accounts serve two
+roles here (login identity *and* calendar API connection). A hosted IdP models
+the first and not the second. We'd pay per-MAU to lose a feature.
+
+**(b) Enterprise SSO** — a *customer's* Okta federates into our app, so their
+employees sign in with their corporate identity and their IT team controls
+access centrally.
+
+**This is what "we support Okta" means in B2B SaaS, and it does not involve
+buying Okta at all.** We implement SAML 2.0 and/or OIDC as a *Service Provider*.
+Okta is then just one IdP among Azure AD / Entra, Google Workspace, OneLogin,
+Ping — and the same implementation serves all of them. A customer configures us
+from their side.
+
+### 5.2 What actually blocks (b)
+
+Not an auth library. A **data model**.
+
+`TeamMaster` (`origin/models/common/team_models.py:17`) has `team_name`,
+`team_email`, `owner`, `plan`, `stripe_customer_id`. There is **no verified
+domain field and no organization concept above teams**. Every part of enterprise
+SSO hangs off a container we don't have:
+
+- **Which IdP config applies to this login?** Resolved by email domain →
+  organization. We can't resolve it.
+- **Domain verification.** Claiming `@acme.com` must require a DNS TXT record.
+  Otherwise anyone registers `acme.com` and intercepts Acme's employees.
+- **JIT provisioning.** First SSO login creates the user and puts them in the
+  right org with the right role.
+- **SCIM deprovisioning.** When IT offboards someone in Okta, their access here
+  must die. For most enterprise buyers this is the *actual* requirement — SSO
+  without deprovisioning fails the security review.
+
+So the prerequisite is: **model an Organization with verified domains, and decide
+how it relates to the existing team model.** That's a substantial piece of work
+with implications well beyond auth (billing, admin, ACLs), and it should be
+designed on its own merits, not as an SSO side-effect.
+
+### 5.3 Build vs. buy, when we get there
+
+- **Build** (`pysaml2` / `python3-saml`): no per-connection cost, full control.
+  SAML's edge cases are genuinely endless — certificate rotation, signed vs.
+  encrypted assertions, IdP-initiated flows, per-vendor quirks. For a team this
+  size that's a real ongoing tax.
+- **Buy** (WorkOS, Stytch, Descope, Auth0 Enterprise Connections): one API,
+  they absorb the per-IdP quirks and usually ship SCIM alongside. Priced per
+  connection per month, which lands naturally on an enterprise-tier price.
+
+**Lean buy**, at least for the first customers — the first enterprise deal will
+have a deadline, and SAML debugging against someone else's Okta tenant is not
+where you want that deadline spent. I have **not** verified current pricing;
+check before committing.
+
+### 5.4 When
+
+**When a named prospect asks and the deal justifies it.** Enterprise SSO is a
+sales-unblocking feature, not a security improvement for existing users — every
+current user is better served by items 1–3. Building it speculatively means
+building an org model to a guess about what buyers want.
+
+If you want to be *ready* without building it: make sure the answer in a sales
+conversation is "yes, on the enterprise tier, with a short lead time" — that's
+usually enough to keep a deal alive.
+
+---
+
+## 6. Build order
+
+| PR | Repo | Content | Depends on |
+| --- | --- | --- | --- |
+| 1 | api | `CHECK_REVOKE_TOKEN=True`, `ACCESS_TOKEN_LIFETIME` → 30–60 min, tests proving a password change kills existing access **and** refresh tokens | — |
+| 2 | api | `UserMFA` model + enrol/confirm/disable endpoints, Fernet-encrypted secret, hashed recovery codes | 1 |
+| 3 | api | MFA branch in sign-in; pending-token class; auth-class rejection of pending tokens; per-user verify throttle + replay guard | 2 |
+| 4 | fe | Settings → Security: enrol with QR, recovery-code download, disable-with-password | 2 |
+| 5 | fe | Two-step sign-in | 3 |
+| 6 | docs | Support runbook for lost-device recovery | 3 |
+| 7 | api + collab + platform | RS256 with a dual-accept window in collab, then drop HS256 | independent |
+| 8 | — | Org + verified domains → SSO | deferred, see §5.4 |
+
+PR 1 is independent of everything else and should not wait for the 2FA design.
+
+### Two rollout constraints
+
+- **PR 1 signs everyone out on deploy.** Expected, not a bug — announce it.
+- **PR 7 is a coordinated multi-service deploy.** Wrong order disconnects every
+  open note editor. The dual-accept window exists precisely so the two deploys
+  don't have to be simultaneous.
+
+---
+
+## 7. What this plan deliberately leaves out
+
+- **Account lockout on failed passwords.** The existing burst + sustained
+  throttles cover credential stuffing, and per-account lockout without care is a
+  denial-of-service vector against known email addresses.
+- **Audit log of auth events.** Worth having (and enterprise buyers ask), but it
+  belongs with the org model in §5, not before it.
+- **Active-session management UI.** Depends on `sessions_valid_from` (§3.1);
+  natural to add alongside the 2FA settings screen, not before.
+- **Rotating `JWT_SECRET_KEY` on a schedule.** Moot once §3.3 moves us to a
+  keypair; revisit as key rotation then.
