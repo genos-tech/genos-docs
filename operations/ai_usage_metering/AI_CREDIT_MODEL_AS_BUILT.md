@@ -4,7 +4,7 @@
 `backend-django` — the monthly credit balance is the limit customers are
 actually subject to. Daily ask counts no longer limit anyone.
 
-*Last verified against production: 2026-07-26.*
+*Last verified against production: 2026-07-28.*
 
 ---
 
@@ -20,8 +20,9 @@ what is not true yet. Where a plan and this document disagree, this
 document is right and the plan is out of date.
 
 It exists because the roadmap is deliberately **paused** here. The next
-stage needs production data we do not have yet — see
-[§9](#9-why-the-roadmap-is-paused).
+stage needs production data that has only just started to arrive — the
+first real charges posted on 2026-07-28, and what they say is in
+[§7.1](#71-the-first-real-charges--2026-07-28) and [§9](#9-why-the-roadmap-is-paused).
 
 | Want | Read |
 | --- | --- |
@@ -52,9 +53,12 @@ cost us to serve.
 | Max | 200 | ~336 | $20 |
 | Enterprise | unlimited | — | none |
 
-\* At the measured mean of **~0.60 credits per request** ([§7](#7-the-numbers)).
+\* At the benchmark mean of **~0.60 credits per request** ([§7](#7-the-numbers)).
 Not a promise — a heavy user gets fewer, a light user more. That is the
-point of charging by cost rather than by request count.
+point of charging by cost rather than by request count. The first real
+charges came in at **0.19cr**, i.e. ~3× more requests, but on internal
+testing only — see [§7.1](#71-the-first-real-charges--2026-07-28) for why
+that does not yet move these numbers.
 
 Three properties follow from "credits track cost", and each one is a
 decision that could have gone the other way:
@@ -416,7 +420,7 @@ money:
 OpenAI was excluded because every cell failed. It has since been fixed,
 and a re-run on 2026-07-26 completed **9/9 OpenAI cells** at a mean of
 **0.31 credits** — roughly half the blended figure, because the fix
-turns OpenAI's reasoning off ([§8.2](#82-openai-effort-rungs-no-longer-reason)).
+turns OpenAI's reasoning off ([§8.3](#83-openai-effort-rungs-no-longer-reason)).
 
 So the ~0.60 blended mean was computed across two providers out of
 three, and adding the cheapest one **pulls it down**. Every
@@ -425,28 +429,103 @@ requests-per-month number below inherits that, and is therefore a
 full-matrix run — and preferably from real traffic rather than a
 benchmark.
 
+### 7.1 The first real charges — 2026-07-28
+
+The ledger now holds **75 charges totalling 14.275 credits**, all under
+one policy (`cp-v1+0523544bdfe3`), so these figures are single-regime and
+comparable ([§5](#5-versioning-two-fingerprints-and-why-they-are-separate)).
+This is the first cost-per-request number that came from requests
+somebody actually made rather than from a benchmark:
+
+| | Benchmark assumption | Measured on posted charges |
+| --- | ---: | ---: |
+| Mean credits / request | 0.60cr | **0.1903cr** |
+| Requests per 100 credits | ~168 | **525** |
+| low / medium credits / request | — | 0.049 / 0.360 |
+| p50 / p75 / p90 / p95 / max | — | 0.09 / 0.21 / 0.62 / 0.76 / **1.05** |
+
+Two things follow immediately:
+
+- **The 0.60cr basis is ~3.15× conservative.** On this mean, Free's 10
+  credits buy ~53 requests rather than ~17.
+- **The per-request cap still has never bound.** Max observed is 1.05cr
+  against a 5-credit cap — consistent with the benchmark's 2.28cr max.
+
+Utilisation, which is the [§9](#9-why-the-roadmap-is-paused) question:
+3 Free users, 13.50cr charged of 30cr granted, **2 users past 50%, none
+past 80%, and `would_have_blocked` is zero.** Nobody has been refused
+entry or stopped mid-run. Divergence is healthy too — actual cost $1.44,
+eligible $1.43, credited ≈$1.51, absorption ratio 0.95×.
+
+#### Why this does *not* re-size the plans
+
+It is tempting to read 525 requests per 100 credits as licence to keep
+the allowances (or to cut them). It is not, and the reason is the same
+one that governs [§4](#4-what-is-and-is-not-billable)'s averaging rule:
+
+> **n=75 across ~4 internal accounts is a fact about how we tested this
+> week, not about cost per customer request.**
+
+The mean is dominated by the low/medium *count* split, and that split is
+ours. It is also about to move on its own: the default effort for
+users with no stored preference became **low**, which is exactly why the
+measured mean sits so far under the benchmark's medium-weighted one.
+
+There is also no deadline pressuring the decision. [§5](#5-versioning-two-fingerprints-and-why-they-are-separate)
+warns against changing entitlements *mid-measurement-window*, and with
+zero paying customers there is no window worth preserving — the
+regime-split cost of changing them today is nil. Changing now on
+self-test data and again when real traffic arrives is **two** splits, not
+one. So: record the 3×, keep the pause.
+
+The two fingerprints behaved exactly as [§5](#5-versioning-two-fingerprints-and-why-they-are-separate)
+intends, which is worth recording because it is the first time they have
+been read against real rows:
+
+| Stamp | Distinct values in July | Meaning |
+| --- | --- | --- |
+| `plan_entitlement_version` | **one** (`cp-v1+a295647ac7b3`) | Plan grants never changed — the entitlement record is unbroken. |
+| `credit_policy_version` | **two** on grants (`+0523544bdfe3`, `+64e2e99ba018`) | The conversion rules were edited mid-month. |
+
+So the thing that moved was *what a request costs in credits*, not *what
+a plan includes* — two different commercial acts, which is the whole
+reason they are separate identifiers. All **75 charges carry the single
+`+0523544bdfe3` conversion**, which is what makes the figures above
+comparable; the second hash appears only on two grants, where the
+conversion stamp does not affect the amount.
+
+*(The grants reconcile cleanly: 5 monthly grants totalling 240cr — 4 Free
+at 10cr and 1 Max at 200cr — against 4 charged users, i.e. one Free user
+granted but never charged.)*
+
 ### What that implies
 
-| Plan | Credits | ≈ requests / month | Old daily cap, monthly |
-| --- | ---: | ---: | ---: |
-| Free | 10 | ~17 | 600 |
-| Core | 40 | ~67 | 3,000 |
-| Pro | 100 | ~168 | 7,500 |
-| Max | 200 | ~336 | 15,000 |
+| Plan | Credits | ≈ req/mo at 0.60cr | ≈ req/mo at 0.19cr | Old daily cap, monthly |
+| --- | ---: | ---: | ---: | ---: |
+| Free | 10 | ~17 | ~53 | 600 |
+| Core | 40 | ~67 | ~210 | 3,000 |
+| Pro | 100 | ~168 | ~525 | 7,500 |
+| Max | 200 | ~336 | ~1,051 | 15,000 |
+
+Both middle columns are shown because **neither is customer traffic**:
+0.60cr is a two-provider benchmark ([§7](#7-the-numbers)), 0.19cr is 75
+requests of internal testing ([§7.1](#71-the-first-real-charges--2026-07-28)).
+The true figure is very likely between them, and the honest reading is
+that the felt limit is *at least* the left column and possibly 3× that.
 
 The right-hand column is not a like-for-like comparison — nobody made
 600 asks a month — but it does show that the *felt* limit changes a
 lot, most sharply on Free. Bounding free-tier exposure to $1/month is
-the stated goal and this achieves it.
+the stated goal and this achieves it on either mean.
 
 ### How much of this is trustworthy
 
 | Number | Confidence | Why |
 | --- | --- | --- |
 | Relative cost between request classes | **High** | Directly measured, consistent across providers |
-| Absolute yen per request | **Medium** | Depends on the rate card; three rates are provisional |
+| Absolute yen per request | **Medium** | Depends on the rate card; three rates are provisional, and explicit-cache writes are priced at zero ([§8.2](#82-explicit-cache-writes-are-priced-at-zero)) |
 | $0.10 per credit | **Low** | A round number chosen before measurement, never reconciled against an invoice |
-| Requests-per-month figures | **Low–medium** | 36 cells of synthetic traffic, no real user mix |
+| Requests-per-month figures | **Low–medium** | 36 synthetic cells plus 75 internal-testing requests; no real user mix either way |
 
 ---
 
@@ -468,7 +547,61 @@ the same `cost_jpy_milli`. If a rate is too low, the ceiling's own
 input is too low and it cannot trip. Invoice reconciliation is the
 *only* control for that failure.
 
-### 8.2 OpenAI effort rungs no longer reason
+**It is now cheap to do, and worth doing on Gemini first.** Gemini runs
+through Vertex in production, so it lands on the GCP bill alongside the
+embeddings — and it is **93% of spend** (¥199.11 of ¥213.15 on
+2026-07-28). One day's Vertex AI figure against one day's `ai_cost_report`
+closes gate 2 for the provider that actually carries the volume, and it
+is the only way to settle [§8.2](#82-explicit-cache-writes-are-priced-at-zero).
+
+There is no programmatic path to actual spend today: GCP exposes cost
+data through a **BigQuery billing export**, and none is configured on
+either project. Enabling it turns this check from a console read into a
+query, which is the difference between doing it once and doing it
+monthly.
+
+### 8.2 Explicit-cache writes are priced at zero
+
+A rate that was correct became incorrect when a flag flipped, which is
+the failure mode [§8.1](#81-invoice-reconciliation-has-never-happened--the-big-one)
+cannot see.
+
+`apis/llm_models.yaml` gives every Gemini model `cache_write: 0`, and the
+comment explains why:
+
+> Gemini's implicit cache and OpenAI's automatic cache have no separate
+> write charge, so their `cache_write` is 0.
+
+That was true when only *implicit* caching existed. `GEMINI_EXPLICIT_CACHE`
+now creates real `CachedContent` resources, and
+`origin/search_engine/llm/gemini_cache.py` books each creation's tokens
+into `cache_write_tokens` — the bucket the rate card multiplies by **zero**.
+The same file also states that per-hour cache *storage* is deliberately
+not modelled.
+
+Production, 24h to 2026-07-28: **11 create calls, 185,558 `cache_write`
+tokens, priced at ¥0.**
+
+**The magnitude is unknown, and no percentage should be quoted for it.**
+Three things are unresolved: how those creates split between
+`gemini-3.6-flash` ($1.50/1M in) and `gemini-3.5-flash-lite` ($0.30/1M in);
+whether Gemini bills explicit-cache *creation* at the input rate at all,
+rather than charging only per-hour storage; and the storage line itself.
+
+Evidence it is probably not large: reconstructing the `gemini-3.6-flash`
+row from the priced rates lands within ~1.6% of the observed ¥161.52,
+with observed slightly *above* predicted. Had 185K tokens been riding
+free inside that row, the prediction would have come in materially low.
+
+Creation volume is bounded by design, which is what keeps this a
+metering question rather than a cost problem: the cache key digests only
+the model, system instruction and tool declarations, so it scales with
+worker count and TTL (3600s, refreshed at 80%), not with traffic.
+
+The invoice is the only instrument. See
+[§8.1](#81-invoice-reconciliation-has-never-happened--the-big-one).
+
+### 8.3 OpenAI effort rungs no longer reason
 
 **The outage is fixed.** Every OpenAI ask on every rung used to return
 HTTP 400:
@@ -496,27 +629,45 @@ which supports reasoning and tools together. That is a much larger
 change and has to be judged against the eval suite rather than a smoke
 test.
 
-### 8.3 Multi-turn summary regeneration
+### 8.4 Multi-turn summary regeneration — **fixed and now verified in production**
 
-When rolling summaries are enabled, each turn re-summarises the whole
-earlier conversation from scratch: turn N pays for a summary of turns
-1..N-3, turn N+1 pays again for turns 1..N-2. The waste is the
-*regeneration pattern*, not any single call, so it cannot be excluded
-per-row in `excluded_purposes` — the fix has to be an efficiency
-change.
+This section used to describe an open gap. Both halves of it have since
+resolved, and in the right order, so it is kept as a record rather than
+a warning.
 
-**Currently latent, not live:** `RAG_SESSION_ROLLING_SUMMARY` is unset
-in production, so no customer is paying for this today. It must be
-fixed before that flag is turned on.
+**The gap as it was:** each turn re-summarised the whole earlier
+conversation from scratch — turn N paying for a summary of turns 1..N-3,
+turn N+1 paying again for turns 1..N-2, quadratic in session length. The
+waste was the *regeneration pattern*, not any single call, so it could
+never be excluded per-row in `excluded_purposes`; only an efficiency
+change could fix it.
 
-### 8.4 The quote is flat
+**The fix** folds only newly-aged-out turns into the carried summary,
+with state on `AgentSession.rolling_summary_text` / `_through`. The
+`through` marker is load-bearing: a summary of unknown span cannot be
+extended without double-counting. Measured at the time: 63% fewer prompt
+characters over 25 turns, and **flat** (~320) rather than growing
+(~1,540).
+
+**`RAG_SESSION_ROLLING_SUMMARY` is now `true` in production** — the fix
+shipped before the flag was turned on, which is the order this section
+asked for.
+
+**And production traffic now confirms it.** The fix had only ever been
+checked by tests and simulation. In the 24h to 2026-07-28 the `summary`
+purpose ran 5 calls at **25–30 input tokens each — flat — and 0.7% of
+spend**. Flatness is the whole signature: under the old from-scratch
+path, per-call input would climb with session length. Nothing here needs
+doing.
+
+### 8.5 The quote is flat
 
 `request_max_credits` is one number for every request. The roadmap
 wants a per-class typical/max range ("this usually costs X–Y"), which
 needs per-request-class distributions that 36 cells cannot supply.
 Anything narrower today would be guesswork wearing a decimal point.
 
-### 8.5 Periods are UTC calendar months, not billing anchors
+### 8.6 Periods are UTC calendar months, not billing anchors
 
 A user who subscribes on the 20th gets a full grant on the 1st.
 Nothing local stores a billing anchor (`current_period_end` is fetched
@@ -524,13 +675,13 @@ live from Stripe per call), so anchor-relative periods need either a
 Stripe call per balance read or a new persisted field plus a webhook.
 No current number depends on it.
 
-### 8.6 Credit strings are English-only
+### 8.7 Credit strings are English-only
 
 `CreditBalance`'s copy exists only in the `en` dictionary. The other
 six locales fall back to English at runtime, so a Japanese user sees
 English credit copy in an otherwise translated modal.
 
-### 8.7 Smaller, but real
+### 8.8 Smaller, but real
 
 - **Charges are per user**, with `team_id` recorded — team pooling
   becomes a query change rather than a migration, whenever it is wanted.
@@ -549,17 +700,36 @@ English credit copy in an otherwise translated modal.
 The engine is complete and enforcing. What is missing is **evidence**,
 and no amount of further building produces it:
 
-1. **Nobody has been charged yet.** As of 2026-07-26 the production
-   ledger holds 2 grant entries and **0 charges**. Every number in
-   [§7](#7-the-numbers) comes from synthetic benchmark traffic.
-2. **The rate card has not met an invoice** ([§8.1](#81-invoice-reconciliation-has-never-happened--the-big-one)).
+1. **Charging works, but on our own traffic.** As of 2026-07-28 the ledger
+   holds 5 grants and **75 charges** — so the posting path is proven
+   end-to-end on real requests, which it was not before
+   ([§7.1](#71-the-first-real-charges--2026-07-28)). But those 75
+   requests came from ~4 internal accounts. **No paying customer has been
+   charged.** The mean they produce (0.19cr) is a fact about how we test,
+   not about customer behaviour.
+2. **The rate card has not met an invoice** ([§8.1](#81-invoice-reconciliation-has-never-happened--the-big-one)),
+   and explicit caching has since added a line priced at zero
+   ([§8.2](#82-explicit-cache-writes-are-priced-at-zero)).
 3. **Entitlements are fingerprinted**, so changing them after data
    accumulates splits the record into two regimes that cannot be
    compared ([§5](#5-versioning-two-fingerprints-and-why-they-are-separate)).
 
-So the sequence is: **accumulate real usage → reconcile against the
-first invoices → decide whether $0.10 and 10/40/100/200 survive → only
-then build further.**
+Point 1 has moved from "unknown" to "known, on the wrong population",
+which retires a *risk* (does posting even work?) without answering the
+*question* (what does a customer request cost?). Point 2 has not moved
+and is now the binding constraint — it is the one item on this list that
+does not require waiting for customers.
+
+So the sequence is unchanged: **accumulate real usage → reconcile against
+the first invoices → decide whether $0.10 and 10/40/100/200 survive →
+only then build further.** With the invoice step promoted, because it can
+start today.
+
+⚠️ **Point 3 is not a deadline.** Fingerprinting makes entitlement
+changes costly *once there is history worth comparing*; with zero paying
+customers there is not. Do not read the month boundary as a window
+closing — changing the allowances now on internal data and again when
+real traffic lands is two regime splits instead of one.
 
 ### What to watch, and what would change a decision
 
@@ -570,8 +740,13 @@ Run `ai_credit_report` once real traffic has accumulated:
 | Users at 100% of allowance | Allowances too small | Raise entitlements **before** the next window |
 | `would_have_blocked` counts | Users being refused entry | Same |
 | Day-of-month exhaustion | *When* people run out | Early = allowance too small; late = fine |
-| Requests per 100 credits | Real-world cost per request | Compare against the 0.60 assumption |
+| Requests per 100 credits | Real-world cost per request | Compare against 0.60 (benchmark) and 525 (internal, [§7.1](#71-the-first-real-charges--2026-07-28)) |
 | Credit-vs-yen divergence | Rate card drifting from policy | Re-derive ¥/credit |
+
+Baseline readings as of 2026-07-28, all from internal traffic: 0 users at
+100%, 2 of 3 Free users past 50%, `would_have_blocked` = 0, 525 requests
+per 100 credits, absorption 0.95×. These are the numbers a real-customer
+reading should be compared *against* — not evidence about customers.
 
 `--compare-policy <file>` replays stored requests under a candidate
 policy without writing anything, which is how a proposed change gets
@@ -587,7 +762,7 @@ Nothing here is started, and nothing should start before
 **Blocked on production data**
 
 - Re-deriving ¥/credit and the entitlements from real usage.
-- Per-class quotes (§8.4) — needs many more measured cells.
+- Per-class quotes (§8.5) — needs many more measured cells.
 
 **Ready to build once the numbers settle**
 
@@ -602,14 +777,20 @@ Nothing here is started, and nothing should start before
 - **Rollover.** Unused credits carrying into the next month. Needs an
   expiry model — `AiCreditEntry.kind` already separates monthly from
   promotional and purchased because their expiry rules will diverge.
-- **Stripe-anchored periods** (§8.5).
+- **Stripe-anchored periods** (§8.6).
 
 **Independent of the pause**
 
-- Fixing OpenAI (§8.2) and multi-turn waste (§8.3).
-- Localising the credit strings (§8.6).
-- Invoice reconciliation (§8.1) — this is the unblocker, not a task
-  waiting on one.
+- **Invoice reconciliation (§8.1) — do this one first.** It is the
+  unblocker, not a task waiting on one, and it is the only control for
+  §8.2. Start with Gemini: 93% of spend, and it bills through GCP.
+- Enabling a **BigQuery billing export** (§8.1), so reconciliation is a
+  query rather than a console read.
+- Fixing OpenAI (§8.3).
+- Localising the credit strings (§8.7).
+
+Multi-turn waste is no longer on this list — it shipped and is verified
+in production (§8.4).
 
 ---
 
@@ -633,6 +814,36 @@ while gating nobody.
 Set flags on **every** service that runs AI work — the web service *and*
 the crons. Ceiling values live in `credit_policy.yaml`, not in the
 environment.
+
+These other flags are not part of the credit engine but **change what a
+request costs**, so a credits figure cannot be interpreted without
+knowing their state (all verified on `backend-django`, 2026-07-28):
+
+| Flag | Prod | Why it matters here |
+| --- | --- | --- |
+| `AGENT_EFFORT_LEVELS` | on | Effort rungs pick the model; cost differs ~7× low vs medium. |
+| `GEMINI_EXPLICIT_CACHE` | on | Cut medium's cost 57%. Introduces §8.2's unpriced line. |
+| `AGENT_TWO_TIER_LOOP` | on (since 06:26 UTC 2026-07-28) | Planning steps on the cheap rung. No settled data yet. |
+| `RAG_SESSION_ROLLING_SUMMARY` | on | See §8.4 — safe now, was not always. |
+| `AGENT_THINKING_BUDGETS` | **off** | Held back deliberately: budget 0 regressed abstention. |
+
+⚠️ **Read the live state, never this table:**
+`railway variables --service backend-django`. Two of these moved within
+hours of this document being written, and a stale flag table is worse
+than none — it makes a cost number look explained when it is not.
+
+⚠️ **A flag flip redeploys the service, so it has no retroactive effect on
+data.** When a cost number disagrees with a flag's expected effect, get
+the deploy time before concluding the flag is broken — the window may
+simply predate it. Inside the container:
+
+```bash
+python -c "up=float(open('/proc/uptime').read().split()[0]); \
+st=int(open('/proc/1/stat').read().split()[21])/100.0; print(up-st)"
+```
+
+(`/proc/uptime` alone is the *host's* on Railway — hundreds of days, and
+useless.)
 
 ### Commands
 

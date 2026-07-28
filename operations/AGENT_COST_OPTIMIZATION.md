@@ -1,8 +1,40 @@
 # Agent cost optimization — toward $0.02 per ask
 
-**Status: levers built, measured, and A/B-cleared (2026-07-27); awaiting the
-production flag flips. Gemini-only by scope decision — GPT and Claude are out
-of scope for this effort.**
+**Status: both levers are LIVE in production.** `GEMINI_EXPLICIT_CACHE` on
+2026-07-27, `AGENT_TWO_TIER_LOOP` at 06:26 UTC 2026-07-28.
+`AGENT_THINKING_BUDGETS` stays off (A/B #1 below). Gemini-only by scope
+decision — GPT and Claude are out of scope for this effort.
+
+## Confirmed on production traffic (24h to 06:19 UTC 2026-07-28)
+
+This window is **cache-only** — it ends before the two-tier flip, so
+two-tier still has no settled data.
+
+| Effort | n | ¥/req | $/req | loop in/req | cached | thinking/req |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| low | 39 | ¥0.75 | **$0.0050** | 50.5k | **90%** | 0 |
+| medium | 33 | ¥5.28 | **$0.0352** | 61.5k | **86%** | 1.3k |
+
+- Medium $0.081 → $0.0352 is **−57% from the cache alone**, against a
+  benchmark prediction of roughly half. The mechanism is confirmed
+  independently of the cost: cached share went 38% → 86–90%, which case mix
+  cannot produce by accident.
+- **Against the target: low passes (4× under), medium still fails by 76%.**
+  Score this per-effort. A blended `ask` figure (¥202.20 / 72 = $0.0187)
+  does clear $0.02, but it averages our own low/medium count split and is
+  the same averaging trap that once reported 0.40cr instead of 0.60.
+- **Loop input is 61.5k/req vs 70.5k in the baseline — input has not grown**,
+  so lever #4 (bounding tool-result size) stays correctly deferred.
+
+**Verifying two-tier needs the model split, not ¥/req.** `loop_rung` works by
+discard-and-rerun, so query `AiSpendEvent` for `purpose='loop'` grouped by
+`(effort, model)`: **~2.3 flash-lite + ~1.0 flash per medium request** means it
+fired as designed (expect ≈¥3.75/req). **~3.3 of each** means the rerun is
+double-paying — invisible in a ¥/req number alone.
+
+⚠️ A flag flip redeploys the service and has no retroactive effect. Before
+concluding a flag is not firing, get the deploy time — see
+[`AI_CREDIT_MODEL_AS_BUILT.md`](./ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md) §11.
 
 ## Results (flag-on benchmark, 2026-07-27, same 9-cell matrix as the baseline)
 
