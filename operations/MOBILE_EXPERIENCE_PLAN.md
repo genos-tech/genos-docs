@@ -221,8 +221,29 @@ in the abstract, now demonstrated:
    iOS now gets a "How?" button opening step-by-step instructions. **Platform
    limitations still need an affordance; silence looks like a bug.** (fe #292)
 
+4. **Push worked, and still notified nobody.** After Wave 0 made iOS push
+   possible, testing found no notifications arriving. The stack was fine —
+   keys matched, the subscription was active, Apple returned `201`, and a
+   direct dispatch rendered the card **with the app fully closed**. The
+   suppression gate was the problem: presence was keyed
+   `presence:visible:{user_id}`, so *any* device with a visible tab silenced
+   *every* device that user owned. Leave Genos open on a laptop and the phone
+   never notifies. Fixed per-device in api #208 + fe #298.
+
+   Two lessons worth more than the fix. **A feature can be fully built,
+   correctly deployed, and still deliver nothing** — "the code is wired" and
+   "the user gets notified" are different claims, and only the second one
+   matters. And **it was untestable by construction**: you cannot reproduce a
+   push while sitting in front of the app you're testing, which is exactly why
+   it survived. When a feature's correct behavior is "does nothing while you're
+   looking", it needs a test path that doesn't require you to look away.
+
 Also worth carrying forward: `--BottomTabBar-height` is consumed by 9 call
 sites and **defined by none** — every one relies on its `60px` fallback.
+And what the phone showed instead was the *page's own* notification, which iOS
+keeps firing for ~20s after backgrounding before it suspends the PWA's
+JavaScript — a signature worth recognizing: **notifications that stop shortly
+after you close the app are client-side, not push.**
 
 **Wave 2 — chat-first UI quality. ◐ MOSTLY SHIPPED — fe #295.** The v3
 channel surface must reach the legacy mobile bar *before* it replaces legacy
