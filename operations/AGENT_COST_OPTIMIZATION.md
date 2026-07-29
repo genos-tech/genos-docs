@@ -32,6 +32,25 @@ discard-and-rerun, so query `AiSpendEvent` for `purpose='loop'` grouped by
 fired as designed (expect ≈¥3.75/req). **~3.3 of each** means the rerun is
 double-paying — invisible in a ¥/req number alone.
 
+### ⏸️ Two-tier is still unverified, for want of traffic (checked 2026-07-29)
+
+Twenty-six hours after the flip, **zero agent requests have run**. The last ask
+in production was `2026-07-28T06:19:36Z` — seven minutes *before* the flag went
+on at 06:26Z. Since then the only paid calls are the judge cron and a handful
+of embeddings (8 events, ¥3.94 total).
+
+So the flag has never executed a single loop step. This is not a defect and
+there is nothing to debug; it is what an internal-only product with no users
+looks like from the ledger.
+
+**The practical consequence: the remaining cost levers cannot be evaluated.**
+An A/B needs traffic, and the benchmark is synthetic by construction. Until
+somebody is actually asking the agent questions, further optimisation here is
+tuning against a simulation — which is the argument for stopping, not for
+another lever. Measured spend is ~¥213/day against a fixed infra floor recorded
+at ~¥1,600/day (`LLM_SPEND_MAP.md`), so this workstream is already optimising
+the minority of the bill.
+
 ⚠️ A flag flip redeploys the service and has no retroactive effect. Before
 concluding a flag is not firing, get the deploy time — see
 [`AI_CREDIT_MODEL_AS_BUILT.md`](./ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md) §11.
