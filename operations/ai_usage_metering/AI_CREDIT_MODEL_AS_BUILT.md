@@ -669,11 +669,29 @@ Anything narrower today would be guesswork wearing a decimal point.
 
 ### 8.6 Periods are UTC calendar months, not billing anchors
 
-A user who subscribes on the 20th gets a full grant on the 1st.
+⚠️ **Fix this before the first paid subscription, not after.** It is
+filed among the "wait for the numbers" items in [§10](#10-what-is-left-to-build)
+and does not belong there: no amount of usage data makes it clearer, and
+its trigger is a specific event rather than a threshold.
+
+`ensure_monthly_grant` (`origin/search_engine/credit_ledger.py`) posts the
+**full** month's entitlement for a (user, plan, period). There is no
+pro-rating by signup date. So someone who subscribes to Pro on the 20th
+receives 100 credits for eleven days of paid service, and another 100 on
+the 1st — roughly a month and a half of allowance inside one billing
+cycle.
+
+The error runs in the *customer's* favour, which is why it is a revenue
+leak and not a complaint. That also makes it much cheaper to fix while
+nobody is affected: tightening an allowance people have already received
+is a support conversation, and doing it to the first cohort of paying
+customers is the worst possible time.
+
 Nothing local stores a billing anchor (`current_period_end` is fetched
 live from Stripe per call), so anchor-relative periods need either a
 Stripe call per balance read or a new persisted field plus a webhook.
-No current number depends on it.
+**No current number depends on it** — with zero subscribers the leak is
+theoretical, which is exactly the window in which to close it.
 
 ### 8.7 Credit strings are English-only
 
@@ -756,19 +774,23 @@ tested before it becomes a change.
 
 ## 10. What is left to build
 
-Nothing here is started, and nothing should start before
-[§9](#9-why-the-roadmap-is-paused) resolves.
+Nothing here is started. Most of it should wait for
+[§9](#9-why-the-roadmap-is-paused) to resolve — but "the roadmap is
+paused" is not the same as "nothing is actionable", and the groups below
+are separated by **what would actually unblock each one**, because
+filing them all under one gate hid two items that need doing sooner.
 
 **Blocked on production data**
 
 - Re-deriving ¥/credit and the entitlements from real usage.
 - Per-class quotes (§8.5) — needs many more measured cells.
 
-**Ready to build once the numbers settle**
+**Blocked on having customers — which is not the same gate**
 
-- **Removing the ask-count machinery.** Counters, per-model caps, the
-  web-search cap and the legacy payload keys. Deliberately deferred:
-  it is the rollback path.
+These are often filed as "waiting for the numbers". They are not: what
+they lack is *someone to serve*. No amount of measurement unblocks them,
+and the numbers barely change the design.
+
 - **Top-up purchases.** Buy credits mid-month. The ledger already has
   `kind = purchased` and takes signed entries, so this is checkout and
   webhook work, not ledger work.
@@ -777,7 +799,19 @@ Nothing here is started, and nothing should start before
 - **Rollover.** Unused credits carrying into the next month. Needs an
   expiry model — `AiCreditEntry.kind` already separates monthly from
   promotional and purchased because their expiry rules will diverge.
-- **Stripe-anchored periods** (§8.6).
+
+**Do before the first paid subscription**
+
+- **Stripe-anchored periods** ([§8.6](#86-periods-are-utc-calendar-months-not-billing-anchors)).
+  Grants are not pro-rated, so a mid-month subscriber gets a full month's
+  credits for a partial month. Waiting for data does not sharpen this one,
+  and the fix gets more expensive the moment it has affected somebody.
+
+**Deferred on purpose**
+
+- **Removing the ask-count machinery.** Counters, per-model caps, the
+  web-search cap and the legacy payload keys. It is the rollback path,
+  so it goes last rather than when the numbers settle.
 
 **Independent of the pause**
 
