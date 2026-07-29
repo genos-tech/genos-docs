@@ -244,11 +244,41 @@ Two things worth carrying into that remaining slice:
   tests ("a tap must not open it") pass against a broken implementation, so
   they are guards, not evidence.
 
-**Wave 3 — offline tolerance, then native.** App-shell caching (a `fetch`
-handler with a cache-first shell + network-first API — deliberately still not
-full offline; notes already have Yjs/IndexedDB locally). Native (or a
-wrapper) only after the PWA is good and a specific need justifies it —
-re-argued then, not assumed now.
+**Wave 3 — offline tolerance. ✅ SHIPPED — fe #296.** App-shell caching via a
+`fetch` handler; still deliberately not full offline (no mutation queue, no
+cached API responses — notes already have Yjs/IndexedDB locally).
+
+**Correction: this section originally prescribed "a cache-first shell +
+network-first API". Both halves were wrong, and the first was dangerous.**
+Cache-first on the shell re-creates the stale-deploy bug that fe #291 fixed —
+a deployed change users never see, which is precisely how Wave 0 came to look
+broken on a real device. As shipped:
+
+- **navigations → network-first**, falling back to the cached shell (online
+  the network always wins; offline you get an app, not a browser error page)
+- **`/assets/**` → cache-first**, safe only because Vite content-hashes them
+- **everything else → passthrough.** The API is cross-origin in every
+  environment, and caching API responses is out of scope on purpose: stale
+  task or chat data is worse than an honest error.
+
+Two things to preserve if this worker is ever touched again: the install-time
+precache `.catch` is **load-bearing** (a rejected `waitUntil` fails install,
+the worker never activates, and **push delivery dies with it** — that is the
+one way this change could break something that already worked), and
+`CACHE_VERSION` is the kill switch, effective because `sw.js` is served
+`no-cache`.
+
+**`public/sw.js` is invisible to this repo's checks** — not under `src`, so
+`tsc -b` and `eslint src` both skip it, and nothing imports it. It ships to
+users and *persists in their browsers*. fe #296 added a suite that loads the
+real file into a simulated worker scope, plus `node --check`. Treat that
+suite as mandatory for any future edit.
+
+**Then native.** Only after the PWA is good and a specific need justifies it —
+re-argued then, not assumed now. With Waves 0–3 shipped, that argument can
+finally be had on evidence: the PWA is installable, push-capable on iOS, and
+offline-tolerant, so "what does native add that this doesn't?" is now a real
+question rather than a rhetorical one.
 
 **Convention, effective immediately:** a new surface is not done without a
 mobile layout, and "works at 390px on a device" belongs in the definition of
