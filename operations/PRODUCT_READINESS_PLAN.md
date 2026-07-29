@@ -18,7 +18,8 @@ What is X?"* — the table stakes, not feature ideas.
 6. **§8** — suggested order.
 
 Related: `AUTH_SECURITY_PLAN.md` (SSO, 2FA, enterprise auth — cross-referenced
-here, not repeated), `UX_TIER_MODEL_PLAN.md` (which tier gets what),
+here, not repeated), `MOBILE_EXPERIENCE_PLAN.md` (the §3.2 evidence and plan,
+same treatment), `UX_TIER_MODEL_PLAN.md` (which tier gets what),
 `SUBSCRIPTION_TIERS.md`.
 
 ---
@@ -86,7 +87,8 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
   preferences: five category masters, a free-form sub-category map, per-chat
   mutes, and per-object mutes. The *delivery channels* are the gap, not the
   preference model.
-- **PWA**: `manifest.webmanifest` + a service worker.
+- **PWA**: `manifest.webmanifest` + a service worker — but the worker is a
+  push pipe only, by design (see `MOBILE_EXPERIENCE_PLAN.md` §4).
 - **Billing**: Stripe checkout + customer portal, multi-currency, subscription
   tiers, AI credit metering.
 - **Auth**: email/password with verification, Google and GitHub OAuth,
@@ -145,8 +147,23 @@ we can't currently compute.
 
 ### 3.2 🔴 Mobile
 
-There are `MobileTaskHome` / `MobileTaskList` components and a PWA manifest, so
-this isn't zero — but it's partial, task-only, and there is no native app.
+**Full evidence and plan: `MOBILE_EXPERIENCE_PLAN.md`.** Summary, with the
+state corrected against source (this section originally said "partial,
+task-only" — in fact chat, notes, *and* tasks each have a dedicated mobile
+layout):
+
+There was exactly **one mobile pass** — PR #146 `prepare-mobile-size-layout`,
+merged 2026-05-23 — and the product has grown around it since: ~1,000 commits,
+five new feature areas, no dedicated mobile work. The branch name is the
+diagnosis: it was a mobile-*size* pass, and **resizing the desktop UI to fit a
+phone is not a mobile experience** — the UI has to be designed for the phone
+(touch, one hand, no hover), not shrunk to it. Concretely, today a phone user
+cannot: reach settings, notification preferences, or sign-out at all (the
+sidebar that hosts them returns `null` on mobile); open the inbox tab that's
+in their own tab bar to a usable page; or receive push on iOS (which requires
+an installed PWA — there's no install prompt and no iOS meta). And the v3
+channel surface slated to replace legacy chat is hover-only by its own
+comment, so shipping it as-is would *remove* mobile chat.
 
 Genos contains a **chat product**. The expectation for chat on a phone is not
 "the web app is responsive", it's "notifications arrive and I can reply in ten
@@ -157,6 +174,8 @@ Realistic sequencing: **make the PWA genuinely good first** (installable,
 offline-tolerant, push working reliably, chat and notes usable one-handed), and
 treat native as a later, separately-justified investment. The PWA groundwork is
 already laid; it just hasn't been driven to a usable standard for chat.
+`MOBILE_EXPERIENCE_PLAN.md` §5 sequences this into four waves, starting with a
+days-scale correctness wave that alone makes iOS push reachable.
 
 ### 3.3 🟡 Onboarding and empty states
 
@@ -360,8 +379,10 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 5. **Admin role + ownership transfer** (§4.2) — cheap now, painful later.
 6. **Account deletion + data export** (§5.4) — legal obligation; also answers
    procurement.
-7. **PWA to a real mobile standard** (§3.2) — bigger, and the biggest lever on
-   chat specifically.
+7. **PWA to a real mobile standard** (§3.2, waves in
+   `MOBILE_EXPERIENCE_PLAN.md` §5) — bigger, and the biggest lever on chat
+   specifically. Its Wave 0 (icons, iOS meta, viewport-fit, install prompt) is
+   days-scale and belongs up with items 1–2.
 8. **Guest collaborators** (§4.1) — needs a security review of every list
    endpoint.
 9. **Public API + webhooks** (§4.4).

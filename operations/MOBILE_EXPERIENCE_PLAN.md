@@ -1,0 +1,217 @@
+# Mobile experience — where it actually stands, and the plan
+
+**Status:** proposal, no decisions taken. Written 2026-07-29.
+**Question this answers:** *"What would it take for Genos to have a real mobile
+experience?"* — with the current state verified against `genos-frontend` source,
+because the honest baseline is neither "it's responsive" nor "there's nothing".
+
+All file paths are `genos-frontend`-relative. Companion to
+`PRODUCT_READINESS_PLAN.md` §3.2, which ranks this gap; this doc carries the
+evidence and the sequencing.
+
+---
+
+## 1. The finding
+
+Not "there is no mobile experience" — that's rebuttable with one screenshot.
+And not "partial, task-only" (what §3.2 originally said) — that's factually
+wrong: chat, notes, *and* tasks each have a dedicated mobile component tree.
+
+The real finding: **there was exactly one mobile pass, and the product has
+grown around it ever since.** PR #146, branch `prepare-mobile-size-layout`,
+merged 2026-05-23, gave three surfaces a genuine single-pane phone layout. In
+the ~1,000 commits since, the mobile components have been touched only
+incidentally (theme variables, migrations, formatting) — and five feature
+areas created after that date (`agentQA`, `billing`, `channel`, `noteAsk`,
+`threadAsk`) shipped with no mobile handling at all.
+
+The branch name is the diagnosis: it was a mobile-*size* pass. Resizing the
+desktop UI to fit a phone screen is not a mobile experience — the UI has to be
+designed for the phone (touch, one hand, no hover), not shrunk to it. The rest
+of this doc is the evidence for that distinction, then the plan.
+
+**Today, 3 of 13 feature areas have a mobile layout.** A phone user can read
+and reply in legacy chat, browse and read notes, and see an active-task card
+list. The list of what they *cannot* do is §3.
+
+---
+
+## 2. What exists — credit where due
+
+Verified 2026-07-29. The 2026-05-23 pass was real work, not breakpoint props:
+
+- **`src/features/chat/MobileChatHome.tsx`** — URL-driven single-pane stack
+  (sidebar → chat → thread); side panes become full-screen overlays.
+- **`src/features/notes/MobileNoteHome.tsx`** — sidebar ↔ content toggle.
+- **`src/features/tasks/MobileTaskHome.tsx` + `MobileTaskList.tsx`** — card
+  list replacing the 16-column desktop table.
+- **`src/components/layout/BottomTabBar.tsx`** — four-tab mobile nav
+  (chat / tasks / notes / inbox), with safe-area padding written in.
+- **`src/components/layout/MobileSpotlightFab.tsx`** — mobile counterpart to
+  the Cmd/Ctrl-K Spotlight entry.
+- **`src/hooks/common/useLongPress.ts`** — 500ms long-press opens the message
+  toolbar on legacy chat bubbles, with a touch-dismiss listener and a
+  synthetic-tap guard. Genuinely well done — and the only touch affordance in
+  the app.
+- **Web push is live in prod**: VAPID subscribe flow
+  (`src/services/notifications/pushSubscription.ts`), fine-grained preference
+  model, real `VITE_VAPID_PUBLIC_KEY` in CI.
+
+The gate for all of it: `src/hooks/common/useIsMobile.ts` — viewport width
+below 900px. Width only; no touch or user-agent detection (§3, last bullet).
+
+---
+
+## 3. The UI gap — "mobile size" ≠ mobile UI
+
+### 3.1 Coverage: 3 of 13 feature areas
+
+| Feature dir | Dedicated mobile layout | State on a phone |
+| --- | --- | --- |
+| chat (legacy) | ✅ | usable |
+| notes | ✅ | usable |
+| tasks | ✅ partial | active-task list + dashboard only |
+| **inbox** | ❌ | **in the bottom tab bar, zero mobile code** |
+| **channel (v3)** | ❌ | hover-only by design (§3.2) |
+| admin, spotlight, calendar, billing, integrations, agentQA, noteAsk, threadAsk | ❌ | scattered `xs:` props at best |
+
+The inbox row is the sharpest: `BottomTabBar.tsx` navigates to
+`/workspace/inbox` — a surface with no mobile branch and fixed-width columns
+(`src/features/inbox/InboxSection.tsx:154`). The mobile chrome itself links to
+a desktop-only page.
+
+### 3.2 The chat replacement regresses mobile
+
+The v3 channel surface — slated to replace legacy chat — targets desktop
+hover, and says so:
+
+> "Touch-mode TODO: long-press handling. Touch devices have no hover signal so
+> the toolbar would never appear… for now this surface targets the desktop
+> hover UX." — `src/features/channel/components/MessageRowHoverToolbar.tsx:16-21`
+
+Its thread pane is a hard-coded inline `width: 360`
+(`src/features/channel/V3ChatShell.tsx:129`) — on a 390px phone that leaves
+~30px of message column. The one surface with a good mobile layout is the one
+being replaced; on the current trajectory, shipping v3 *removes* mobile chat.
+
+### 3.3 The account surface is unreachable on a phone
+
+`SettingsModal`, the theme toggle, the team switcher, sign-out, and
+`NotificationSettingsPanel` are all mounted only in the desktop sidebar — and
+`src/components/layout/sidebar.tsx:234` returns `null` on mobile. The bottom
+tab bar carries four navigation tabs and nothing else. So on a phone there is
+no path to: settings, notification preferences, theme, switching team, or
+signing out. The push-permission UI is unreachable on the device class where
+push matters most.
+
+### 3.4 Deliberately lossy where it does exist
+
+- `src/features/tasks/MobileTaskList.tsx:41-51` filters out Closed and Deleted
+  tasks — the comment says "reopening or re-listing is a desktop concern".
+  There is no way to see or reopen a closed task on a phone.
+- No mobile path to the sprint board, the task diagram, or the full table.
+
+### 3.5 The interaction model is desktop-native
+
+- **~413 `:hover` blocks** and 18 `onMouseEnter` handlers across
+  `src/features` + `src/components`, many gating action affordances that
+  therefore don't exist under touch.
+- **Drag-and-drop-only** task reordering and note-tree moves
+  (`@hello-pangea/dnd`) with no tap-based alternative.
+- **Keyboard-only entry points**: the compact calendar opens via
+  Ctrl+Cmd/Alt+C only; Spotlight has the FAB as its mobile counterpart, but
+  calendar and history have none.
+- **No swipe gestures anywhere** — the long-press hook is the app's entire
+  touch vocabulary.
+
+### 3.6 The gate itself is width-only
+
+`useIsMobile` is `viewport < 900px`, nothing else: a narrowed desktop window
+gets the phone UI, a landscape tablet gets the desktop UI, and no code path
+anywhere asks "is this a touch device?".
+
+---
+
+## 4. The PWA gap
+
+`PRODUCT_READINESS_PLAN.md` §2 lists "PWA: manifest + service worker" as
+existing. True, but the service worker is a **push pipe, not a PWA runtime** —
+by explicit design:
+
+> "Intentionally hand-written — NOT vite-plugin-pwa/Workbox: we don't want
+> precaching or PWA update semantics, just push delivery." — `public/sw.js:3-4`
+
+Consequences, in order of user impact:
+
+1. **iOS users can never receive push.** iOS delivers Web Push only to an
+   installed home-screen PWA. `index.html` has no `apple-touch-icon` and no
+   `apple-mobile-web-app-*` meta, and there is no install prompt anywhere
+   (zero `beforeinstallprompt` handling) — so the install that iOS push
+   *requires* is never suggested and looks broken when attempted. The entire
+   push stack of §2 is unreachable for half the phone market.
+2. **No offline tolerance.** `sw.js` has no `fetch` listener and nothing under
+   `src/` or `vite.config.ts` caches the app shell. A flaky connection — the
+   normal mobile condition — is a white screen.
+3. **The SW only registers after notification permission is granted**
+   (`src/services/notifications/pushSubscription.ts:69-76`). Decline the
+   prompt and not even the push-only worker exists.
+4. **The manifest is wrong.** Both icon entries point at `/genos_tech.png`
+   (actually 1024×1024) declared as 192×192 and 512×512, marked
+   `"any maskable"` on a non-maskable logo — so launcher icons get cropped.
+5. **Safe-area handling has never executed.** Five `env(safe-area-inset-*)`
+   call sites exist (`BottomTabBar.tsx:92`, `MobileSpotlightFab.tsx:32`,
+   `SpotlightOverlay.tsx`, `ModalNoteSharing.tsx`) but `index.html`'s viewport
+   meta lacks `viewport-fit=cover`, so they all resolve to 0. The tell of the
+   whole story: the mobile pass was validated in a narrow desktop window, not
+   on a device.
+
+And there are **zero mobile or responsive tests** against ~178 test entries.
+
+---
+
+## 5. The plan — PWA first, in waves
+
+Sequencing principle (from `PRODUCT_READINESS_PLAN.md` §3.2): make the PWA
+genuinely good first; treat native as a later, separately-justified
+investment. Ordered so each wave is independently shippable:
+
+**Wave 0 — correctness (days).** Pure fixes, no design work: real 192/512
+maskable icons; `apple-touch-icon` + iOS meta; `viewport-fit=cover` (activates
+the already-written safe-area code); register the SW on load rather than
+behind the permission grant; an install affordance (`beforeinstallprompt` on
+Chromium, an instructions sheet on iOS). Wave 0 alone makes push reachable on
+iOS — the biggest notification win available per unit of work, and it
+compounds with the email work in `PRODUCT_READINESS_PLAN.md` §3.1.
+
+**Wave 1 — complete the mobile chrome.** An account entry on mobile (fifth
+tab or an avatar sheet) exposing settings, notification preferences, theme,
+team switch, sign-out — un-stranding §3.3. A mobile inbox layout, since the
+tab bar already links to it. Verify on a real device, not a narrow window.
+
+**Wave 2 — chat-first UI quality.** The v3 channel surface must reach the
+legacy mobile bar *before* it replaces legacy chat: port the long-press
+toolbar, make the thread pane a full-screen stack under 900px instead of
+`width: 360`, and give the hover-gated actions touch equivalents. Then the
+one-handed pass: composer reachability, tap targets, swipe-back.
+
+**Wave 3 — offline tolerance, then native.** App-shell caching (a `fetch`
+handler with a cache-first shell + network-first API — deliberately still not
+full offline; notes already have Yjs/IndexedDB locally). Native (or a
+wrapper) only after the PWA is good and a specific need justifies it —
+re-argued then, not assumed now.
+
+**Convention, effective immediately:** a new surface is not done without a
+mobile layout, and "works at 390px on a device" belongs in the definition of
+done. The freeze happened because mobile was a *pass* — a one-time project —
+rather than a property each PR maintains. Without this rule, Waves 0–3 decay
+the same way the 2026-05-23 pass did.
+
+---
+
+## 6. Non-goals (now)
+
+- **Native app** — deferred until the PWA is at standard (§5, Wave 3).
+- **Full offline mode** — app-shell tolerance only; consistent with
+  `PRODUCT_READINESS_PLAN.md` §7's reasoning.
+- **Tablet-optimized layouts** — fixing the width-only gate (§3.6) is in
+  scope for correctness; a third layout tier is not.
