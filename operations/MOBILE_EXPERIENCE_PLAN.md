@@ -224,11 +224,25 @@ in the abstract, now demonstrated:
 Also worth carrying forward: `--BottomTabBar-height` is consumed by 9 call
 sites and **defined by none** — every one relies on its `60px` fallback.
 
-**Wave 2 — chat-first UI quality.** The v3 channel surface must reach the
-legacy mobile bar *before* it replaces legacy chat: port the long-press
-toolbar, make the thread pane a full-screen stack under 900px instead of
-`width: 360`, and give the hover-gated actions touch equivalents. Then the
-one-handed pass: composer reachability, tap targets, swipe-back.
+**Wave 2 — chat-first UI quality. ◐ MOSTLY SHIPPED — fe #295.** The v3
+channel surface must reach the legacy mobile bar *before* it replaces legacy
+chat. Done: the shell is a URL-driven single-pane stack under 900px (so the
+`width: 360` thread pane no longer squeezes a 390px screen to ~30px of
+messages), long-press opens the message toolbar on touch via the existing
+`useLongPress` hook, and toolbar buttons take tap-target sizing on coarse
+pointers. **Still open: the one-handed pass** — composer reachability and
+swipe-back.
+
+Two things worth carrying into that remaining slice:
+
+- **Reuse `useLongPress`, don't reimplement it.** Its move-tolerance (a scroll
+  cancels the press) and one-shot `consumedTap()` are exactly the edge cases a
+  fresh implementation gets wrong, and the legacy pane has proven them.
+- **Test the touch path or it silently rots.** fe #295 added four tests and
+  verified they fail without the wiring — the two positive ones go red when
+  `touchOpen` is dropped from the `visible` expression. Absence-asserting
+  tests ("a tap must not open it") pass against a broken implementation, so
+  they are guards, not evidence.
 
 **Wave 3 — offline tolerance, then native.** App-shell caching (a `fetch`
 handler with a cache-first shell + network-first API — deliberately still not
