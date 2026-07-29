@@ -76,9 +76,18 @@ below 900px. Width only; no touch or user-agent detection (§3, last bullet).
 | admin, spotlight, calendar, billing, integrations, agentQA, noteAsk, threadAsk | ❌ | scattered `xs:` props at best |
 
 The inbox row is the sharpest: `BottomTabBar.tsx` navigates to
-`/workspace/inbox` — a surface with no mobile branch and fixed-width columns
-(`src/features/inbox/InboxSection.tsx:154`). The mobile chrome itself links to
-a desktop-only page.
+`/workspace/inbox` — a surface with no responsive handling anywhere (zero `xs:`
+props in `features/inbox/`). The mobile chrome itself links to a page built
+only for desktop density.
+
+**Correction, from implementing the fix (2026-07-29).** Two things this doc
+first claimed about the inbox were wrong, and the code says otherwise:
+`InboxSection.tsx:154`'s `width: 80` is the empty-state *illustration*, not a
+fixed column, and nothing in the inbox is hover-gated — `InboxBubble` uses
+`isHovered` for decoration only, and its approve/reject buttons always render.
+The inbox was **cramped, not broken**, so it needed a density pass rather than
+a separate `MobileInboxHome` (fe #294). Recorded because the original claims
+were used to rank the work.
 
 ### 3.2 The chat replacement regresses mobile
 
@@ -175,18 +184,45 @@ Sequencing principle (from `PRODUCT_READINESS_PLAN.md` §3.2): make the PWA
 genuinely good first; treat native as a later, separately-justified
 investment. Ordered so each wave is independently shippable:
 
-**Wave 0 — correctness (days).** Pure fixes, no design work: real 192/512
-maskable icons; `apple-touch-icon` + iOS meta; `viewport-fit=cover` (activates
-the already-written safe-area code); register the SW on load rather than
-behind the permission grant; an install affordance (`beforeinstallprompt` on
-Chromium, an instructions sheet on iOS). Wave 0 alone makes push reachable on
-iOS — the biggest notification win available per unit of work, and it
-compounds with the email work in `PRODUCT_READINESS_PLAN.md` §3.1.
+**Wave 0 — correctness (days). ✅ SHIPPED — fe #290, #292.** Pure fixes, no
+design work: real 192/512 icons; `apple-touch-icon` + iOS meta;
+`viewport-fit=cover` (activates the already-written safe-area code); register
+the SW on load rather than behind the permission grant; an install affordance
+(`beforeinstallprompt` on Chromium, instructions on iOS). Wave 0 alone makes
+push reachable on iOS — the biggest notification win available per unit of
+work, and it compounds with the email work in `PRODUCT_READINESS_PLAN.md` §3.1.
 
-**Wave 1 — complete the mobile chrome.** An account entry on mobile (fifth
-tab or an avatar sheet) exposing settings, notification preferences, theme,
-team switch, sign-out — un-stranding §3.3. A mobile inbox layout, since the
-tab bar already links to it. Verify on a real device, not a narrow window.
+**Wave 1 — complete the mobile chrome. ✅ SHIPPED — fe #293, #294.** An
+Account tab opening a bottom sheet with profile, team switch, theme, Settings
+(where notification preferences live) and sign-out — un-stranding §3.3. Plus
+the inbox density pass, since the tab bar already links there. Two behaviors
+were extracted rather than duplicated (`useSignOut`, `switchTeam`) so the
+mobile and desktop paths can't drift.
+
+### What device testing taught us (2026-07-29)
+
+Three findings from testing Wave 0 on an actual iPhone, all of which the
+narrow-desktop-window method would never have surfaced — the point §4.5 made
+in the abstract, now demonstrated:
+
+1. **A merged, deployed fix was invisible.** `index.html` shipped with no
+   `Cache-Control`, so browsers heuristically served a pre-deploy bundle;
+   iOS Safari, which often doesn't refetch when reopening a tab, was the worst
+   case. Fixed in fe #291 (`no-cache` for index/sw/manifest, immutable for
+   content-hashed `assets/**`). **Verify prod freshness by `curl`ing the live
+   index before concluding a deploy didn't happen.**
+2. **The install banner could not be dismissed.** `MobileSpotlightFab` sits
+   bottom-right at `zIndex: 1250`; the banner docked below it put its close
+   button under the FAB, which won every tap. The bottom edge is crowded — tab
+   bar, FAB, and two bottom-center snackbars — so anything new anchored there
+   must be positioned against the whole stack, not just the tab bar. (fe #292)
+3. **"Install Genos" with no button reads as broken.** Correct behavior — iOS
+   has no install API — but a title promising an action needs *an* action, so
+   iOS now gets a "How?" button opening step-by-step instructions. **Platform
+   limitations still need an affordance; silence looks like a bug.** (fe #292)
+
+Also worth carrying forward: `--BottomTabBar-height` is consumed by 9 call
+sites and **defined by none** — every one relies on its `60px` fallback.
 
 **Wave 2 — chat-first UI quality.** The v3 channel surface must reach the
 legacy mobile bar *before* it replaces legacy chat: port the long-press
