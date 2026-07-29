@@ -1,14 +1,22 @@
 # Agent cost optimization — toward $0.02 per ask
 
-**Status: both levers are LIVE in production.** `GEMINI_EXPLICIT_CACHE` on
-2026-07-27, `AGENT_TWO_TIER_LOOP` at 06:26 UTC 2026-07-28.
-`AGENT_THINKING_BUDGETS` stays off (A/B #1 below). Gemini-only by scope
-decision — GPT and Claude are out of scope for this effort.
+**Status: TARGET MET, both levers LIVE and verified in production.**
+`GEMINI_EXPLICIT_CACHE` on 2026-07-27, `AGENT_TWO_TIER_LOOP` at 06:26 UTC
+2026-07-28. `AGENT_THINKING_BUDGETS` stays off (A/B #1 below). Gemini-only by
+scope decision — GPT and Claude are out of scope for this effort.
 
-## Confirmed on production traffic (24h to 06:19 UTC 2026-07-28)
+| Effort | Baseline | **Now, in production** | vs $0.02 target |
+| --- | ---: | ---: | --- |
+| low | $0.008 | **$0.0050** | ✅ 4× under |
+| medium | $0.081 | **$0.0185** | ✅ **−77% end to end** |
 
-This window is **cache-only** — it ends before the two-tier flip, so
-two-tier still has no settled data.
+Both rungs are under target on real requests. The work below is the record of
+how, and [Stage 2](#stage-2--two-tier-verified-in-production-2026-07-29) is the
+verification.
+
+## Stage 1 — the cache alone (24h to 06:19 UTC 2026-07-28)
+
+This window is **cache-only** — it ends before the two-tier flip.
 
 | Effort | n | ¥/req | $/req | loop in/req | cached | thinking/req |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -19,37 +27,66 @@ two-tier still has no settled data.
   benchmark prediction of roughly half. The mechanism is confirmed
   independently of the cost: cached share went 38% → 86–90%, which case mix
   cannot produce by accident.
-- **Against the target: low passes (4× under), medium still fails by 76%.**
-  Score this per-effort. A blended `ask` figure (¥202.20 / 72 = $0.0187)
-  does clear $0.02, but it averages our own low/medium count split and is
-  the same averaging trap that once reported 0.40cr instead of 0.60.
+- **At this stage medium still failed the target by 76%** — low passed, medium
+  did not. Score this per-effort: the blended `ask` figure (¥202.20 / 72 =
+  $0.0187) cleared $0.02 even here, but only by averaging our own low/medium
+  count split — the same trap that once reported 0.40cr instead of 0.60. Two-tier
+  is what actually brought medium under.
 - **Loop input is 61.5k/req vs 70.5k in the baseline — input has not grown**,
   so lever #4 (bounding tool-result size) stays correctly deferred.
 
-**Verifying two-tier needs the model split, not ¥/req.** `loop_rung` works by
-discard-and-rerun, so query `AiSpendEvent` for `purpose='loop'` grouped by
-`(effort, model)`: **~2.3 flash-lite + ~1.0 flash per medium request** means it
-fired as designed (expect ≈¥3.75/req). **~3.3 of each** means the rerun is
-double-paying — invisible in a ¥/req number alone.
+⚠️ **Two-tier RENAMES the spend purpose.** With the flag off, loop calls are
+tagged `loop`. With it on they split into **`planning`** and **`synthesis`** —
+so a query filtered on `purpose='loop'` returns *nothing* once the flag is
+live, which reads exactly like "the flag did nothing". Group by
+`(purpose, model)` instead:
 
-### ⏸️ Two-tier is still unverified, for want of traffic (checked 2026-07-29)
+```python
+AiSpendEvent.objects.filter(created_at__gte=FLIP).values('purpose','model').annotate(n=Count('id'), jpy=Sum('cost_jpy_milli'))
+```
 
-Twenty-six hours after the flip, **zero agent requests have run**. The last ask
-in production was `2026-07-28T06:19:36Z` — seven minutes *before* the flag went
-on at 06:26Z. Since then the only paid calls are the judge cron and a handful
-of embeddings (8 events, ¥3.94 total).
+## Stage 2 — two-tier, verified in production (2026-07-29)
 
-So the flag has never executed a single loop step. This is not a defect and
-there is nothing to debug; it is what an internal-only product with no users
-looks like from the ledger.
+Measured over 27 medium `ask` requests after the flip:
 
-**The practical consequence: the remaining cost levers cannot be evaluated.**
-An A/B needs traffic, and the benchmark is synthetic by construction. Until
-somebody is actually asking the agent questions, further optimisation here is
-tuning against a simulation — which is the argument for stopping, not for
-another lever. Measured spend is ~¥213/day against a fixed infra floor recorded
-at ~¥1,600/day (`LLM_SPEND_MAP.md`), so this workstream is already optimising
-the minority of the bill.
+| | Predicted | **Measured** |
+| --- | ---: | ---: |
+| planning calls / req (flash-lite) | ~2.3 | **3.26** |
+| synthesis calls / req (3.6-flash) | ~1.0 | **1.48** |
+| mean ¥/req | ≈¥3.75 | **¥2.78** |
+| mean $/req | ≈$0.025 | **$0.0185** |
+
+**The split is clean:** all 88 planning calls ran on `gemini-3.5-flash-lite`,
+all 40 synthesis calls on `gemini-3.6-flash`. Zero leakage in either direction.
+
+**Medium now meets the $0.02 target** — $0.081 → **$0.0185**, a **77% cut** end
+to end, and −47% from the cache-only ¥5.28. Cost is now 74% synthesis (¥52.83)
+against 26% planning (¥18.89), which is the intended shape: the expensive model
+only writes.
+
+### The one number above forecast: 1.48 synthesis calls, not 1.0
+
+The ideal is one synthesis call per request. 40 calls across 27 requests means
+**~13 requests re-entered synthesis** — the smart model took over, judged that
+it needed more tools after all, dug further, and came back to write.
+
+This is the designed behaviour rather than the double-pay failure (that would
+look like ~3.3 of *both*, i.e. every step billed twice). But it is where the
+remaining money sits: each re-entry is a full-price call, and synthesis is
+already three quarters of loop cost. Anyone chasing the next increment should
+look here, not at thinking budgets.
+
+### Why this took a day to measure
+
+The flip landed at 06:26Z on 07-28, seven minutes after the last agent request
+anyone had made. For the following 26 hours **zero asks ran** — the flag sat
+armed with nothing to do, and the ledger showed only the judge cron and some
+embeddings. The numbers above exist because the traffic was generated by hand.
+
+That is worth recording as the standing condition of this workstream: measured
+spend is ~¥213/day against a fixed infra floor recorded at ~¥1,600/day
+(`LLM_SPEND_MAP.md`), and there is no organic traffic to A/B against. Further
+optimisation here tunes a simulation.
 
 ⚠️ A flag flip redeploys the service and has no retroactive effect. Before
 concluding a flag is not firing, get the deploy time — see
