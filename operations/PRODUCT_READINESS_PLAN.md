@@ -1,6 +1,8 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** proposal, no decisions taken. Written 2026-07-28.
+**Last verified:** 2026-07-30 — §6.1 and §8 item 1 corrected against source
+(the `lang`/`dir` gap was already closed; the real gap is CSS mirroring).
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
 
@@ -82,7 +84,9 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
   search, tool-using agent, effort levels, evals in CI, a cost/credit ledger.
   This is the differentiator and it is well ahead of the table stakes below.
 - **Keyword search.** `/api/v2/search/`, OpenSearch-backed — not just AI search.
-- **i18n with 7 locales**: en, ja, zh, ar, hi, fr, es. (But see §6.)
+- **i18n with 7 locales**: en, ja, zh, ar, hi, fr, es, with `<html lang>` /
+  `<html dir>` driven from the active locale. (But see §6.1 — Arabic gets
+  `dir="rtl"` without the CSS being mirrored.)
 - **Notifications, in-app and web push**, with genuinely fine-grained
   preferences: five category masters, a free-form sub-category map, per-chat
   mutes, and per-object mutes. The *delivery channels* are the gap, not the
@@ -310,24 +314,47 @@ infrastructure-scale work; note it as known and defer.
 
 ## 6. Not missing — shipped broken
 
-Distinct from everything above, and worth fixing first *because* it's cheap:
+Distinct from everything above: these are features we already offer and don't
+deliver. The original framing was "worth fixing first *because* it's cheap" —
+half of §6.1 was, and is done; the other half turned out not to be. Cheapness
+is a property of each fix, not of this category.
 
-### 6.1 Arabic ships without RTL
+### 6.1 Arabic is half-mirrored
 
-`src/i18n/locales/ar/` exists, so Arabic is offered. But:
+**Corrected 2026-07-30** (frontend #319). The original text said "Arabic
+renders left-to-right" and listed the hardcoded `<html lang="en">` as the
+cause. Both were wrong, and the truth is a slightly different problem.
 
-- there is **no `stylis-plugin-rtl`** or equivalent in `package.json`
-- there is **no theme `direction`** setting
-- `index.html` hardcodes **`<html lang="en">`**
+`src/i18n/locales/ar/` exists, so Arabic is offered. `<html lang>`/`<html dir>`
+**are** set from the active locale — `I18nProvider.tsx:74-75` via `RTL_LOCALES`
+(`i18n/types.ts:21`), shipped in `0811befc`, and now also written before React
+mounts so the pre-mount window isn't `lang="en"` (#319).
 
-So Arabic renders left-to-right. Offering a language and rendering it backwards
-is worse than not offering it — it reads as carelessness in a way that a missing
-locale does not.
+So Arabic gets `dir="rtl"`, and that flips what the browser owns: text
+direction, `text-align: start`, the flex *inline* axis, and logical-property
+CSS. What it cannot flip is a physical property — and the app is full of them:
 
-That hardcoded `lang="en"` is a bug for **all seven locales**, not just Arabic:
-screen readers use it to pick pronunciation, so every non-English user gets their
-content read in an English voice. Setting `lang` (and `dir`) from the active
-locale is a small change with disproportionate return.
+- ~183 `ml` / `mr` / `pl` / `pr` Joy `sx` shorthands (which compile to
+  `marginLeft` etc.) plus 24 explicit `marginLeft`/`paddingRight`-style
+  declarations in TSX
+- there is still **no `stylis-plugin-rtl`** in `package.json`, so none of that
+  emotion-generated CSS is mirrored
+- there is still **no Joy theme `direction`** (`extendTheme` accepts it)
+- third-party CSS — BlockNote, Virtuoso — is outside emotion entirely
+
+`App.css`'s own physical paddings were converted to logical properties in
+frontend #319, minus two rules keyed on hashed emotion class names.
+
+The result is **worse than plain LTR, not better**: rows reverse but their
+paddings and absolute offsets don't, so the layout half-mirrors. Offering a
+language and rendering it broken is worse than not offering it — it reads as
+carelessness in a way that a missing locale does not.
+
+Finishing this is **not hours**. It's an emotion cache with
+`stylis-plugin-rtl`, the theme `direction`, an audit of the physical
+shorthands, and a pass over third-party CSS — and it needs a reviewer who
+reads Arabic, because "does this look right" is the acceptance test. See §8
+item 1b.
 
 ### 6.2 Accessibility is unverified
 
@@ -369,8 +396,18 @@ re-proposed:
 
 Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 
-1. **`lang`/`dir` from the active locale** (§6.1) — hours, and it un-breaks a
-   shipped locale.
+1. ✅ **`lang`/`dir` from the active locale** (§6.1) — **done.** The runtime
+   half already shipped in `0811befc` (`I18nProvider.tsx:74-75`); frontend #319
+   added the pre-mount write, so the hardcoded `<html lang="en">` no longer
+   survives the catalog fetch, and converted `App.css` to logical properties.
+   This was the cheap half of §6.1 — it does not, on its own, make Arabic
+   render correctly.
+   - **Still open: mirror the CSS for RTL** (§6.1). The other half, and **not**
+     hours: `stylis-plugin-rtl` on an emotion cache, Joy theme `direction`, an
+     audit of ~183 physical `ml`/`mr`/`pl`/`pr` shorthands, and a pass over
+     third-party CSS (BlockNote, Virtuoso). Needs a reviewer who reads Arabic —
+     the acceptance test is "does this look right", which nothing automated
+     answers. Until it lands, Arabic is half-mirrored.
 2. **User timezone + server-side date math** (§3.4) — small, fixes a live
    correctness bug, and unblocks digests.
 3. **Email notifications** (§3.1) — the big one. Transactional first, digest
@@ -389,6 +426,12 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 10. **Trust surface** (§5.3) — start the cheap half now, SOC 2 when a deal needs
     it.
 
-Items 1–2 are a day's work between them and both fix things that are currently
-wrong rather than merely absent. Item 3 is the one that changes the product's
+Item 1 is done (frontend #319). **Item 2 is now the cheapest thing on this list
+that fixes something actively wrong** rather than merely absent, and it is a
+prerequisite for item 3. Item 3 is the one that changes the product's
 trajectory.
+
+Item 1's leftover (RTL CSS mirroring) is deliberately *not* promoted up the
+order: it's the only item here whose acceptance test needs a human who reads
+the language, so it should be scheduled when such a reviewer is available
+rather than squeezed in because §6.1 files it under "shipped broken".
