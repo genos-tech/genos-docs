@@ -1,9 +1,10 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** proposal, no decisions taken. Written 2026-07-28.
-**Last verified:** 2026-07-30. §8 items 1, 1b and 2 are now SHIPPED; §6.1 and
-§3.4 rewritten from "gap" to "done, with these residuals". **Item 3 (email
-notifications) is now the top of the list.**
+**Last verified:** 2026-07-31. §8 items 1, 1b and 2 are SHIPPED; §6.1 and §3.4
+rewritten from "gap" to "done, with these residuals". **§4.2 was wrong — the
+admin role and ownership transfer both already exist** (see its method note).
+**Item 3 (email notifications) is the top of the list.**
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
 
@@ -47,7 +48,7 @@ user gives up:
 | # | Missing | Why it blocks |
 | --- | --- | --- |
 | 5 | **Guest / external collaborators** | No way to include a client, contractor, or partner without giving them a full seat. |
-| 6 | **Admin role + ownership transfer** | One `TeamMaster.owner`, no admin tier. If the owner leaves, the team is stuck. |
+| 6 | ~~**Admin role + ownership transfer**~~ | **MOSTLY BUILT** — the `editor` role is the admin tier and transfer exists for team/project/GM (§4.2). Residual: no recovery path when the owner is *absent*, since transfer is owner-initiated only. |
 | 7 | **Migration in and out** | No importers, and no data export. Switching cost in is high, and "can we get our data out" has no answer. |
 | 8 | **Public API + outbound webhooks** | Every serious tool is expected to be automatable. We have inbound GitHub only. |
 
@@ -261,18 +262,63 @@ work. It's also a natural paid-tier lever.
 The hard part isn't the role — it's auditing every list endpoint so a guest can't
 enumerate the whole team. That's a security review, not a feature toggle.
 
-### 4.2 Admin role and ownership transfer
+### 4.2 ⚠️ Admin role and ownership transfer — MOSTLY ALREADY BUILT
 
-`TeamMaster.owner` is a single FK, and `member_role` is only `editor` / `viewer`
-(owner is deliberately *not* stored there — see the model comment). So:
+**Corrected 2026-07-31.** Both claims in the original text were wrong, and §2
+of this very doc contradicted them ("Roles: owner / editor / viewer, at both
+team and project level"). See the note at the end of this section.
 
-- There is **no admin tier** below owner. Anything owner-only is a single
-  person's job.
-- There is **no ownership transfer**. If the owner leaves the company, the team
-  has no path to being administered. Support has to do it in the database.
+**"There is no admin tier below owner" — false.** `editor` IS that tier, and
+`origin/services/member_roles.py` says so in as many words: *"editor —
+Everything the owner can do EXCEPT those two. Invite/add members, rename,
+change the avatar, and set other members' roles. **Exists because a single
+owner was a hard bottleneck on day-to-day admin.**"* It was built for exactly
+the reason this section listed as missing.
 
-This is a bus-factor problem that turns into a support burden the moment you
-have real customers, and it's cheap to fix now versus after there's data.
+**"There is no ownership transfer" — false.** It exists for all three
+ownable entities, end to end:
+
+| Scope | UI | Endpoint guard |
+| --- | --- | --- |
+| Team | `ModalTeamProfile` → `ModalTransferOwner` | `team_views.py:111` — "Only the team owner can transfer ownership." |
+| Project | `ModalProjectProfile` | `prj_views.py:71` |
+| GM channel | `ModalGMProfile` | `channel_views.py:554` |
+
+The transfer validates that the recipient is already an active member, and
+it's a one-field update on the owner FK — `member_role` never encodes `owner`,
+which is why there's no way to end up with zero or two owners.
+
+**Nor can a team be orphaned by someone leaving:** `team_views.py:312` refuses
+it outright — "The team owner cannot leave the team."
+
+#### What is actually still missing
+
+One narrow thing, and it is a genuine bus-factor gap — just a much smaller one
+than "no ownership transfer":
+
+- **No recovery path for an absent owner.** Transfer is owner-*initiated*
+  only. If the owner leaves the company without transferring, loses account
+  access, or simply stops responding, **no one else can take over** — not even
+  a team editor, who can otherwise do everything except delete and transfer.
+  Support has to update the FK in the database.
+
+That's the residual worth designing for, and the shape of the fix is different
+from what this section originally implied: not a role model or a transfer flow
+(both exist), but a **break-glass path** — e.g. letting a team editor claim
+ownership after a verified-inactivity window, or an admin-side support action
+that is at least logged. Note it interacts with §5.2: whatever the mechanism
+is, "who took ownership of this team, and when" is precisely the sort of event
+the missing account-level audit log should record.
+
+**Method note, since this is the third section of this doc to be wrong the
+same way.** The original claims were plausible readings of the *model* layer —
+`TeamMaster.owner` is a single FK, and `member_role` really is only
+`editor`/`viewer` — but ownership lives in the FK by design and the editor
+role is the admin tier. Reading the models without reading
+`services/member_roles.py` or grepping the views produced a confident wrong
+answer. **§2 of this doc was verified against source and §4.2 was not, which
+is why they disagreed for three days.** When those two sections conflict,
+believe §2.
 
 ### 4.3 Migration in and out
 
@@ -456,7 +502,10 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 3. **Email notifications** (§3.1) — the big one. Transactional first, digest
    second. The preference model already supports it.
 4. **Onboarding + empty states** (§3.3) — largely repurposing the demo seeder.
-5. **Admin role + ownership transfer** (§4.2) — cheap now, painful later.
+5. **Break-glass ownership recovery** (§4.2) — was "admin role + ownership
+   transfer"; both of those turned out to already exist. What's left is the
+   narrow case of an ABSENT owner, since transfer is owner-initiated only.
+   Smaller than it looked, and it wants §5.2's audit log alongside it.
 6. **Account deletion + data export** (§5.4) — legal obligation; also answers
    procurement.
 7. **PWA to a real mobile standard** (§3.2, waves in
