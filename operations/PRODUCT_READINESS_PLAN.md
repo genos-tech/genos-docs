@@ -1,10 +1,12 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** proposal, no decisions taken. Written 2026-07-28.
-**Last verified:** 2026-07-31. §8 items 1, 1b and 2 are SHIPPED; §6.1 and §3.4
-rewritten from "gap" to "done, with these residuals". **§4.2 was wrong — the
-admin role and ownership transfer both already exist** (see its method note).
-**Item 3 (email notifications) is the top of the list.**
+**Last verified:** 2026-07-31. §8 items 1, 1b, 2 and **5** are SHIPPED; §6.1
+and §3.4 rewritten from "gap" to "done, with these residuals". **§4.2 was
+wrong — the admin role and ownership transfer both already exist** (see its
+method note), and its one real residual — recovery from an absent owner — has
+now shipped too.
+**Item 3 (email notifications) is now the top of the list.**
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
 
@@ -48,7 +50,7 @@ user gives up:
 | # | Missing | Why it blocks |
 | --- | --- | --- |
 | 5 | **Guest / external collaborators** | No way to include a client, contractor, or partner without giving them a full seat. |
-| 6 | ~~**Admin role + ownership transfer**~~ | **MOSTLY BUILT** — the `editor` role is the admin tier and transfer exists for team/project/GM (§4.2). Residual: no recovery path when the owner is *absent*, since transfer is owner-initiated only. |
+| 6 | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an *absent* owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
 | 7 | **Migration in and out** | No importers, and no data export. Switching cost in is high, and "can we get our data out" has no answer. |
 | 8 | **Public API + outbound webhooks** | Every serious tool is expected to be automatable. We have inbound GitHub only. |
 
@@ -293,22 +295,35 @@ it outright — "The team owner cannot leave the team."
 
 #### What is actually still missing
 
-One narrow thing, and it is a genuine bus-factor gap — just a much smaller one
-than "no ownership transfer":
+One narrow thing was a genuine bus-factor gap — just a much smaller one than
+"no ownership transfer". **It is now SHIPPED** (api #216 + #217, fe #322):
 
-- **No recovery path for an absent owner.** Transfer is owner-*initiated*
-  only. If the owner leaves the company without transferring, loses account
-  access, or simply stops responding, **no one else can take over** — not even
-  a team editor, who can otherwise do everything except delete and transfer.
-  Support has to update the FK in the database.
+- ~~**No recovery path for an absent owner.**~~ Transfer is still
+  owner-*initiated*, but an active team **editor** can now file a claim
+  against the current owner; if the owner neither approves nor rejects it
+  within **30 days**, the editor may take ownership. Endpoints under
+  `/api/v2/team/ownership-claim/`, UI in the inbox (`item_type 5`) and the
+  team profile.
 
-That's the residual worth designing for, and the shape of the fix is different
-from what this section originally implied: not a role model or a transfer flow
-(both exist), but a **break-glass path** — e.g. letting a team editor claim
-ownership after a verified-inactivity window, or an admin-side support action
-that is at least logged. Note it interacts with §5.2: whatever the mechanism
-is, "who took ownership of this team, and when" is precisely the sort of event
-the missing account-level audit log should record.
+**The design this section originally suggested is not implementable, and the
+reason generalises.** It proposed "claim ownership after a verified inactivity
+window". There is no such window to verify: `CustomUser.last_seen` *and*
+`ts_last_login_at` are **both `auto_now=True` and neither is ever assigned
+explicitly**, so they bump on any save of the user row. They mean "row last
+written", not "user last seen". **Any future feature needing real
+last-activity or last-login must fix those columns first.** This one worked
+around them by making the evidence of absence the owner's own silence in
+response to a request addressed to them — auditable, and produced by the
+claim itself.
+
+**Still open, deliberately:** a team of one owner plus only *viewers* has
+nobody eligible, because only an owner or editor can promote anyone — and that
+is exactly the shape of team most likely to strand. Widening eligibility to
+any member would let a viewer take a team over by waiting, which is the worse
+trade. The mitigation is product-side: prompt teams to appoint a second
+manager. It also still interacts with §5.2 — "who took ownership of this team,
+and when" is precisely what the missing account-level audit log should record;
+today it exists only as a `logger.warning`.
 
 **Method note, since this is the third section of this doc to be wrong the
 same way.** The original claims were plausible readings of the *model* layer —
@@ -502,10 +517,10 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 3. **Email notifications** (§3.1) — the big one. Transactional first, digest
    second. The preference model already supports it.
 4. **Onboarding + empty states** (§3.3) — largely repurposing the demo seeder.
-5. **Break-glass ownership recovery** (§4.2) — was "admin role + ownership
-   transfer"; both of those turned out to already exist. What's left is the
-   narrow case of an ABSENT owner, since transfer is owner-initiated only.
-   Smaller than it looked, and it wants §5.2's audit log alongside it.
+5. ~~**Break-glass ownership recovery** (§4.2)~~ — **SHIPPED** (api #216 +
+   #217, fe #322). A team editor can claim ownership from an owner who does
+   not respond within 30 days. Residual: a team with no editor at all still
+   needs support, and §5.2's audit log is still the right home for the event.
 6. **Account deletion + data export** (§5.4) — legal obligation; also answers
    procurement.
 7. **PWA to a real mobile standard** (§3.2, waves in
