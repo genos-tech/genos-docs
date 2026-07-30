@@ -1,8 +1,9 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** proposal, no decisions taken. Written 2026-07-28.
-**Last verified:** 2026-07-30 — §6.1 and §8 item 1 corrected against source
-(the `lang`/`dir` gap was already closed; the real gap is CSS mirroring).
+**Last verified:** 2026-07-30. §8 items 1, 1b and 2 are now SHIPPED; §6.1 and
+§3.4 rewritten from "gap" to "done, with these residuals". **Item 3 (email
+notifications) is now the top of the list.**
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
 
@@ -14,8 +15,8 @@ What is X?"* — the table stakes, not feature ideas.
 2. **§2** — what already exists, verified. Read before §3, or the gap list
    reads as "we're nowhere", which is wrong.
 3. **§3–§5** — one section per tier of abandonment.
-4. **§6** — one thing that is shipped *broken*, which is a different problem
-   from a thing that is missing.
+4. **§6** — things shipped *broken*, which is a different problem from a thing
+   that is missing. §6.1 is now fixed and kept for the reasoning; §6.2 is open.
 5. **§7** — what I deliberately left off, and why.
 6. **§8** — suggested order.
 
@@ -39,7 +40,7 @@ user gives up:
 | 1 | **Email notifications** | Nothing reaches a user who isn't in the app. See §3.1 — this is the single biggest gap in the product. |
 | 2 | **A real mobile experience** | Genos includes chat. Chat you can't read on a phone isn't chat. |
 | 3 | **Onboarding + empty states** | A new team lands in a blank app with no first action. |
-| 4 | **Server-side "today" is UTC** | "Due today" is wrong for most of the planet for part of every day — including in Spotlight's answers. |
+| ~~4~~ | ~~**Server-side "today" is UTC**~~ | **FIXED** (api #213/#214, fe #320) — see §3.4. Left in the table because the ranking above it is what the doc argues, and renumbering would break every reference to items 1–3. |
 
 ### Tier 2 — one user likes it, the team can't adopt it
 
@@ -85,8 +86,9 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
   This is the differentiator and it is well ahead of the table stakes below.
 - **Keyword search.** `/api/v2/search/`, OpenSearch-backed — not just AI search.
 - **i18n with 7 locales**: en, ja, zh, ar, hi, fr, es, with `<html lang>` /
-  `<html dir>` driven from the active locale. (But see §6.1 — Arabic gets
-  `dir="rtl"` without the CSS being mirrored.)
+  `<html dir>` from the active locale and RTL CSS mirroring for Arabic. (§6.1 —
+  mechanism tested, but no Arabic reader has reviewed the result, and
+  third-party CSS is unmirrored.)
 - **Notifications, in-app and web push**, with genuinely fine-grained
   preferences: five category masters, a free-form sub-category map, per-chat
   mutes, and per-object mutes. The *delivery channels* are the gap, not the
@@ -146,8 +148,11 @@ people learn they can't rely on it.
 - Unsubscribe links (legally required for digests) and a bounce/complaint path.
 - Batching, so ten mentions in a minute produce one email rather than ten.
 
-**Depends on §3.4.** A daily digest has to fire at a sensible local hour, which
-we can't currently compute.
+**Depended on §3.4 — that dependency is now satisfied.** A daily digest has to
+fire at a sensible local hour, and per-user date math shipped 2026-07-30
+(api #213/#214, fe #320), so `user_now(user)` answers "is it 8am for this
+person" and `CustomUser.timezone IS NULL` distinguishes "don't know" from
+"chose UTC" — which is the case a digest scheduler has to handle explicitly.
 
 ### 3.2 🔴 Mobile
 
@@ -196,22 +201,48 @@ starter workspace rather than building it fresh.
 The cost of not having it is invisible: people don't complain, they just never
 reach the point where the product is good.
 
-### 3.4 🟡 Server-side "today" is UTC for everyone
+### 3.4 ✅ Server-side "today" is UTC for everyone — FIXED
 
-`TIME_ZONE = "UTC"`, `CustomUser` has **no timezone field**, and at least eight
-server-side sites compute dates with `timezone.now().date()` — including the
-agent tools `get_my_focus_tasks`, `get_my_task_summary`,
-`get_project_summary`, `get_workload_distribution`, `get_team_task_summary`.
+**Shipped 2026-07-30: api #213 (foundation) + api #214 (agent tools) + fe #320
+(the client reports its zone).** `TIME_ZONE` is still `"UTC"`, which is correct
+for STORAGE; what changed is that date-boundary math no longer is.
 
-For a user in Tokyo (UTC+9), the server's "today" is wrong for **nine hours of
-every day**. Ask Spotlight "what's due today" at 9am JST and it answers for
-yesterday. This is already a known bug in a related form — see the `daysLeft`
-issue, where a server fetch-time snapshot goes stale across the day boundary.
+The original symptom: for a user in Tokyo (UTC+9) the server's "today" was
+wrong for **nine hours of every day** — ask Spotlight "what's due today" at 9am
+JST and it answered for yesterday.
 
-Two pieces: add `CustomUser.timezone` (capture from the browser at signup), and
-make date-boundary math take the user's zone. Small on its own, and it becomes
-load-bearing the moment digests exist, since "send at 8am" needs to mean 8am
-where the person is.
+- `CustomUser.timezone`, **nullable with no default**. NULL means *unknown*,
+  which is deliberately not "chose UTC": the digests in §3.1 have to know
+  whether they know where someone is before firing "at 8am local", and a
+  `default="UTC"` would have erased that for every existing row.
+- `origin/services/user_time.py` is the single place that decides which
+  calendar day a moment falls in. **Read its docstring before using it** — the
+  scope rule is the load-bearing part, not the code.
+- The client PATCHes `Intl.DateTimeFormat().resolvedOptions().timeZone` at
+  boot, only when it differs from what the server has.
+
+**The scope rule, because getting it wrong is worse than the original bug:**
+
+| Scope | Example | Treatment |
+| --- | --- | --- |
+| Personal | "my tasks due today", a digest for one person | the viewer's day |
+| Agent tools | any tool, even team-wide data | the ASKING user's day — a result goes into one person's answer and is never cached across users |
+| Shared REST resource | a sprint's day count, a velocity bucket | server time — two users in different zones must not get different bytes, and some of those responses are cached under user-agnostic keys |
+| Quota / billing window | `search_engine/quota.py` | **fixed zone, never per-user** — otherwise a daily window is resettable by changing your timezone, i.e. free quota on demand |
+
+**Residuals, deliberate:** `sprint_views` (6 sites) and `task_activity_views`
+(2) stay on server time per the table above. `task_views`'s five `daysLeft`
+computations were left alone because the frontend already re-derives that
+number client-side (`deriveDaysLeft`) — the server value goes stale in cache
+regardless of zone.
+
+**One trap worth carrying forward:** the site count in the original text
+("at least eight") was low — it's ~25 — and `get_my_schedule` hid its day
+boundary across two lines (`today = now.date()` then
+`make_aware(datetime.combine(today, time.min))`), so grepping for
+`timezone.now().date()` missed it. api #214 adds a source-level test that no
+agent tool can pin a calendar day to server time, because the eval suite
+asserts answers, not which clock produced them.
 
 ---
 
@@ -319,42 +350,52 @@ deliver. The original framing was "worth fixing first *because* it's cheap" —
 half of §6.1 was, and is done; the other half turned out not to be. Cheapness
 is a property of each fix, not of this category.
 
-### 6.1 Arabic is half-mirrored
+### 6.1 ✅ Arabic RTL — mirrored as of fe #321
 
-**Corrected 2026-07-30** (frontend #319). The original text said "Arabic
-renders left-to-right" and listed the hardcoded `<html lang="en">` as the
-cause. Both were wrong, and the truth is a slightly different problem.
+**Two corrections and a fix, all 2026-07-30.** The original text said "Arabic
+renders left-to-right" and blamed the hardcoded `<html lang="en">`. Both were
+wrong: `lang`/`dir` had shipped since `0811befc`, so Arabic was getting
+`dir="rtl"` and coming out HALF-mirrored — the browser flipped what it owns
+while ~180 physical `ml`/`pr` shorthands stayed put, which is worse than plain
+LTR. fe #319 closed the pre-mount window; **fe #321 mirrors the CSS.**
 
 `src/i18n/locales/ar/` exists, so Arabic is offered. `<html lang>`/`<html dir>`
 **are** set from the active locale — `I18nProvider.tsx:74-75` via `RTL_LOCALES`
 (`i18n/types.ts:21`), shipped in `0811befc`, and now also written before React
 mounts so the pre-mount window isn't `lang="en"` (#319).
 
-So Arabic gets `dir="rtl"`, and that flips what the browser owns: text
-direction, `text-align: start`, the flex *inline* axis, and logical-property
-CSS. What it cannot flip is a physical property — and the app is full of them:
+**How it works now**, in case it needs changing:
 
-- ~183 `ml` / `mr` / `pl` / `pr` Joy `sx` shorthands (which compile to
-  `marginLeft` etc.) plus 24 explicit `marginLeft`/`paddingRight`-style
-  declarations in TSX
-- there is still **no `stylis-plugin-rtl`** in `package.json`, so none of that
-  emotion-generated CSS is mirrored
-- there is still **no Joy theme `direction`** (`extendTheme` accepts it)
-- third-party CSS — BlockNote, Virtuoso — is outside emotion entirely
+- `stylis-plugin-rtl` on a dedicated emotion cache rewrites physical
+  declarations as emotion serialises them. That reaches every `sx`, every
+  `styled()` and Joy's own internal styles at once — the only way to cover
+  ~180 shorthands without auditing each call site.
+- **`prefixer` must be passed explicitly** alongside it: `stylisPlugins`
+  REPLACES emotion's default list, so omitting it silently drops vendor
+  prefixing for RTL users only.
+- Joy's theme `direction` is set too, for the components that position by
+  reading order (Select/Menu popper, Drawer anchor) rather than by CSS.
+- **The cache is mounted ONLY for an RTL locale.** LTR keeps emotion's default
+  cache, so six of the seven locales render exactly as before — the blast
+  radius is one language.
+- Direction reaches `ColorThemeProvider` by SUBSCRIPTION, not context: that
+  provider renders `CssVarsProvider`, so it sits above `I18nProvider` and
+  can't call `useTranslation()`. `i18n/types.ts` publishes the change from the
+  one place that writes `<html dir>`.
+- `App.css`'s own physical paddings became logical properties in fe #319,
+  minus two rules keyed on hashed emotion class names (already one Joy bump
+  from matching nothing).
 
-`App.css`'s own physical paddings were converted to logical properties in
-frontend #319, minus two rules keyed on hashed emotion class names.
+**Residuals — this is NOT "Arabic is done":**
 
-The result is **worse than plain LTR, not better**: rows reverse but their
-paddings and absolute offsets don't, so the layout half-mirrors. Offering a
-language and rendering it broken is worse than not offering it — it reads as
-carelessness in a way that a missing locale does not.
-
-Finishing this is **not hours**. It's an emotion cache with
-`stylis-plugin-rtl`, the theme `direction`, an audit of the physical
-shorthands, and a pass over third-party CSS — and it needs a reviewer who
-reads Arabic, because "does this look right" is the acceptance test. See §8
-item 1b.
+- **Third-party stylesheets (BlockNote, Virtuoso) never pass through emotion**,
+  so nothing mirrors them. Known gap, no cheap fix.
+- **Nobody who reads Arabic has looked at it.** The mechanism is verified — a
+  test renders `sx={{marginLeft:"40px"}}` through the cache and asserts the
+  computed style is `margin-right: 40px` — but the *result* isn't. Icons that
+  shouldn't mirror, strings that should stay LTR (code, IDs, task keys), and
+  overall reading order all need a human. **Until that review happens, treat
+  Arabic as "plausibly correct", not shipped.**
 
 ### 6.2 Accessibility is unverified
 
@@ -402,14 +443,16 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    survives the catalog fetch, and converted `App.css` to logical properties.
    This was the cheap half of §6.1 — it does not, on its own, make Arabic
    render correctly.
-   - **Still open: mirror the CSS for RTL** (§6.1). The other half, and **not**
-     hours: `stylis-plugin-rtl` on an emotion cache, Joy theme `direction`, an
-     audit of ~183 physical `ml`/`mr`/`pl`/`pr` shorthands, and a pass over
-     third-party CSS (BlockNote, Virtuoso). Needs a reviewer who reads Arabic —
-     the acceptance test is "does this look right", which nothing automated
-     answers. Until it lands, Arabic is half-mirrored.
-2. **User timezone + server-side date math** (§3.4) — small, fixes a live
-   correctness bug, and unblocks digests.
+   - ✅ **Mirror the CSS for RTL** (§6.1) — **done, fe #321.**
+     `stylis-plugin-rtl` on an RTL-only emotion cache + Joy theme `direction`.
+     **Still owed: a review by someone who reads Arabic**, plus third-party
+     CSS (BlockNote, Virtuoso) which emotion can't reach. See §6.1.
+2. ✅ **User timezone + server-side date math** (§3.4) — **done**: api #213
+   (`CustomUser.timezone` + `services/user_time.py`), api #214 (agent tools),
+   fe #320 (the client reports its zone). Turned out to be ~25 sites, not
+   eight, and they don't all want the same treatment — §3.4 has the scope
+   table. This is what makes "send the digest at 8am local" possible in
+   item 3.
 3. **Email notifications** (§3.1) — the big one. Transactional first, digest
    second. The preference model already supports it.
 4. **Onboarding + empty states** (§3.3) — largely repurposing the demo seeder.
@@ -419,19 +462,32 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 7. **PWA to a real mobile standard** (§3.2, waves in
    `MOBILE_EXPERIENCE_PLAN.md` §5) — bigger, and the biggest lever on chat
    specifically. Its Wave 0 (icons, iOS meta, viewport-fit, install prompt) is
-   days-scale and belongs up with items 1–2.
+   days-scale — with items 1–2 now done, that wave is the cheapest remaining
+   correctness work on this list.
 8. **Guest collaborators** (§4.1) — needs a security review of every list
    endpoint.
 9. **Public API + webhooks** (§4.4).
 10. **Trust surface** (§5.3) — start the cheap half now, SOC 2 when a deal needs
     it.
 
-Item 1 is done (frontend #319). **Item 2 is now the cheapest thing on this list
-that fixes something actively wrong** rather than merely absent, and it is a
-prerequisite for item 3. Item 3 is the one that changes the product's
-trajectory.
+**Items 1, 1b and 2 are done. Item 3 — email notifications — is now the top of
+the list, and it is the one that changes the product's trajectory.** Its
+prerequisite (per-user date math, so a digest can fire at a sensible local
+hour) landed with item 2, so there is nothing in front of it.
 
-Item 1's leftover (RTL CSS mirroring) is deliberately *not* promoted up the
-order: it's the only item here whose acceptance test needs a human who reads
-the language, so it should be scheduled when such a reviewer is available
-rather than squeezed in because §6.1 files it under "shipped broken".
+Everything shipped so far fixed things that were *wrong*. Item 3 is the first
+one that adds something *absent*, and it is a different size: transactional
+mail first, digests second, on top of a `NotificationPreference` model that
+already has the categories and mutes and needs an email channel beside the push
+one — not a new schema.
+
+**Two residuals from items 1b and 2 that are NOT code work**, and so won't get
+done by picking up the next item:
+
+- Arabic needs a reviewer who reads it (§6.1). The mechanism is tested; the
+  result is unverified.
+- The agent eval quality gate has been **inert** since the GCP env was torn
+  down — WIF has no pool, so the workflow can't authenticate. api #215 makes it
+  skip loudly instead of failing red, but a retrieval regression currently
+  merges silently. Restoring GCP or moving the evals to Railway is a decision,
+  not a chore.
