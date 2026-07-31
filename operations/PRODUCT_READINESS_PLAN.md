@@ -551,7 +551,17 @@ done by picking up the next item:
 - Arabic needs a reviewer who reads it (§6.1). The mechanism is tested; the
   result is unverified.
 - The agent eval quality gate has been **inert** since the GCP env was torn
-  down — WIF has no pool, so the workflow can't authenticate. api #215 makes it
-  skip loudly instead of failing red, but a retrieval regression currently
-  merges silently. Restoring GCP or moving the evals to Railway is a decision,
-  not a chore.
+  down, so a retrieval regression currently merges silently. TWO independent
+  causes, and an earlier version of this bullet named only the second:
+  (1) `DEPLOY_TO_GCP` gates the eval gate as well as the deploy (a deliberate
+  cost switch), so turning off GCP *hosting* also turned off GCP-backed
+  *evals* — which never needed the app on GCP, only Vertex; (2) the WIF pool
+  and deploy SA were destroyed with the env because they lived in the same
+  Terraform config. api #215 makes the gated workflows skip loudly rather than
+  fail red — but `agent-evals-nightly` / `agent-eval-bakeoff` are NOT gated and
+  have been failing red nightly. **This is now a chore, not a decision**: the
+  restore procedure (undelete the pool, reuse the surviving
+  `gemini-api-service@` SA, split the eval gate onto its own `RUN_AGENT_EVALS`
+  variable) is in [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §CI, and none of it
+  re-creates any app infrastructure. ⏳ Time-boxed: the soft-deleted pool id
+  expires 2026-08-29, after which the undelete path is gone.
