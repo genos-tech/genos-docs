@@ -43,6 +43,18 @@ SA were declared in the same Terraform config as Cloud Run
 the `genos-github` pool is **soft-deleted** and the `genos-deploy` /
 `genos-run` SAs are gone.
 
+**3. …and so was the OpenSearch test image.** Easy to miss, because it
+only bites *after* auth succeeds: the eval job runs the retrieval suite
+against a real OpenSearch container pulled from **Artifact Registry**
+(`$AR/opensearch-multilingual:3.6.0` — stock OpenSearch plus
+`analysis-icu` + `analysis-kuromoji`, without which the multilingual
+analyzers don't exist). The `genos` AR repo was Terraform-managed and is
+gone — `gcloud artifacts repositories list` returns zero. Restoring
+identity alone leaves the job failing one step later on the image pull.
+The image is cheap to rebuild: its Dockerfile is committed at
+`genos-platform/docker/opensearch/Dockerfile`, and one ~1 GB image in AR
+costs on the order of ¥20/month.
+
 ⚠️ **Do not simply set `DEPLOY_TO_GCP=true` to "turn the evals back on".**
 The GitHub secret is still present, so the workflow would decide GCP is
 available, run the auth step, and fail red — *and* it would re-enable
@@ -83,12 +95,34 @@ gcloud projects add-iam-policy-binding $PROJECT \
 #    GCP_DEPLOY_SA    = $SA
 ```
 
-Then set the repo variable **`RUN_AGENT_EVALS=true`** and leave
+Then rebuild the OpenSearch test image (cause 3 — auth alone leaves the
+job dying one step later on the image pull):
+
+```bash
+gcloud artifacts repositories create genos --repository-format=docker \
+  --location=asia-northeast1 --project=$PROJECT
+gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet
+gcloud projects add-iam-policy-binding $PROJECT \
+  --member="serviceAccount:$SA" --role=roles/artifactregistry.reader
+
+AR=asia-northeast1-docker.pkg.dev/$PROJECT/genos
+# ⚠️ --platform linux/amd64 is REQUIRED when building on Apple Silicon:
+# GitHub runners are amd64 and would fail with "no matching manifest".
+docker build --platform linux/amd64 \
+  -t "$AR/opensearch-multilingual:3.6.0" \
+  ../genos-platform/docker/opensearch/
+docker push "$AR/opensearch-multilingual:3.6.0"
+```
+
+Finally set the repo variable **`RUN_AGENT_EVALS=true`** and leave
 `DEPLOY_TO_GCP` false/unset — that split is what keeps "CI uses GCP" and
-"the app deploys to GCP" independent. Terraform state is empty for these
-resources afterwards; that is acceptable while GCP hosts no app, but a
-future re-apply must `terraform import` them or it will fail on
-already-exists.
+"the app deploys to GCP" independent. Verify by opening a PR touching
+`origin/search_engine/**`: the `agent-evals` check should now run the
+retrieval suite instead of printing the "INERT for this run" warning.
+
+Terraform state is empty for all of these afterwards; that is acceptable
+while GCP hosts no app, but a future re-apply must `terraform import`
+them or it will fail on already-exists.
 
 Genos runs on **two independent, fully-live environments**. Neither depends on
 the other; you can demo/operate GCP without disturbing Railway, and promote or
