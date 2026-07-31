@@ -3,15 +3,45 @@
 **日本語版:** [`UX_TIER_MODEL_PLAN_JA.md`](UX_TIER_MODEL_PLAN_JA.md)
 (this EN doc is the source of truth; if the two disagree, EN wins)
 
-**Status:** IMPLEMENTED 2026-07-31 (pillars A–D + fair-use flip:
-genos-api #228–#234 + the merge-last flip PR; genos-frontend #339 and
-#340). Pillar E (the digest, §8) and §5.3 adaptive-effort are the
-remaining build. This doc is now the design RECORD;
+**Status:** ✅ **FULLY IMPLEMENTED AND MERGED 2026-08-01.** All five
+pillars plus the fair-use flip are on `main`; the flip is **live in
+production** (verified on the running Railway backend — free=read/low/
+none, core=act/medium/own, pro=organize/high/team/weekly,
+max=…/daily, credits 5/30/70/150). This doc is now the design RECORD;
 `SUBSCRIPTION_TIERS.md` §1 is the living reference.
 **Supersedes:** the volume-based rows in `SUBSCRIPTION_TIERS.md` §1 (that doc stays
 the reference for tier *resolution*, Stripe, and ops — only the limit table changes).
 
-**As-built deltas from this plan (verified 2026-07-31):**
+**What shipped, by PR:**
+
+| Pillar | PRs |
+|---|---|
+| Capability keys (§3.1, dark) | api #228 |
+| A — Agency ladder (§4) + `/decide/` resume fix | api #229 |
+| A — read-level draft-and-offer prompt (§4.3) + evals | api #234 |
+| B — Depth ceiling (§5) | api #230 |
+| B — Adaptive effort (§5.3) | api #236 *(dark: `AGENT_AUTO_EFFORT`)* |
+| C — Memory lanes (§6) | api #231 |
+| C — Agent-history retention (§6.3) | api #233 |
+| D — Reach / integrations (§7) | api #232 |
+| E — Proactive digest (§8) | api #237 *(dark until the cron service exists)* |
+| F — Fair-use flip (§9) + the ladder | api #235 |
+| Frontend | fe #339 (types + locks), #340 (capability rows + ja i18n), #341 (digest inbox + toggle) |
+| Docs | docs #56 |
+| *(unplanned, forced by the rollout)* | api #238 — split the agent-eval gate off `DEPLOY_TO_GCP` |
+
+**Still dark after merge (deliberate):**
+
+- **The digest never fires until the Railway cron service exists.** The
+  command, migration, delivery and config-as-code all shipped; creating
+  the service is a dashboard step — runbook:
+  [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.15. Until then Pro/Max
+  *advertise* a digest on the pricing page and receive nothing.
+- **`AGENT_AUTO_EFFORT` is unset**, so "auto" resolves like an unset
+  preference. Measure the router's cost in an A/B before flipping
+  (`AGENT_COST_OPTIMIZATION.md` method).
+
+**As-built deltas from this plan (verified 2026-07-31 → 2026-08-01):**
 
 1. **§5.2 dissolved** — `DEFAULT_EFFORT` moved to `low` for preference-less
    users (api #204, after this doc was written), so capping Free at `low`

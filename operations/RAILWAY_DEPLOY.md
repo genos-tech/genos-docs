@@ -6,7 +6,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
-One Railway project, 11 services:
+One Railway project, 15 services:
 
 | Service                | Root Directory     | Config Path                              | Builder          |
 | ---------------------- | ------------------ | ---------------------------------------- | ---------------- |
@@ -19,6 +19,10 @@ One Railway project, 11 services:
 | `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` | Dockerfile     |
 | `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` | Dockerfile    |
 | `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml`    | Dockerfile       |
+| `ai-cost-dashboard-daily`   | `/`           | `railway-ai-cost-dashboard-daily.toml`   | Dockerfile       |
+| `ai-cost-dashboard-weekly`  | `/`           | `railway-ai-cost-dashboard-weekly.toml`  | Dockerfile       |
+| `ai-cost-dashboard-monthly` | `/`           | `railway-ai-cost-dashboard-monthly.toml` | Dockerfile       |
+| `agent-digest`         | `/`                | `railway-agent-digest.toml`              | Dockerfile       |
 | `Postgres`             | n/a                | n/a                                      | Railway plugin   |
 | `Redis`                | n/a                | n/a                                      | Railway plugin   |
 
@@ -905,6 +909,110 @@ regimes.
 > keeps that history. Use `ai_credit_grant --user … --credits … --reason
 > …` to make someone whole rather than trying to erase it.
 
+### 4.15 agent-digest (cron service) — the proactive digest
+
+The UX tier model's "comes to you" row (genos-api #237,
+[`UX_TIER_MODEL_PLAN.md`](./UX_TIER_MODEL_PLAN.md) §8). **Until this
+service exists the digest never fires**, while the pricing page already
+advertises it on Pro and Max — so this is the step that closes the gap
+between what the plans claim and what they deliver.
+
+**How it schedules itself.** The cron ticks **hourly** and each pass
+selects the users who are due: tier cadence (`digest_cadence` — Pro =
+weekly on the user's local Monday, Max/Enterprise = daily; Free/Core
+never), the user's **local** clock reading `--at-hour` (from
+`CustomUser.timezone`), `digest_enabled` not opted out, and
+`digest_last_sent_at` outside the re-send guard. One fixed UTC slot
+would land at random local hours across a global user base, which is
+why the schedule is hourly and the *command* is the selector. **Most
+ticks legitimately send to nobody** — `sent=0` is the normal output.
+
+```bash
+railway add --service agent-digest
+
+# Clone backend-django's variables — the digest runs a REAL agent turn,
+# so it needs the same LLM creds, DB, OpenSearch and AI flags, plus the
+# VAPID triple for push. Simplest correct approach: copy them.
+railway variables --service backend-django --kv > /tmp/bd.env
+# then set the same keys on agent-digest (dashboard bulk-edit is easiest),
+# or set the required subset explicitly:
+railway variables --service agent-digest \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "OPENSEARCH_URL=..." \
+  --set "GEMINI_SA_BASE64=..." \
+  --set "AI_COST_METER=true" \
+  --set "AI_CREDITS_SHADOW=true" \
+  --set "WEBPUSH_VAPID_PUBLIC_KEY=..." \
+  --set "WEBPUSH_VAPID_PRIVATE_KEY=..." \
+  --set "WEBPUSH_VAPID_ADMIN_EMAIL=..."
+```
+
+> ⚠️ **The VAPID triple is the silent one.** `webpush_sender` no-ops
+> without it, so a digest service missing those three keys runs green,
+> writes the Inbox item, stamps `digest_last_sent_at` — and delivers no
+> push. Nothing in the logs says so. Check before you trust it:
+> `railway variables --service agent-digest --kv | grep WEBPUSH`.
+>
+> ⚠️ Keep `AI_COST_METER` / `AI_CREDITS_SHADOW` **in lockstep with
+> backend-django**, or the ledger disagrees with itself. The digest is
+> deliberately **not** billable to the user (`surface="digest"` is absent
+> from `credit_policy.yaml` `billable_surfaces`, so it bills 0 by
+> construction) — but it is still metered, which is how you size what it
+> costs *us*.
+
+**One-time dashboard step:** `railway open` → `agent-digest` →
+**Settings → Source**:
+
+- Root Directory: `/` (the split `genos-api` repo)
+- Config-as-code Path: `railway-agent-digest.toml` (repo root — no
+  `backend_django/` prefix; see the Topology path note)
+
+The schedule (`0 * * * *`) and start command
+(`sh /app/railway-agent-digest-entrypoint.sh --at-hour 8`) live in that
+toml.
+
+#### Verify without waiting for someone's 8am
+
+A cron redeploy runs it once, but at an arbitrary hour it will select
+nobody. Drive the command directly from `backend-django` instead, which
+already has every variable:
+
+```bash
+# 1. Who WOULD be selected at a given local hour? Sends nothing.
+railway ssh --service backend-django \
+  "python manage.py agent_digest --dry-run --at-hour 8"
+
+# 2. Force one real digest to yourself, ignoring the clock (the support
+#    lever). Still respects tier cadence + the re-send guard.
+railway ssh --service backend-django \
+  "python manage.py agent_digest --user-id <your-uuid>"
+
+# 3. Then confirm the delivery landed.
+railway redeploy --service agent-digest --yes    # optional: one real tick
+```
+
+Expected line: `digest tick @8:00 local — sent=N skipped=M failed=0 (of
+K enabled users)`.
+
+Common first results:
+
+- `sent=0` at a normal hour → **correct**, nobody's local clock was 8am
+  on a digest-bearing tier. Not a failure.
+- `sent=0` with `--user-id` → that user's effective tier has no
+  `digest_cadence` (Free/Core), or they are inside the re-send guard, or
+  they opted out (`digest_enabled=false`).
+- `failed=N` → the agent run itself errored; nothing was sent and
+  `digest_last_sent_at` was deliberately **not** stamped, so the next
+  matching tick retries.
+- Item appears but no push → the VAPID triple (above).
+
+To pause it without deleting anything, remove the cron schedule in the
+dashboard, or set `digest_enabled=false` for a user to opt just them out.
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
@@ -921,6 +1029,8 @@ regimes.
 | `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` |
 | `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` |
 | `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
+| `ai-cost-dashboard-{daily,weekly,monthly}` | `/` | `railway-ai-cost-dashboard-<cadence>.toml` (split repo) |
+| `agent-digest`         | `/`                | `railway-agent-digest.toml` (split repo — see §4.15)     |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 
