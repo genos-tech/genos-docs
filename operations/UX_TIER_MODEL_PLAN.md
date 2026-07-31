@@ -3,9 +3,38 @@
 **日本語版:** [`UX_TIER_MODEL_PLAN_JA.md`](UX_TIER_MODEL_PLAN_JA.md)
 (this EN doc is the source of truth; if the two disagree, EN wins)
 
-**Status:** approved, not started. Written 2026-07-27.
+**Status:** IMPLEMENTED 2026-07-31 (pillars A–D + fair-use flip:
+genos-api #228–#234 + the merge-last flip PR; genos-frontend #339 and
+#340). Pillar E (the digest, §8) and §5.3 adaptive-effort are the
+remaining build. This doc is now the design RECORD;
+`SUBSCRIPTION_TIERS.md` §1 is the living reference.
 **Supersedes:** the volume-based rows in `SUBSCRIPTION_TIERS.md` §1 (that doc stays
 the reference for tier *resolution*, Stripe, and ops — only the limit table changes).
+
+**As-built deltas from this plan (verified 2026-07-31):**
+
+1. **§5.2 dissolved** — `DEFAULT_EFFORT` moved to `low` for preference-less
+   users (api #204, after this doc was written), so capping Free at `low`
+   matches the default experience instead of degrading it. Decision: Free =
+   `low`; the depth row stands as designed.
+2. **§8's infra premise is obsolete** — the GCP env was destroyed 2026-07-30
+   (empty tfstate; unversioned). The digest cron must be Railway
+   config-as-code in genos-api (`railway-*-entrypoint.sh` + per-cadence
+   `.toml`, the ai-cost-dashboard trio pattern), NOT `jobs.tf`. The
+   "untargeted terraform apply reverts crons" trap is gone; an apply now
+   rebuilds the whole env from zero. ⚠️ webpush needs the `WEBPUSH_VAPID_*`
+   triple on the cron service (per-service env; `webpush_sender.py` silently
+   no-ops without it), and `PUSH_COVERED_CATEGORIES` is a FRONTEND constant.
+3. **`CustomUser.timezone` shipped** (api #213/#214) — the digest fires at
+   8am LOCAL via an hourly tick, not one UTC slot.
+4. **§4.2's resume-leg warning was a live bug** — `resume_agent` carried no
+   `disabled_tools` at all (even the web-search toggle leaked post-approval).
+   Fixed in api #229, including a veto on the pending call itself.
+5. Open questions §12 resolved 2026-07-31: Free effort = `low`; Free fully
+   read-only; tightening accepted with NO entitlement grandfathering
+   (SUBSCRIPTION_TIERS.md §8.2 records the scope); digest opt-out
+   (`digest_enabled` default true); the Support row is NOT printed on the
+   pricing pages until staffing is confirmed.
 
 ---
 

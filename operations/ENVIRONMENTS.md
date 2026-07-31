@@ -1,5 +1,129 @@
 # Environments: Railway ⇄ GCP (parallel, switchable)
 
+> ⚠️ **2026-07-30 — the GCP environment was DESTROYED** (Tier-2 of the
+> cost runbook below; the destroy stalled on the SQL/service-networking
+> resources and was cleared with `terraform state rm`, so the local
+> tfstate now manages ZERO resources). **Railway is the only live
+> environment.** Everything below describing GCP as "fully-live" is
+> historical until someone re-applies from scratch — note an untargeted
+> `terraform apply` would now attempt to rebuild the ENTIRE env (~$150/mo),
+> not tweak it. Two side effects to know: the agent-eval CI gate is inert
+> (two causes — see §CI below), and the `stale-run-reaper` +
+> `ai_cost_report --alert` crons ran only on GCP, so they currently run
+> NOWHERE.
+>
+> **What SURVIVED** (verified against the live project 2026-08-01) — the
+> teardown removed the *app environment*, not the project's other GCP
+> use: the `gemini-api-service@` service account (what `GEMINI_SA_BASE64`
+> authenticates as, so **production Vertex on Railway never broke**), the
+> `…-media` bucket, and the `…-ai-cost-reports` bucket **with its
+> `storage.objectAdmin` binding to that SA intact** — so the three Railway
+> AI-cost-dashboard crons are still uploading normally. Vertex itself was
+> never "turned off": it is a project-level API, not an environment.
+
+## ⚠️ CI: why the agent-eval gate went inert, and how to restore it
+
+Two INDEPENDENT causes. Fixing either alone is not enough, and fixing the
+wrong one first makes things worse.
+
+**1. One variable does two jobs.** `DEPLOY_TO_GCP` gates *both* the Cloud
+Run deploy and the eval gate — deliberately, as a "COST SWITCH"
+(`genos-api/.github/workflows/agent-evals.yml`, the `Is a Vertex-backed
+eval possible at all?` step). Turning off GCP *deploys* therefore also
+turned off GCP-backed *evals*, even though evals only need Vertex and
+never needed the app to run on GCP. Same coupling in
+`agent-trajectory-diff.yml`. ⚠️ `agent-evals-nightly.yml` and
+`agent-eval-bakeoff.yml` are NOT gated this way — they call
+`google-github-actions/auth` unconditionally, so since the teardown they
+FAIL RED rather than skipping.
+
+**2. The CI identity really was destroyed.** The WIF pool and the deploy
+SA were declared in the same Terraform config as Cloud Run
+(`genos-platform/infra/gcp/iam.tf`), so `terraform destroy` took them too:
+the `genos-github` pool is **soft-deleted** and the `genos-deploy` /
+`genos-run` SAs are gone.
+
+**3. …and so was the OpenSearch test image.** Easy to miss, because it
+only bites *after* auth succeeds: the eval job runs the retrieval suite
+against a real OpenSearch container pulled from **Artifact Registry**
+(`$AR/opensearch-multilingual:3.6.0` — stock OpenSearch plus
+`analysis-icu` + `analysis-kuromoji`, without which the multilingual
+analyzers don't exist). The `genos` AR repo was Terraform-managed and is
+gone — `gcloud artifacts repositories list` returns zero. Restoring
+identity alone leaves the job failing one step later on the image pull.
+The image is cheap to rebuild: its Dockerfile is committed at
+`genos-platform/docker/opensearch/Dockerfile`, and one ~1 GB image in AR
+costs on the order of ¥20/month.
+
+⚠️ **Do not simply set `DEPLOY_TO_GCP=true` to "turn the evals back on".**
+The GitHub secret is still present, so the workflow would decide GCP is
+available, run the auth step, and fail red — *and* it would re-enable
+Cloud Run deploys into an environment that no longer exists.
+
+⏳ **There is a clock.** A soft-deleted WIF pool reserves its ID
+(`expireTime` was 2026-08-29). Until it expires you CANNOT create a pool
+with the same id, so `terraform apply` fails — it must be `undelete`d.
+Deleted service-account emails are reserved the same way, which is why
+restoring should reuse the surviving `gemini-api-service@` SA rather than
+recreate `genos-deploy` under its old name.
+
+Restore procedure (identity only — no app infrastructure, no cost):
+
+```bash
+PROJECT=amplified-album-496413-t2
+SA=gemini-api-service@$PROJECT.iam.gserviceaccount.com
+
+# 1. Bring the pool + provider back (they are soft-deleted, not gone).
+gcloud iam workload-identity-pools undelete genos-github \
+  --location=global --project=$PROJECT
+gcloud iam workload-identity-pools providers undelete github \
+  --location=global --workload-identity-pool=genos-github --project=$PROJECT
+
+# 2. Let the repos impersonate the SURVIVING SA, and let it call Vertex.
+POOL=$(gcloud iam workload-identity-pools describe genos-github \
+  --location=global --project=$PROJECT --format='value(name)')
+for repo in genos-tech/genos-api genos-tech/genos-frontend; do
+  gcloud iam service-accounts add-iam-policy-binding $SA --project=$PROJECT \
+    --role=roles/iam.workloadIdentityUser \
+    --member="principalSet://iam.googleapis.com/$POOL/attribute.repository/$repo"
+done
+gcloud projects add-iam-policy-binding $PROJECT \
+  --member="serviceAccount:$SA" --role=roles/aiplatform.user
+
+# 3. Point the GitHub secrets at them (values below are the shape).
+#    GCP_WIF_PROVIDER = $POOL/providers/github
+#    GCP_DEPLOY_SA    = $SA
+```
+
+Then rebuild the OpenSearch test image (cause 3 — auth alone leaves the
+job dying one step later on the image pull):
+
+```bash
+gcloud artifacts repositories create genos --repository-format=docker \
+  --location=asia-northeast1 --project=$PROJECT
+gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet
+gcloud projects add-iam-policy-binding $PROJECT \
+  --member="serviceAccount:$SA" --role=roles/artifactregistry.reader
+
+AR=asia-northeast1-docker.pkg.dev/$PROJECT/genos
+# ⚠️ --platform linux/amd64 is REQUIRED when building on Apple Silicon:
+# GitHub runners are amd64 and would fail with "no matching manifest".
+docker build --platform linux/amd64 \
+  -t "$AR/opensearch-multilingual:3.6.0" \
+  ../genos-platform/docker/opensearch/
+docker push "$AR/opensearch-multilingual:3.6.0"
+```
+
+Finally set the repo variable **`RUN_AGENT_EVALS=true`** and leave
+`DEPLOY_TO_GCP` false/unset — that split is what keeps "CI uses GCP" and
+"the app deploys to GCP" independent. Verify by opening a PR touching
+`origin/search_engine/**`: the `agent-evals` check should now run the
+retrieval suite instead of printing the "INERT for this run" warning.
+
+Terraform state is empty for all of these afterwards; that is acceptable
+while GCP hosts no app, but a future re-apply must `terraform import`
+them or it will fail on already-exists.
+
 Genos runs on **two independent, fully-live environments**. Neither depends on
 the other; you can demo/operate GCP without disturbing Railway, and promote or
 roll back between them by changing DNS. This doc is the map + the switch runbook.

@@ -1,5 +1,12 @@
 # GCP Deploy — day-to-day operations
 
+> ⚠️ **2026-07-30 — the GCP environment was DESTROYED** (see the
+> banner in [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) for what happened
+> and the side effects). Everything below is the runbook for an
+> environment that no longer exists — kept for a future re-apply, not
+> current operations. Production runs on Railway
+> ([`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md)).
+
 How to ship changes to the **GCP environment** (Cloud Run, Tokyo /
 `asia-northeast1`, project `amplified-album-496413-t2`). Scope of this
 doc: the commands you actually run once the environment exists.

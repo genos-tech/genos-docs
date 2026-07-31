@@ -1,6 +1,6 @@
 # Effort levels — provider + Low/Medium/High instead of model picking
 
-**Status:** shipped dark (2026-07-25) behind `AGENT_EFFORT_LEVELS=false`.
+**Status:** **LIVE in production** (`AGENT_EFFORT_LEVELS=true` since 2026-07-27; `AI_CREDIT_MODEL_AS_BUILT.md` is the flag-state tiebreaker). Since the UX tier model flip (2026-07-31) `resolve_user_effort` also clamps to the tier's `max_effort` ceiling (free=low / core=medium / pro+=high) — clamp, never 403. DEFAULT_EFFORT moved medium→low for preference-less users (api #204, 2026-07-28), superseding the MEDIUM INVARIANT's no-preference story below.
 genos-api #155/#156/#157/#158, genos-frontend #259/#260. **Do not flip
 the flag in prod until the eval gates in §5 have run.**
 
