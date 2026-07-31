@@ -743,6 +743,14 @@ the first invoices → decide whether $0.10 and 10/40/100/200 survive →
 only then build further.** With the invoice step promoted, because it can
 start today.
 
+> **2026-07-31 update:** the allowance decision landed early as part of
+> the UX tier model flip (`../UX_TIER_MODEL_PLAN.md`): entitlements are
+> now **5/30/70/150** — credits became the invisible fair-use backstop,
+> not the product. That is the "regime split on internal data" the
+> warning below anticipated; accepted deliberately, and it moved
+> `plan_entitlement_version` as designed. `$0.10/credit` and the
+> ceilings are unchanged.
+
 ⚠️ **Point 3 is not a deadline.** Fingerprinting makes entitlement
 changes costly *once there is history worth comparing*; with zero paying
 customers there is not. Do not read the month boundary as a window

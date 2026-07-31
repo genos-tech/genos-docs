@@ -1,5 +1,17 @@
 # Environments: Railway ⇄ GCP (parallel, switchable)
 
+> ⚠️ **2026-07-30 — the GCP environment was DESTROYED** (Tier-2 of the
+> cost runbook below; the destroy stalled on the SQL/service-networking
+> resources and was cleared with `terraform state rm`, so the local
+> tfstate now manages ZERO resources). **Railway is the only live
+> environment.** Everything below describing GCP as "fully-live" is
+> historical until someone re-applies from scratch — note an untargeted
+> `terraform apply` would now attempt to rebuild the ENTIRE env (~$150/mo),
+> not tweak it. Two side effects to know: the agent-eval CI gate is inert
+> (WIF pool gone — api #215 makes it skip loudly), and the
+> `stale-run-reaper` + `ai_cost_report --alert` crons ran only on GCP, so
+> they currently run NOWHERE.
+
 Genos runs on **two independent, fully-live environments**. Neither depends on
 the other; you can demo/operate GCP without disturbing Railway, and promote or
 roll back between them by changing DNS. This doc is the map + the switch runbook.

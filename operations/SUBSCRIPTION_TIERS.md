@@ -9,10 +9,15 @@ unread).
 
 Implemented across genos-api PRs #88–#93, genos-frontend PRs
 #150–#153 (2026-07-17); the `core` tier + repricing + GPT provider
-landed 2026-07-25. Design principle: **only usage volumes and
-retention are limited — never application features.** Every limited
-dimension maps to a real marginal cost: LLM API spend, embedding +
-OpenSearch indexing/storage, Postgres/media storage.
+landed 2026-07-25. **2026-07-31 — the UX tier model shipped**
+(genos-api #228–#234 + the flip, genos-frontend #339/#340; design:
+[`UX_TIER_MODEL_PLAN.md`](./UX_TIER_MODEL_PLAN.md)): tiers now sell
+**experience** — what Genos does, how deeply it thinks, what it
+remembers, what it can see, and whether it comes to you. Volume caps
+did not disappear, but they stopped being the product: they are the
+fair-use backstop (§1.2), sized to stop abuse, not to shape purchase
+decisions. Application features outside the agent remain unlimited on
+every tier; the *agent's capability ladder* is deliberately tiered.
 
 ---
 
@@ -26,31 +31,56 @@ self-serve plans** — and, via team plans (§3), also the small-team plans.
 and Max ¥2,500 → ¥4,900, with Core taking the old ¥1,200 entry price. Existing
 subscribers are **grandfathered** — see §8.2.
 
-**2026-07-26 — non-AI caps revised.** Task/note creation tightened on
-free/core/pro and **removed entirely on max**; free message retention
-*loosened* 90 → 180 days; free upload cap tightened 10 → 5 MB. The
-direction is deliberate: with AI credits now the customer's real limit
-(see [`ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md`](./ai_usage_metering/AI_CREDIT_MODEL_AS_BUILT.md)),
-these caps are anti-abuse rather than the product's shape, so the ones
-that shaped behaviour got looser and the ones that bound cost got
-tighter. On Max the AI allowance binds long before a create count ever
-could, so a second cap there only ever surprises somebody.
+### 1.1 The experience ladder (what the tiers SELL)
 
-⚠️ **These four numbers are asserted by tests** — `test_quota_monthly`,
-`test_message_retention`, `test_upload_size_tiers` all read the table
-below. Changing one means changing the doc AND the test, on purpose.
+Enforced through `TIER_QUOTAS` capability keys (fail-open accessors in
+`origin/search_engine/quota.py`; the agent gates work by **not
+declaring tools to the model** — never a padlock in the conversation,
+per the conversational-only standing rule):
+
+| Row | free | core | pro | max | enterprise |
+|---|---|---|---|---|---|
+| **What Genos does** (`agent_tool_level`) | `read` — answers; drafts writes for pasting | `act` — single writes, with approval | `organize` — composite writes (a milestone + task tree in ONE approval) | `organize` | `organize` |
+| **How deeply it thinks** (`max_effort` + `auto_effort`) | `low` (= the default depth — no felt change at the flip) | `medium` | `high` + adaptive | `high` + adaptive | `high` + adaptive |
+| **What it remembers** (`agent_memory`) | `none` — this conversation | `own` — + your past conversations | `team` — + collected team answers | `team` | `team` |
+| **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
+| **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
+| **Comes to you** (`digest_cadence`) | — | — | weekly digest | daily digest | daily |
+
+The effort ceiling **clamps, never 403s** (a saved preference outlives
+a downgrade); agent-history windows **hide, never delete** (§5's rule,
+applied to agent sessions); safety surfaces (approval previews,
+citations, undo) are identical on every tier by rule.
+
+### 1.2 Fair use (the footer — no longer the product)
+
+**2026-07-31 — fair-use flip** (with the UX tier model): task/note
+caps became one figure applied to each counter **separately**; core
+message retention 365 d (was ∞); AI credit entitlements cut to
+5/30/70/150 (`apis/credit_policy.yaml` — the cut lands lazily, next
+period or first balance read, no clawback). Earlier 2026-07-26
+revision history: free retention loosened 90 → 180, free upload
+tightened 10 → 5 MB.
+
+⚠️ **These numbers are asserted by tests** — `test_quota_monthly`
+(incl. the capability ladder above), `test_creation_caps`,
+`test_message_retention`, `test_upload_size_tiers`,
+`test_agent_features_endpoint`, `test_stripe_billing`,
+`test_credit_benchmark`. Changing one means changing the doc AND the
+tests, on purpose.
 
 | Dimension | free | core | pro | max | enterprise | Cost driver |
 |---|---|---|---|---|---|---|
 | **price / user / month** | ¥0 | **¥1,200** | **¥2,500** | **¥4,900** | contact sales | — |
-| `llm_ask_daily` | 20 | 100 | 250 | 500 | ∞ | LLM API spend (dominant marginal cost) |
-| `web_search_daily` | 10 | 25 | 60 | 150 | ∞ | Tavily metered per call (2 credits/advanced search) |
-| `model_daily` — **highend** (opus-5 / gpt-sol), *each* | 0 (blocked) | 2 | 4 | 10 | ∞ | ≈¥60–70/ask — the single biggest cost lever |
+| AI credits / month | 5 | 30 | 70 | 150 | ∞ | the customer's real AI limit (`credit_policy.yaml`) |
+| `llm_ask_daily` | 20 | 100 | 250 | 500 | ∞ | anti-abuse only under credits (Free breaker reads it) |
+| `web_search_daily` | 10 | 25 | 60 | 150 | ∞ | Tavily metered per call; skipped when credits rule |
+| `model_daily` — **highend** (opus-5 / gpt-sol), *each* | 0 (blocked) | 0 (blocked) | 4 | 10 | ∞ | ≈¥60–70/ask; also gated by `max_effort` |
 | `model_daily` — **middle** (gemini-pro / sonnet-5 / gpt-terra), *each* | 10 / 10 / 0 | 12 | 25 | 50 | ∞ | ≈¥10–18/ask |
 | `model_daily` — **light** (flash-lite / 3.6-flash / haiku / gpt-luna), *each* | 20 | 100 | 250 | 500 | ∞ | ≈¥1–2/ask — cheap enough to be the headline |
-| `task_create_monthly` | 100 | 500 | 1 500 | ∞ | ∞ | embeddings + OpenSearch rows + Postgres per task |
-| `note_create_monthly` | 50 | 300 | 1 000 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
-| `message_retention_days` | 180 | ∞ | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
+| `task_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | embeddings + OpenSearch rows + Postgres per task |
+| `note_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
+| `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 5 | 25 | 50 | 100 | 200 | per-file media storage |
 
 `model_daily` is **not written by hand** — it is derived per cost class from
@@ -144,8 +174,12 @@ blocks a write and never hides data.
 
 | Dimension | Where enforced | Failure surface |
 |---|---|---|
+| Agency ladder + memory tool + integrations | `agent/tool_tiers.disabled_tools_for_user` → the `disabled_tools` union in `AgentAskView` **and** the `/decide/` resume leg (incl. a veto on the pending call itself) | none — the tool is simply not declared; at `read` level a system-prompt branch drafts the content for pasting |
+| Effort ceiling (`max_effort`) | `resolve_user_effort(..., max_effort=)` — **clamps, never 403s**; `/agent/models/` marks locked rungs | none — the request runs at the ceiling |
+| Memory lanes | `search.py::_build_filter(exclude_lanes=)` — unconditional, set per entry point only (never blanket: `search_past_conversations` opts into its lane) | lane absent from results |
+| Agent history window | sessions list filter + detail 404 + the `conversation`-lane cutoff in `_build_filter` | hidden sessions (404 = not-found, never "locked") |
 | Daily AI asks / per-model | `agent_views.AgentAskView` pre-flight | 429 `{error, limit_reached, used, limit, category}` |
-| Web searches | `search_web` tool pre-flight | `ToolError` in the transcript |
+| Web searches | `search_web` tool pre-flight (+ a reach-gate `ToolError` defence) | `ToolError` in the transcript |
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |
 | Note creations (monthly) | personal/task/chat note REST creates + `create_note` tool (one shared cap) | 429 / `ToolError` |
 | Upload size | all 7 attachment endpoints via `views/utils/upload_limits.check_upload_size` (chat endpoints fall back to their historical 25 MiB while dark; everything else to a 200 MiB absolute ceiling) | 413 with the same `limit_reached` payload |
@@ -450,6 +484,14 @@ Where the policy is wired into Stripe:
   (`STRIPE_TOS_CONSENT` in the api `environment:` block).
 
 ### 8.2 Repricing & grandfathering (how the price→plan map works)
+
+**Scope of grandfathering — decided 2026-07-31:** grandfathering
+covers **price + tier identity only; limits track the tier.** There is
+no entitlement-freeze mechanism, and the UX tier model flip applied
+tier-wide with no carve-out (accepted deliberately: pre-revenue,
+~a-dozen users; announce in release notes). A legacy ¥1,200 Pro
+subscriber is a Pro subscriber at ¥1,200 — with Pro's *current*
+capabilities and fair-use numbers, whatever those are today.
 
 **Stripe prices are immutable, and Stripe never repoints an existing
 subscription at a new price object.** So a reprice is always: create a

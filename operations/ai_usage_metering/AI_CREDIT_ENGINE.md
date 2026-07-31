@@ -1,6 +1,6 @@
 # The credit engine (shadow)
 
-**Status:** built 2026-07-26, ships flag-off. Phase 1 of
+**Status:** built 2026-07-26; **LIVE in production since 2026-07-27** (`AI_CREDITS_SHADOW` + `AI_CREDITS_AUTHORITATIVE` both on — `AI_CREDIT_MODEL_AS_BUILT.md` is the flag-state tiebreaker). Entitlements cut 10/40/100/200 → 5/30/70/150 with the UX tier model flip (2026-07-31, `../UX_TIER_MODEL_PLAN.md`). Phase 1 of
 [`AI_USAGE_METERING_STRATEGY_AND_STAGE_ROADMAP_V2_EN.md`](./AI_USAGE_METERING_STRATEGY_AND_STAGE_ROADMAP_V2_EN.md).
 
 This is the commercial layer on top of
