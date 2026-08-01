@@ -88,6 +88,24 @@ Everything merged ships **dark**. To go live:
 Rollback = unset the flag (enqueue and send both stop; pending outbox
 rows just sit) or pause the cron schedules. No migrations to revert.
 
+## 2b. Production incident: the unsubscribe host (2026-08-01)
+
+First live misconfiguration, recorded because it fails SILENTLY.
+`API_PUBLIC_BASE_URL` was set to the **frontend** origin on both cron
+services. The SPA host answers every path with `200 + index.html`, so:
+
+* the footer unsubscribe link opened the Genos app, not the confirm page;
+* the RFC 8058 one-click POST from Gmail/Apple never reached Django.
+
+Nothing errored — the crons ran green. Diagnosis is one curl against the
+API host with a junk token: it must answer **400 with the bilingual
+unsubscribe page**, and the frontend host must NOT answer it at all.
+
+Guard added the same day: `origin/checks.py` warns at every management
+command (`origin.W001` unset, `origin.W002` equals FRONTEND_BASE_URL)
+while `EMAIL_NOTIFICATIONS_ENABLED` is true. Warnings, not errors — a
+bad unsubscribe host must never stop email from being sent.
+
 ## 3. Known gaps / future work
 
 - `muted_targets` is not consulted by push OR email (documented in
