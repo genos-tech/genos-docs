@@ -6,7 +6,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
-One Railway project, 15 services:
+One Railway project, 17 services:
 
 | Service                | Root Directory     | Config Path                              | Builder          |
 | ---------------------- | ------------------ | ---------------------------------------- | ---------------- |
@@ -23,6 +23,8 @@ One Railway project, 15 services:
 | `ai-cost-dashboard-weekly`  | `/`           | `railway-ai-cost-dashboard-weekly.toml`  | Dockerfile       |
 | `ai-cost-dashboard-monthly` | `/`           | `railway-ai-cost-dashboard-monthly.toml` | Dockerfile       |
 | `agent-digest`         | `/`                | `railway-agent-digest.toml`              | Dockerfile       |
+| `email-notify`         | `/`                | `railway-email-notify.toml`              | Dockerfile       |
+| `email-digest`         | `/`                | `railway-email-digest.toml`              | Dockerfile       |
 | `Postgres`             | n/a                | n/a                                      | Railway plugin   |
 | `Redis`                | n/a                | n/a                                      | Railway plugin   |
 
@@ -1012,6 +1014,129 @@ Common first results:
 
 To pause it without deleting anything, remove the cron schedule in the
 dashboard, or set `digest_enabled=false` for a user to opt just them out.
+
+### 4.16 email-notify (cron service) — the notification email coalescer
+
+The email notification channel's sender
+([`EMAIL_NOTIFICATIONS.md`](./EMAIL_NOTIFICATIONS.md); genos-api
+#239–#244). Every 5 minutes it drains the `EmailNotificationEvent`
+outbox: at most **one batched email per user per pass**, and only when
+the user has been away ≥10 min, has no visible tab, the source items are
+still unread, no email went out inside the 30-min cooldown, and the
+address isn't on the bounce/complaint suppression list.
+
+**The whole channel is dark until `EMAIL_NOTIFICATIONS_ENABLED=true`** —
+on backend-django (gates the outbox *enqueue*) AND on this service
+(gates the *send*). Flip prod only after the Resend webhook (§4.16b) is
+configured; the notification channel shares the transactional mails'
+domain reputation, and mailing bounced addresses burns it.
+
+```bash
+railway add --service email-notify
+
+railway variables --service email-notify \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "REDIS_URL=\${{Redis.REDIS_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
+  --set "RESEND_API_KEY=re_..." \
+  --set "DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain>" \
+  --set "FRONTEND_BASE_URL=https://<frontend-host>" \
+  --set "API_PUBLIC_BASE_URL=https://<backend-django-host>" \
+  --set "EMAIL_NOTIFICATIONS_ENABLED=true"
+```
+
+> ⚠️ **Redis is load-bearing here**, not optional: presence lives in it.
+> Without Redis every user looks "away" and gets emailed **while
+> actively using the app**. (Read-state suppression softens it, but do
+> not run this cron Redis-less.)
+>
+> ⚠️ **`DJANGO_SECRET_KEY` must be byte-identical to backend-django's.**
+> Unsubscribe links are `django.core.signing` tokens minted by this
+> service and verified by backend-django — a drifted key means every
+> footer link 400s. Smoke-test by clicking a real footer link from a
+> staging email.
+>
+> ⚠️ `API_PUBLIC_BASE_URL` unset is silent-degrade by design: emails go
+> out **without** unsubscribe links/headers rather than with broken
+> ones. Set it.
+
+**One-time dashboard step:** Settings → Source → Root Directory `/`
+(the split `genos-api` repo), Config-as-code Path
+`railway-email-notify.toml`. Schedule (`*/5 * * * *`) and start command
+live in the toml.
+
+Verify from backend-django (which has every variable):
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py email_notify_tick --dry-run"
+```
+
+Expected: `email tick — sent=N skipped_presence=… skipped_cooldown=…
+failed=0 (of K due users)`, or `email tick — nobody due.` (normal on a
+quiet system — enqueue only starts once the flag is on for
+backend-django too).
+
+#### 4.16b Resend webhook (bounce/complaint suppression) — REQUIRED before prod
+
+At resend.com → Webhooks → Add: endpoint
+`https://<backend-django-host>/api/v2/email/anymail/resend/tracking/`,
+events **email.bounced** + **email.complained**. Copy the signing secret
+and set it on **backend-django** (the webhook receiver):
+
+```bash
+railway variables --service backend-django \
+  --set "ANYMAIL_RESEND_SIGNING_SECRET=whsec_..."
+```
+
+Bounces suppress the address for notification email; complaints also
+flip the user's `email_enabled` off. Transactional mails (password
+reset etc.) deliberately ignore the suppression list.
+
+### 4.17 email-digest (cron service) — the daily unread-summary email
+
+NOT the agent digest (§4.15, tier-gated, LLM): this is the plain
+unread-summary email, **all tiers**, two DB queries per user, no model
+calls. Hourly tick, sends at each user's **local 8am**
+(`CustomUser.timezone`), idempotent via its own
+`email_digest_last_sent_at` stamp, and it excludes anything §4.16's
+coalescer already emailed. Empty digest = stamp, no send — so like the
+agent digest, **`sent=0` at most hours is correct**.
+
+```bash
+railway add --service email-digest
+
+railway variables --service email-digest \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
+  --set "RESEND_API_KEY=re_..." \
+  --set "DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain>" \
+  --set "FRONTEND_BASE_URL=https://<frontend-host>" \
+  --set "API_PUBLIC_BASE_URL=https://<backend-django-host>" \
+  --set "EMAIL_NOTIFICATIONS_ENABLED=true"
+```
+
+No Redis (a digest goes out regardless of open tabs) and no LLM vars.
+Same `DJANGO_SECRET_KEY`-must-match rule as §4.16.
+
+**One-time dashboard step:** Root Directory `/`, Config-as-code Path
+`railway-email-digest.toml` (schedule `0 * * * *`, `--at-hour 8`).
+
+Verify:
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py email_digest --dry-run --at-hour 8"
+# or force one to yourself, ignoring the clock:
+railway ssh --service backend-django \
+  "python manage.py email_digest --user-id <your-uuid>"
+```
 
 ---
 
