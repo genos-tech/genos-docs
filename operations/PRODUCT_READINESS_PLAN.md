@@ -1,17 +1,45 @@
 # Product readiness — what's missing before Genos can be a global product
 
-**Status:** proposal, no decisions taken. Written 2026-07-28.
-**Last verified:** 2026-08-01. §8 items 1, 1b, 2 and **5** are SHIPPED; §6.1
-and §3.4 rewritten from "gap" to "done, with these residuals". **§4.2 was
-wrong — the admin role and ownership transfer both already exist** (see its
-method note), and its one real residual — recovery from an absent owner — has
-now shipped too.
-**Item 3 (email notifications) is IMPLEMENTED as of 2026-08-01** — merged
-dark behind `EMAIL_NOTIFICATIONS_ENABLED`, see §3.1 and
-[`EMAIL_NOTIFICATIONS.md`](./EMAIL_NOTIFICATIONS.md). **Item 4
-(onboarding + empty states) is now the top of the list.**
+**Status:** written 2026-07-28. **Last verified: 2026-08-02.**
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
+
+## Where this stands (2026-08-02)
+
+**Every Tier-1 item is now done, and the Tier-3 legal obligation with it.**
+Six of the ten items in §8 have shipped; the ranked list below is kept intact
+(struck through rather than renumbered) so the argument still reads.
+
+| §8 | Item | State |
+| --- | --- | --- |
+| 1 / 1b | `lang`/`dir` + RTL CSS mirroring | ✅ shipped — needs an Arabic reader (§6.1) |
+| 2 | User timezone + date math | ✅ shipped |
+| 3 | **Email notifications** | ✅ **LIVE in production** (§3.1) |
+| 4 | **Onboarding + empty states** | ✅ **shipped** (§3.3) |
+| 5 | Break-glass ownership recovery | ✅ shipped |
+| 6 | **Account deletion + data export** | ✅ **shipped** (§5.4) |
+| 7 | PWA to a real mobile standard | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected** |
+| 8 | Guest collaborators | open |
+| 9 | Public API + webhooks | open |
+| 10 | Trust surface | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
+
+**What's actually left**, in the order this doc would now argue for:
+
+1. **`/security` page + publishing the ToS** (§5.3) — the cheapest remaining
+   item, and the one a company asks for first. The ToS is *drafted* (genos-docs
+   #59) and deliberately unpublished: no company entity yet, 13 users, 1 team,
+   nobody paying. Publish before the first external signup, the first paid
+   subscription, or any public launch — whichever comes first. **Stripe checkout
+   is live**, so that trigger can fire without warning.
+2. **Guest / external collaborators** (§4.1) — needs the security review, not
+   just a role.
+3. **Public API + outbound webhooks** (§4.4).
+4. **Account-level audit log** (§5.2) — now the only Tier-3 gap with no
+   workaround; the ownership-claim event still exists only as a log line.
+5. **Importers + workspace-level export** (§4.3) — *personal* export shipped
+   with §5.4; team-scale migration in and out did not.
+6. **Accessibility measurement** (§6.2) and the **Arabic review** (§6.1) —
+   both still unmeasured rather than known-bad.
 
 ---
 
@@ -25,6 +53,15 @@ What is X?"* — the table stakes, not feature ideas.
    that is missing. §6.1 is now fixed and kept for the reasoning; §6.2 is open.
 5. **§7** — what I deliberately left off, and why.
 6. **§8** — suggested order.
+
+**Reading a shipped section.** Sections that have shipped keep their original
+argument and add what landed, because the *reasoning* is what made the
+sequencing right and is worth re-reading before the next decision. Where the
+original text turned out to be factually wrong (§2's "terms exist", §3.2's
+mobile evidence, §4.2's roles claim), the correction is recorded **in place
+with the date and the reason it was wrong** — this doc has been wrong the same
+way four times, always by reading models or memory instead of grepping the
+views, so the pattern itself is the lesson.
 
 Related: `AUTH_SECURITY_PLAN.md` (SSO, 2FA, enterprise auth — cross-referenced
 here, not repeated), `MOBILE_EXPERIENCE_PLAN.md` (the §3.2 evidence and plan,
@@ -43,9 +80,9 @@ user gives up:
 
 | # | Missing | Why it's fatal on its own |
 | --- | --- | --- |
-| ~~1~~ | ~~**Email notifications**~~ | **IMPLEMENTED 2026-08-01** (dark behind a flag) — see §3.1. Left in the table for the same renumbering reason as item 4 below. |
-| 2 | **A real mobile experience** | Genos includes chat. Chat you can't read on a phone isn't chat. |
-| 3 | **Onboarding + empty states** | A new team lands in a blank app with no first action. |
+| ~~1~~ | ~~**Email notifications**~~ | ✅ **LIVE in production 2026-08-02** — see §3.1. Left in the table for the same renumbering reason as item 4 below. |
+| ~~2~~ | ~~**A real mobile experience**~~ | **LARGELY SHIPPED** — PWA Waves 0–3 (fe #290–#303). §3.2's original evidence is stale and has been corrected in place; what remains is polish, not absence. |
+| ~~3~~ | ~~**Onboarding + empty states**~~ | ✅ **SHIPPED 2026-08-02** — opt-in starter workspace, the Genos Guide notes, and empty-state CTAs (§3.3). |
 | ~~4~~ | ~~**Server-side "today" is UTC**~~ | **FIXED** (api #213/#214, fe #320) — see §3.4. Left in the table because the ranking above it is what the doc argues, and renumbering would break every reference to items 1–3. |
 
 ### Tier 2 — one user likes it, the team can't adopt it
@@ -54,7 +91,7 @@ user gives up:
 | --- | --- | --- |
 | 5 | **Guest / external collaborators** | No way to include a client, contractor, or partner without giving them a full seat. |
 | 6 | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an *absent* owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
-| 7 | **Migration in and out** | No importers, and no data export. Switching cost in is high, and "can we get our data out" has no answer. |
+| 7 | **Migration in and out** | ⚠️ **HALF-ANSWERED.** Per-user data export shipped with §5.4, so an individual's "can I get my data out" now has an answer. Importers and a *workspace-level* export still don't exist (§4.3). |
 | 8 | **Public API + outbound webhooks** | Every serious tool is expected to be automatable. We have inbound GitHub only. |
 
 ### Tier 3 — a company can't buy it
@@ -63,12 +100,12 @@ user gives up:
 | --- | --- | --- |
 | 9 | **SSO + 2FA** | Covered in `AUTH_SECURITY_PLAN.md` — not re-derived here. |
 | 10 | **Audit log** | "Who deleted that project" has no answer above the task level. |
-| 11 | **Trust surface** | No SOC 2, DPA, subprocessor list, or status page. Security review stops here. |
-| 12 | **Account deletion + data residency** | GDPR/CCPA make deletion a legal obligation, not a feature. |
+| 11 | **Trust surface** | Still no SOC 2, DPA, subprocessor page, or status page. A **ToS is drafted but unpublished** by decision (§5.3). |
+| ~~12~~ | ~~**Account deletion + data residency**~~ | **DELETION + EXPORT SHIPPED 2026-08-02** (§5.4). Data residency remains open and deliberately deferred. |
 
-**If you only do one thing: #1.** It is the difference between a tool people
-open when they remember and a tool that pulls them back. Everything else on this
-list is a smaller multiplier on a product nobody returned to.
+**~~If you only do one thing: #1.~~** Done. The argument held: email was the
+difference between a tool people open when they remember and one that pulls them
+back, and it was worth doing before everything below it.
 
 **One framing note.** Genos is chat *and* tasks *and* notes *and* an AI agent at
 once — it competes with Slack, Jira and Notion simultaneously. That raises the
@@ -108,15 +145,19 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
 - **Roles**: owner / editor / viewer, at both team and project level.
 - **Integrations**: Google Calendar (multi-account, recurring events), GitHub
   (PR linking, auto-close on merge).
-- **Legal pages**: privacy policy and terms exist in the landing site.
+- **Legal pages**: a privacy policy and a Japanese 特定商取引法 commercial
+  disclosure (`/legal`) exist in the landing site. ⚠️ **Corrected 2026-08-02:
+  this line used to say "terms exist" — they do not.** `/legal` is the 特商法
+  page, which is a different document; there has never been a Terms of Service.
+  One is now drafted (genos-docs #59) and deliberately unpublished — see §5.3.
 
 ---
 
 ## 3. Tier 1 — the single user
 
-### 3.1 ✅ Email notifications — IMPLEMENTED 2026-08-01 (dark until the flag flips)
+### 3.1 ✅ Email notifications — LIVE IN PRODUCTION 2026-08-02
 
-**Shipped as genos-api #239–#244 and genos-frontend #344 / #345.**
+**Shipped as genos-api #239–#244 (+ #247) and genos-frontend #344 / #345.**
 Full design + rollout runbook:
 [`EMAIL_NOTIFICATIONS.md`](./EMAIL_NOTIFICATIONS.md) and
 [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.16–§4.17. What landed, against
@@ -131,11 +172,24 @@ master + `email:`-prefixed keys, no new schema); **unsubscribe links +
 RFC 8058 one-click headers** on every message; and **bounce/complaint
 suppression** via the Resend webhook.
 
-**Still open before it reaches users** (ops, not code): create the two
-Railway cron services, configure the Resend webhook, then flip
-`EMAIL_NOTIFICATIONS_ENABLED` — staging first, prod only after the
-webhook is live. Residual code gaps are listed in EMAIL_NOTIFICATIONS.md
-§3 (`muted_targets` parity, locales beyond en/ja).
+**Now live:** `EMAIL_NOTIFICATIONS_ENABLED=true` on backend-django and both
+cron services, the Resend bounce/complaint webhook configured, and the
+outbox → coalescer path verified end to end in production.
+
+**One incident worth carrying forward, because it fails SILENTLY.**
+`API_PUBLIC_BASE_URL` was first set to the **frontend** origin. An SPA host
+answers *every* path with `200 + index.html`, so the unsubscribe link in every
+notification email opened the app instead of the confirm page, and the RFC 8058
+one-click POST that Gmail/Apple send never reached Django — while the crons ran
+green throughout. Fixed 2026-08-02, and guarded: `manage.py check` now emits
+`origin.W001` (unset) / `origin.W002` (equals `FRONTEND_BASE_URL`) on every
+deploy and cron run while the channel is enabled (genos-api #247 and
+genos-docs #60). **Diagnosis is one curl with a junk token** — the API host must answer
+400 with the unsubscribe page; the frontend host answering 200 is the smell.
+
+**Residual code gaps** (EMAIL_NOTIFICATIONS.md §3): `muted_targets` parity —
+a muted thread still emails, a gap inherited from push — and locales beyond
+en/ja.
 
 The original finding, kept because the ranking argument still explains
 the sequencing: there were exactly four outbound email paths in the
@@ -182,52 +236,78 @@ fire at a sensible local hour, and per-user date math shipped 2026-07-30
 person" and `CustomUser.timezone IS NULL` distinguishes "don't know" from
 "chose UTC" — which is the case a digest scheduler has to handle explicitly.
 
-### 3.2 🔴 Mobile
+### 3.2 ✅ Mobile — Waves 0–3 SHIPPED (this section's original evidence was stale)
 
-**Full evidence and plan: `MOBILE_EXPERIENCE_PLAN.md`.** Summary, with the
-state corrected against source (this section originally said "partial,
-task-only" — in fact chat, notes, *and* tasks each have a dedicated mobile
-layout):
+**Full evidence and plan: `MOBILE_EXPERIENCE_PLAN.md`.**
 
-There was exactly **one mobile pass** — PR #146 `prepare-mobile-size-layout`,
-merged 2026-05-23 — and the product has grown around it since: ~1,000 commits,
-five new feature areas, no dedicated mobile work. The branch name is the
-diagnosis: it was a mobile-*size* pass, and **resizing the desktop UI to fit a
-phone is not a mobile experience** — the UI has to be designed for the phone
-(touch, one hand, no hover), not shrunk to it. Concretely, today a phone user
-cannot: reach settings, notification preferences, or sign-out at all (the
-sidebar that hosts them returns `null` on mobile); open the inbox tab that's
-in their own tab bar to a usable page; or receive push on iOS (which requires
-an installed PWA — there's no install prompt and no iOS meta). And the v3
-channel surface slated to replace legacy chat is hover-only by its own
-comment, so shipping it as-is would *remove* mobile chat.
+**Corrected 2026-08-02, and this is the fourth time this doc has carried a
+stale "X doesn't exist" claim — see the method note in §4.2.** Every concrete
+"a phone user cannot…" in the original text is now false, verified against
+source:
 
-Genos contains a **chat product**. The expectation for chat on a phone is not
+| Original claim | Reality (2026-08-02) |
+| --- | --- |
+| "cannot reach settings / sign-out — the sidebar returns `null` on mobile" | The sidebar *does* still return null, but `MobileAccountSheet` (a 5th tab-bar entry) now hosts profile, team switch, theme, Settings and sign-out (fe #293). |
+| "no install prompt and no iOS meta", so no iOS push | `InstallBanner` + `useInstallPrompt` exist and `index.html` carries the apple-touch-icon / apple meta (fe #290, #292). iOS push then took three more fixes — a per-user presence key that silenced every device (api #208), the 30–90s JS-suspension window (api #209), and the badge/duplicate-card coupling (fe #297–#299). |
+| "the inbox tab opens to an unusable page" | Density pass shipped (fe #294); the inbox is a normal mobile surface. |
+| "v3 channel is hover-only, so shipping it would *remove* mobile chat" | `MessagesPaneV3` wires `useLongPress` → `touchOpen` for the row toolbar and `V3ChatShell` has a real `isMobile` single-pane branch (fe #295). The deadline this warned about was met. |
+
+Also shipped in the same sequence: an app-shell service worker with
+**network-first navigations** (fe #296 — deliberately reversing the plan's own
+"cache-first shell" line, which would have re-broken the stale-deploy bug from
+fe #291), and the mobile viewport arithmetic that made the app *look* broken on
+a phone — `100dvh`, a real `--BottomTabBar-height`, and `visualViewport`-based
+keyboard insets (fe #302, #303).
+
+The argument that motivated all this still stands and is worth keeping: Genos
+contains a **chat product**, and the expectation for chat on a phone is not
 "the web app is responsive", it's "notifications arrive and I can reply in ten
-seconds". Slack's mobile app is arguably the reason Slack won. A team evaluating
-Genos as their chat tool will test this in the first hour.
+seconds". A team evaluating Genos as their chat tool tests that in the first
+hour.
 
-Realistic sequencing: **make the PWA genuinely good first** (installable,
-offline-tolerant, push working reliably, chat and notes usable one-handed), and
-treat native as a later, separately-justified investment. The PWA groundwork is
-already laid; it just hasn't been driven to a usable standard for chat.
-`MOBILE_EXPERIENCE_PLAN.md` §5 sequences this into four waves, starting with a
-days-scale correctness wave that alone makes iOS push reachable.
+**What's left is polish, not absence:** the one-handed pass on the v3 composer
+and swipe-back (Wave 2's tail), `useWindowSize` mis-sizing the todo pane while
+the keyboard is up, and the standing convention that **a new surface isn't done
+without a mobile layout** — the original freeze happened because mobile was a
+pass rather than a definition of done. Native remains deliberately deferred.
 
-### 3.3 🟡 Onboarding and empty states
+### 3.3 ✅ Onboarding and empty states — SHIPPED 2026-08-02
 
-There is no onboarding flow anywhere in the frontend. A new team signs up and
-lands in an empty app.
+**genos-api #248, genos-frontend #347 / #348.** Three pieces:
 
-Every product on your comparison list solves this the same way: a short guided
-setup, a sample project you can poke at and delete, and empty states that offer
-the next action instead of showing an empty list. Genos has an unusual advantage
-here — the **demo seeder** already builds a fully populated environment
-(`create_demo_environment`). Much of the work is repurposing that as an opt-in
-starter workspace rather than building it fresh.
+- **Opt-in starter workspace.** A checkbox on team creation (default ON) seeds
+  a *Getting started with Genos* project whose six tasks **are** the product
+  tour — invite teammates → create a real project → ask Spotlight → turn on
+  notifications → connect an integration → *delete this project* — plus a
+  milestone, sprint, tags, one dependency (so the graph view has something to
+  show) and two todos. Reversibility is written into the content.
+- **The Genos Guide.** Eight detailed manual notes seeded into a *Genos Guide*
+  My Notes folder, **one copy per user per team**, hooked on `/team/join/` —
+  which the client calls on every team switch, so existing users pick it up
+  with no backfill. The point isn't the reading: Spotlight's retrieval is
+  ACL-scoped, so seeding the manual as notes makes *"how do I mute a chat?"*
+  a question Genos answers with a citation.
+- **Empty-state CTAs** where an action exists — New task on the sprint board,
+  New Group Message on the GM pane. The inbox was deliberately left alone: it
+  is receive-only, and a button navigating somewhere arbitrary is noise.
 
-The cost of not having it is invisible: people don't complain, they just never
-reach the point where the product is good.
+**The doc's own suggestion here was half wrong, which is worth recording.**
+It proposed repurposing `create_demo_environment`. The *machinery* was
+reusable — sprint, milestone-with-backing-task, and blueprint-task helpers all
+are — but the **content was not**: it is written around four bot teammates,
+with ~30 hard-coded references to them in prose beyond the assignee keys, and
+`is_demo=True` is a **self-destruct flag** (LogoutView deletes the whole
+environment; a daily sweeper reaps it). Reusing the demo path for a real team
+would have made the workspace evaporate on sign-out. The starter seeder
+therefore shares helpers and nothing else, and a test pins that
+`delete_demo_environment` cannot reach a starter workspace.
+
+Two placement rules fell out of the ACL and are worth keeping: guide notes are
+**per-user my-notes** (team notes are deletable by any editor, and an
+owner-only copy would be invisible to every teammate's Spotlight), and
+idempotency is a `TeamMembers.guide_seeded_at` stamp rather than a folder
+check — personal-folder deletion is a hard recursive delete, so a folder check
+would re-ambush anyone who deleted their guide on every team switch.
 
 ### 3.4 ✅ Server-side "today" is UTC for everyone — FIXED
 
@@ -365,10 +445,13 @@ believe §2.
 **In:** no importers. A team on Slack + Jira + Notion has to abandon their
 history to try Genos. Even a partial CSV task import materially lowers that wall.
 
-**Out:** notes export to Markdown, but there is **no workspace-level export**.
-"Can we get our data out if we leave?" is a standard procurement question, and
-"no" ends evaluations. It's also the honest counterpart to asking someone to
-migrate *in*.
+**Out:** partially answered as of 2026-08-02. Notes export to Markdown, and
+**per-user data export** now ships (§5.4) — so an individual leaving has a real
+answer. What's still missing is the **workspace-level** export a *team* would
+ask for at procurement time: "can we get *our* data out if we leave?" The
+per-user endpoint deliberately refuses to be that, because dumping shared team
+content to one departing member is a privacy problem, not a feature. A
+team-scoped export is a separate, owner-authorised job.
 
 ### 4.4 Public API and outbound webhooks
 
@@ -400,32 +483,91 @@ changed our billing plan" have no answer.
 Every enterprise security questionnaire asks for this, and it's the thing you
 most wish you had retroactively after an incident, when it's too late to add.
 
-### 5.3 Trust surface
+### 5.3 Trust surface — ToS drafted (unpublished), the rest still open
 
-No SOC 2, no DPA, no subprocessor list, no status page, no security contact,
+No SOC 2, no DPA, no subprocessor page, no status page, no security contact,
 no published uptime commitment.
+
+**Terms of Service: drafted 2026-08-01 (genos-docs #59), deliberately not
+published.** Japanese operative text + English summary, following the privacy
+page's convention, grounded in the shipped product (Stripe auto-renewal + AI
+credits, owner/editor/viewer roles, an explicit no-model-training commitment,
+as-is availability, a 12-month-fees liability cap, 民法548条の4 amendment
+clause, Japanese law). Placeholders for operator identity, court and date are
+still open, and the liability cap and amendment clause want a counsel pass.
+
+**Why unpublished, and what should trigger publishing.** Not because there's no
+company yet — a 個人事業主 can publish 利用規約, and without a company the
+liability cap protects *personal* assets, so terms matter more, not less. The
+real reason is exposure: 13 users, 1 team, nobody paying. **But Stripe checkout
+is live in production**, so the first person who upgrades enters a paid contract
+with no terms behind it. Publish before the first external signup, the first
+paid subscription, or any public launch — whichever comes first.
 
 Ordered by cost:
 
 - **Cheap and immediate**: a `/security` page (how data is encrypted, where it's
-  hosted, how to report a vulnerability), a subprocessor list, a status page.
+  hosted, how to report a vulnerability), a subprocessor list — one is already
+  written inside the privacy policy §3 (Stripe, Google Cloud / Railway,
+  Gemini / Anthropic, Tavily, PostHog, Resend) and just needs promoting to its
+  own page — and a status page. **This is the cheapest remaining item in the
+  whole document.**
 - **Moderate**: a DPA template. Required for any EU customer, and it's paperwork
   rather than engineering.
 - **Expensive and slow**: SOC 2 Type II — months and real money. Worth starting
   only when a deal requires it, but worth *knowing* the lead time now, because
   it's the item that most often blocks a close on a timeline you can't compress.
 
-### 5.4 Account deletion and data residency
+### 5.4 ✅ Account deletion and data export — SHIPPED 2026-08-02
 
-There is **no account-deletion or data-export endpoint anywhere** in the API.
+**genos-api #249, genos-frontend #349.** Both obligations answered: erasure
+(GDPR Art. 17) and access (Art. 15/20), self-service in Settings → Account,
+no longer a manual DB operation.
 
-Under GDPR and CCPA this is not a feature, it's an obligation — right to erasure
-and right to access. Any EU user can demand both, and "we don't have that built"
-isn't a defence. Today it would be a manual DB operation, which doesn't scale and
-isn't auditable.
+**Deletion anonymizes the user row rather than deleting it, and the reason
+generalises to any "just delete the user" request.** `CustomUser` is referenced
+by ~66 foreign keys — **48 `SET_NULL`, 18 `CASCADE`, zero `PROTECT`**. A real
+`.delete()` therefore *succeeds silently* while orphaning every message, task,
+comment and note the person authored inside teams that are still live, and
+leaving **ghost `TeamMembers` rows** (`attendee` goes NULL, but the row still
+counts as a member and the unique constraint doesn't dedupe NULLs). Overwriting
+the identity keeps referential integrity and still satisfies erasure:
 
-Data residency (an EU-hosted option) is a genuine enterprise ask but is
-infrastructure-scale work; note it as known and defer.
+- identity fields overwritten; email becomes an unroutable
+  `deleted-<uuid>@deleted.invalid` so the unique constraint holds and nothing
+  can ever mail them again;
+- password made unusable and `ConnectedAccount` rows deleted — those hold live
+  third-party refresh tokens, i.e. credentials, not just PII;
+- `is_active=False`, which SimpleJWT re-checks against the DB on **every**
+  request, so all sessions on all devices die at once with no blacklist to
+  maintain;
+- personal-only data deleted outright (notification prefs, push subscriptions,
+  todos, personal tags, personal notes) plus the AI/search rows keyed by a
+  **bare `user_id` string** — those carry no FK, so nothing else would ever
+  clean them up;
+- teammates' boards keep their attribution, now reading "Deleted user".
+
+**Ownership is the one hard blocker:** deletion 409s while the user solely owns
+a team that still has other active members, and the UI names those teams
+*before* the user types a confirmation. Solo teams are closed with them.
+
+**Export** streams one JSON document: profile, notification preferences,
+memberships with resolved roles, personal notes (BlockNote JSON, lossless),
+todos, tasks they own or are assigned, messages and comments they wrote, and
+their AI conversation index. **Scope rule: their data, not their team's** —
+handing a departing member a full copy of the shared workspace through a
+self-service endpoint would be the actual privacy incident. This is *not* the
+workspace-level export §4.3 still wants.
+
+**A latent auth bug surfaced while building this and is fixed in the same PR:**
+OAuth sign-in never checked `is_active`. The password path gets it free via
+`authenticate()`, but OAuth mints through `RefreshToken.for_user`, so a
+deactivated — and now deleted — user completed the entire flow and received
+tokens SimpleJWT then rejected on first use: a signed-in session that 401s on
+everything. Now refused at the door with `reason=account_inactive`.
+
+**Data residency** (an EU-hosted option) remains open: a genuine enterprise ask,
+infrastructure-scale work, still deliberately deferred.
 
 ---
 
@@ -539,37 +681,43 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    eight, and they don't all want the same treatment — §3.4 has the scope
    table. This is what makes "send the digest at 8am local" possible in
    item 3.
-3. ✅ **Email notifications** (§3.1) — **IMPLEMENTED 2026-08-01**, dark
-   behind `EMAIL_NOTIFICATIONS_ENABLED`. Transactional-batched first and
-   digest second, exactly as prescribed, on the existing preference
-   model. Going live is an ops checklist (§3.1), not code.
-4. **Onboarding + empty states** (§3.3) — largely repurposing the demo seeder.
+3. ✅ **Email notifications** (§3.1) — **LIVE IN PRODUCTION 2026-08-02**.
+   Transactional-batched first and digest second, exactly as prescribed, on
+   the existing preference model.
+4. ✅ **Onboarding + empty states** (§3.3) — **SHIPPED 2026-08-02.** Starter
+   workspace + the Genos Guide notes + empty-state CTAs. The demo seeder's
+   *machinery* was reusable; its content was not (§3.3).
 5. ~~**Break-glass ownership recovery** (§4.2)~~ — **SHIPPED** (api #216 +
    #217, fe #322). A team editor can claim ownership from an owner who does
    not respond within 30 days. Residual: a team with no editor at all still
    needs support, and §5.2's audit log is still the right home for the event.
-6. **Account deletion + data export** (§5.4) — legal obligation; also answers
-   procurement.
-7. **PWA to a real mobile standard** (§3.2, waves in
-   `MOBILE_EXPERIENCE_PLAN.md` §5) — bigger, and the biggest lever on chat
-   specifically. Its Wave 0 (icons, iOS meta, viewport-fit, install prompt) is
-   days-scale — with items 1–2 now done, that wave is the cheapest remaining
-   correctness work on this list.
+6. ✅ **Account deletion + data export** (§5.4) — **SHIPPED 2026-08-02.**
+   Legal obligation answered; also fixed a latent OAuth `is_active` bypass.
+7. ✅ **PWA to a real mobile standard** (§3.2) — **Waves 0–3 shipped**
+   (fe #290–#303). §3.2's original "a phone user cannot…" evidence is stale
+   and has been corrected in place. What remains is polish: the one-handed v3
+   composer pass and swipe-back.
 8. **Guest collaborators** (§4.1) — needs a security review of every list
    endpoint.
 9. **Public API + webhooks** (§4.4).
-10. **Trust surface** (§5.3) — start the cheap half now, SOC 2 when a deal needs
-    it.
+10. **Trust surface** (§5.3) — the ToS is drafted and awaiting a publish
+    decision; the `/security` page + subprocessor list is the cheapest
+    remaining item in this document. SOC 2 when a deal needs it.
 
-**Items 1, 1b, 2, 3 and 5 are done. Item 4 — onboarding + empty states —
-is now the top of the list**, followed by item 6 (account deletion +
-export). Item 3's flip to "live" is an ops checklist (§3.1), not code.
+**Items 1, 1b, 2, 3, 4, 5, 6 and 7 are done — every Tier-1 item plus the
+Tier-3 legal obligation.** The next three, in the order this doc would now
+argue for: **the `/security` page and publishing the ToS** (item 10's cheap
+half, and the one a company asks for first), then **guest collaborators**
+(item 8), then **the public API** (item 9). The **account-level audit log**
+(§5.2) has quietly become the only Tier-3 gap with no workaround at all.
 
-**Two residuals from items 1b and 2 that are NOT code work**, and so won't get
-done by picking up the next item:
+**Residuals that are NOT code work**, and so won't get done by picking up the
+next item:
 
 - Arabic needs a reviewer who reads it (§6.1). The mechanism is tested; the
   result is unverified.
+- The ToS needs its placeholders filled and a counsel pass before it can be
+  published (§5.3).
 - ~~The agent eval quality gate has been **inert** since the GCP env was
   torn down~~ — **RESTORED 2026-08-01** (api #238 split the gate onto
   `RUN_AGENT_EVALS`; WIF pool undeleted; AR repo + opensearch image
