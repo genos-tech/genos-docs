@@ -1044,7 +1044,7 @@ railway variables --service email-notify \
   --set "RESEND_API_KEY=re_..." \
   --set "DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain>" \
   --set "FRONTEND_BASE_URL=https://<frontend-host>" \
-  --set "API_PUBLIC_BASE_URL=https://<backend-django-host>" \
+  --set "API_PUBLIC_BASE_URL=https://<API host, e.g. api.example.com>" \
   --set "EMAIL_NOTIFICATIONS_ENABLED=true"
 ```
 
@@ -1059,9 +1059,28 @@ railway variables --service email-notify \
 > footer link 400s. Smoke-test by clicking a real footer link from a
 > staging email.
 >
-> ⚠️ `API_PUBLIC_BASE_URL` unset is silent-degrade by design: emails go
-> out **without** unsubscribe links/headers rather than with broken
-> ones. Set it.
+> ⚠️ **`API_PUBLIC_BASE_URL` is the API host, NOT the frontend host.**
+> This one bit us in production: set to the frontend origin, every
+> notification email shipped an unsubscribe link that returned
+> `200 + index.html` — the SPA answers *every* path — so the link opened
+> the app instead of the unsubscribe page, and the RFC 8058 one-click
+> POST that Gmail/Apple send never reached Django. Nothing errors; only
+> deliverability suffers. Use the host that serves
+> `/api/v2/email/unsubscribe/` (e.g. `https://api.example.com`), and
+> verify with a bad token — the API host must answer **400 with the
+> bilingual unsubscribe page**, not 200 with the SPA shell:
+>
+> ```bash
+> curl -s -o /dev/null -w "%{http_code}\n" \
+>   "https://api.example.com/api/v2/email/unsubscribe/badtoken/"   # want 400
+> ```
+>
+> `manage.py check` now warns (`origin.W001` unset / `origin.W002`
+> same-as-frontend) whenever the channel is enabled, so a wrong value
+> shows up in the deploy and cron logs.
+>
+> Unset is silent-degrade by design: emails go out **without**
+> unsubscribe links/headers rather than with broken ones.
 
 **One-time dashboard step:** Settings → Source → Root Directory `/`
 (the split `genos-api` repo), Config-as-code Path
@@ -1118,7 +1137,7 @@ railway variables --service email-digest \
   --set "RESEND_API_KEY=re_..." \
   --set "DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain>" \
   --set "FRONTEND_BASE_URL=https://<frontend-host>" \
-  --set "API_PUBLIC_BASE_URL=https://<backend-django-host>" \
+  --set "API_PUBLIC_BASE_URL=https://<API host, e.g. api.example.com>" \
   --set "EMAIL_NOTIFICATIONS_ENABLED=true"
 ```
 
