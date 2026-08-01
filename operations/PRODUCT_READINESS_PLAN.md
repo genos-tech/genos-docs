@@ -1,12 +1,15 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** proposal, no decisions taken. Written 2026-07-28.
-**Last verified:** 2026-07-31. §8 items 1, 1b, 2 and **5** are SHIPPED; §6.1
+**Last verified:** 2026-08-01. §8 items 1, 1b, 2 and **5** are SHIPPED; §6.1
 and §3.4 rewritten from "gap" to "done, with these residuals". **§4.2 was
 wrong — the admin role and ownership transfer both already exist** (see its
 method note), and its one real residual — recovery from an absent owner — has
 now shipped too.
-**Item 3 (email notifications) is now the top of the list.**
+**Item 3 (email notifications) is IMPLEMENTED as of 2026-08-01** — merged
+dark behind `EMAIL_NOTIFICATIONS_ENABLED`, see §3.1 and
+[`EMAIL_NOTIFICATIONS.md`](./EMAIL_NOTIFICATIONS.md). **Item 4
+(onboarding + empty states) is now the top of the list.**
 **Question this answers:** *"If there is no X, most users don't want to use it.
 What is X?"* — the table stakes, not feature ideas.
 
@@ -40,7 +43,7 @@ user gives up:
 
 | # | Missing | Why it's fatal on its own |
 | --- | --- | --- |
-| 1 | **Email notifications** | Nothing reaches a user who isn't in the app. See §3.1 — this is the single biggest gap in the product. |
+| ~~1~~ | ~~**Email notifications**~~ | **IMPLEMENTED 2026-08-01** (dark behind a flag) — see §3.1. Left in the table for the same renumbering reason as item 4 below. |
 | 2 | **A real mobile experience** | Genos includes chat. Chat you can't read on a phone isn't chat. |
 | 3 | **Onboarding + empty states** | A new team lands in a blank app with no first action. |
 | ~~4~~ | ~~**Server-side "today" is UTC**~~ | **FIXED** (api #213/#214, fe #320) — see §3.4. Left in the table because the ranking above it is what the doc argues, and renumbering would break every reference to items 1–3. |
@@ -111,9 +114,31 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
 
 ## 3. Tier 1 — the single user
 
-### 3.1 🔴 Email notifications — nothing reaches a user who left the tab
+### 3.1 ✅ Email notifications — IMPLEMENTED 2026-08-01 (dark until the flag flips)
 
-**This is the finding.** There are exactly four outbound email paths in the
+**Shipped as genos-api #239–#244 and genos-frontend #344 / #345.**
+Full design + rollout runbook:
+[`EMAIL_NOTIFICATIONS.md`](./EMAIL_NOTIFICATIONS.md) and
+[`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.16–§4.17. What landed, against
+the "what's needed" list below: transactional notification email
+(mentions, assignments, thread replies, task comments, inbox requests) —
+**batched by a 5-min coalescer, away-gated, read-suppressed, cooled
+down**, so ten mentions in a minute produce one email; a **daily
+unread-summary digest at the user's local 8am** (all tiers, its own
+opt-out); **per-category email toggles** riding the existing
+`NotificationPreference` model exactly as predicted (an `email_enabled`
+master + `email:`-prefixed keys, no new schema); **unsubscribe links +
+RFC 8058 one-click headers** on every message; and **bounce/complaint
+suppression** via the Resend webhook.
+
+**Still open before it reaches users** (ops, not code): create the two
+Railway cron services, configure the Resend webhook, then flip
+`EMAIL_NOTIFICATIONS_ENABLED` — staging first, prod only after the
+webhook is live. Residual code gaps are listed in EMAIL_NOTIFICATIONS.md
+§3 (`muted_targets` parity, locales beyond en/ja).
+
+The original finding, kept because the ranking argument still explains
+the sequencing: there were exactly four outbound email paths in the
 entire backend:
 
 | Call site | Email |
@@ -514,8 +539,10 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    eight, and they don't all want the same treatment — §3.4 has the scope
    table. This is what makes "send the digest at 8am local" possible in
    item 3.
-3. **Email notifications** (§3.1) — the big one. Transactional first, digest
-   second. The preference model already supports it.
+3. ✅ **Email notifications** (§3.1) — **IMPLEMENTED 2026-08-01**, dark
+   behind `EMAIL_NOTIFICATIONS_ENABLED`. Transactional-batched first and
+   digest second, exactly as prescribed, on the existing preference
+   model. Going live is an ops checklist (§3.1), not code.
 4. **Onboarding + empty states** (§3.3) — largely repurposing the demo seeder.
 5. ~~**Break-glass ownership recovery** (§4.2)~~ — **SHIPPED** (api #216 +
    #217, fe #322). A team editor can claim ownership from an owner who does
@@ -534,34 +561,20 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
 10. **Trust surface** (§5.3) — start the cheap half now, SOC 2 when a deal needs
     it.
 
-**Items 1, 1b and 2 are done. Item 3 — email notifications — is now the top of
-the list, and it is the one that changes the product's trajectory.** Its
-prerequisite (per-user date math, so a digest can fire at a sensible local
-hour) landed with item 2, so there is nothing in front of it.
-
-Everything shipped so far fixed things that were *wrong*. Item 3 is the first
-one that adds something *absent*, and it is a different size: transactional
-mail first, digests second, on top of a `NotificationPreference` model that
-already has the categories and mutes and needs an email channel beside the push
-one — not a new schema.
+**Items 1, 1b, 2, 3 and 5 are done. Item 4 — onboarding + empty states —
+is now the top of the list**, followed by item 6 (account deletion +
+export). Item 3's flip to "live" is an ops checklist (§3.1), not code.
 
 **Two residuals from items 1b and 2 that are NOT code work**, and so won't get
 done by picking up the next item:
 
 - Arabic needs a reviewer who reads it (§6.1). The mechanism is tested; the
   result is unverified.
-- The agent eval quality gate has been **inert** since the GCP env was torn
-  down, so a retrieval regression currently merges silently. TWO independent
-  causes, and an earlier version of this bullet named only the second:
-  (1) `DEPLOY_TO_GCP` gates the eval gate as well as the deploy (a deliberate
-  cost switch), so turning off GCP *hosting* also turned off GCP-backed
-  *evals* — which never needed the app on GCP, only Vertex; (2) the WIF pool
-  and deploy SA were destroyed with the env because they lived in the same
-  Terraform config. api #215 makes the gated workflows skip loudly rather than
-  fail red — but `agent-evals-nightly` / `agent-eval-bakeoff` are NOT gated and
-  have been failing red nightly. **This is now a chore, not a decision**: the
-  restore procedure (undelete the pool, reuse the surviving
-  `gemini-api-service@` SA, split the eval gate onto its own `RUN_AGENT_EVALS`
-  variable) is in [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §CI, and none of it
-  re-creates any app infrastructure. ⏳ Time-boxed: the soft-deleted pool id
-  expires 2026-08-29, after which the undelete path is gone.
+- ~~The agent eval quality gate has been **inert** since the GCP env was
+  torn down~~ — **RESTORED 2026-08-01** (api #238 split the gate onto
+  `RUN_AGENT_EVALS`; WIF pool undeleted; AR repo + opensearch image
+  rebuilt per [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §CI; proven
+  end-to-end on api #235's gate run). Kept for the two-causes lesson:
+  turning off GCP *hosting* also turned off GCP-backed *evals* because
+  one variable gated both, and the WIF pool died with the env because
+  it lived in the same Terraform config.
