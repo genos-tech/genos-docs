@@ -1,8 +1,8 @@
 # Product readiness — what's missing before Genos can be a global product
 
 **Status:** written 2026-07-28. **Last verified: 2026-08-02.**
-**Question this answers:** *"If there is no X, most users don't want to use it.
-What is X?"* — the table stakes, not feature ideas.
+**Question this answers:** _"If there is no X, most users don't want to use it.
+What is X?"_ — the table stakes, not feature ideas.
 
 ## Where this stands (2026-08-02)
 
@@ -10,23 +10,23 @@ What is X?"* — the table stakes, not feature ideas.
 Six of the ten items in §8 have shipped; the ranked list below is kept intact
 (struck through rather than renumbered) so the argument still reads.
 
-| §8 | Item | State |
-| --- | --- | --- |
-| 1 / 1b | `lang`/`dir` + RTL CSS mirroring | ✅ shipped — needs an Arabic reader (§6.1) |
-| 2 | User timezone + date math | ✅ shipped |
-| 3 | **Email notifications** | ✅ **LIVE in production** (§3.1) |
-| 4 | **Onboarding + empty states** | ✅ **shipped** (§3.3) |
-| 5 | Break-glass ownership recovery | ✅ shipped |
-| 6 | **Account deletion + data export** | ✅ **shipped** (§5.4) |
-| 7 | PWA to a real mobile standard | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected** |
-| 8 | Guest collaborators | open |
-| 9 | Public API + webhooks | open |
-| 10 | Trust surface | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
+| §8     | Item                               | State                                                                        |
+| ------ | ---------------------------------- | ---------------------------------------------------------------------------- |
+| 1 / 1b | `lang`/`dir` + RTL CSS mirroring   | ✅ shipped — needs an Arabic reader (§6.1)                                   |
+| 2      | User timezone + date math          | ✅ shipped                                                                   |
+| 3      | **Email notifications**            | ✅ **LIVE in production** (§3.1)                                             |
+| 4      | **Onboarding + empty states**      | ✅ **shipped** (§3.3)                                                        |
+| 5      | Break-glass ownership recovery     | ✅ shipped                                                                   |
+| 6      | **Account deletion + data export** | ✅ **shipped** (§5.4)                                                        |
+| 7      | PWA to a real mobile standard      | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected**                     |
+| 8      | Guest collaborators                | open                                                                         |
+| 9      | Public API + webhooks              | open                                                                         |
+| 10     | Trust surface                      | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
 
 **What's actually left**, in the order this doc would now argue for:
 
 1. **`/security` page + publishing the ToS** (§5.3) — the cheapest remaining
-   item, and the one a company asks for first. The ToS is *drafted* (genos-docs
+   item, and the one a company asks for first. The ToS is _drafted_ (genos-docs
    #59) and deliberately unpublished: no company entity yet, 13 users, 1 team,
    nobody paying. Publish before the first external signup, the first paid
    subscription, or any public launch — whichever comes first. **Stripe checkout
@@ -36,7 +36,7 @@ Six of the ten items in §8 have shipped; the ranked list below is kept intact
 3. **Public API + outbound webhooks** (§4.4).
 4. **Account-level audit log** (§5.2) — now the only Tier-3 gap with no
    workaround; the ownership-claim event still exists only as a log line.
-5. **Importers + workspace-level export** (§4.3) — *personal* export shipped
+5. **Importers + workspace-level export** (§4.3) — _personal_ export shipped
    with §5.4; team-scale migration in and out did not.
 6. **Accessibility measurement** (§6.2) and the **Arabic review** (§6.1) —
    both still unmeasured rather than known-bad.
@@ -49,13 +49,13 @@ Six of the ten items in §8 have shipped; the ranked list below is kept intact
 2. **§2** — what already exists, verified. Read before §3, or the gap list
    reads as "we're nowhere", which is wrong.
 3. **§3–§5** — one section per tier of abandonment.
-4. **§6** — things shipped *broken*, which is a different problem from a thing
+4. **§6** — things shipped _broken_, which is a different problem from a thing
    that is missing. §6.1 is now fixed and kept for the reasoning; §6.2 is open.
 5. **§7** — what I deliberately left off, and why.
 6. **§8** — suggested order.
 
 **Reading a shipped section.** Sections that have shipped keep their original
-argument and add what landed, because the *reasoning* is what made the
+argument and add what landed, because the _reasoning_ is what made the
 sequencing right and is worth re-reading before the next decision. Where the
 original text turned out to be factually wrong (§2's "terms exist", §3.2's
 mobile evidence, §4.2's roles claim), the correction is recorded **in place
@@ -78,36 +78,36 @@ user gives up:
 
 ### Tier 1 — a single user quietly stops coming back (week 1)
 
-| # | Missing | Why it's fatal on its own |
-| --- | --- | --- |
-| ~~1~~ | ~~**Email notifications**~~ | ✅ **LIVE in production 2026-08-02** — see §3.1. Left in the table for the same renumbering reason as item 4 below. |
-| ~~2~~ | ~~**A real mobile experience**~~ | **LARGELY SHIPPED** — PWA Waves 0–3 (fe #290–#303). §3.2's original evidence is stale and has been corrected in place; what remains is polish, not absence. |
-| ~~3~~ | ~~**Onboarding + empty states**~~ | ✅ **SHIPPED 2026-08-02** — opt-in starter workspace, the Genos Guide notes, and empty-state CTAs (§3.3). |
+| #     | Missing                            | Why it's fatal on its own                                                                                                                                                       |
+| ----- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~1~~ | ~~**Email notifications**~~        | ✅ **LIVE in production 2026-08-02** — see §3.1. Left in the table for the same renumbering reason as item 4 below.                                                             |
+| ~~2~~ | ~~**A real mobile experience**~~   | **LARGELY SHIPPED** — PWA Waves 0–3 (fe #290–#303). §3.2's original evidence is stale and has been corrected in place; what remains is polish, not absence.                     |
+| ~~3~~ | ~~**Onboarding + empty states**~~  | ✅ **SHIPPED 2026-08-02** — opt-in starter workspace, the Genos Guide notes, and empty-state CTAs (§3.3).                                                                       |
 | ~~4~~ | ~~**Server-side "today" is UTC**~~ | **FIXED** (api #213/#214, fe #320) — see §3.4. Left in the table because the ranking above it is what the doc argues, and renumbering would break every reference to items 1–3. |
 
 ### Tier 2 — one user likes it, the team can't adopt it
 
-| # | Missing | Why it blocks |
-| --- | --- | --- |
-| 5 | **Guest / external collaborators** | No way to include a client, contractor, or partner without giving them a full seat. |
-| 6 | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an *absent* owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
-| 7 | **Migration in and out** | ⚠️ **HALF-ANSWERED.** Per-user data export shipped with §5.4, so an individual's "can I get my data out" now has an answer. Importers and a *workspace-level* export still don't exist (§4.3). |
-| 8 | **Public API + outbound webhooks** | Every serious tool is expected to be automatable. We have inbound GitHub only. |
+| #   | Missing                                 | Why it blocks                                                                                                                                                                                                                               |
+| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5   | **Guest / external collaborators**      | No way to include a client, contractor, or partner without giving them a full seat.                                                                                                                                                         |
+| 6   | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an _absent_ owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
+| 7   | **Migration in and out**                | ⚠️ **HALF-ANSWERED.** Per-user data export shipped with §5.4, so an individual's "can I get my data out" now has an answer. Importers and a _workspace-level_ export still don't exist (§4.3).                                              |
+| 8   | **Public API + outbound webhooks**      | Every serious tool is expected to be automatable. We have inbound GitHub only.                                                                                                                                                              |
 
 ### Tier 3 — a company can't buy it
 
-| # | Missing | Why it blocks |
-| --- | --- | --- |
-| 9 | **SSO + 2FA** | Covered in `AUTH_SECURITY_PLAN.md` — not re-derived here. |
-| 10 | **Audit log** | "Who deleted that project" has no answer above the task level. |
-| 11 | **Trust surface** | Still no SOC 2, DPA, subprocessor page, or status page. A **ToS is drafted but unpublished** by decision (§5.3). |
-| ~~12~~ | ~~**Account deletion + data residency**~~ | **DELETION + EXPORT SHIPPED 2026-08-02** (§5.4). Data residency remains open and deliberately deferred. |
+| #      | Missing                                   | Why it blocks                                                                                                    |
+| ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 9      | **SSO + 2FA**                             | Covered in `AUTH_SECURITY_PLAN.md` — not re-derived here.                                                        |
+| 10     | **Audit log**                             | "Who deleted that project" has no answer above the task level.                                                   |
+| 11     | **Trust surface**                         | Still no SOC 2, DPA, subprocessor page, or status page. A **ToS is drafted but unpublished** by decision (§5.3). |
+| ~~12~~ | ~~**Account deletion + data residency**~~ | **DELETION + EXPORT SHIPPED 2026-08-02** (§5.4). Data residency remains open and deliberately deferred.          |
 
 **~~If you only do one thing: #1.~~** Done. The argument held: email was the
 difference between a tool people open when they remember and one that pulls them
 back, and it was worth doing before everything below it.
 
-**One framing note.** Genos is chat *and* tasks *and* notes *and* an AI agent at
+**One framing note.** Genos is chat _and_ tasks _and_ notes _and_ an AI agent at
 once — it competes with Slack, Jira and Notion simultaneously. That raises the
 bar on two of these specifically: mobile (because a chat product's phone bar is
 much higher than a wiki's) and importers (because you're asking a team to leave
@@ -118,7 +118,7 @@ three tools, not one).
 ## 2. What already exists
 
 Verified against source on 2026-07-28. This matters: the gaps above are a
-*short list against a substantial product*, not a description of an empty one.
+_short list against a substantial product_, not a description of an empty one.
 
 - **Three product surfaces, real ones.** Chat (DM/GM/PM/MDM, threads, reactions,
   custom emoji, GIFs, pins, mentions), tasks (projects, milestones, sprints,
@@ -134,7 +134,7 @@ Verified against source on 2026-07-28. This matters: the gaps above are a
   third-party CSS is unmirrored.)
 - **Notifications, in-app and web push**, with genuinely fine-grained
   preferences: five category masters, a free-form sub-category map, per-chat
-  mutes, and per-object mutes. The *delivery channels* are the gap, not the
+  mutes, and per-object mutes. The _delivery channels_ are the gap, not the
   preference model.
 - **PWA**: `manifest.webmanifest` + a service worker — but the worker is a
   push pipe only, by design (see `MOBILE_EXPERIENCE_PLAN.md` §4).
@@ -178,7 +178,7 @@ outbox → coalescer path verified end to end in production.
 
 **One incident worth carrying forward, because it fails SILENTLY.**
 `API_PUBLIC_BASE_URL` was first set to the **frontend** origin. An SPA host
-answers *every* path with `200 + index.html`, so the unsubscribe link in every
+answers _every_ path with `200 + index.html`, so the unsubscribe link in every
 notification email opened the app instead of the confirm page, and the RFC 8058
 one-click POST that Gmail/Apple send never reached Django — while the crons ran
 green throughout. Fixed 2026-08-02, and guarded: `manage.py check` now emits
@@ -195,11 +195,11 @@ The original finding, kept because the ranking argument still explains
 the sequencing: there were exactly four outbound email paths in the
 entire backend:
 
-| Call site | Email |
-| --- | --- |
-| `auth_views.py:588` | email verification |
-| `auth_views.py:692` | password reset |
-| `team_views.py:448` | team invitation |
+| Call site               | Email                    |
+| ----------------------- | ------------------------ |
+| `auth_views.py:588`     | email verification       |
+| `auth_views.py:692`     | password reset           |
+| `team_views.py:448`     | team invitation          |
 | `ai_cost_report.py:445` | internal ops cost report |
 
 That's it. No Railway cron sends a digest. So:
@@ -210,7 +210,7 @@ That's it. No Railway cron sends a digest. So:
 
 Web push exists, but it only fires for users who granted browser permission, on
 a device that's on, in a browser that's running. It is a supplement to email, not
-a substitute — Slack, Jira, Linear and Notion all send email *and* push, and all
+a substitute — Slack, Jira, Linear and Notion all send email _and_ push, and all
 of them treat email as the reliable channel.
 
 **Why this outranks everything else:** every other item on this list improves the
@@ -220,6 +220,7 @@ doesn't fail loudly — it just quietly stops being where work happens, because
 people learn they can't rely on it.
 
 **What's needed:**
+
 - Transactional: mentioned, assigned, thread reply, added to project/channel,
   inbox request awaiting you.
 - A daily/weekly digest for the rest, which is what actually drives return
@@ -245,17 +246,17 @@ stale "X doesn't exist" claim — see the method note in §4.2.** Every concrete
 "a phone user cannot…" in the original text is now false, verified against
 source:
 
-| Original claim | Reality (2026-08-02) |
-| --- | --- |
-| "cannot reach settings / sign-out — the sidebar returns `null` on mobile" | The sidebar *does* still return null, but `MobileAccountSheet` (a 5th tab-bar entry) now hosts profile, team switch, theme, Settings and sign-out (fe #293). |
-| "no install prompt and no iOS meta", so no iOS push | `InstallBanner` + `useInstallPrompt` exist and `index.html` carries the apple-touch-icon / apple meta (fe #290, #292). iOS push then took three more fixes — a per-user presence key that silenced every device (api #208), the 30–90s JS-suspension window (api #209), and the badge/duplicate-card coupling (fe #297–#299). |
-| "the inbox tab opens to an unusable page" | Density pass shipped (fe #294); the inbox is a normal mobile surface. |
-| "v3 channel is hover-only, so shipping it would *remove* mobile chat" | `MessagesPaneV3` wires `useLongPress` → `touchOpen` for the row toolbar and `V3ChatShell` has a real `isMobile` single-pane branch (fe #295). The deadline this warned about was met. |
+| Original claim                                                            | Reality (2026-08-02)                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "cannot reach settings / sign-out — the sidebar returns `null` on mobile" | The sidebar _does_ still return null, but `MobileAccountSheet` (a 5th tab-bar entry) now hosts profile, team switch, theme, Settings and sign-out (fe #293).                                                                                                                                                                  |
+| "no install prompt and no iOS meta", so no iOS push                       | `InstallBanner` + `useInstallPrompt` exist and `index.html` carries the apple-touch-icon / apple meta (fe #290, #292). iOS push then took three more fixes — a per-user presence key that silenced every device (api #208), the 30–90s JS-suspension window (api #209), and the badge/duplicate-card coupling (fe #297–#299). |
+| "the inbox tab opens to an unusable page"                                 | Density pass shipped (fe #294); the inbox is a normal mobile surface.                                                                                                                                                                                                                                                         |
+| "v3 channel is hover-only, so shipping it would _remove_ mobile chat"     | `MessagesPaneV3` wires `useLongPress` → `touchOpen` for the row toolbar and `V3ChatShell` has a real `isMobile` single-pane branch (fe #295). The deadline this warned about was met.                                                                                                                                         |
 
 Also shipped in the same sequence: an app-shell service worker with
 **network-first navigations** (fe #296 — deliberately reversing the plan's own
 "cache-first shell" line, which would have re-broken the stale-deploy bug from
-fe #291), and the mobile viewport arithmetic that made the app *look* broken on
+fe #291), and the mobile viewport arithmetic that made the app _look_ broken on
 a phone — `100dvh`, a real `--BottomTabBar-height`, and `visualViewport`-based
 keyboard insets (fe #302, #303).
 
@@ -276,23 +277,23 @@ pass rather than a definition of done. Native remains deliberately deferred.
 **genos-api #248, genos-frontend #347 / #348.** Three pieces:
 
 - **Opt-in starter workspace.** A checkbox on team creation (default ON) seeds
-  a *Getting started with Genos* project whose six tasks **are** the product
+  a _Getting started with Genos_ project whose six tasks **are** the product
   tour — invite teammates → create a real project → ask Spotlight → turn on
-  notifications → connect an integration → *delete this project* — plus a
+  notifications → connect an integration → _delete this project_ — plus a
   milestone, sprint, tags, one dependency (so the graph view has something to
   show) and two todos. Reversibility is written into the content.
-- **The Genos Guide.** Eight detailed manual notes seeded into a *Genos Guide*
+- **The Genos Guide.** Eight detailed manual notes seeded into a _Genos Guide_
   My Notes folder, **one copy per user per team**, hooked on `/team/join/` —
   which the client calls on every team switch, so existing users pick it up
   with no backfill. The point isn't the reading: Spotlight's retrieval is
-  ACL-scoped, so seeding the manual as notes makes *"how do I mute a chat?"*
+  ACL-scoped, so seeding the manual as notes makes _"how do I mute a chat?"_
   a question Genos answers with a citation.
 - **Empty-state CTAs** where an action exists — New task on the sprint board,
   New Group Message on the GM pane. The inbox was deliberately left alone: it
   is receive-only, and a button navigating somewhere arbitrary is noise.
 
 **The doc's own suggestion here was half wrong, which is worth recording.**
-It proposed repurposing `create_demo_environment`. The *machinery* was
+It proposed repurposing `create_demo_environment`. The _machinery_ was
 reusable — sprint, milestone-with-backing-task, and blueprint-task helpers all
 are — but the **content was not**: it is written around four bot teammates,
 with ~30 hard-coded references to them in prose beyond the assignee keys, and
@@ -319,7 +320,7 @@ The original symptom: for a user in Tokyo (UTC+9) the server's "today" was
 wrong for **nine hours of every day** — ask Spotlight "what's due today" at 9am
 JST and it answered for yesterday.
 
-- `CustomUser.timezone`, **nullable with no default**. NULL means *unknown*,
+- `CustomUser.timezone`, **nullable with no default**. NULL means _unknown_,
   which is deliberately not "chose UTC": the digests in §3.1 have to know
   whether they know where someone is before firing "at 8am local", and a
   `default="UTC"` would have erased that for every existing row.
@@ -331,12 +332,12 @@ JST and it answered for yesterday.
 
 **The scope rule, because getting it wrong is worse than the original bug:**
 
-| Scope | Example | Treatment |
-| --- | --- | --- |
-| Personal | "my tasks due today", a digest for one person | the viewer's day |
-| Agent tools | any tool, even team-wide data | the ASKING user's day — a result goes into one person's answer and is never cached across users |
-| Shared REST resource | a sprint's day count, a velocity bucket | server time — two users in different zones must not get different bytes, and some of those responses are cached under user-agnostic keys |
-| Quota / billing window | `search_engine/quota.py` | **fixed zone, never per-user** — otherwise a daily window is resettable by changing your timezone, i.e. free quota on demand |
+| Scope                  | Example                                       | Treatment                                                                                                                                |
+| ---------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Personal               | "my tasks due today", a digest for one person | the viewer's day                                                                                                                         |
+| Agent tools            | any tool, even team-wide data                 | the ASKING user's day — a result goes into one person's answer and is never cached across users                                          |
+| Shared REST resource   | a sprint's day count, a velocity bucket       | server time — two users in different zones must not get different bytes, and some of those responses are cached under user-agnostic keys |
+| Quota / billing window | `search_engine/quota.py`                      | **fixed zone, never per-user** — otherwise a daily window is resettable by changing your timezone, i.e. free quota on demand             |
 
 **Residuals, deliberate:** `sprint_views` (6 sites) and `task_activity_views`
 (2) stay on server time per the table above. `task_views`'s five `daysLeft`
@@ -369,6 +370,22 @@ work. It's also a natural paid-tier lever.
 The hard part isn't the role — it's auditing every list endpoint so a guest can't
 enumerate the whole team. That's a security review, not a feature toggle.
 
+⚠️ **That audit has now been run — [`ACL_AUDIT.md`](./ACL_AUDIT.md), 2026-08-02
+— and it changes the order of this section.** 208 endpoints checked against
+source; **the ACL model does not hold for full members either.** Live defects,
+independent of guests: `POST /team/join/` granted membership to any team with no
+authorization at all; a family of read endpoints took the caller's identity from
+a query parameter; task, milestone and sprint objects are addressable by
+sequential integer id with no membership check. Two structural causes — there
+was **no permission layer** in the codebase (no `BasePermission` subclass
+existed, and `DEFAULT_PERMISSION_CLASSES` is unset, so DRF's fallback is
+`AllowAny`), and `resolve_*_role` returns `VIEWER` for a _non-member_, so every
+guard written as "resolve the role, then compare" admits strangers.
+
+**Remediation ships before the guest role**, on its own cadence: a guest is a
+tightening of an ACL model that has to hold first. Sequencing, and the
+`ProjectMembers`-only guest model that falls out of it, are in `ACL_AUDIT.md`.
+
 ### 4.2 ⚠️ Admin role and ownership transfer — MOSTLY ALREADY BUILT
 
 **Corrected 2026-07-31.** Both claims in the original text were wrong, and §2
@@ -376,20 +393,20 @@ of this very doc contradicted them ("Roles: owner / editor / viewer, at both
 team and project level"). See the note at the end of this section.
 
 **"There is no admin tier below owner" — false.** `editor` IS that tier, and
-`origin/services/member_roles.py` says so in as many words: *"editor —
+`origin/services/member_roles.py` says so in as many words: _"editor —
 Everything the owner can do EXCEPT those two. Invite/add members, rename,
 change the avatar, and set other members' roles. **Exists because a single
-owner was a hard bottleneck on day-to-day admin.**"* It was built for exactly
+owner was a hard bottleneck on day-to-day admin.**"_ It was built for exactly
 the reason this section listed as missing.
 
 **"There is no ownership transfer" — false.** It exists for all three
 ownable entities, end to end:
 
-| Scope | UI | Endpoint guard |
-| --- | --- | --- |
-| Team | `ModalTeamProfile` → `ModalTransferOwner` | `team_views.py:111` — "Only the team owner can transfer ownership." |
-| Project | `ModalProjectProfile` | `prj_views.py:71` |
-| GM channel | `ModalGMProfile` | `channel_views.py:554` |
+| Scope      | UI                                        | Endpoint guard                                                      |
+| ---------- | ----------------------------------------- | ------------------------------------------------------------------- |
+| Team       | `ModalTeamProfile` → `ModalTransferOwner` | `team_views.py:111` — "Only the team owner can transfer ownership." |
+| Project    | `ModalProjectProfile`                     | `prj_views.py:71`                                                   |
+| GM channel | `ModalGMProfile`                          | `channel_views.py:554`                                              |
 
 The transfer validates that the recipient is already an active member, and
 it's a one-field update on the owner FK — `member_role` never encodes `owner`,
@@ -404,7 +421,7 @@ One narrow thing was a genuine bus-factor gap — just a much smaller one than
 "no ownership transfer". **It is now SHIPPED** (api #216 + #217, fe #322):
 
 - ~~**No recovery path for an absent owner.**~~ Transfer is still
-  owner-*initiated*, but an active team **editor** can now file a claim
+  owner-_initiated_, but an active team **editor** can now file a claim
   against the current owner; if the owner neither approves nor rejects it
   within **30 days**, the editor may take ownership. Endpoints under
   `/api/v2/team/ownership-claim/`, UI in the inbox (`item_type 5`) and the
@@ -412,7 +429,7 @@ One narrow thing was a genuine bus-factor gap — just a much smaller one than
 
 **The design this section originally suggested is not implementable, and the
 reason generalises.** It proposed "claim ownership after a verified inactivity
-window". There is no such window to verify: `CustomUser.last_seen` *and*
+window". There is no such window to verify: `CustomUser.last_seen` _and_
 `ts_last_login_at` are **both `auto_now=True` and neither is ever assigned
 explicitly**, so they bump on any save of the user row. They mean "row last
 written", not "user last seen". **Any future feature needing real
@@ -421,7 +438,7 @@ around them by making the evidence of absence the owner's own silence in
 response to a request addressed to them — auditable, and produced by the
 claim itself.
 
-**Still open, deliberately:** a team of one owner plus only *viewers* has
+**Still open, deliberately:** a team of one owner plus only _viewers_ has
 nobody eligible, because only an owner or editor can promote anyone — and that
 is exactly the shape of team most likely to strand. Widening eligibility to
 any member would let a viewer take a team over by waiting, which is the worse
@@ -431,7 +448,7 @@ and when" is precisely what the missing account-level audit log should record;
 today it exists only as a `logger.warning`.
 
 **Method note, since this is the third section of this doc to be wrong the
-same way.** The original claims were plausible readings of the *model* layer —
+same way.** The original claims were plausible readings of the _model_ layer —
 `TeamMaster.owner` is a single FK, and `member_role` really is only
 `editor`/`viewer` — but ownership lives in the FK by design and the editor
 role is the admin tier. Reading the models without reading
@@ -447,15 +464,15 @@ history to try Genos. Even a partial CSV task import materially lowers that wall
 
 **Out:** partially answered as of 2026-08-02. Notes export to Markdown, and
 **per-user data export** now ships (§5.4) — so an individual leaving has a real
-answer. What's still missing is the **workspace-level** export a *team* would
-ask for at procurement time: "can we get *our* data out if we leave?" The
+answer. What's still missing is the **workspace-level** export a _team_ would
+ask for at procurement time: "can we get _our_ data out if we leave?" The
 per-user endpoint deliberately refuses to be that, because dumping shared team
 content to one departing member is a privacy problem, not a feature. A
 team-scoped export is a separate, owner-authorised job.
 
 ### 4.4 Public API and outbound webhooks
 
-The only webhook is *inbound* from GitHub. There are no API keys or personal
+The only webhook is _inbound_ from GitHub. There are no API keys or personal
 access tokens, and no outbound events.
 
 Teams expect to wire tools into their own workflows — a bot posting deploys into
@@ -498,7 +515,7 @@ still open, and the liability cap and amendment clause want a counsel pass.
 
 **Why unpublished, and what should trigger publishing.** Not because there's no
 company yet — a 個人事業主 can publish 利用規約, and without a company the
-liability cap protects *personal* assets, so terms matter more, not less. The
+liability cap protects _personal_ assets, so terms matter more, not less. The
 real reason is exposure: 13 users, 1 team, nobody paying. **But Stripe checkout
 is live in production**, so the first person who upgrades enters a paid contract
 with no terms behind it. Publish before the first external signup, the first
@@ -515,7 +532,7 @@ Ordered by cost:
 - **Moderate**: a DPA template. Required for any EU customer, and it's paperwork
   rather than engineering.
 - **Expensive and slow**: SOC 2 Type II — months and real money. Worth starting
-  only when a deal requires it, but worth *knowing* the lead time now, because
+  only when a deal requires it, but worth _knowing_ the lead time now, because
   it's the item that most often blocks a close on a timeline you can't compress.
 
 ### 5.4 ✅ Account deletion and data export — SHIPPED 2026-08-02
@@ -527,7 +544,7 @@ no longer a manual DB operation.
 **Deletion anonymizes the user row rather than deleting it, and the reason
 generalises to any "just delete the user" request.** `CustomUser` is referenced
 by ~66 foreign keys — **48 `SET_NULL`, 18 `CASCADE`, zero `PROTECT`**. A real
-`.delete()` therefore *succeeds silently* while orphaning every message, task,
+`.delete()` therefore _succeeds silently_ while orphaning every message, task,
 comment and note the person authored inside teams that are still live, and
 leaving **ghost `TeamMembers` rows** (`attendee` goes NULL, but the row still
 counts as a member and the unique constraint doesn't dedupe NULLs). Overwriting
@@ -549,14 +566,14 @@ the identity keeps referential integrity and still satisfies erasure:
 
 **Ownership is the one hard blocker:** deletion 409s while the user solely owns
 a team that still has other active members, and the UI names those teams
-*before* the user types a confirmation. Solo teams are closed with them.
+_before_ the user types a confirmation. Solo teams are closed with them.
 
 **Export** streams one JSON document: profile, notification preferences,
 memberships with resolved roles, personal notes (BlockNote JSON, lossless),
 todos, tasks they own or are assigned, messages and comments they wrote, and
 their AI conversation index. **Scope rule: their data, not their team's** —
 handing a departing member a full copy of the shared workspace through a
-self-service endpoint would be the actual privacy incident. This is *not* the
+self-service endpoint would be the actual privacy incident. This is _not_ the
 workspace-level export §4.3 still wants.
 
 **A latent auth bug surfaced while building this and is fixed in the same PR:**
@@ -574,7 +591,7 @@ infrastructure-scale work, still deliberately deferred.
 ## 6. Not missing — shipped broken
 
 Distinct from everything above: these are features we already offer and don't
-deliver. The original framing was "worth fixing first *because* it's cheap" —
+deliver. The original framing was "worth fixing first _because_ it's cheap" —
 half of §6.1 was, and is done; the other half turned out not to be. Cheapness
 is a property of each fix, not of this category.
 
@@ -620,7 +637,7 @@ mounts so the pre-mount window isn't `lang="en"` (#319).
   so nothing mirrors them. Known gap, no cheap fix.
 - **Nobody who reads Arabic has looked at it.** The mechanism is verified — a
   test renders `sx={{marginLeft:"40px"}}` through the cache and asserts the
-  computed style is `margin-right: 40px` — but the *result* isn't. Icons that
+  computed style is `margin-right: 40px` — but the _result_ isn't. Icons that
   shouldn't mirror, strings that should stay LTR (code, IDs, task keys), and
   overall reading order all need a human. **Until that review happens, treat
   Arabic as "plausibly correct", not shipped.**
@@ -656,7 +673,7 @@ re-proposed:
 - **Themes beyond light/dark.** Already have both; the rest is polish.
 - **Trash / restore UI.** Most models soft-delete already, so the data is
   recoverable — this is a UI gap, not a data-loss risk. Real, but a tier below.
-- **AI features.** Genos is *ahead* here. The gap list is deliberately all
+- **AI features.** Genos is _ahead_ here. The gap list is deliberately all
   non-AI, because the differentiator isn't what's stopping adoption.
 
 ---
@@ -686,7 +703,7 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    the existing preference model.
 4. ✅ **Onboarding + empty states** (§3.3) — **SHIPPED 2026-08-02.** Starter
    workspace + the Genos Guide notes + empty-state CTAs. The demo seeder's
-   *machinery* was reusable; its content was not (§3.3).
+   _machinery_ was reusable; its content was not (§3.3).
 5. ~~**Break-glass ownership recovery** (§4.2)~~ — **SHIPPED** (api #216 +
    #217, fe #322). A team editor can claim ownership from an owner who does
    not respond within 30 days. Residual: a team with no editor at all still
@@ -723,6 +740,6 @@ next item:
   `RUN_AGENT_EVALS`; WIF pool undeleted; AR repo + opensearch image
   rebuilt per [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §CI; proven
   end-to-end on api #235's gate run). Kept for the two-causes lesson:
-  turning off GCP *hosting* also turned off GCP-backed *evals* because
+  turning off GCP _hosting_ also turned off GCP-backed _evals_ because
   one variable gated both, and the WIF pool died with the env because
   it lived in the same Terraform config.
