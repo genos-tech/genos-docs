@@ -1,17 +1,29 @@
 # Public API and outbound webhooks
 
-**Status:** shipped 2026-08-02 (genos-api #261–#264). Readiness plan
+**Status:** shipped 2026-08-02 (genos-api #261–#264; scope, chat and
+comment events in #274; the published spec in #275). Readiness plan
 item 9 / [`PRODUCT_READINESS_PLAN.md`](./PRODUCT_READINESS_PLAN.md) §4.4.
 
 This is the integrator-facing contract **and** the note to ourselves
 about which parts of it we are not free to change. Deploy setup for the
 delivery cron is [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.18.
 
-> ⚠️ **Not yet reachable from the UI.** The endpoints below are live, but
-> Settings → Developer (where a human creates a key or a webhook) is not
-> built. Until it is, keys and endpoints can only be created by calling
-> `/api/v2/api-keys/` and `/api/v2/webhooks/` with a session JWT. Nobody
-> outside the team can onboard themselves yet.
+**Published documentation** — this file is the internal contract note;
+the customer-facing versions are:
+
+| Where                               | What                                         |
+| ----------------------------------- | -------------------------------------------- |
+| `/developers` on the landing page   | REST + webhooks + realtime, human-readable   |
+| `GET /api/public/v1/openapi.json`   | the machine-readable spec, served by the API |
+| `genos-sockets/WEBSOCKET_EVENTS.md` | every socket event and the room it goes to   |
+
+The spec is served by the API rather than copied into the frontend, and
+has a test that fails when a route is added without documenting it. That
+is the only reason a hand-authored document is safe to keep.
+
+Keys and webhooks are created in **Settings → Developer** (frontend
+#351), or by calling `/api/v2/api-keys/` and `/api/v2/webhooks/` with a
+session JWT.
 
 ---
 
@@ -163,7 +175,13 @@ another's budget — and revoking a key frees it. Over the limit is `429`.
 curl -X POST https://api.genosai.dev/api/v2/webhooks/ \
   -H "Authorization: Bearer <session JWT>" \
   -H "Content-Type: application/json" \
-  -d '{"team_id":"<uuid>","url":"https://your.app/genos","events":["task.created"]}'
+  -d '{
+        "team_id": "<uuid>",
+        "url": "https://your.app/genos",
+        "events": ["task.created", "task.comment_created"],
+        "project_ids": [12],
+        "channel_ids": []
+      }'
 ```
 
 Owner/editor only, and JWT only. A webhook is a standing instruction to
@@ -200,11 +218,13 @@ Use a tunnel that terminates TLS on a public hostname.
 
 ### Events
 
-| Event            | Fires when                                    |
-| ---------------- | --------------------------------------------- |
-| `task.created`   | a task is created                             |
-| `task.updated`   | a task's fields change                        |
-| `task.completed` | a task's status becomes `Closed` or `Deleted` |
+| Event                  | Fires when                                    | Scoped by |
+| ---------------------- | --------------------------------------------- | --------- |
+| `task.created`         | a task is created                             | project   |
+| `task.updated`         | a task's fields change                        | project   |
+| `task.completed`       | a task's status becomes `Closed` or `Deleted` | project   |
+| `task.comment_created` | someone comments on a task                    | project   |
+| `message.created`      | a chat message is posted                      | channel   |
 
 **One event per task per user action**, not one per changed field and
 not one per database write. Creating a task writes the row up to three
@@ -214,6 +234,74 @@ never also announces an update.
 
 Placeholder rows from the empty create form (`is_init_task`) never emit —
 an integrator must not see a task that does not exist yet.
+
+`message.created` fires from one place only: the endpoint genos-sockets
+proxies every send through. It is deliberately not a hook on "a Message
+row was written", because task comments are mirrored into their project
+channel as Message rows — you get `task.comment_created` for those, not
+a second `message.created` exposing how comments happen to be stored.
+
+**`activity.created` is not a webhook event and will not become one.**
+It is recipient-scoped: one row per person notified. A subscriber would
+receive N copies of one message and have to de-duplicate them. It is
+available on the WebSocket, where per-recipient delivery is the point —
+see `genos-sockets/WEBSOCKET_EVENTS.md`.
+
+### Scope: which objects you hear about
+
+Subscribing to an event type does not have to mean the whole team. An
+endpoint carries two filters, and **they deliberately mean opposite
+things when empty**:
+
+```
+project_ids: []          → every project      (a filter, left unset)
+project_ids: [12, 15]    → only those projects
+
+channel_ids: []          → NO channel         (an allow-list, left empty)
+channel_ids: ["<uuid>"]  → only those channels
+```
+
+Task events default to the whole team because task metadata to a
+team-wide subscriber is the ordinary case, and it is what this endpoint
+did before scope existed. **Chat does not, and cannot.** A chat payload
+carries what people actually wrote, and a webhook is configured by one
+admin on behalf of everyone who talks in that channel — "every
+conversation in the team, including ones created after you subscribed"
+is not something anyone can meaningfully consent to. So
+`message.created` requires an explicit `channel_ids`, and a request
+without one is a 400.
+
+**Direct messages can never be subscribed to.** A group channel has
+visible, shared membership; a private one-to-one does not, and whoever
+configures the webhook usually is not in it. Naming a DM is rejected at
+subscribe time, and refused again at emit time — the two guard different
+mistakes: one keeps a DM out of the outbox, the other keeps its text out
+of the code path at all.
+
+A task with no project (project deletion is `SET_NULL`) still reaches an
+**unfiltered** endpoint, and does not reach a project-filtered one.
+
+#### Chat payload
+
+```json
+{
+  "id": 8412,
+  "channel_id": "c0f39cee-…",
+  "channel_kind": 2,
+  "channel_title": "Engineering",
+  "team_id": "…",
+  "author_id": "…",
+  "body_text": "Deploy is green, shipping it",
+  "thread_root_id": null,
+  "is_thread_reply": false,
+  "created_at": "2026-08-02T04:31:00+00:00"
+}
+```
+
+`body_text` is the plain-text projection, not the BlockNote `body`
+array. The array is an editor format whose inline node types change —
+custom emoji and GIFs each added one — so publishing it would make an
+internal schema into a public contract.
 
 ### Payload
 
@@ -289,14 +377,13 @@ delivery budget forever.
 
 ## 6. What is deliberately not here yet
 
-- **Settings → Developer UI.** The blocker to anyone outside the team
-  using this at all.
-- **More events.** Only task events emit. Projects, notes and messages
-  have no emit points.
 - **Delivery log UI.** `WebhookDelivery` rows carry `last_status_code`
   and `last_error`, but there is no way for a customer to read them —
   the first thing an integrator asks for when a delivery goes missing.
-- **Per-endpoint event editing.** Endpoints are create/delete only.
+- **Per-endpoint event editing.** Endpoints are create/delete only, so
+  changing a scope means recreating the endpoint — and therefore
+  rotating its signing secret, which is worse than it sounds.
+- **Note and project events.** No emit points.
 - **Account-level audit log** (readiness plan §5.2): key creation and
   webhook creation are both events it should record, and it does not
   exist.
