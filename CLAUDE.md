@@ -39,7 +39,9 @@ root.
   design docs are in `mvp_roadmap/`.)
 - **Ops** → `operations/`: `RAILWAY_DEPLOY.md`, `GCP_DEPLOY.md`,
   `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`,
-  `HOW_TO_TEST.md`, …
+  `HOW_TO_TEST.md`, … The integrator-facing surface is `PUBLIC_API.md`
+  (REST + webhooks) and `MCP_SERVER.md` (the Genos tools published over
+  MCP, so an AI coding agent reads and works tasks directly).
 - **Chat system** → `chat/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
