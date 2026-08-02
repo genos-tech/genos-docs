@@ -27,7 +27,9 @@ Keys and webhooks are created in **Settings → Developer**
 
 **MCP** — the same keys also authenticate
 `POST /api/public/v1/mcp`, which publishes the Genos agent tools to an
-outside AI client so it can read and work tasks directly. It is part of
+outside AI client so it can read and work tasks directly. It is the one
+route here that is **not on every plan**: MCP needs Pro or above, while
+the REST endpoints below stay available to everyone. It is part of
 this contract surface but has its own setup, tool list and protocol
 notes: [`MCP_SERVER.md`](./MCP_SERVER.md). One thing to know here: it is
 the single route where scope is **not** enforced by `HasRequiredScope`,
@@ -44,6 +46,14 @@ because every MCP message is a POST — see that page §5.1.
 | Webhook payload field names             | **Contract.** Additive changes only.                             |
 | Signature scheme + headers              | **Contract.**                                                    |
 | `/api/v2/**`, `/api/v3/**`              | Internal. Changes whenever the client needs it to.               |
+
+One acknowledged exception to the table above: `POST
+/api/public/v1/mcp` was made **Pro-and-up** the day after it shipped
+(genos-api #287). Narrowing who may call a route on a contract surface
+is the kind of change §1 says needs a `v2` — it was accepted here
+because the route was one day old with no integrators on it, and the
+refusal is explicit rather than a behaviour change. Do not read it as a
+precedent for the routes below.
 
 The `public` in the path is doing that work. `v2` and `v3` are _our_
 surfaces; anything under `/api/public/` belongs to people who are not in
