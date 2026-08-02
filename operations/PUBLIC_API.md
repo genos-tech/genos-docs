@@ -21,9 +21,17 @@ The spec is served by the API rather than copied into the frontend, and
 has a test that fails when a route is added without documenting it. That
 is the only reason a hand-authored document is safe to keep.
 
-Keys and webhooks are created in **Settings → Developer** (frontend
-#351), or by calling `/api/v2/api-keys/` and `/api/v2/webhooks/` with a
-session JWT.
+Keys and webhooks are created in **Settings → Developer**
+(frontend #351), or by calling `/api/v2/api-keys/` and
+`/api/v2/webhooks/` with a session JWT.
+
+**MCP** — the same keys also authenticate
+`POST /api/public/v1/mcp`, which publishes the Genos agent tools to an
+outside AI client so it can read and work tasks directly. It is part of
+this contract surface but has its own setup, tool list and protocol
+notes: [`MCP_SERVER.md`](./MCP_SERVER.md). One thing to know here: it is
+the single route where scope is **not** enforced by `HasRequiredScope`,
+because every MCP message is a POST — see that page §5.1.
 
 ---
 

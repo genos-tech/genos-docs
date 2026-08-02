@@ -465,7 +465,7 @@ so they aren't reinvented under new names.
 | --- | --- | --- |
 | Index all attachments, images, diffs | G1 multimodal retrieval | 4–6 weeks; the one query class text search structurally cannot answer |
 | Structured / generative responses (task cards, charts, editable results) | G5 | Every answer is prose + chips today, even after creating eight tasks |
-| Expose the workspace to external agents | G4 MCP server | Cheapest big surface — the tools + ACL already are an agent API |
+| ~~Expose the workspace to external agents~~ **SHIPPED** | G4 MCP server | Was the cheapest big surface, and proved to be: the tools + ACL already were an agent API. See [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) |
 | Natural language → structured query | G2 semantic layer | Collapses tool sprawl (see §7), but ACL safety is a research problem |
 | Time-travel over history | G8 temporal retrieval | "What did this milestone look like in June?" — `TaskActivity` already records it |
 
