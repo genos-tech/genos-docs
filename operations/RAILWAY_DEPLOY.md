@@ -1207,16 +1207,44 @@ railway variables --service webhook-deliver \
 > way nothing is silently mis-signed; deliveries simply never arrive,
 > and the endpoint disables itself after 10 consecutive failures.
 >
-> Verify before trusting it — the check is one command and it either
-> prints a count or raises:
+> **Verify by comparing key FINGERPRINTS across the two services.**
+> Two earlier versions of this section suggested
+> `railway ssh --service webhook-deliver "… --dry-run"`. Neither works,
+> and it is worth knowing why, because both failure modes are silent:
+>
+> 1. **You cannot `railway ssh` into a cron service.** It only has a
+>    container while it is running, so the command errors with
+>    `Connection … closed by remote host` regardless of configuration.
+> 2. **`--dry-run` never touches the key.** It counts due rows and
+>    returns _before_ the send loop, which holds the only
+>    `endpoint.secret` decrypt — so it prints `0 delivery(ies) due` just
+>    as happily with the key missing or wrong.
+>
+> This check works on a stopped cron and actually compares the thing
+> that matters, without printing the secret:
 >
 > ```bash
-> railway ssh --service webhook-deliver \
->   "python manage.py webhook_deliver_tick --dry-run"
+> FP='import hashlib,os; k=os.environ.get("OAUTH_TOKEN_ENCRYPTION_KEY",""); \
+> print("SET" if k else "UNSET", hashlib.sha256(k.encode()).hexdigest()[:12] if k else "-")'
+>
+> railway ssh --service backend-django "python -c '$FP'"
+>
+> railway variables --service webhook-deliver --kv | grep OAUTH_TOKEN_ENCRYPTION_KEY \
+>   | cut -d= -f2- | tr -d '\n' | shasum -a 256 | cut -c1-12
 > ```
 >
-> Expected: `N delivery(ies) due` (usually `0`). A traceback ending in
-> `OAUTH_TOKEN_ENCRYPTION_KEY is not set` is the misconfiguration above.
+> The two 12-character digests must be identical. `UNSET`, or two
+> different digests, is the misconfiguration above.
+>
+> To confirm the crypto path itself end to end — run on backend-django,
+> which shares the key and the image, and saves nothing:
+>
+> ```bash
+> railway ssh --service backend-django "python manage.py shell -c \
+>   \"from origin.models.common.webhook_models import WebhookEndpoint, generate_secret
+> e = WebhookEndpoint(url='https://example.com/x', events=[]); raw = generate_secret()
+> e.set_secret(raw); print('round-trip:', 'OK' if e.secret == raw else 'MISMATCH')\""
+> ```
 
 **One-time dashboard step:** Settings → Source → Root Directory `/`
 (the split `genos-api` repo), Config-as-code Path
