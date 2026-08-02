@@ -1188,7 +1188,8 @@ railway variables --service webhook-deliver \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
-  --set "OAUTH_TOKEN_ENCRYPTION_KEY=<same value as backend-django>"
+  --set "OAUTH_TOKEN_ENCRYPTION_KEY=<same value as backend-django>" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET"
 ```
 
 > ⚠️ **`OAUTH_TOKEN_ENCRYPTION_KEY` is load-bearing here and its name is
