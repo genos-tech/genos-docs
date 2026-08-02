@@ -6,9 +6,10 @@ What is X?"_ — the table stakes, not feature ideas.
 
 ## Where this stands (2026-08-02)
 
-**Every Tier-1 item is now done, and the Tier-3 legal obligation with it.**
-Six of the ten items in §8 have shipped; the ranked list below is kept intact
-(struck through rather than renumbered) so the argument still reads.
+**Every Tier-1 item is done, the Tier-3 legal obligation with it, and Tier 2
+is now complete except migration in and out (§4.3).** Nine of the ten items in
+§8 have shipped; the ranked list below is kept intact (struck through rather
+than renumbered) so the argument still reads.
 
 | §8     | Item                               | State                                                                        |
 | ------ | ---------------------------------- | ---------------------------------------------------------------------------- |
@@ -19,9 +20,17 @@ Six of the ten items in §8 have shipped; the ranked list below is kept intact
 | 5      | Break-glass ownership recovery     | ✅ shipped                                                                   |
 | 6      | **Account deletion + data export** | ✅ **shipped** (§5.4)                                                        |
 | 7      | PWA to a real mobile standard      | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected**                     |
-| 8      | Guest collaborators                | ✅ **shipped** (§4.1) — API + UI                                             |
-| 9      | Public API + webhooks              | ⚠️ **API shipped**, no UI yet (§4.4)                                         |
+| 8      | **Guest collaborators**            | ✅ **shipped** (§4.1) — role, UI, and the ACL audit it forced                |
+| 9      | **Public API + webhooks**          | ✅ **shipped end to end** (§4.4) — API, UI and public docs                   |
 | 10     | Trust surface                      | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
+
+**The largest piece of work this document caused appears nowhere in that
+table.** Item 8 could not be built without auditing every list endpoint, and
+that audit — [`ACL_AUDIT.md`](./ACL_AUDIT.md) — found the ACL model **did not
+hold for full members either**. Closing it ran from api #251 (the codebase's
+first permission primitive) through api #273, plus sockets #14 and collab #8;
+all 208 rows are now closed or refuted. It was never a product gap, so it was
+never ranked — which is exactly why it is worth stating here.
 
 **What's actually left**, in the order this doc would now argue for:
 
@@ -30,16 +39,22 @@ Six of the ten items in §8 have shipped; the ranked list below is kept intact
    #59) and deliberately unpublished: no company entity yet, 13 users, 1 team,
    nobody paying. Publish before the first external signup, the first paid
    subscription, or any public launch — whichever comes first. **Stripe checkout
-   is live**, so that trigger can fire without warning.
-2. **Guest / external collaborators** (§4.1) — needs the security review, not
-   just a role.
-3. **Public API + outbound webhooks** (§4.4).
-4. **Account-level audit log** (§5.2) — now the only Tier-3 gap with no
-   workaround; the ownership-claim event still exists only as a log line.
-5. **Importers + workspace-level export** (§4.3) — _personal_ export shipped
-   with §5.4; team-scale migration in and out did not.
-6. **Accessibility measurement** (§6.2) and the **Arabic review** (§6.1) —
+   is live**, so that trigger can fire without warning. **It also got cheaper**:
+   fe #353 built the public-page-plus-footer-link pattern that `/security`
+   needs, so the remaining work is the words, not the plumbing.
+2. **Account-level audit log** (§5.2) — the Tier-3 gap with the thinnest
+   workaround. The ownership-claim event still exists only as a log line, and
+   §4.4 added two more worth reviewing after the fact. **Deleting a webhook
+   endpoint is a hard delete that cascades to its whole delivery history**, so
+   who added an exfiltration target, and what it received, both disappear in
+   one statement — exactly the state an incident review starts from.
+3. **Importers + workspace-level export** (§4.3) — the last open Tier-2 item.
+   _Personal_ export shipped with §5.4; team-scale migration in and out did not.
+4. **Accessibility measurement** (§6.2) and the **Arabic review** (§6.1) —
    both still unmeasured rather than known-bad.
+5. **Public-API follow-ons** (§4.4) — a customer-readable delivery log, note
+   and project events, and endpoint editing. These are not gaps in the item as
+   ranked; they are what an integrator asks for _after_ adopting it.
 
 ---
 
@@ -66,7 +81,10 @@ views, so the pattern itself is the lesson.
 Related: `AUTH_SECURITY_PLAN.md` (SSO, 2FA, enterprise auth — cross-referenced
 here, not repeated), `MOBILE_EXPERIENCE_PLAN.md` (the §3.2 evidence and plan,
 same treatment), `UX_TIER_MODEL_PLAN.md` (which tier gets what),
-`SUBSCRIPTION_TIERS.md`.
+`SUBSCRIPTION_TIERS.md`. Two docs are outputs of items on this list rather
+than context for them: [`ACL_AUDIT.md`](./ACL_AUDIT.md) is the security review
+§4.1 demanded, and [`PUBLIC_API.md`](./PUBLIC_API.md) is the contract §4.4
+shipped.
 
 ---
 
@@ -87,12 +105,12 @@ user gives up:
 
 ### Tier 2 — one user likes it, the team can't adopt it
 
-| #   | Missing                                 | Why it blocks                                                                                                                                                                                                                               |
-| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 5   | **Guest / external collaborators**      | No way to include a client, contractor, or partner without giving them a full seat.                                                                                                                                                         |
-| 6   | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an _absent_ owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
-| 7   | **Migration in and out**                | ⚠️ **HALF-ANSWERED.** Per-user data export shipped with §5.4, so an individual's "can I get my data out" now has an answer. Importers and a _workspace-level_ export still don't exist (§4.3).                                              |
-| 8   | **Public API + outbound webhooks**      | Every serious tool is expected to be automatable. We have inbound GitHub only.                                                                                                                                                              |
+| #     | Missing                                 | Why it blocks                                                                                                                                                                                                                               |
+| ----- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~5~~ | ~~**Guest / external collaborators**~~  | **SHIPPED 2026-08-02** (api #257–#260, fe #350) — §4.1. The role was the small half; the security review it demanded became `ACL_AUDIT.md` and 208 endpoints.                                                                               |
+| 6     | ~~**Admin role + ownership transfer**~~ | **BUILT** — the `editor` role is the admin tier, transfer exists for team/project/GM, and break-glass recovery for an _absent_ owner shipped in api #216/#217 + fe #322 (§4.2). Residual: a team with no editor at all still needs support. |
+| 7     | **Migration in and out**                | ⚠️ **HALF-ANSWERED.** Per-user data export shipped with §5.4, so an individual's "can I get my data out" now has an answer. Importers and a _workspace-level_ export still don't exist (§4.3).                                            |
+| ~~8~~ | ~~**Public API + outbound webhooks**~~  | **SHIPPED 2026-08-02** (api #261–#264 and #274–#276, fe #351–#353, sockets #15–#16) — §4.4. API keys, `/api/public/v1/`, outbound webhooks, Settings → Developer, and a public `/developers` reference.                                     |
 
 ### Tier 3 — a company can't buy it
 
@@ -145,6 +163,11 @@ _short list against a substantial product_, not a description of an empty one.
 - **Roles**: owner / editor / viewer, at both team and project level.
 - **Integrations**: Google Calendar (multi-account, recurring events), GitHub
   (PR linking, auto-close on merge).
+- **A public API and outbound webhooks** (added 2026-08-02, §4.4): API keys,
+  `/api/public/v1/`, signed webhook deliveries with per-project and
+  per-channel scope, a Settings → Developer UI, an OpenAPI document, and a
+  `/developers` reference page. Genos can now be automated by its users
+  rather than only integrated into by us.
 - **Legal pages**: a privacy policy and a Japanese 特定商取引法 commercial
   disclosure (`/legal`) exist in the landing site. ⚠️ **Corrected 2026-08-02:
   this line used to say "terms exist" — they do not.** `/legal` is the 特商法
@@ -420,9 +443,24 @@ existed, and `DEFAULT_PERMISSION_CLASSES` is unset, so DRF's fallback is
 `AllowAny`), and `resolve_*_role` returns `VIEWER` for a _non-member_, so every
 guard written as "resolve the role, then compare" admits strangers.
 
-**Remediation ships before the guest role**, on its own cadence: a guest is a
-tightening of an ACL model that has to hold first. Sequencing, and the
+**Remediation shipped before the guest role**, on its own cadence: a guest is a
+tightening of an ACL model that had to hold first. Sequencing, and the
 `ProjectMembers`-only guest model that falls out of it, are in `ACL_AUDIT.md`.
+
+**That remediation is now complete — all 208 rows closed or refuted**
+(api #251–#256 and #265–#273, plus sockets #14 and collab #8). Two results
+are worth carrying out of the audit and into any future one, because neither
+is about ACLs:
+
+- **Roughly one row in six was not a defect.** Six of the 39 `high` rows
+  already had the check they were reported to lack. Fixing the list without
+  re-reading each handler would have produced six pointless changes to correct
+  code.
+- **The most severe finding was hiding inside a deferral.** `GithubWebhookView`
+  was filed two tiers low with a written rationale for not fixing it; reading
+  the handler (api #273) found an unauthenticated cross-tenant write. Hence the
+  audit's own rule: **a summary is not a finding, a severity is not a finding,
+  and a deferral rationale is not a finding.**
 
 ### 4.2 ⚠️ Admin role and ownership transfer — MOSTLY ALREADY BUILT
 
@@ -508,11 +546,11 @@ per-user endpoint deliberately refuses to be that, because dumping shared team
 content to one departing member is a privacy problem, not a feature. A
 team-scoped export is a separate, owner-authorised job.
 
-### 4.4 ⚠️ Public API and outbound webhooks — API SHIPPED, no UI yet
+### 4.4 ✅ Public API and outbound webhooks — SHIPPED 2026-08-02
 
-**genos-api #261–#264, 2026-08-02.** Full contract:
-[`PUBLIC_API.md`](./PUBLIC_API.md); deploy:
-[`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.18.
+**genos-api #261–#264 and #274–#276; genos-frontend #351–#353;
+genos-sockets #15–#16.** Full contract: [`PUBLIC_API.md`](./PUBLIC_API.md);
+deploy: [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.18.
 
 What landed: API keys (personal access tokens **and** team-scoped keys,
 SHA-256 hashed, revocable, `is_active`-checked on every request);
@@ -523,16 +561,50 @@ signing with the timestamp inside the signed string, exponential
 backoff, auto-disable after 10 consecutive failures, and an SSRF guard
 (the first user-controlled outbound destination in the codebase).
 
-**It is not usable by a customer yet, and that is the honest state.**
-Settings → Developer does not exist, so a key or a webhook endpoint can
-only be created by calling the API with a session JWT. Nobody outside
-the team can onboard themselves. That UI is the remaining work on this
-item, not a polish pass.
+**The three things this section previously listed as missing are now
+done.** Not corrections — this text was accurate when written this
+morning; the work landed the same day.
 
-Also still missing, and each is a real integrator ask: a **delivery log**
-they can read (the rows carry `last_status_code`/`last_error`, but
-nothing surfaces them — it is the first thing anyone asks when a webhook
-goes missing), events beyond tasks, and per-endpoint event editing.
+- **Settings → Developer** (fe #351/#352). Create and revoke keys,
+  register webhook endpoints, choose their scope. A customer can onboard
+  without anyone running a query on their behalf, which is what "shipped"
+  has to mean for this item.
+- **Events beyond tasks** (api #274): `task.comment_created` and
+  `message.created`. A chat payload carries what people wrote, so the
+  subscription model is deliberately **asymmetric** — `project_ids` is a
+  _filter_ (empty means every project), `channel_ids` is an _allow-list_
+  (empty means nothing). There is no subscribe-to-all-chat, and **DMs can
+  never be named at all**. One admin configures these on behalf of
+  everyone who talks in that channel, which is the whole reason the two
+  axes don't mirror each other.
+- **Published documentation.** A machine-readable OpenAPI document at
+  `GET /api/public/v1/openapi.json` (api #275), a `/developers` reference
+  in the landing site with worked examples and consistent dummy ids
+  (fe #353), and `WEBSOCKET_EVENTS.md` in genos-sockets covering **both
+  directions** of the socket contract (sockets #15/#16) — the first
+  version documented only what the server emits, which is half of what a
+  client needs to call it.
+
+**The contract tests are where the real defects turned up** (api #276).
+The existing suite was thorough about _authorization_ and asserted almost
+nothing about _shape_. Pinning request and response shapes found eight
+reachable 500s, and the worst was not in the public API at all:
+`is_team_member` and `is_project_member` raised on an unparseable id, so
+`?team_id=abc` was a 500 across **most of the product**, because the ACL
+series in §4.1 routes through those two functions. Worth generalising: **a
+test that asserts a shape finds a class of bug that a test asserting a
+permission cannot see**, and this codebase had a lot of the second kind.
+
+Still missing, and each is a real integrator ask — but these are
+follow-ons to a shipped item, not the item:
+
+- **A delivery log a customer can read.** The UI surfaces endpoint
+  _health_ (consecutive failures, auto-disabled state); the per-delivery
+  rows carry `last_status_code`/`last_error` and nothing exposes them.
+  First thing anyone asks when a webhook goes missing.
+- **Note and project events** — no emit points yet.
+- **Per-endpoint editing** — endpoints are create/delete only, so changing
+  a scope means recreating one, which rotates its signing secret.
 
 The original argument, which is why this ranked where it did:
 
@@ -560,6 +632,32 @@ changed our billing plan" have no answer.
 
 Every enterprise security questionnaire asks for this, and it's the thing you
 most wish you had retroactively after an incident, when it's too late to add.
+
+**Two more events joined the list on 2026-08-02, and one of them is worse than
+the general gap.** §4.4 shipped API keys and outbound webhooks: creating a key
+mints a long-lived credential, and creating a webhook endpoint is a standing
+instruction to send this team's data to an address somebody chose. Both are
+exactly what an owner needs to review after the fact.
+
+Both models do carry `created_by`, so the attribution exists — but only on the
+**live row**, reachable only with database access, and the two differ in a way
+that matters:
+
+|                   | On revoke/delete                              | What survives                                           |
+| ----------------- | --------------------------------------------- | ------------------------------------------------------- |
+| `ApiKey`          | soft — `revoked_at` is stamped, the row stays | `created_by` is still readable                          |
+| `WebhookEndpoint` | **hard `.delete()`**                          | **nothing — who added the exfiltration target is gone** |
+
+And `WebhookDelivery.endpoint` is `on_delete=CASCADE`, so deleting an endpoint
+takes **its entire delivery history** with it — every record of what was sent
+to that address, gone in the same statement that removes the address.
+
+So the honest statement is narrower than "no record" and worse in one place:
+a deleted webhook endpoint leaves **no trace of itself, of who added it, or of
+what it received**. That is precisely the state an incident review starts
+from, and the one action a person covering their tracks would take. Item 8's
+ownership-claim event (§4.2) is the third on the list, and it is a
+`logger.warning` — a log line, not a queryable record.
 
 ### 5.3 Trust surface — ToS drafted (unpublished), the rest still open
 
@@ -726,8 +824,10 @@ re-proposed:
 - **Voice/video calling.** Enormous to build, well served by Zoom/Meet, and
   nobody switches tools for it. Integrate, don't build.
 - **More integrations.** Slack/Teams/Linear connectors matter, but §4.4 (public
-  API) is the right first move — it makes integrations possible without you
-  building each one.
+  API) was the right first move — it makes integrations possible without you
+  building each one. **That move has now been made** (shipped 2026-08-02), so
+  this entry has changed meaning: the argument for not building connectors is
+  no longer "do the API first", it is "the API is there, let people use it".
 - **Offline mode.** Notes already use IndexedDB via Yjs. Full offline is
   expensive and rarely decisive.
 - **Custom domains / white-labelling.** Enterprise-only, and late.
@@ -775,21 +875,36 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    (fe #290–#303). §3.2's original "a phone user cannot…" evidence is stale
    and has been corrected in place. What remains is polish: the one-handed v3
    composer pass and swipe-back.
-8. **Guest collaborators** (§4.1) — needs a security review of every list
-   endpoint.
-9. ⚠️ **Public API + webhooks** (§4.4) — **API shipped** (api #261–#264);
-   the Settings → Developer UI is not built, so nobody outside the team
-   can create a key or an endpoint yet.
+8. ✅ **Guest collaborators** (§4.1) — **SHIPPED 2026-08-02** (api #257–#260,
+   fe #350). The security review this item demanded is
+   [`ACL_AUDIT.md`](./ACL_AUDIT.md), and it found the ACL model did not hold
+   for full members either — 208 endpoints, remediated first, on its own
+   cadence. **This item's cost was almost entirely the audit, not the role.**
+9. ✅ **Public API + webhooks** (§4.4) — **SHIPPED 2026-08-02** (api
+   #261–#264 and #274–#276, fe #351–#353, sockets #15–#16). Keys, the
+   public endpoints, outbound webhooks with scope, Settings → Developer,
+   an OpenAPI document and a `/developers` reference. Follow-ons — a
+   delivery log, note/project events, endpoint editing — are in §4.4.
 10. **Trust surface** (§5.3) — the ToS is drafted and awaiting a publish
     decision; the `/security` page + subprocessor list is the cheapest
     remaining item in this document. SOC 2 when a deal needs it.
 
-**Items 1, 1b, 2, 3, 4, 5, 6 and 7 are done — every Tier-1 item plus the
-Tier-3 legal obligation.** The next three, in the order this doc would now
-argue for: **the `/security` page and publishing the ToS** (item 10's cheap
-half, and the one a company asks for first), then **guest collaborators**
-(item 8), then **the public API** (item 9). The **account-level audit log**
-(§5.2) has quietly become the only Tier-3 gap with no workaround at all.
+**Nine of the ten items are done — every Tier-1 item, all of Tier 2 except
+migration in and out, and the Tier-3 legal obligation.** What this document
+would now argue for, in order: **the `/security` page and publishing the
+ToS** (item 10's cheap half, and the one a company asks for first — and
+cheaper than it was, since fe #353 built the public-page pattern it needs),
+then the **account-level audit log** (§5.2), which is the only Tier-3 gap
+with no workaround at all and has just acquired two more events it ought to
+record. **Importers and workspace-level export** (§4.3) are the last open
+Tier-2 item and the one a team asks about at procurement time.
+
+**A note on what this document has been for.** Of the work it caused, the
+single largest piece — the 208-endpoint ACL audit and its remediation across
+three repos — was never one of the ten items. It was found by taking item 8's
+own sentence literally: _"the hard part isn't the role — it's auditing every
+list endpoint."_ The ranked list was right about the order and wrong about the
+size, which is the failure mode to expect from any list like it.
 
 **Residuals that are NOT code work**, and so won't get done by picking up the
 next item:
