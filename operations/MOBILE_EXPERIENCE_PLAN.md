@@ -221,20 +221,85 @@ in the abstract, now demonstrated:
    iOS now gets a "How?" button opening step-by-step instructions. **Platform
    limitations still need an affordance; silence looks like a bug.** (fe #292)
 
+4. **Push worked, and still notified nobody.** After Wave 0 made iOS push
+   possible, testing found no notifications arriving. The stack was fine —
+   keys matched, the subscription was active, Apple returned `201`, and a
+   direct dispatch rendered the card **with the app fully closed**. The
+   suppression gate was the problem: presence was keyed
+   `presence:visible:{user_id}`, so *any* device with a visible tab silenced
+   *every* device that user owned. Leave Genos open on a laptop and the phone
+   never notifies. Fixed per-device in api #208 + fe #298.
+
+   Two lessons worth more than the fix. **A feature can be fully built,
+   correctly deployed, and still deliver nothing** — "the code is wired" and
+   "the user gets notified" are different claims, and only the second one
+   matters. And **it was untestable by construction**: you cannot reproduce a
+   push while sitting in front of the app you're testing, which is exactly why
+   it survived. When a feature's correct behavior is "does nothing while you're
+   looking", it needs a test path that doesn't require you to look away.
+
 Also worth carrying forward: `--BottomTabBar-height` is consumed by 9 call
 sites and **defined by none** — every one relies on its `60px` fallback.
+And what the phone showed instead was the *page's own* notification, which iOS
+keeps firing for ~20s after backgrounding before it suspends the PWA's
+JavaScript — a signature worth recognizing: **notifications that stop shortly
+after you close the app are client-side, not push.**
 
-**Wave 2 — chat-first UI quality.** The v3 channel surface must reach the
-legacy mobile bar *before* it replaces legacy chat: port the long-press
-toolbar, make the thread pane a full-screen stack under 900px instead of
-`width: 360`, and give the hover-gated actions touch equivalents. Then the
-one-handed pass: composer reachability, tap targets, swipe-back.
+**Wave 2 — chat-first UI quality. ◐ MOSTLY SHIPPED — fe #295.** The v3
+channel surface must reach the legacy mobile bar *before* it replaces legacy
+chat. Done: the shell is a URL-driven single-pane stack under 900px (so the
+`width: 360` thread pane no longer squeezes a 390px screen to ~30px of
+messages), long-press opens the message toolbar on touch via the existing
+`useLongPress` hook, and toolbar buttons take tap-target sizing on coarse
+pointers. **Still open: the one-handed pass** — composer reachability and
+swipe-back.
 
-**Wave 3 — offline tolerance, then native.** App-shell caching (a `fetch`
-handler with a cache-first shell + network-first API — deliberately still not
-full offline; notes already have Yjs/IndexedDB locally). Native (or a
-wrapper) only after the PWA is good and a specific need justifies it —
-re-argued then, not assumed now.
+Two things worth carrying into that remaining slice:
+
+- **Reuse `useLongPress`, don't reimplement it.** Its move-tolerance (a scroll
+  cancels the press) and one-shot `consumedTap()` are exactly the edge cases a
+  fresh implementation gets wrong, and the legacy pane has proven them.
+- **Test the touch path or it silently rots.** fe #295 added four tests and
+  verified they fail without the wiring — the two positive ones go red when
+  `touchOpen` is dropped from the `visible` expression. Absence-asserting
+  tests ("a tap must not open it") pass against a broken implementation, so
+  they are guards, not evidence.
+
+**Wave 3 — offline tolerance. ✅ SHIPPED — fe #296.** App-shell caching via a
+`fetch` handler; still deliberately not full offline (no mutation queue, no
+cached API responses — notes already have Yjs/IndexedDB locally).
+
+**Correction: this section originally prescribed "a cache-first shell +
+network-first API". Both halves were wrong, and the first was dangerous.**
+Cache-first on the shell re-creates the stale-deploy bug that fe #291 fixed —
+a deployed change users never see, which is precisely how Wave 0 came to look
+broken on a real device. As shipped:
+
+- **navigations → network-first**, falling back to the cached shell (online
+  the network always wins; offline you get an app, not a browser error page)
+- **`/assets/**` → cache-first**, safe only because Vite content-hashes them
+- **everything else → passthrough.** The API is cross-origin in every
+  environment, and caching API responses is out of scope on purpose: stale
+  task or chat data is worse than an honest error.
+
+Two things to preserve if this worker is ever touched again: the install-time
+precache `.catch` is **load-bearing** (a rejected `waitUntil` fails install,
+the worker never activates, and **push delivery dies with it** — that is the
+one way this change could break something that already worked), and
+`CACHE_VERSION` is the kill switch, effective because `sw.js` is served
+`no-cache`.
+
+**`public/sw.js` is invisible to this repo's checks** — not under `src`, so
+`tsc -b` and `eslint src` both skip it, and nothing imports it. It ships to
+users and *persists in their browsers*. fe #296 added a suite that loads the
+real file into a simulated worker scope, plus `node --check`. Treat that
+suite as mandatory for any future edit.
+
+**Then native.** Only after the PWA is good and a specific need justifies it —
+re-argued then, not assumed now. With Waves 0–3 shipped, that argument can
+finally be had on evidence: the PWA is installable, push-capable on iOS, and
+offline-tolerant, so "what does native add that this doesn't?" is now a real
+question rather than a rhetorical one.
 
 **Convention, effective immediately:** a new surface is not done without a
 mobile layout, and "works at 390px on a device" belongs in the definition of

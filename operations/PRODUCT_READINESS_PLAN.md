@@ -213,6 +213,15 @@ a device that's on, in a browser that's running. It is a supplement to email, no
 a substitute — Slack, Jira, Linear and Notion all send email _and_ push, and all
 of them treat email as the reliable channel.
 
+That "push exists" claim needed a real caveat, found by testing on a device
+(2026-07-29): push was fully built and correctly deployed, and still reached
+nobody, because the suppression gate was keyed per *user* rather than per
+*device* — one open laptop tab silenced every device that user owned (fixed in
+api #208 / fe #298; see `MOBILE_EXPERIENCE_PLAN.md`). Worth holding onto while
+reading the rest of this document: **"the feature is built" and "the user is
+reached" are different claims**, and for every notification channel here, only
+the second one counts.
+
 **Why this outranks everything else:** every other item on this list improves the
 experience of someone who came back. This one determines whether they come back
 at all. A collaboration tool where a mention doesn't reach the person mentioned
