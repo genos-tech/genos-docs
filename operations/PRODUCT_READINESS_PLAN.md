@@ -314,7 +314,7 @@ pass rather than a definition of done. Native remains deliberately deferred.
   notifications → connect an integration → _delete this project_ — plus a
   milestone, sprint, tags, one dependency (so the graph view has something to
   show) and two todos. Reversibility is written into the content.
-- **The Genos Guide.** Eight detailed manual notes seeded into a _Genos Guide_
+- **The Genos Guide.** Nine detailed manual notes seeded into a _Genos Guide_
   My Notes folder, **one copy per user per team**, hooked on `/team/join/` —
   which the client calls on every team switch, so existing users pick it up
   with no backfill. The point isn't the reading: Spotlight's retrieval is
