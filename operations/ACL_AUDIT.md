@@ -32,20 +32,41 @@ that launders a guess into a fact.
 
 ## Status (2026-08-02)
 
-**All 14 critical, all 39 high, and 18 of 19 medium findings are now closed
-or refuted.**
+**All 208 rows are now closed or refuted.**
 
 | Tier           | State                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------- |
 | critical (14)  | ✅ closed — api #252/#254/#255/#256, sockets #14, collab #8                                  |
 | high (39)      | ✅ closed — 13 fell out of the critical series, 6 refuted by hand, 20 fixed in api #265–#268 |
-| medium (19)    | ✅ 18 closed — api #259/#265/#269/#270/#271/#272. One open: `GithubWebhookView.post`         |
+| medium (19)    | ✅ closed — api #259/#265/#269/#270/#271/#272/#273                                           |
 | low / ok (135) | correctly scoped                                                                             |
 
-The single open row is an **inbound webhook with no authenticated user**, so
-it is not a membership fix and was deliberately not bundled with the other 18.
-It is a stored-content question (attacker-controlled `pr_title` written into
-`TaskActivity`), which is a different piece of work.
+### The last row was misfiled in this document, by its author
+
+`GithubWebhookView.post` was carried here — in a published revision of this
+file — as _"an inbound webhook with no authenticated user… a stored-content
+question, not a membership one, so it is deliberately not bundled."_ That
+sentence was written from the audit summary. **The handler had not been
+read.**
+
+Reading it (api #273) found the opposite. `_close_tasks_for_merged_pr` and
+the two `_record_*` helpers each scanned `TaskMaster` across the **whole
+install**, matching a task's display id (`project.code` + number) against the
+PR's head branch name. Project codes are short, guessable strings, so a
+branch named after another customer's task **closed that customer's task**.
+And the trigger is not a Genos account: one shared `GITHUB_WEBHOOK_SECRET`
+signs every registered repo's payloads, so push access to any connected repo
+produced a valid signature.
+
+A cross-tenant write by an unauthenticated actor is **critical-tier by this
+document's own definition** — filed two tiers below it, and then given a
+deferral rationale that read as considered judgement.
+
+This is the third time this file has recorded the same lesson, so it is worth
+stating without hedging: **a summary is not a finding, a severity is not a
+finding, and a deferral rationale is not a finding.** All three have to come
+from the handler. The deferral is the dangerous one, because unlike a wrong
+fix it produces nothing for a reviewer to notice.
 
 ### The re-read was worth doing
 
@@ -87,7 +108,7 @@ removed, which is the other half of why "re-read first" is not ceremony:
 | -------- | ----- | --------------------------------------------------------------------------- |
 | critical | 14    | cross-tenant data, or a membership/data mutation, by any authenticated user |
 | high     | 39    | another user's data, or team-wide PII, with no membership check             |
-| medium   | 19    | filed as "team-wide data to a verified team member" — 3 of them were live   |
+| medium   | 19    | filed as "team-wide data to a verified team member" — 4 of them were live   |
 | low / ok | 135   | correctly scoped, or negligible                                             |
 
 By verdict: `unscoped` 53 · `idor` 23 · `ok` 128 · `unrouted` 2 · `guest-blocker` 1.
@@ -177,9 +198,13 @@ These were filed as "returns team-wide data to a _verified team member_" —
 the endpoints a project-scoped guest must not reach, rather than live leaks.
 
 **That framing was too generous, and working the tier is what showed it.**
-Three of the nineteen turned out to be live cross-tenant defects reachable by
-any authenticated user, not guest-scope questions at all:
+Four of the nineteen turned out to be live cross-tenant defects, not
+guest-scope questions at all:
 
+- `GithubWebhookView.post` resolved tasks install-wide from a branch name, so
+  a merged PR closed **another customer's** task — and the trigger needs no
+  Genos account, only push access to any connected repo. The worst row in the
+  audit was in its lowest actionable tier.
 - `ChannelListView.post` gated the _caller_ and then resolved counterparties
   out of `User.objects` with no scope — a cross-tenant **write**, creating a
   real channel and `ChannelMember` row for someone in another org.
@@ -190,30 +215,31 @@ any authenticated user, not guest-scope questions at all:
 
 The lesson is the one this document already records for the `high` tier, in
 the other direction: **severity assigned from a summary is as unreliable as a
-finding assigned from a summary.** Six `high` rows were over-rated; three
-`medium` rows were under-rated.
+finding assigned from a summary.** Six `high` rows were over-rated; four
+`medium` rows were under-rated. The over-rated ones cost a wasted change; the
+under-rated ones shipped a live hole with a rationale attached.
 
-| Status      | Endpoint                                                | File                                             | Note                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅ api #271 | `ChannelListView.post` (`_create_dm` / `_create_group`) | `origin/views/chat/channel_views.py:243`         | **Live cross-tenant write.** Counterparties now need `is_team_participant`. Also fixed four 500s on malformed UUIDs.                                                                                                                  |
-| ✅ api #270 | `serve_media`                                           | `origin/views/common/media_views.py:98`          | **Live.** Every protected path now borrows its owning object's ACL. Normalize-once, or `..` hops between path families.                                                                                                               |
-| ✅ api #272 | `ProjectTagsView.get`                                   | `origin/views/project/prj_views.py:574`          | **Live.** The sibling `post` was already guarded; only the read forgot.                                                                                                                                                               |
-| ✅ api #272 | `ProjectLabelsView.get`                                 | `origin/views/project/prj_views.py:1667`         | Docstring claimed "any authenticated team member"; the handler enforced only the first half.                                                                                                                                          |
-| ✅ api #272 | `CheckTeamExistsView.get`                               | `origin/views/common/team_views.py:238`          | **Not an omission** — backs join-by-id, where the caller is deliberately not a member. Payload narrowed instead: no `teamOwnerId`.                                                                                                    |
-| ✅ api #269 | `InboxItemView.post`                                    | `origin/views/common/inbox_views.py:23`          | Sender was taken from the request body — a forged inbox item is phishing inside the product, wearing a colleague's name.                                                                                                              |
-| ✅ api #269 | `InboxItemForJoinTeamRequestView.post`                  | `origin/views/common/inbox_views.py:158`         | Team-membership check deliberately NOT added — asking to join a team you are not in is the endpoint's purpose.                                                                                                                        |
-| ✅ api #269 | `InboxItemForJoinProjectRequestView.post`               | `origin/views/common/inbox_views.py:216`         | Sender forgery + team scope.                                                                                                                                                                                                          |
-| ✅ api #269 | `InboxItemForJoinGMRequestView.post`                    | `origin/views/common/inbox_views.py:369`         | Sender forgery + team scope.                                                                                                                                                                                                          |
-| ✅ api #269 | `GithubPullsForTasksView.get`                           | `origin/views/common/github_views.py:1105`       | Narrows rather than refuses — one stray id must not blank a whole PR column.                                                                                                                                                          |
-| ✅ api #269 | `GithubBranchesForTaskView.get`                         | `origin/views/common/github_views.py:987`        | 404 on a task the caller cannot see.                                                                                                                                                                                                  |
-| ✅ api #269 | `MilestoneBurndownView.get`                             | `origin/views/task/task_activity_views.py:234`   | Batch ids narrowed via `can_access_task`.                                                                                                                                                                                             |
-| ✅ api #269 | `TaskVelocityView.get`                                  | `origin/views/task/task_activity_views.py:370`   | Same.                                                                                                                                                                                                                                 |
-| ✅ api #269 | `GetProjectTasksView.get`                               | `origin/views/task/task_views.py:1496`           | 404 for a project the caller is not in.                                                                                                                                                                                               |
-| ✅ api #269 | `TaskCommentMentionView.get`                            | `origin/views/task/task_views.py:2220`           | Same.                                                                                                                                                                                                                                 |
-| ✅ api #265 | `MentionGroupMembersView.get`                           | `origin/views/common/mention_group_views.py:235` | A mention group's member list is an org chart. Guests refused outright, not narrowed.                                                                                                                                                 |
-| ✅ api #265 | `MentionGroupResolveView.post`                          | `origin/views/common/mention_group_views.py:265` | The worst shape here — a _list_ of ids, so one request enumerated several teams.                                                                                                                                                      |
-| ✅ api #259 | `SearchTeamMembersAndGroupsView.get`                    | `origin/views/chat/search_views_v3.py:31`        | Closed by the guest-scoped roster work rather than the remediation series.                                                                                                                                                            |
-| ⬜ open     | `GithubWebhookView.post`                                | `origin/views/common/github_views.py:519`        | Writes `TaskActivity` rows carrying attacker-controlled `pr_title`. An **inbound webhook with no authenticated user** — a different shape from the other 18, so it is not a membership fix and is deliberately not bundled with them. |
+| Status      | Endpoint                                                | File                                             | Note                                                                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅ api #271 | `ChannelListView.post` (`_create_dm` / `_create_group`) | `origin/views/chat/channel_views.py:243`         | **Live cross-tenant write.** Counterparties now need `is_team_participant`. Also fixed four 500s on malformed UUIDs.                                                                                                                                                               |
+| ✅ api #270 | `serve_media`                                           | `origin/views/common/media_views.py:98`          | **Live.** Every protected path now borrows its owning object's ACL. Normalize-once, or `..` hops between path families.                                                                                                                                                            |
+| ✅ api #272 | `ProjectTagsView.get`                                   | `origin/views/project/prj_views.py:574`          | **Live.** The sibling `post` was already guarded; only the read forgot.                                                                                                                                                                                                            |
+| ✅ api #272 | `ProjectLabelsView.get`                                 | `origin/views/project/prj_views.py:1667`         | Docstring claimed "any authenticated team member"; the handler enforced only the first half.                                                                                                                                                                                       |
+| ✅ api #272 | `CheckTeamExistsView.get`                               | `origin/views/common/team_views.py:238`          | **Not an omission** — backs join-by-id, where the caller is deliberately not a member. Payload narrowed instead: no `teamOwnerId`.                                                                                                                                                 |
+| ✅ api #269 | `InboxItemView.post`                                    | `origin/views/common/inbox_views.py:23`          | Sender was taken from the request body — a forged inbox item is phishing inside the product, wearing a colleague's name.                                                                                                                                                           |
+| ✅ api #269 | `InboxItemForJoinTeamRequestView.post`                  | `origin/views/common/inbox_views.py:158`         | Team-membership check deliberately NOT added — asking to join a team you are not in is the endpoint's purpose.                                                                                                                                                                     |
+| ✅ api #269 | `InboxItemForJoinProjectRequestView.post`               | `origin/views/common/inbox_views.py:216`         | Sender forgery + team scope.                                                                                                                                                                                                                                                       |
+| ✅ api #269 | `InboxItemForJoinGMRequestView.post`                    | `origin/views/common/inbox_views.py:369`         | Sender forgery + team scope.                                                                                                                                                                                                                                                       |
+| ✅ api #269 | `GithubPullsForTasksView.get`                           | `origin/views/common/github_views.py:1105`       | Narrows rather than refuses — one stray id must not blank a whole PR column.                                                                                                                                                                                                       |
+| ✅ api #269 | `GithubBranchesForTaskView.get`                         | `origin/views/common/github_views.py:987`        | 404 on a task the caller cannot see.                                                                                                                                                                                                                                               |
+| ✅ api #269 | `MilestoneBurndownView.get`                             | `origin/views/task/task_activity_views.py:234`   | Batch ids narrowed via `can_access_task`.                                                                                                                                                                                                                                          |
+| ✅ api #269 | `TaskVelocityView.get`                                  | `origin/views/task/task_activity_views.py:370`   | Same.                                                                                                                                                                                                                                                                              |
+| ✅ api #269 | `GetProjectTasksView.get`                               | `origin/views/task/task_views.py:1496`           | 404 for a project the caller is not in.                                                                                                                                                                                                                                            |
+| ✅ api #269 | `TaskCommentMentionView.get`                            | `origin/views/task/task_views.py:2220`           | Same.                                                                                                                                                                                                                                                                              |
+| ✅ api #265 | `MentionGroupMembersView.get`                           | `origin/views/common/mention_group_views.py:235` | A mention group's member list is an org chart. Guests refused outright, not narrowed.                                                                                                                                                                                              |
+| ✅ api #265 | `MentionGroupResolveView.post`                          | `origin/views/common/mention_group_views.py:265` | The worst shape here — a _list_ of ids, so one request enumerated several teams.                                                                                                                                                                                                   |
+| ✅ api #259 | `SearchTeamMembersAndGroupsView.get`                    | `origin/views/chat/search_views_v3.py:31`        | Closed by the guest-scoped roster work rather than the remediation series.                                                                                                                                                                                                         |
+| ✅ api #273 | `GithubWebhookView.post`                                | `origin/views/common/github_views.py:519`        | **Live cross-tenant write, by an actor with no Genos account.** Task resolution scanned `TaskMaster` install-wide, matching display id against a branch name; one shared webhook secret signs every repo. Now scoped via the repo's registration. Was filed as medium — see above. |
 
 - `MilestoneBurndownView.get` — `origin/views/task/task_activity_views.py:234` — Aggregate only: `total` (how many of the requested ids actually exist) and a dense daily `remaining` series
 - `TaskVelocityView.get` — `origin/views/task/task_activity_views.py:370` — Aggregate only: per-bucket counts of created / started / closed / updated distinct tasks
