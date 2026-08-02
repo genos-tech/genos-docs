@@ -1,0 +1,302 @@
+# Public API and outbound webhooks
+
+**Status:** shipped 2026-08-02 (genos-api #261–#264). Readiness plan
+item 9 / [`PRODUCT_READINESS_PLAN.md`](./PRODUCT_READINESS_PLAN.md) §4.4.
+
+This is the integrator-facing contract **and** the note to ourselves
+about which parts of it we are not free to change. Deploy setup for the
+delivery cron is [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.18.
+
+> ⚠️ **Not yet reachable from the UI.** The endpoints below are live, but
+> Settings → Developer (where a human creates a key or a webhook) is not
+> built. Until it is, keys and endpoints can only be created by calling
+> `/api/v2/api-keys/` and `/api/v2/webhooks/` with a session JWT. Nobody
+> outside the team can onboard themselves yet.
+
+---
+
+## 1. What is a contract and what is not
+
+| Surface                                 | Stability                                                        |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| `/api/public/v1/**`                     | **Contract.** Breaking it needs a `v2`.                          |
+| Webhook event names (`task.created`, …) | **Contract.** An integrator writes `if event == "task.created"`. |
+| Webhook payload field names             | **Contract.** Additive changes only.                             |
+| Signature scheme + headers              | **Contract.**                                                    |
+| `/api/v2/**`, `/api/v3/**`              | Internal. Changes whenever the client needs it to.               |
+
+The `public` in the path is doing that work. `v2` and `v3` are _our_
+surfaces; anything under `/api/public/` belongs to people who are not in
+this repository, and the prefix is the standing reminder that breaking
+it is different in kind.
+
+Field names are **snake_case** here, unlike the camelCase the app's own
+endpoints return. That casing is an artefact of what the web client
+wanted; diverging deliberately once beats exporting an accident forever.
+
+---
+
+## 2. Authentication
+
+```
+Authorization: ApiKey gnos_xxxxxxxxxxxxxxxxxxxx
+```
+
+**`ApiKey`, not `Bearer`.** SimpleJWT owns `Bearer`; sharing the keyword
+would mean guessing the credential type from its shape, and a wrong
+guess produces a confusing 401 from the wrong authenticator.
+
+Two kinds of key, distinguished by whether a team is attached:
+
+|                           | Acts as                                   | Scoped to                              | Use it for                                                       |
+| ------------------------- | ----------------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| **Personal access token** | the creating user, with exactly their ACL | nothing — name a `team_id` per request | scripts you run as yourself                                      |
+| **Team key**              | still that user                           | one team, always                       | bots and integrations that must outlive one person's involvement |
+
+A team key **ignores** a `team_id` naming a different team; otherwise the
+binding would be advisory.
+
+Both act as a _person_. There is no non-human principal in Genos — adding
+one would mean teaching every ACL check, audit trail and attribution
+surface about it — so **a key can never see anything its owner cannot see
+in the UI.** Every read goes through the same `scope_guards` helpers the
+app uses, deliberately, because a second ACL implementation is how the
+two drift apart.
+
+### Creating a key
+
+Session-authenticated (JWT), not key-authenticated: **a leaked key must
+not be able to mint further keys, or revoke the ones that would let you
+notice.**
+
+```bash
+curl -X POST https://api.genosai.dev/api/v2/api-keys/ \
+  -H "Authorization: Bearer <session JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"CI bot","scope":"write","team_id":"<uuid>","expires_in_days":365}'
+```
+
+`scope` is `read` (default) or `write`. `team_id` is optional — omit it
+for a personal token; supplying it requires owner/editor on that team.
+
+The response carries `key` **once**. Only a SHA-256 hash is stored, so
+there is no recovery path; a lost key is re-created, not retrieved.
+
+Revoke with `DELETE /api/v2/api-keys/<id>/`. Revocation is checked on
+**every** request, not cached — the point of revoking is that it takes
+effect the moment you realise a key leaked.
+
+A key stops working immediately when its user is deactivated or deleted,
+because the authenticator re-checks `is_active` and `is_deleted` itself.
+(That check is _not_ inherited from SimpleJWT — it lives in simplejwt's
+`get_user`. Getting this wrong once already cost us a bug on the OAuth
+path; see readiness plan §5.4.)
+
+---
+
+## 3. Endpoints
+
+Base: `https://<api host>/api/public/v1`
+
+| Method  | Path           | Scope     |
+| ------- | -------------- | --------- |
+| `GET`   | `/me/`         | read      |
+| `GET`   | `/projects/`   | read      |
+| `GET`   | `/tasks/`      | read      |
+| `POST`  | `/tasks/`      | **write** |
+| `GET`   | `/tasks/<id>/` | read      |
+| `PATCH` | `/tasks/<id>/` | **write** |
+
+**Scope is enforced on the HTTP method, not per endpoint.** A read-only
+key cannot reach any write path — including one added after this
+document was written. New endpoints are safe by default rather than safe
+if somebody remembered.
+
+`GET /me/` is the call to make first: it tells you whether the key works
+before anything else fails for a subtler reason.
+
+```bash
+curl https://api.genosai.dev/api/public/v1/me/ -H "Authorization: ApiKey gnos_..."
+```
+
+### Listing tasks
+
+```
+GET /tasks/?team_id=<uuid>&project_id=<int>&limit=50&offset=0
+```
+
+`team_id` is required for a personal token and ignored for a team key.
+Without `project_id` the result is **every project you belong to** — never
+the whole team. `limit` caps at 100. The envelope carries
+`{tasks, total, limit, offset}`.
+
+### Writing
+
+`PATCH` accepts `title`, `status`, `priority` and nothing else. It is an
+**allowlist, not a passthrough**: forwarding arbitrary keys would let
+every new model field silently join this contract.
+
+---
+
+## 4. Rate limits
+
+**120 requests/minute per KEY** (`PUBLIC_API_RATE`, env-overridable).
+
+Per key rather than per user, so one noisy integration cannot spend
+another's budget — and revoking a key frees it. Over the limit is `429`.
+
+> ⚠️ **This fails OPEN.** The throttle is Redis-backed and
+> `DJANGO_REDIS_IGNORE_EXCEPTIONS = True`, so a Redis outage means
+> _unlimited_, not zero. That is house policy for quota
+> (`search_engine/quota.py` states it) and the right trade for the app —
+> but it makes this limit an **availability measure, not a security
+> control**. Anything that must hold under Redis loss needs enforcing
+> elsewhere.
+
+---
+
+## 5. Webhooks
+
+### Creating an endpoint
+
+```bash
+curl -X POST https://api.genosai.dev/api/v2/webhooks/ \
+  -H "Authorization: Bearer <session JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{"team_id":"<uuid>","url":"https://your.app/genos","events":["task.created"]}'
+```
+
+Owner/editor only, and JWT only. A webhook is a standing instruction to
+send this team's data to an address somebody chose, so a leaked API key
+must not be able to add an exfiltration target.
+
+The `secret` is returned **once**. Unlike an API key it is stored
+_encrypted_ rather than hashed, because we must **use** it to sign each
+payload rather than merely verify it.
+
+### The URL is validated, and the rules are not negotiable
+
+Refused: anything that is not `https`, anything with credentials in the
+URL, and **anything that does not resolve to a public address** —
+private ranges, loopback, and link-local (`169.254.0.0/16`, where cloud
+instance metadata lives).
+
+_Every_ resolved address must be public, not merely one of them: a
+hostname with both a public and a private A record would otherwise pass
+validation and then be delivered to the private one.
+
+Redirects are **refused, not followed**, and DNS is re-checked
+immediately before each send — a name that resolved publicly at
+configuration time can resolve privately later.
+
+This is not bureaucracy. The API runs inside a private network with
+reachable neighbours (Postgres, Redis, OpenSearch, the sockets and
+collab services, cloud metadata). Without these rules, "webhook" is a
+request to make an outbound POST from inside that network to any address
+a customer names.
+
+**So `http://localhost:3000/hook` will be refused during development.**
+Use a tunnel that terminates TLS on a public hostname.
+
+### Events
+
+| Event            | Fires when                                    |
+| ---------------- | --------------------------------------------- |
+| `task.created`   | a task is created                             |
+| `task.updated`   | a task's fields change                        |
+| `task.completed` | a task's status becomes `Closed` or `Deleted` |
+
+**One event per task per user action**, not one per changed field and
+not one per database write. Creating a task writes the row up to three
+times internally (`root_task_id`, the milestone bridge); those are
+collapsed, with `created > completed > updated` precedence, so a create
+never also announces an update.
+
+Placeholder rows from the empty create form (`is_init_task`) never emit —
+an integrator must not see a task that does not exist yet.
+
+### Payload
+
+```json
+{
+  "id": 1234,
+  "display_id": "PRJ-12",
+  "title": "Ship the thing",
+  "status": "Open",
+  "priority": "High",
+  "project_id": 7,
+  "team_id": "…",
+  "assignee_id": "…",
+  "reporter_id": "…",
+  "due_date": "2026-08-09",
+  "created_at": "2026-08-02T01:00:00+00:00",
+  "updated_at": "2026-08-02T01:00:00+00:00"
+}
+```
+
+Same field names as `GET /tasks/<id>/`, on purpose: someone reading the
+API and someone receiving a webhook should be looking at the same object.
+
+### Headers and signature verification
+
+| Header              |                                            |
+| ------------------- | ------------------------------------------ |
+| `X-Genos-Event`     | e.g. `task.created`                        |
+| `X-Genos-Delivery`  | delivery UUID — use it to de-duplicate     |
+| `X-Genos-Timestamp` | unix seconds, **inside the signed string** |
+| `X-Genos-Signature` | `sha256=<hex>`                             |
+
+The signature is HMAC-SHA256 over `<timestamp>.<raw body>`.
+
+**Verify against the raw bytes**, before any JSON parse-and-re-serialise —
+re-encoding changes the bytes and the signature will not match.
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: str, headers, raw_body: bytes, tolerance=300) -> bool:
+    ts = headers["X-Genos-Timestamp"]
+    if abs(time.time() - int(ts)) > tolerance:
+        return False                      # reject replays
+    expected = "sha256=" + hmac.new(
+        secret.encode(), f"{ts}.".encode() + raw_body, hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, headers["X-Genos-Signature"])
+```
+
+Use a constant-time compare, and **check the timestamp** — that is why it
+is in the signed string. (Our own _inbound_ GitHub verifier signs the
+body alone and has no replay window; we deliberately did not export that
+flaw to the people we ask to trust these signatures.)
+
+### Delivery semantics
+
+**At-least-once.** Deduplicate on `X-Genos-Delivery`.
+
+Deliveries go through a durable outbox drained every minute, so a
+receiver being down loses nothing — that is the normal case, not the
+exception, which is why this is not an inline POST.
+
+Retries back off exponentially: **1m, 2m, 4m, 8m, 16m**, then the
+delivery is marked `FAILED`. Any 2xx is success; a redirect is not.
+Timeout is 10s.
+
+After **10 consecutive failures the endpoint is disabled** and stops
+receiving anything until re-created. A long-dead URL should not consume
+delivery budget forever.
+
+---
+
+## 6. What is deliberately not here yet
+
+- **Settings → Developer UI.** The blocker to anyone outside the team
+  using this at all.
+- **More events.** Only task events emit. Projects, notes and messages
+  have no emit points.
+- **Delivery log UI.** `WebhookDelivery` rows carry `last_status_code`
+  and `last_error`, but there is no way for a customer to read them —
+  the first thing an integrator asks for when a delivery goes missing.
+- **Per-endpoint event editing.** Endpoints are create/delete only.
+- **Account-level audit log** (readiness plan §5.2): key creation and
+  webhook creation are both events it should record, and it does not
+  exist.

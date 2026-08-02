@@ -19,8 +19,8 @@ Six of the ten items in §8 have shipped; the ranked list below is kept intact
 | 5      | Break-glass ownership recovery     | ✅ shipped                                                                   |
 | 6      | **Account deletion + data export** | ✅ **shipped** (§5.4)                                                        |
 | 7      | PWA to a real mobile standard      | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected**                     |
-| 8      | Guest collaborators                | open                                                                         |
-| 9      | Public API + webhooks              | open                                                                         |
+| 8      | Guest collaborators                | ✅ **shipped** (§4.1) — API + UI                                             |
+| 9      | Public API + webhooks              | ⚠️ **API shipped**, no UI yet (§4.4)                                         |
 | 10     | Trust surface                      | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
 
 **What's actually left**, in the order this doc would now argue for:
@@ -357,7 +357,36 @@ asserts answers, not which clock produced them.
 
 ## 4. Tier 2 — the team
 
-### 4.1 Guest / external collaborators
+### 4.1 ✅ Guest / external collaborators — SHIPPED 2026-08-02
+
+**genos-api #257–#260, genos-frontend #350.** A guest is a `CustomUser`
+with `ProjectMembers` rows and **no `TeamMembers` row**, and that absence
+is the entire security model: five team-wide gates deny them _without
+knowing guests exist_ — public Team Notes folders, the team roster, tier
+inheritance (a guest in a `max` team resolves to `free`, with no tier
+code changed), the socket presence room, and the agent's roster tool.
+
+The alternative — a fourth `member_role` value on `TeamMembers` — would
+have inherited all five as **grants**, turning a role into an open-ended
+audit. Fail-closed by construction beat fail-closed by vigilance.
+
+Invitations reuse the `TeamInvite` token flow rather than the inbox: a
+guest is external, with no inbox to receive a request in and no
+workspace to browse, so an emailed token is the only entry point that
+works — which also made it a one-repo change instead of three.
+
+Roster narrowing had to cover all three "who exists?" surfaces at once
+(`getMyTeams`, `getTeamMembers`, and the `@`-mention source), since
+narrowing two just moves the enumeration to the third. Guests get no GM
+channel list at all — that list is team-wide and includes private
+channels.
+
+**The audit this section demanded is [`ACL_AUDIT.md`](./ACL_AUDIT.md),
+and it found the model did not hold for full members either** — see the
+note below. That remediation shipped first.
+
+The original argument, kept because it is what made the sequencing
+right:
 
 No guest concept exists — membership is `TeamMembers` / `ProjectMembers`, all
 full members. There is no way to bring in a client, contractor, or partner
@@ -470,10 +499,33 @@ per-user endpoint deliberately refuses to be that, because dumping shared team
 content to one departing member is a privacy problem, not a feature. A
 team-scoped export is a separate, owner-authorised job.
 
-### 4.4 Public API and outbound webhooks
+### 4.4 ⚠️ Public API and outbound webhooks — API SHIPPED, no UI yet
 
-The only webhook is _inbound_ from GitHub. There are no API keys or personal
-access tokens, and no outbound events.
+**genos-api #261–#264, 2026-08-02.** Full contract:
+[`PUBLIC_API.md`](./PUBLIC_API.md); deploy:
+[`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.18.
+
+What landed: API keys (personal access tokens **and** team-scoped keys,
+SHA-256 hashed, revocable, `is_active`-checked on every request);
+`/api/public/v1/` for me/projects/tasks with scope enforced on the HTTP
+**method** so a read-only key cannot reach a write path added later;
+per-key rate limiting; and outbound webhooks — a durable outbox, HMAC
+signing with the timestamp inside the signed string, exponential
+backoff, auto-disable after 10 consecutive failures, and an SSRF guard
+(the first user-controlled outbound destination in the codebase).
+
+**It is not usable by a customer yet, and that is the honest state.**
+Settings → Developer does not exist, so a key or a webhook endpoint can
+only be created by calling the API with a session JWT. Nobody outside
+the team can onboard themselves. That UI is the remaining work on this
+item, not a polish pass.
+
+Also still missing, and each is a real integrator ask: a **delivery log**
+they can read (the rows carry `last_status_code`/`last_error`, but
+nothing surfaces them — it is the first thing anyone asks when a webhook
+goes missing), events beyond tasks, and per-endpoint event editing.
+
+The original argument, which is why this ranked where it did:
 
 Teams expect to wire tools into their own workflows — a bot posting deploys into
 a channel, a task created from a form, an event pushed to their data warehouse.
@@ -716,7 +768,9 @@ Sequenced by (blocks adoption) × (cheap to build), not by tier number:
    composer pass and swipe-back.
 8. **Guest collaborators** (§4.1) — needs a security review of every list
    endpoint.
-9. **Public API + webhooks** (§4.4).
+9. ⚠️ **Public API + webhooks** (§4.4) — **API shipped** (api #261–#264);
+   the Settings → Developer UI is not built, so nobody outside the team
+   can create a key or an endpoint yet.
 10. **Trust surface** (§5.3) — the ToS is drafted and awaiting a publish
     decision; the `/security` page + subprocessor list is the cheapest
     remaining item in this document. SOC 2 when a deal needs it.

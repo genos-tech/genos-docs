@@ -8,25 +8,26 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 One Railway project, 17 services:
 
-| Service                | Root Directory     | Config Path                              | Builder          |
-| ---------------------- | ------------------ | ---------------------------------------- | ---------------- |
-| `frontend`             | `genos-frontend`  | _(auto-detected)_                        | Nixpacks (Node)  |
-| `backend-flask`        | `/`                | `backend/railway.toml`                   | Nixpacks (Pipenv)|
-| `backend-django`       | `/`                | `backend_django/railway.toml`            | Nixpacks (Pipenv)|
-| `backend-collab`       | `backend_collab`   | _(auto-detected)_                        | Nixpacks (Node)  |
-| `opensearch`           | n/a                | n/a (Docker image)                       | Docker image     |
-| `opensearch-reindexer` | `/`                | `backend_django/railway-reindexer.toml`  | Nixpacks (Pipenv)|
-| `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` | Dockerfile     |
-| `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` | Dockerfile    |
-| `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml`    | Dockerfile       |
-| `ai-cost-dashboard-daily`   | `/`           | `railway-ai-cost-dashboard-daily.toml`   | Dockerfile       |
-| `ai-cost-dashboard-weekly`  | `/`           | `railway-ai-cost-dashboard-weekly.toml`  | Dockerfile       |
-| `ai-cost-dashboard-monthly` | `/`           | `railway-ai-cost-dashboard-monthly.toml` | Dockerfile       |
-| `agent-digest`         | `/`                | `railway-agent-digest.toml`              | Dockerfile       |
-| `email-notify`         | `/`                | `railway-email-notify.toml`              | Dockerfile       |
-| `email-digest`         | `/`                | `railway-email-digest.toml`              | Dockerfile       |
-| `Postgres`             | n/a                | n/a                                      | Railway plugin   |
-| `Redis`                | n/a                | n/a                                      | Railway plugin   |
+| Service                     | Root Directory   | Config Path                                 | Builder           |
+| --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
+| `frontend`                  | `genos-frontend` | _(auto-detected)_                           | Nixpacks (Node)   |
+| `backend-flask`             | `/`              | `backend/railway.toml`                      | Nixpacks (Pipenv) |
+| `backend-django`            | `/`              | `backend_django/railway.toml`               | Nixpacks (Pipenv) |
+| `backend-collab`            | `backend_collab` | _(auto-detected)_                           | Nixpacks (Node)   |
+| `opensearch`                | n/a              | n/a (Docker image)                          | Docker image      |
+| `opensearch-reindexer`      | `/`              | `backend_django/railway-reindexer.toml`     | Nixpacks (Pipenv) |
+| `demo-user-cleanup`         | `/`              | `backend_django/railway-demo-cleanup.toml`  | Dockerfile        |
+| `agent-judge-sampler`       | `/`              | `backend_django/railway-judge-sampler.toml` | Dockerfile        |
+| `opensearch-maintenance`    | `/`              | `railway-opensearch-maintenance.toml`       | Dockerfile        |
+| `ai-cost-dashboard-daily`   | `/`              | `railway-ai-cost-dashboard-daily.toml`      | Dockerfile        |
+| `ai-cost-dashboard-weekly`  | `/`              | `railway-ai-cost-dashboard-weekly.toml`     | Dockerfile        |
+| `ai-cost-dashboard-monthly` | `/`              | `railway-ai-cost-dashboard-monthly.toml`    | Dockerfile        |
+| `agent-digest`              | `/`              | `railway-agent-digest.toml`                 | Dockerfile        |
+| `email-notify`              | `/`              | `railway-email-notify.toml`                 | Dockerfile        |
+| `email-digest`              | `/`              | `railway-email-digest.toml`                 | Dockerfile        |
+| `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
+| `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
+| `Redis`                     | n/a              | n/a                                         | Railway plugin    |
 
 > **Path note (repo split).** The `backend_django/…` config paths above are
 > monorepo-era values. A service whose GitHub source is the split
@@ -204,11 +205,11 @@ railway variables --service opensearch \
 
 Add a volume when **any** of these become true:
 
-| Trigger | Why it matters |
-|---|---|
-| Full reindex takes >10 minutes | Cold-start window after every deploy exceeds one cron cycle |
-| Workspace has >10 000 entities | Full reindex cost (OpenAI embedding calls) becomes significant |
-| Search must work instantly after deploy | No tolerance for a cold-start window |
+| Trigger                                 | Why it matters                                                 |
+| --------------------------------------- | -------------------------------------------------------------- |
+| Full reindex takes >10 minutes          | Cold-start window after every deploy exceeds one cron cycle    |
+| Workspace has >10 000 entities          | Full reindex cost (OpenAI embedding calls) becomes significant |
+| Search must work instantly after deploy | No tolerance for a cold-start window                           |
 
 **How to add it:**
 
@@ -327,12 +328,12 @@ table. Full model, current numbers, team plans, and the ops runbook:
 **[SUBSCRIPTION_TIERS.md](./SUBSCRIPTION_TIERS.md)** (canonical — the
 table below is a summary of the live daily AI quotas only).
 
-| Tier | LLM asks / day | Web searches / day | Per-model / day |
-|---|---|---|---|
-| `free` | 20 | 10 | 0–20 (Opus blocked) |
-| `pro`  | 100 | 50 | 20–100 |
-| `max`  | 1000 | 500 | 200–1000 |
-| `enterprise` | unlimited | unlimited | unlimited |
+| Tier         | LLM asks / day | Web searches / day | Per-model / day     |
+| ------------ | -------------- | ------------------ | ------------------- |
+| `free`       | 20             | 10                 | 0–20 (Opus blocked) |
+| `pro`        | 100            | 50                 | 20–100              |
+| `max`        | 1000           | 500                | 200–1000            |
+| `enterprise` | unlimited      | unlimited          | unlimited           |
 
 Exact numbers live in `SEARCH_ENGINE["TIER_QUOTAS"]` in
 `backend_django/apis/settings.py` (overridable per environment via the
@@ -375,16 +376,16 @@ railway variables --service backend-django \
 
 All have safe defaults. Only set if you want to override.
 
-| Variable | Default | Notes |
-|---|---|---|
-| `AGENT_MAX_STEPS` | `5` | Max tool calls per agent run |
-| `SESSION_MAX_PRIOR_TURNS` | `3` | Prior Q&A turns injected into multi-turn Spotlight context |
-| `SESSION_TTL_MINUTES` | `30` | Idle minutes before a Spotlight session expires |
-| `RAG_USE_QUERY_REWRITE` | `false` | Expand queries into LLM-generated variants before retrieval |
-| `RAG_USE_RERANKER` | `false` | Enable LLM-as-judge reranking (~500 ms overhead per search) |
-| `RAG_FRESHNESS_HALF_LIFE_DAYS` | `90` | Recency boost half-life in days (`0` = disabled) |
-| `RAG_CHAT_CONTEXT_WINDOW` | `2` | Preceding messages folded into each chat chunk (requires reindex on change) |
-| `AGENT_DISABLED_TOOLS` | *(unset)* | Comma-separated agent tool names to hide from the model (e.g. `search_web,create_task`) — the fail-open per-tool kill-switch. Unset disables nothing; unknown names are logged and ignored. See [`../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md) §4.4 and [`ROLLBACK.md`](ROLLBACK.md) §1 |
+| Variable                       | Default   | Notes                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENT_MAX_STEPS`              | `5`       | Max tool calls per agent run                                                                                                                                                                                                                                                                                                              |
+| `SESSION_MAX_PRIOR_TURNS`      | `3`       | Prior Q&A turns injected into multi-turn Spotlight context                                                                                                                                                                                                                                                                                |
+| `SESSION_TTL_MINUTES`          | `30`      | Idle minutes before a Spotlight session expires                                                                                                                                                                                                                                                                                           |
+| `RAG_USE_QUERY_REWRITE`        | `false`   | Expand queries into LLM-generated variants before retrieval                                                                                                                                                                                                                                                                               |
+| `RAG_USE_RERANKER`             | `false`   | Enable LLM-as-judge reranking (~500 ms overhead per search)                                                                                                                                                                                                                                                                               |
+| `RAG_FRESHNESS_HALF_LIFE_DAYS` | `90`      | Recency boost half-life in days (`0` = disabled)                                                                                                                                                                                                                                                                                          |
+| `RAG_CHAT_CONTEXT_WINDOW`      | `2`       | Preceding messages folded into each chat chunk (requires reindex on change)                                                                                                                                                                                                                                                               |
+| `AGENT_DISABLED_TOOLS`         | _(unset)_ | Comma-separated agent tool names to hide from the model (e.g. `search_web,create_task`) — the fail-open per-tool kill-switch. Unset disables nothing; unknown names are logged and ignored. See [`../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md) §4.4 and [`ROLLBACK.md`](ROLLBACK.md) §1 |
 
 ### 4.7 opensearch-reindexer (cron service)
 
@@ -404,7 +405,7 @@ railway variables --service opensearch-reindexer \
   --set "OPENSEARCH_USE_SSL=false"
 ```
 
-**Embedding provider — must match `backend-django`.** The reindexer writes *document* vectors; `backend-django` embeds the *query* at search time. If the two services use different embedding providers (or different models / dimensions), document and query vectors land in **different embedding spaces** and the semantic / k-NN lane returns noise — only the BM25 keyword lane keeps working. Env vars are **not** shared between services, so you must set the embedding config here too, identical to §4.6. Pick the variant matching `backend-django`:
+**Embedding provider — must match `backend-django`.** The reindexer writes _document_ vectors; `backend-django` embeds the _query_ at search time. If the two services use different embedding providers (or different models / dimensions), document and query vectors land in **different embedding spaces** and the semantic / k-NN lane returns noise — only the BM25 keyword lane keeps working. Env vars are **not** shared between services, so you must set the embedding config here too, identical to §4.6. Pick the variant matching `backend-django`:
 
 ```bash
 # Vertex (gemini-embedding-001, 1536-dim — drops into the existing index, no recreate)
@@ -426,6 +427,7 @@ railway variables --service opensearch-reindexer \
 > `$SA_B64` is the base64-encoded service-account JSON from §4.6.3 Option B (reuse the same shell session, or re-run the `base64` line). The SA needs `roles/aiplatform.user`. **`EMBEDDING_PROVIDER` defaults to `openai` when unset** — a reindexer with only `OPENAI_API_KEY` set keeps embedding via OpenAI even after `backend-django` is switched to Vertex, which is the most common cause of "the reindexer logs show OpenAI after I moved off it" (see Troubleshooting). After changing the provider, run a full reindex so every chunk is re-embedded under the new model.
 
 **One-time dashboard step:** `railway open` → `opensearch-reindexer` → **Settings → Source**:
+
 - Root Directory: `/`
 - Config-as-code Path: `backend_django/railway-reindexer.toml`
 
@@ -459,6 +461,7 @@ railway variables --service demo-user-cleanup \
 > sweep.
 
 **One-time dashboard step:** `railway open` → `demo-user-cleanup` → **Settings → Source**:
+
 - Root Directory: `/`
 - Config-as-code Path: `backend_django/railway-demo-cleanup.toml`
 
@@ -488,21 +491,21 @@ and the two it does **not** need.
 
 **Already set above — V3 relies on these being correct:**
 
-| Variable | Service | V3 role |
-| --- | --- | --- |
-| `VITE_DJANGO_URL` | `frontend` (§4.5) | Django host root (**no `/api` suffix**) for every `/api/v3/...` call — channels, messages, attachment/inline upload, GM profile image. If unset, the client falls back to `VITE_API_BASE_URL` with its `/api/vN` suffix stripped, so keep `VITE_API_BASE_URL` correctly suffixed too. |
-| `VITE_WS_BASE_URL` | `frontend` (§4.5) | The v3 socket connects to the **`/v3` namespace** on `backend-flask` (`io(VITE_WS_BASE_URL + "/v3")`). Point it at the Flask service (`wss://…`), same value the legacy socket uses. |
-| `DJANGO_BASEURL` | `backend-flask` (§4.2) | The Flask `/v3` handlers call Django through this (`…/api/v2`) — e.g. GM-join approval (`POST /api/v2/gm/join/fromInbox/`) and activity emits. |
-| `JWT_SECRET_KEY` | `backend-django` + `backend-flask` (§3) | Must be identical across services — it authenticates the `/v3` socket connection. |
+| Variable           | Service                                 | V3 role                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_DJANGO_URL`  | `frontend` (§4.5)                       | Django host root (**no `/api` suffix**) for every `/api/v3/...` call — channels, messages, attachment/inline upload, GM profile image. If unset, the client falls back to `VITE_API_BASE_URL` with its `/api/vN` suffix stripped, so keep `VITE_API_BASE_URL` correctly suffixed too. |
+| `VITE_WS_BASE_URL` | `frontend` (§4.5)                       | The v3 socket connects to the **`/v3` namespace** on `backend-flask` (`io(VITE_WS_BASE_URL + "/v3")`). Point it at the Flask service (`wss://…`), same value the legacy socket uses.                                                                                                  |
+| `DJANGO_BASEURL`   | `backend-flask` (§4.2)                  | The Flask `/v3` handlers call Django through this (`…/api/v2`) — e.g. GM-join approval (`POST /api/v2/gm/join/fromInbox/`) and activity emits.                                                                                                                                        |
+| `JWT_SECRET_KEY`   | `backend-django` + `backend-flask` (§3) | Must be identical across services — it authenticates the `/v3` socket connection.                                                                                                                                                                                                     |
 
 **Do NOT set these for the cutover:**
 
-- **`VITE_USE_V3_CHAT`** (`frontend`) — *optional, leave unset.* It only
+- **`VITE_USE_V3_CHAT`** (`frontend`) — _optional, leave unset._ It only
   registers the standalone `/v3` and `/v3/:channelId` **proof-of-life** demo
   routes (`V3ChatShell`); the production chat at `chat/*` already runs on the
   v3 backend regardless. Set it only if you want that separate demo surface.
-- **`UNIFIED_MESSAGING_DUAL_WRITE`** (`backend-django`) — *leave unset
-  (defaults `false`).* It mirrored legacy chat writes into the unified schema
+- **`UNIFIED_MESSAGING_DUAL_WRITE`** (`backend-django`) — _leave unset
+  (defaults `false`)._ It mirrored legacy chat writes into the unified schema
   **during** the migration. After the cutover the legacy chat write paths are
   gone, and the task-comment → PM-thread mirror runs on its own internal flag
   regardless, so enabling it does nothing useful.
@@ -548,6 +551,7 @@ railway variables --service agent-judge-sampler \
 > sample rate (or set 0.0 to pause sampling without removing the service).
 
 **One-time dashboard step:** `railway open` → `agent-judge-sampler` → **Settings → Source**:
+
 - Root Directory: `/`
 - Config-as-code Path: `backend_django/railway-judge-sampler.toml`
 
@@ -596,6 +600,7 @@ railway variables --service opensearch-maintenance \
 
 **One-time dashboard step:** `railway open` → `opensearch-maintenance` →
 **Settings → Source**:
+
 - Root Directory: `/` (the `genos-api` repo)
 - Config-as-code Path: `railway-opensearch-maintenance.toml` (repo root —
   see the Path note under Topology)
@@ -694,7 +699,7 @@ resumed the bucket must be adopted rather than recreated:
 terraform import google_storage_bucket.ai_cost_reports "$BUCKET"
 ```
 
-Skip that and the next `apply` fails with *"bucket already exists"*.
+Skip that and the next `apply` fails with _"bucket already exists"_.
 
 The IAM grant needs no such care. Railway authenticates as
 `gemini-api-service@…` while Cloud Run jobs use `genos-run@…`, and the
@@ -710,11 +715,11 @@ terraform uses `google_storage_bucket_iam_member`, which is **additive**
 Same image, one entrypoint, three windows. Each writes into its **own**
 directory, because all three produce a `latest.html`:
 
-| Service | Config path | Schedule (UTC) | Window |
-| --- | --- | --- | --- |
-| `ai-cost-dashboard-daily` | `railway-ai-cost-dashboard-daily.toml` | `15 6 * * *` | last 1 day |
-| `ai-cost-dashboard-weekly` | `railway-ai-cost-dashboard-weekly.toml` | `30 6 * * 1` | last 7 days |
-| `ai-cost-dashboard-monthly` | `railway-ai-cost-dashboard-monthly.toml` | `45 6 1 * *` | previous **complete calendar month** |
+| Service                     | Config path                              | Schedule (UTC) | Window                               |
+| --------------------------- | ---------------------------------------- | -------------- | ------------------------------------ |
+| `ai-cost-dashboard-daily`   | `railway-ai-cost-dashboard-daily.toml`   | `15 6 * * *`   | last 1 day                           |
+| `ai-cost-dashboard-weekly`  | `railway-ai-cost-dashboard-weekly.toml`  | `30 6 * * 1`   | last 7 days                          |
+| `ai-cost-dashboard-monthly` | `railway-ai-cost-dashboard-monthly.toml` | `45 6 1 * *`   | previous **complete calendar month** |
 
 Monthly is `--last-month`, not "last 31 days": provider invoices are
 calendar months, and reconciling against them is the ledger's purpose.
@@ -814,7 +819,7 @@ Common first failures:
   bucket (Step 2's second command).
 - `404 The specified bucket does not exist` → `AI_COST_ARCHIVE_URI`
   points at a bucket that was never created, or at the wrong project.
-- An empty page that says *"the meter is off"* → `AI_COST_METER` is not
+- An empty page that says _"the meter is off"_ → `AI_COST_METER` is not
   set **on that cron service**.
 
 ### 4.13 Shadow credits (env only)
@@ -901,7 +906,7 @@ railway ssh --service backend-django "python manage.py ai_credit_report"
 The **Plans** section answers the question that matters — how many
 users would already have hit 100% of their allowance, and on what day
 of the month. If that number is uncomfortable, change the allowances
-in `credit_policy.yaml` *before* the flip, not after: entitlements are
+in `credit_policy.yaml` _before_ the flip, not after: entitlements are
 fingerprinted, so a change afterwards splits your data into two
 regimes.
 
@@ -909,7 +914,7 @@ regimes.
 > immediate — but **posted charges are never unwound** (the ledger is
 > append-only by design). A user charged during an authoritative window
 > keeps that history. Use `ai_credit_grant --user … --credits … --reason
-> …` to make someone whole rather than trying to erase it.
+…` to make someone whole rather than trying to erase it.
 
 ### 4.15 agent-digest (cron service) — the proactive digest
 
@@ -926,7 +931,7 @@ never), the user's **local** clock reading `--at-hour` (from
 `CustomUser.timezone`), `digest_enabled` not opted out, and
 `digest_last_sent_at` outside the re-send guard. One fixed UTC slot
 would land at random local hours across a global user base, which is
-why the schedule is hourly and the *command* is the selector. **Most
+why the schedule is hourly and the _command_ is the selector. **Most
 ticks legitimately send to nobody** — `sent=0` is the normal output.
 
 ```bash
@@ -964,7 +969,7 @@ railway variables --service agent-digest \
 > deliberately **not** billable to the user (`surface="digest"` is absent
 > from `credit_policy.yaml` `billable_surfaces`, so it bills 0 by
 > construction) — but it is still metered, which is how you size what it
-> costs *us*.
+> costs _us_.
 
 **One-time dashboard step:** `railway open` → `agent-digest` →
 **Settings → Source**:
@@ -1026,8 +1031,8 @@ still unread, no email went out inside the 30-min cooldown, and the
 address isn't on the bounce/complaint suppression list.
 
 **The whole channel is dark until `EMAIL_NOTIFICATIONS_ENABLED=true`** —
-on backend-django (gates the outbox *enqueue*) AND on this service
-(gates the *send*). Flip prod only after the Resend webhook (§4.16b) is
+on backend-django (gates the outbox _enqueue_) AND on this service
+(gates the _send_). Flip prod only after the Resend webhook (§4.16b) is
 configured; the notification channel shares the transactional mails'
 domain reputation, and mailing bounced addresses burns it.
 
@@ -1062,7 +1067,7 @@ railway variables --service email-notify \
 > ⚠️ **`API_PUBLIC_BASE_URL` is the API host, NOT the frontend host.**
 > This one bit us in production: set to the frontend origin, every
 > notification email shipped an unsubscribe link that returned
-> `200 + index.html` — the SPA answers *every* path — so the link opened
+> `200 + index.html` — the SPA answers _every_ path — so the link opened
 > the app instead of the unsubscribe page, and the RFC 8058 one-click
 > POST that Gmail/Apple send never reached Django. Nothing errors; only
 > deliverability suffers. Use the host that serves
@@ -1157,24 +1162,120 @@ railway ssh --service backend-django \
   "python manage.py email_digest --user-id <your-uuid>"
 ```
 
+### 4.18 webhook-deliver (cron service) — outbound webhook delivery
+
+The public API's outbound half
+([`PUBLIC_API.md`](./PUBLIC_API.md); genos-api #263/#264). Every minute
+it drains the `WebhookDelivery` outbox: claims due rows atomically,
+POSTs each to its customer endpoint with an HMAC signature, and either
+marks it sent or schedules an exponentially backed-off retry (1m, 2m,
+4m, 8m, 16m, then FAILED). An endpoint that fails 10 times in a row is
+disabled so a dead URL stops consuming cron budget.
+
+Every minute rather than every five: a webhook landing a minute after
+the event is useful, five minutes after is a batch job. Retries carry
+their own backoff, so the tick rate never hammers a failing endpoint.
+
+Unlike §4.16 this service needs **no Redis** (it never consults
+presence), **no email variables**, and **no LLM/Vertex variables** — it
+signs and POSTs, nothing else.
+
+```bash
+railway add --service webhook-deliver
+
+railway variables --service webhook-deliver \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "OAUTH_TOKEN_ENCRYPTION_KEY=<same value as backend-django>"
+```
+
+> ⚠️ **`OAUTH_TOKEN_ENCRYPTION_KEY` is load-bearing here and its name is
+> misleading.** It is not only for OAuth: webhook signing secrets are
+> Fernet-encrypted at rest with the same key (`services/crypto.py`), so
+> this cron must be able to _decrypt_ them to sign anything. It must be
+> **byte-identical to backend-django's** — backend-django encrypts the
+> secret when the endpoint is created, this service decrypts it on every
+> delivery.
+>
+> Get the failure mode right in your head, because it is not the obvious
+> one. **Unset** → `crypto._get_fernet` raises, every delivery attempt
+> errors, rows retry to `attempts=5` and land in `FAILED`. **Drifted**
+> (a different valid Fernet key) → decryption fails the same way. Either
+> way nothing is silently mis-signed; deliveries simply never arrive,
+> and the endpoint disables itself after 10 consecutive failures.
+>
+> Verify before trusting it — the check is one command and it either
+> prints a count or raises:
+>
+> ```bash
+> railway ssh --service webhook-deliver \
+>   "python manage.py webhook_deliver_tick --dry-run"
+> ```
+>
+> Expected: `N delivery(ies) due` (usually `0`). A traceback ending in
+> `OAUTH_TOKEN_ENCRYPTION_KEY is not set` is the misconfiguration above.
+
+**One-time dashboard step:** Settings → Source → Root Directory `/`
+(the split `genos-api` repo), Config-as-code Path
+`railway-webhook-deliver.toml`. Schedule (`* * * * *`) and start command
+live in the toml.
+
+**Nothing is queued until somebody creates an endpoint**, so a brand-new
+deployment correctly reports `0 delivery(ies) due` forever until a team
+adds one through Settings → Developer. That is not a misconfiguration —
+distinguish it from the failure above by whether the command _raises_.
+
+Health check once endpoints exist, from backend-django (which has every
+variable):
+
+```bash
+railway ssh --service backend-django "python manage.py shell -c \"
+from origin.models.common.webhook_models import WebhookDelivery as D
+from django.db.models import Count
+print(dict(D.objects.values_list('status').annotate(n=Count('id'))))
+print('disabled endpoints:',
+      __import__('origin.models.common.webhook_models', fromlist=['x'])
+      .WebhookEndpoint.objects.filter(is_active=False).count())
+\""
+```
+
+Status codes are `0 PENDING / 1 SENDING / 2 SENT / 3 FAILED`. A growing
+`3` with disabled endpoints means customer URLs are down — which is
+their problem, not ours, and deliberately does **not** red this cron
+(see below). A growing `3` with _no_ disabled endpoints, or a `1` that
+never drains, is ours.
+
+> **Why a customer's broken endpoint does not fail the cron run.**
+> `CronCommand` exits non-zero if anything logs at ERROR — that is its
+> whole purpose (§4.7). A 500 from someone else's server logged at ERROR
+> would turn every flaky integration into a red cron and train everyone
+> to ignore the alert, so delivery failures log at **WARNING**. Same
+> precedent as email-notify's transient-mail branch. ERROR stays
+> reserved for _our_ failures.
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
 
 `railway open` → each service → **Settings → Source**:
 
-| Service                | Root Directory     | Config-as-code Path                        |
-| ---------------------- | ------------------ | ------------------------------------------ |
-| `frontend`             | `genos-frontend`  | _(leave blank — auto-detected)_            |
-| `backend-collab`       | `backend_collab`   | _(leave blank — auto-detected)_            |
-| `backend-flask`        | `/`                | `backend/railway.toml`                     |
-| `backend-django`       | `/`                | `backend_django/railway.toml`              |
-| `opensearch-reindexer` | `/`                | `backend_django/railway-reindexer.toml`    |
-| `demo-user-cleanup`    | `/`                | `backend_django/railway-demo-cleanup.toml` |
-| `agent-judge-sampler`  | `/`                | `backend_django/railway-judge-sampler.toml` |
-| `opensearch-maintenance` | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
-| `ai-cost-dashboard-{daily,weekly,monthly}` | `/` | `railway-ai-cost-dashboard-<cadence>.toml` (split repo) |
-| `agent-digest`         | `/`                | `railway-agent-digest.toml` (split repo — see §4.15)     |
+| Service                                    | Root Directory   | Config-as-code Path                                                                     |
+| ------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------- |
+| `frontend`                                 | `genos-frontend` | _(leave blank — auto-detected)_                                                         |
+| `backend-collab`                           | `backend_collab` | _(leave blank — auto-detected)_                                                         |
+| `backend-flask`                            | `/`              | `backend/railway.toml`                                                                  |
+| `backend-django`                           | `/`              | `backend_django/railway.toml`                                                           |
+| `opensearch-reindexer`                     | `/`              | `backend_django/railway-reindexer.toml`                                                 |
+| `demo-user-cleanup`                        | `/`              | `backend_django/railway-demo-cleanup.toml`                                              |
+| `agent-judge-sampler`                      | `/`              | `backend_django/railway-judge-sampler.toml`                                             |
+| `opensearch-maintenance`                   | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
+| `ai-cost-dashboard-{daily,weekly,monthly}` | `/`              | `railway-ai-cost-dashboard-<cadence>.toml` (split repo)                                 |
+| `agent-digest`                             | `/`              | `railway-agent-digest.toml` (split repo — see §4.15)                                    |
+| `email-notify`                             | `/`              | `railway-email-notify.toml` (split repo — see §4.16)                                    |
+| `email-digest`                             | `/`              | `railway-email-digest.toml` (split repo — see §4.17)                                    |
+| `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 
@@ -1196,6 +1297,7 @@ railway redeploy --service frontend        --yes
 ```
 
 `backend-django`'s startup sequence (defined in `backend_django/Dockerfile`) runs automatically on every deploy:
+
 1. Decode Vertex AI service-account (if `GEMINI_SA_BASE64` is set)
 2. `manage.py collectstatic`
 3. `manage.py migrate`
@@ -1287,7 +1389,7 @@ Then attach the volume at that same path (one-time, dashboard):
 
 `railway open` → `backend-django` → **Settings → Volumes → New Volume**
 
-- Mount path: `/data/media`   ← must equal `DJANGO_MEDIA_ROOT`
+- Mount path: `/data/media` ← must equal `DJANGO_MEDIA_ROOT`
 - Size: 1 GB
 
 ```bash
@@ -1486,7 +1588,7 @@ curl http://opensearch.railway.internal:9200/knowledge_chunks_current/_count
 railway variables --service opensearch --set "network.host=::"
 ```
 
-  Then re-check `_cluster/health` and read the `opensearch` service logs for OOM / `bind` / bootstrap errors. Ref: [Railway private networking](https://docs.railway.com/private-networking).
+Then re-check `_cluster/health` and read the `opensearch` service logs for OOM / `bind` / bootstrap errors. Ref: [Railway private networking](https://docs.railway.com/private-networking).
 
 ### `index_not_found_exception` / `no such index [knowledge_chunks_current]` (404)
 
