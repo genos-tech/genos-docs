@@ -592,6 +592,71 @@ at the new rate with proration, and there is no way back to the legacy
 price once they leave it. Say so in any upgrade prompt: it is a one-way
 door, and the plans page now makes that door a single click.
 
+### 8.3 ⚠️ OPEN DECISION — an operator-set tier does not survive Stripe
+
+**Status: not fixed. Needs a call, not a patch.**
+
+`reconcile_from_stripe` rewrites `user.tier` from what Stripe says, and
+"Stripe says nothing" means `free`. It has exactly one carve-out —
+`enterprise`, skipped as operator-managed. A hand-set `core`/`pro`/`max`
+has none, so any return from checkout or the portal silently demotes it.
+
+Observed on 2026-08-03: an account set to `max` by hand read `free`
+minutes later, with `tier for … : max -> free (reconcile)` in the log.
+
+#### Why this got worse when credit packs shipped
+
+It used to be nearly unreachable. The reconcile bails at **"no billing
+account"** when the user has no `stripe_customer_id`, and a comped
+account that never bought anything never had one. So comping was safe
+by accident.
+
+Credit packs removed that accident. Buying one calls `ensure_customer`,
+which **binds a customer id to an account that has no subscription** —
+precisely the shape the reconcile then reads as "lapsed, set to free".
+Any comped user who buys credits becomes demotable on their next return
+from Stripe. That is a new exposure created by a feature that has
+nothing to do with tiers, which is what makes it worth writing down
+rather than filing.
+
+#### Why it cannot just be "skip the reconcile"
+
+Nothing records *why* a tier holds its value. `user.tier` is a bare
+string, so the reconcile cannot distinguish:
+
+- *comped by an operator, no subscription intended* — must be left alone
+- *paid once, subscription lapsed or was cancelled* — **must** be reset
+  to `free`, and doing so is the entire purpose of the repair path
+
+Both are "tier is pro, Stripe has nothing". Protecting the first without
+provenance means never demoting the second, which would leave lapsed
+subscribers on a paid tier indefinitely.
+
+#### The options
+
+| | What | Cost | Risk |
+| --- | --- | --- | --- |
+| **A. Tier provenance** | A `tier_source` (`stripe` \| `operator`) column, written by `feature_access set-tier`; the reconcile skips `operator` exactly as it skips enterprise. | Migration + CLI + a branch in two functions. | Low. An operator who forgets the flag gets today's behaviour. |
+| **B. Comp via enterprise only** | Document that comping means `enterprise`, which is already protected. | Nothing. | Enterprise carries *unlimited* credits and every capability — it cannot express "comp them at Pro". |
+| **C. Accept it** | Re-run `set-tier` after any billing round-trip. | Nothing. | Silent, and the person who notices is the comped customer losing access. |
+
+**Recommendation: A**, when comping becomes routine. It generalises the
+carve-out that already exists for enterprise rather than inventing a
+new concept, and the migration is one nullable column. Until then **B**
+is the honest workaround and **C** is what is actually happening.
+
+#### If you hit it today
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py feature_access set-tier --user <id> --tier max"
+```
+
+Re-run after any checkout, portal visit, or credit-pack purchase. The
+credits themselves are unaffected — the ledger is keyed on the user, not
+the tier, and a demotion does not claw back a granted allowance (§8.6 of
+`AI_CREDIT_MODEL_AS_BUILT.md`).
+
 ## 9. Enabling the limits (the flip)
 
 The four dark dimensions flip from `None` to the §1 targets in a
@@ -613,5 +678,7 @@ channel's cache once (dropping out-of-window rows).
   and careful handling of the per-model delete conventions
   (`Message.deleted_at` vs note hard-deletes vs `is_deleted` booleans).
 - **Stripe self-serve billing** (§8).
+- **Tier provenance** so an operator-set tier survives a reconcile —
+  the open decision in §8.3, option A.
 - Monthly windows are UTC-calendar-month; per-user-timezone windows
   if it ever matters.
