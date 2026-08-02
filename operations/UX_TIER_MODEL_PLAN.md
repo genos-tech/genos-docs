@@ -231,6 +231,7 @@ In `genos-api/apis/settings.py`, `SEARCH_ENGINE["TIER_QUOTAS"]`:
 "agent_history_retention_days": int | None,            # §6
 "integrations":       ["web", "google_calendar", "github"],  # §7
 "digest_cadence":     None | "weekly" | "daily",       # §8
+"mcp_enabled":        bool,                            # §9 (added 2026-08-03)
 ```
 
 Target values:
@@ -244,6 +245,7 @@ Target values:
 | `agent_history_retention_days` | `30` | `180` | `365` | `None` | `None` |
 | `integrations` | `[]` | `["web","google_calendar"]` | `+["github"]` | `+["github"]` | all |
 | `digest_cadence` | `None` | `None` | `weekly` | `daily` | `daily` |
+| `mcp_enabled` | `false` | `false` | `true` | `true` | `true` |
 
 Accessors go in `origin/search_engine/quota.py` beside `get_message_retention_days`
 / `get_upload_max_bytes`, with the same **fail-open** contract: any infra error

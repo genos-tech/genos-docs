@@ -34,6 +34,12 @@ flattened, with checkboxes and code fences reduced to prose.
 
 ## 2. Setup
 
+> **MCP needs the Pro plan or above.** Everything else in the public API
+> — REST, webhooks, the realtime stream — is on every plan. If your
+> workspace is on Free or Core, `tools/list` answers `403` with a
+> message saying so; upgrading makes the existing connection start
+> working with no change on your side.
+
 ### 2.1 Create a key
 
 **Settings → Developer** in Genos. Two decisions:
@@ -205,15 +211,42 @@ in `test_mcp_endpoint`. There is also no "new endpoint" to forget: one
 view, one dispatcher, and a write tool cannot reach the registry without
 passing the check.
 
-### 5.2 Writes gate on key scope, not the agent tier ladder
+### 5.2 Access is a plan capability; writes are a key scope
 
-The tier ladder (`tool_tiers.disabled_tools_for_level`) governs what
-*Genos's own LLM* may do autonomously. MCP is you, through your own
-client, on the public API — where `POST /api/public/v1/tasks/` already
-has no tier gate. Gating one and not the other would be incoherent.
+Two different gates, deliberately, because they answer different
+questions.
 
-Quotas still apply: they are checked **inside** the tool bodies, so
-direct invocation cannot bypass them.
+**Can this workspace use MCP at all?** — the plan. `mcp_enabled` in
+`TIER_QUOTAS`, **Pro and above**. Checked once in `McpView._context`,
+which is the single point both `tools/list` and `tools/call` pass
+through, so neither can be reached without it.
+
+`initialize`, `ping` and `server/discover` stay open on every plan. They
+carry no workspace data, and answering them lets the client finish its
+handshake and *show* the upgrade message — a client refused at
+`initialize` reports a bare connection failure instead.
+
+The check **fails open** (`get_mcp_enabled` defaults to `True`), like
+every capability key except `digest_cadence`. That looks wrong for a
+paid gate until you weigh the two failures: a Pro user whose agent dies
+mid-task during a Redis incident loses work and files a ticket; a Free
+user who briefly reaches MCP costs a few tool calls. `digest_cadence`
+fails closed because its doubtful action — sending an unsolicited email
+— cannot be taken back. Answering a tool call can.
+
+**May this key write?** — the API key's scope, not the agent tier ladder
+(`tool_tiers.disabled_tools_for_level`), which governs what *Genos's own
+LLM* may do autonomously. See §5.1 for why scope cannot be read off the
+HTTP method here.
+
+Note the asymmetry with REST, which is intended: `POST
+/api/public/v1/tasks/` has **no** tier gate, so a Free workspace can
+still automate Genos — it just cannot hand the workspace to an AI agent.
+The refusal message says so, because someone told "your plan doesn't
+include this" will otherwise assume their key is dead.
+
+Quotas still apply on top of both: they are checked **inside** the tool
+bodies, so direct invocation cannot bypass them.
 
 ---
 
@@ -235,6 +268,7 @@ direct invocation cannot bypass them.
 | `404`, "Team not found" | The key's user is no longer a member of the team it names. A key outlives the membership that justified it — the check runs per request. |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
 | `403` with an Origin message | A browser is calling it. Real MCP clients send no `Origin`; the check exists for DNS rebinding. |
+| `403` saying the plan doesn't include MCP | The workspace is on Free or Core. Upgrade under Settings → Plan & Usage; the connection needs no change. REST keeps working meanwhile. |
 | Tool returns a permission error | The key's **user** cannot see that task. Same ACL as the UI (§3.2). |
 
 ---
