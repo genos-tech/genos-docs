@@ -107,7 +107,7 @@ The following items should not be treated as final decisions yet:
 | Core / Pro / Max credit quantities | Provisional | No real monthly usage distribution exists |
 | 50% / 60% / 70% AI cost allocation | Defer approval | It creates declining percentage margins and has not been validated against customer value |
 | One credit = approximately ¥2 | Internal placeholder only | Current request-cost estimates vary widely |
-| Credit top-up packs | Do not build yet | There is no demonstrated demand for additional usage |
+| Credit top-up packs | ~~Do not build yet~~ **Built 2026-08-03** (owner decision; genos-api #288/#289) | Superseded — see `AI_CREDIT_MODEL_AS_BUILT.md` §10.1 |
 | Shared team credit pools | Defer detailed policy | Team usage patterns and buyer behavior are unknown |
 | Soft-limit downgrade behavior | Keep simple or manual | Full automation is unnecessary at zero scale |
 | Detailed model-equivalence tables | Publish later | They will be misleading before measured distributions stabilize |

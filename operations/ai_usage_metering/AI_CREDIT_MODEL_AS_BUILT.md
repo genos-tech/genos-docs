@@ -799,9 +799,20 @@ These are often filed as "waiting for the numbers". They are not: what
 they lack is *someone to serve*. No amount of measurement unblocks them,
 and the numbers barely change the design.
 
-- **Top-up purchases.** Buy credits mid-month. The ledger already has
-  `kind = purchased` and takes signed entries, so this is checkout and
-  webhook work, not ledger work.
+- ~~**Top-up purchases.**~~ **BUILT** (2026-08-03, genos-api #288/#289,
+  frontend #369 — dark until Stripe prices are configured; see
+  [§10.1](#101-credit-packs-as-built)). The note that used to sit here
+  claimed this was "checkout and webhook work, not ledger work" because
+  `kind = purchased` existed. **That claim was wrong**, and is worth
+  recording because it is exactly what the next person would believe:
+  the ledger's `period` column IS the expiry model, so a purchased
+  grant died at month end; a charge row cannot say which bucket it drew
+  from (`uq_credit_charge_per_request` + no `kind` on `post_charge`);
+  and the webhook layer's idempotency is *convergence* — fine for
+  setting a tier, double-granting for an additive credit. What shipped
+  derives the split instead of recording it: monthly-first falls out of
+  `max(0, charges − allowance)` per period, and non-expiry falls out of
+  summing purchased grants across all periods.
 - **Team credit pooling.** One shared balance instead of per-seat. The
   ledger records `team_id` on every entry for exactly this.
 - **Rollover.** Unused credits carrying into the next month. Needs an
@@ -828,6 +839,53 @@ and the numbers barely change the design.
   §8.2. Start with Gemini: 93% of spend, and it bills through GCP.
 - Enabling a **BigQuery billing export** (§8.1), so reconciliation is a
   query rather than a console read.
+
+### 10.1 Credit packs, as built
+
+**Model.** Two buckets, one ledger. The monthly allowance is spent
+first; purchased credits never expire. No charge row records a bucket —
+the split is derived, which is what makes it safe against the
+constraint that allows one charge per request:
+
+```text
+monthly_remaining(P) = max(0, pool_grants(P) − charges(P))
+purchased_remaining  = Σ purchased grants (all periods)
+                       − Σ over P ≥ first purchase of overspend(P)
+```
+
+The first-purchase bound matters: shadow-mode history is full of
+"overspend" that was never anyone's debt, and without the bound a
+customer's first pack would be consumed to zero on arrival. At purchase
+time, any overshoot already carried *this* month is absorbed by a
+system grant so buying 100 always yields 100 — bounded by the
+per-request cap, and only bringing forward a forgiveness the month-end
+rollover already performs.
+
+**Packs.** `credit_packs:` in `credit_policy.yaml` (amounts only,
+outside both fingerprints — a pack changes neither what a request costs
+nor what a plan includes). Prices per currency in
+`STRIPE_CREDIT_PACK_PRICES` — a separate env var from the subscription
+map so `tier_for_price` can never resolve a pack price to a tier.
+
+**Exactly-once.** `AiCreditEntry.external_ref` holds the Checkout
+Session id under a partial unique index; a redelivered webhook is an
+`IntegrityError`, not a second grant. `payment_status` is honoured —
+konbini/bank-transfer sessions complete `unpaid` and grant only on
+`async_payment_succeeded`. A lost webhook self-heals via
+`reconcile_credit_packs` on `/billing/refresh/`, which the client
+already calls on every return from Stripe.
+
+**Refunds:** manual, by decision — `ai_credit_grant` / `reverse_entry`
+with reason + actor. Reversing a purchased grant lands on the purchased
+side (the partition is by `kind`).
+
+**Go-live** (it ships dark): create one-off Prices in Stripe —
+100cr $30/¥4,500 · 50cr $20/¥3,000 · 10cr $5/¥750 — then set
+`STRIPE_CREDIT_PACK_PRICES='{"usd":{"pack_100":"price_…","pack_50":"price_…","pack_10":"price_…"},"jpy":{…}}'`
+on backend-django. `purchasable_credit_packs()` derives availability
+from that config, so an unset var sells nothing and an unpriced
+currency is simply not offered. Buying requires `credits_authoritative()`
+(already true in prod) and a non-unlimited effective tier.
 - Fixing OpenAI (§8.3).
 - Localising the credit strings (§8.7).
 

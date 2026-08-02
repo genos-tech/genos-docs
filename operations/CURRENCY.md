@@ -118,6 +118,14 @@ market did, which is why no SaaS does it.
    configured, so a currency cannot appear on the pricing page before
    its prices exist — no upgrade button leading to a dead end.
 
+**Credit packs follow the same rule with their own variable** —
+`STRIPE_CREDIT_PACK_PRICES`, same JSON shape keyed by pack id
+(`pack_100` / `pack_50` / `pack_10`). Deliberately a *separate* map:
+`tier_for_price` reverse-scans the subscription prices to decide which
+plan a paid price represents, and a pack price reachable from it would
+make buying credits grant a subscription. A pack unpriced in a currency
+is simply not offered there, exactly like a plan.
+
 `STRIPE_DEFAULT_CURRENCY` (default `jpy`) names the currency the plain
 `STRIPE_PRICE_CORE`/`_PRO`/`_MAX` variables are denominated in.
 
