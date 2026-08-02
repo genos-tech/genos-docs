@@ -517,13 +517,60 @@ felt difference.
    possible team JOIN per user — calling it in a per-user loop over the whole user
    table is fine at today's ~12 users and is not fine later. Resolve tier→users in
    bulk (personal tiers in one query, team plans in one join) and filter from that.
-2. Per user, run a scripted agent ask with a fixed digest prompt.
+2. Per user, run a scripted agent ask with a **per-run** digest brief
+   (`_build_prompt`) — see **Content** below; the fixed prompt this plan
+   originally specified is what made every edition read the same.
 3. Write an Inbox item + fire a web push.
 4. Stamp `digest_last_sent_at`. **Idempotent** — a re-run must not double-send.
 
 **Content.** Reuse the me-scoped read tools that already exist: `get_my_focus_tasks`,
 `get_my_blockers`, `get_stale_tasks`, `get_my_throughput`, `list_my_mentions`,
 `list_my_inbox`. No new tools needed.
+
+⚠️ **A fixed prompt produces a fixed digest.** As first shipped, `DIGEST_PROMPT`
+was one constant asking for "3-6 short markdown bullets, most urgent first… no
+greetings, no preamble, no sign-off". Consecutive daily editions then differed
+only in their overdue day-counts — the workspace state barely moves overnight,
+and the writer had no idea what it had already said. Three things fix that, and
+all three live in `agent_digest.py`:
+
+- **Memory.** `_recent_editions` hands the last two editions (truncated) to the
+  prompt, and the brief makes the DELTA the story: an item that has not moved is
+  only raised again when the not-moving _is_ the news, phrased differently.
+- **A menu, not a skeleton.** The brief lists five areas (work aimed at them,
+  people, momentum, the day itself, drift) and asks for the **2-4 that actually
+  have signal** — which also bounds tool calls per run. A digest that surveys
+  everything says nothing, and the step cap degrades a long run into tool-less
+  synthesis.
+- **A system-level voice override.** The house prompt (`agent/prompts.py`) is
+  tuned for Spotlight Q&A and mandates the exact shape we were trying to escape
+  — "prefer 3-5 bullets over a paragraph", "**bold** the load-bearing word(s) of
+  each bullet", "no throat-clearing intros … and no closing summaries". Per-run
+  instructions lose to a system rule, so `DIGEST_SYSTEM_EXTRA` is passed as
+  `run_agent(system_extra=…)` (appended _after_ the base prompt) to countermand
+  it for this surface only. **Changing the digest's voice without this is
+  pushing on a string.**
+
+**Headline.** The writer emits `TITLE: <headline>` on line 1; the command lifts
+it into `item_body.title` (a field the schema always had and nothing rendered)
+and uses it as the **web-push title**. "Your Genos digest" every morning is a
+notification people learn to swipe away. `item_body.title` falls back to that
+string when a run omits its headline, and the frontend treats that exact value as
+"no headline" and renders nothing — the chip already says _Genos digest_.
+
+**Sentinel.** `NOTHING_TO_REPORT` is matched by **equality on the whole answer**,
+never as a substring. The substring test was safe for clipped bullets and is not
+safe for prose — a conversational edition can legitimately contain the words.
+
+**Language.** The digest is written in the user's UI language (`CustomUser.language`,
+7 locales, English fallback). Note this is _not_ `resolve_email_locale`, whose set
+is `{"ja"}` — that gate is about email template directories on disk, and an
+LLM-written digest has no such constraint.
+
+**Reading the copy before shipping it.** `--preview` generates for real and prints
+to stdout: no Inbox item, no push, no stamp, and the once-per-period guard is
+ignored so you can iterate. Pair with `--user-id`. Prompt changes that cannot be
+eyeballed do not get made.
 
 **Cost.** Each digest is a real agent run. It must **not** consume the user's credits
 — it's a plan feature they didn't ask for at that moment. This is automatic: add
