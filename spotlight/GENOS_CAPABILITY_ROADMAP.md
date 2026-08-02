@@ -1,0 +1,593 @@
+# Genos capability roadmap — from "ask anything" to "do anything"
+
+**Status:** written 2026-08-02. **Verified against code the same day.**
+**Question this answers:** _"Genos can already answer almost anything about
+your workspace. What can't it **do** — and which of those actually matter?"_
+
+This is the **product** counterpart to
+[`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](./SPOTLIGHT_FUTURE_ARCHITECTURE.md), which
+is the **technical** roadmap (A1–G8: retrieval, reasoning, cost). That doc asks
+"how do we make the agent better at what it does". This one asks "what should it
+be able to do at all". Where they overlap, this doc links rather than restates.
+
+## Decisions this doc records (2026-08-02)
+
+Three product decisions were taken when this roadmap was commissioned. Two of
+them change rules stated elsewhere in genos-docs, so they are recorded here
+before anything else.
+
+1. **The audience is broader than "tech teams."** Stated directly: _"Genos is
+   not only people working in Tech companies, but everyone who uses chat apps,
+   writes docs, manages tasks."_ There is no persona or positioning doc in this
+   repo, and the implied audience everywhere else (Show HN and Zenn launch
+   drafts, a `/developers` page, a user-facing model picker and effort levels)
+   is technical. **This is new territory, not a contradiction** — but it should
+   be argued for on purpose rather than drifted into.
+
+2. **⚠️ "NO fixed UI buttons for agent capabilities — conversational only" is
+   REVERSED.** That rule came from Wave-1 feedback on 2026-07-10
+   ([`../mvp_roadmap/23_agent_bau_work_agent_implementation.md`](../mvp_roadmap/23_agent_bau_work_agent_implementation.md))
+   and is cited as a standing constraint in several docs. It is now superseded:
+   discovery affordances are wanted — example prompts, "Ask Genos" entry points
+   on tasks / messages / calendar, and post-answer actions. **Conversation stays
+   the primary interface; buttons become on-ramps to it, not a menu of
+   features.** §6 is what that decision buys.
+
+3. **Proactive Genos is in scope. Autonomous writes are not.** Scheduled and
+   event-triggered work ("remind me Friday", "tell me when this gets blocked")
+   is wanted. Every write still pauses for approval — pre-authorizing writes was
+   offered and explicitly declined. §5 covers this; §9 records the refusal.
+
+**Theme weighting given:** _Organize my stuff_, _Meetings & time_, _Files &
+images_. **"Act in chat" was offered and not selected** — it is kept in §4.4
+with the disagreement stated, because it is objectively the largest single gap.
+
+---
+
+## 0. The thesis, in one paragraph
+
+**Genos is an excellent analyst and a weak doer.** Fifty-seven tools, and
+forty-four of them only read. All thirteen write tools live in four domains —
+tasks, notes, todos, calendar — against roughly 214 REST endpoints the product
+already exposes to its own UI. The distance between "ask anything" and "do
+anything" is therefore not intelligence, retrieval quality, or model choice,
+all of which have had real investment. It is three much more ordinary things:
+**reach** (how much of the product the agent can touch), **memory of intent**
+(it cannot hold onto something you asked for and come back to it later), and
+**discoverability** (users cannot find the powers it already has). Everything
+below is one of those three.
+
+---
+
+## 1. The ranked answer
+
+If you read one section, read this one. Size is engineering effort: **S** =
+days, **M** = one to two weeks, **L** = three weeks or more.
+
+| # | Item | Tier | Size | Why a user cares |
+| --- | --- | --- | --- | --- |
+| 1 | [Tell the agent what day it is](#31-the-agent-does-not-know-what-day-it-is) | 0 | **S** | "What's due this week?" is answered against a guessed date — and it fails silently |
+| 2 | [Friendly names in the UI](#33-users-are-reading-function-signatures) | 0 | **S** | People see `Approval required: update_tasks_bulk` and `create_task(title="…")` |
+| 3 | [Answer in the user's language](#34-seven-localized-locales-zero-language-signal) | 0 | **S** | A fully-Japanese UI can return an English answer |
+| 4 | [Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing) | 0 | **S** | "Who mentioned me?" routes to a stub that always returns empty |
+| 5 | [Stop selling what doesn't exist](#35-two-capabilities-are-on-the-pricing-page-with-no-product) | 0 | **S** | The pricing page advertises file uploads and agent memory; neither has any UI |
+| 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
+| 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) | 3 | **S** | Today a new user gets a blank box and no idea Genos can build a whole project plan |
+| 8 | [Organize, not just create](#41-organize-my-stuff) | 1 | **M** | Genos can make a task but cannot make a project, a folder, or delete anything |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) | 3 | **M** | Tasks and calendar — the richest write targets — have no entry point at all |
+| 10 | [Reminders and time](#42-meetings--time) | 1 | **M** | "Remind me Friday" is the single most-expected assistant behaviour, and it's absent |
+| 11 | [Show what was just done](#64-close-the-loop-after-a-write) | 3 | **S** | After building 8 tasks the user gets prose and a ✓ — no link to the tasks |
+| 12 | [Attach a file to an ask](#43-files--images) | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
+| 13 | [Meeting prep and follow-up](#42-meetings--time) | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
+| 14 | [Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy) | 3 | **M** | Approve is one-way; the only options are yes and no |
+| 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) | 1 | **L** | Genos cannot send, reply, react, or catch you up — in a chat product |
+| 16 | [Event triggers](#52-event-triggers) | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
+| 17 | [Custom digests](#53-digests-people-actually-want) | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
+| 18 | [Memory UI](#66-let-people-see-and-forget) | 3 | **M** | Memory is sold per-tier and cannot be viewed, edited, or cleared |
+| 19 | [Consolidate the tool surface](#7-the-constraint-nobody-sees-the-tool-count-ceiling) | — | **M** | Not a feature. Without it, everything above makes every ask slower and dumber |
+| 20 | [The bigger bets](#8-tier-4--bigger-bets) | 4 | **L** | Multimodal, generative UI, MCP, semantic layer, time-travel |
+
+**Two structural items are not features and are easy to skip. Don't.** #19 (the
+tool-count ceiling, §7) bounds how much of #8–#17 can ship at all. And §6's
+prerequisite — Spotlight and `agentQA` are two divergent renderers, so **every
+UI affordance in Tier 3 is built twice** until they converge.
+
+---
+
+## 2. What Genos can already do — verified
+
+Read this before §3, or the gap list reads as "we're nowhere", which is wrong.
+Source of truth: `origin/search_engine/agent/tools/__init__.py` and
+`categories.py`, whose two-way completeness test fails CI if they disagree.
+
+**57 tools: 44 read, 13 write.**
+
+| Domain | Read | Write |
+| --- | --- | --- |
+| Search & memory | `search_knowledge_base`, `search_past_conversations`, `search_web` | — |
+| Fetch one thing | `fetch_task`, `fetch_note`, `fetch_chat_thread` | — |
+| Tasks | `list_tasks`, `list_task_dependencies`, `get_task_blockers`, `get_stale_tasks`, `get_task_throughput_stats` | `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk`, `assign_task`, `add_comment` |
+| Projects | `list_projects`, `get_project_summary`, `get_project_activity_ranking` | — |
+| Milestones & sprints | `list_milestones`, `get_milestone_summary`, `get_milestone_assignee_counts`, `list_sprints`, `get_sprint_summary` | — |
+| People & team | `get_team_members`, `list_project_members`, `list_channel_members`, `get_workload_distribution`, `get_top_task_closers`, `get_team_task_summary` | — |
+| "Me" | `get_current_user`, `get_my_task_summary`, `get_my_focus_tasks`, `get_my_schedule`, `get_my_throughput`, `get_my_blockers`, `list_my_milestones`, `list_my_inbox`, `list_my_mentions`† | — |
+| Notes | `list_note_folders` | `create_note`, `update_note` |
+| Todos | `list_today_todos`, `list_uncompleted_todos` | `create_todo_item`, `update_todo_item` |
+| Calendar | `list_calendars`, `list_calendar_events` | `create_calendar_event`, `update_calendar_event`, `delete_calendar_event` |
+| GitHub | `fetch_pr`, `list_pr_comments`, `list_pr_files`, `list_pr_reviews`, `list_pr_commits` | — |
+| **Chat** | `fetch_chat_thread`, `list_channel_members` | **none** |
+
+† `list_my_mentions` is a stub — see §3.2.
+
+**Three facts worth stating plainly, because they shape everything below:**
+
+- **Every write tool is approval-gated.** The model proposes arguments; the
+  controller pauses; the user confirms. This is a design principle, not an
+  implementation detail, and §9 keeps it.
+- **`delete_calendar_event` is the only delete tool in the registry.** Genos
+  cannot delete a task, a note, or a todo.
+- **The free tier has `agent_tool_level: read`** — no write tools are declared
+  at all (`apis/settings.py`, tier table). So write-capability work does nothing
+  for free users by design; it is a paid-tier investment. See
+  [`../operations/UX_TIER_MODEL_PLAN.md`](../operations/UX_TIER_MODEL_PLAN.md).
+
+**Also already true, and easy to forget:** hybrid retrieval with GraphRAG
+expansion, natural-prose inline citations that resolve to clickable entities,
+composite planning tools that build a milestone + task tree + dependency graph
+in one approval, a resumable full-page conversation surface, and a working
+morning digest. The agent is not thin. It is _narrow_.
+
+---
+
+## 3. Tier 0 — Broken promises
+
+These are **defects, not bets.** They need no user research to justify, and
+four of the five are days of work. Everything in this tier is a case where
+Genos looks less capable than it is.
+
+### 3.1 The agent does not know what day it is
+
+`controller.py` builds `system_instruction = base_prompt` (+ an optional tier
+extra) and nothing in `origin/search_engine/agent/` ever resolves the current
+date. Tools compute the asking user's calendar day server-side — that part
+shipped with the timezone work (api #213/#214) — but **the model itself has no
+anchored "today"**, so any relative phrasing it reasons about ("this week",
+"overdue", "in three days") is computed against a date it invented.
+
+The failure mode is the bad kind: **silent and confident.** It has been scoped
+already in
+[`SPOTLIGHT_TEMPORAL_REASONING.md`](./SPOTLIGHT_TEMPORAL_REASONING.md) (gap 1,
+~5 lines) and is still unbuilt. Ship it.
+
+### 3.2 A tool that is advertised and returns nothing
+
+`tools/list_my_mentions.py` always returns `{"since": None, "mentions": []}` —
+the legacy `MentionFact` table was dropped and the v3 `MessageMention`
+replacement waits on an indexer rewrite. The tool's own description says it is
+disabled, so the model is not _lied_ to. But the system prompt's cheat-sheet
+still routes _"who @mentioned me / am I tagged anywhere"_ straight to it, and
+mentions are among the most natural things to ask a workspace assistant.
+
+Two acceptable outcomes; pick one. **Wire it to `MessageMention`**, or **remove
+it from the registry and the cheat-sheet.** A prompt-advertised path that
+returns nothing is worse than an absent one, because the user concludes the
+answer is "nobody mentioned you" rather than "this doesn't work yet."
+
+### 3.3 Users are reading function signatures
+
+Three places leak engineering identifiers onto a non-technical user's screen:
+
+- The approval header renders `pending.tool_name` raw:
+  **"Approval required: update_tasks_bulk"**.
+- The tool-progress strip falls back to literal call syntax:
+  **`create_task(title="…", project_id=3)`**, with `JSON.stringify`'d arguments.
+- The approval card itself has good custom previews for `create_task_plan`,
+  `update_tasks_bulk`, and note writes — but **`create_task`, `update_task`,
+  and `add_comment` fall through to a monospace `key: value` dump**. Those three
+  are the writes an ordinary user hits most.
+
+Fix: a tool-name → friendly-label map, and previews for the three common
+singles. This is the cheapest high-impact change in the entire document and the
+one most directly implied by decision 1.
+
+### 3.4 Seven localized locales, zero language signal
+
+The UI ships in `en, ja, es, fr, zh, ar, hi`, RTL included. The ask request
+sends `query, team_id, mentions, session_id, thread_context, note_context,
+new_conversation, resume` — **no locale, no `Accept-Language`.** The locale
+never leaves the browser (it is persisted to `localStorage` only), so the
+backend could not honour it even if it wanted to.
+
+Answer language is therefore whatever the model infers from the query text. A
+Japanese user asking a short question containing English task titles can get an
+English answer inside a fully Japanese interface. Send the locale; instruct the
+model to answer in it.
+
+### 3.5 Two capabilities are on the pricing page with no product
+
+`AgentFeatures.upload_max_mb` and `AgentFeatures.agent_memory` are fetched by
+the frontend and rendered **only in billing** — the plan comparison sells a
+file-size limit and a memory scope. There is no attachment control anywhere
+(§4.3) and no memory UI anywhere (§6.6).
+
+This is a trust problem, not a feature gap, and it has a zero-cost resolution:
+either build them or stop listing them. Note the ordering implication — if
+§4.3 and §6.6 are scheduled, this resolves itself and no billing change is
+needed.
+
+---
+
+## 4. Tier 1 — Reach
+
+Ordered by the weighting given on 2026-08-02.
+
+### 4.1 Organize my stuff
+
+The asymmetry is stark: **Genos can create work but barely curate it.**
+
+| A user asks… | Today |
+| --- | --- |
+| "Make a project for the website rebuild" | ✗ no project tool at all |
+| "Create a milestone for Q4" | ✗ only inside `create_task_plan` |
+| "Set up a sprint" | ✗ read-only |
+| "Delete that duplicate task" | ✗ no delete tool |
+| "Put this note in my Recipes folder" | ✓ (move) / ✗ (create the folder) |
+| "Share this note with the design team" | ✗ |
+| "Make task A block task B" | ✗ unless both are being created right now |
+| "Set the Customer field to Acme" | ✗ custom fields are invisible to the agent |
+
+All of these exist in the REST API. The tool layer simply never covered them.
+**Custom fields deserve a special mention**: teams that configure them have told
+the product what matters to them, and the agent cannot read or set a single one.
+
+⚠️ Do not build this as one tool per row — see §7.
+
+### 4.2 Meetings & time
+
+Calendar read _and_ write tools already exist. What is missing is anything that
+**connects a meeting to the work around it**, plus the most-expected assistant
+behaviour of all:
+
+- **"Remind me on Friday to follow up with Sam."** There is no reminder model,
+  no deferred action, no scheduling primitive anywhere in the codebase. This is
+  the single most common thing people expect an assistant to do.
+- **Meeting prep**: "what should I know before the 2pm?" — attendees, the tasks
+  and threads that mention them, what changed since last time.
+- **Meeting follow-up**: "turn my notes from that call into tasks" — half of
+  this works today (`create_task_plan` from a note), and nobody knows it does
+  (§6.1).
+- **Deadline nudges**: "tell me when something I own goes overdue."
+
+Everything except meeting prep depends on **§5**, which is why §5 outranks this
+section in §1 despite being a lower tier in this document's ordering.
+
+### 4.3 Files & images
+
+Deliberately split, because the two halves differ by roughly an order of
+magnitude in cost:
+
+**(a) Attach a file to an ask — Tier 1, M.** "Read this PDF and make tasks from
+it." "Here's a screenshot of the error." One request, one document, in the
+context window. No indexing, no storage design, no retrieval change. This is
+the high-delight half, and it is what `upload_max_mb` already implies (§3.5).
+
+**(b) Index every attachment in the workspace — Tier 4, L.** That is
+[G1 multimodal retrieval](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) — 4–6 weeks, and
+the only query class the text index structurally cannot answer. Real, but not
+now.
+
+Shipping (a) without (b) is coherent and worth saying out loud: the agent can
+read a file you hand it, and cannot yet find one you didn't.
+
+### 4.4 Act in chat — the gap we chose not to close yet
+
+**Recorded disagreement.** This was offered as a theme and not selected. On the
+evidence it is the largest single capability gap in the product, and the one
+most aligned with decision 1 ("everyone who uses chat apps"):
+
+Against roughly fifteen v3 chat endpoints, **Genos has zero chat-write tools.**
+It cannot send a message, reply in a thread, react, pin, flag, mark a channel
+read, or @mention anyone. It can _read_ a thread and _list_ members. In a
+product whose first noun is chat, the assistant is a spectator.
+
+The things users would ask for, in rough order of obviousness:
+**"catch me up on `#general`"** (read-heavy, mostly already possible, badly
+discoverable), **"reply to Sam that I'll have it by Thursday"**, **"share this
+task in the project channel"**, **"mark everything read"**.
+
+This section exists so the next review re-decides on purpose rather than by
+omission.
+
+---
+
+## 5. Tier 2 — Initiative: Genos that comes back
+
+**One primitive unlocks this whole tier**, which is why it is #6 in §1.
+
+Today the agent is purely reactive with exactly one exception: `agent_digest`,
+a Railway cron that ticks hourly, selects users whose _local_ clock reads 8am,
+runs a fixed prompt read-only, and delivers an inbox item plus a push. It is
+pro-tier and above, it cannot be customized, and it cannot propose an action.
+
+### 5.1 The missing piece: a deferred-action primitive
+
+A `ScheduledAgentAction` model (owner, trigger, prompt, next-run, last-run
+stamp) plus a tick command. **The infrastructure objection is weaker than it
+looks**:
+[`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) G7
+notes there is no async/queue infra — true — but `agent_digest` already proves
+the entire pattern that matters here: hourly cron, local-hour targeting,
+idempotency stamps with DST-safe re-send guards, non-billable surface binding,
+and a forced read-only tool set. The cheap version reuses all of it.
+
+That gets you, in one build: **"remind me Friday"**, **"every Monday, summarize
+what moved"**, and the substrate for §5.2 and §5.3.
+
+### 5.2 Event triggers
+
+"Tell me when this task gets blocked." "Let me know if the milestone slips."
+"Ping me when that PR merges." The events already exist as model state and
+activity rows; what's missing is a subscription and a tick that evaluates it.
+
+### 5.3 Digests people actually want
+
+Once §5.1 exists, the fixed 8am digest becomes one preset among many:
+user-authored prompts, user-chosen cadence and hour, and — the obvious
+extension — **team digests delivered to a channel** rather than personal-only.
+
+### 5.4 The design question this tier forces
+
+**What happens when a scheduled run proposes a write and nobody is watching?**
+Writes pause for approval (§9 keeps that), but a cron has no user attached to
+approve. Answer it explicitly rather than discovering it in production.
+
+**Recommendation: the run persists as an inbox item with the approval card
+attached**, so the proposal waits for the user instead of being silently
+dropped. This reuses the digest's existing delivery path and keeps the approval
+rule intact — the human still decides, just later.
+
+---
+
+## 6. Tier 3 — Discovery & trust
+
+This is decision 2 cashed in. It has a **prerequisite that is not optional**.
+
+> **Prerequisite: converge the two answer renderers.** `SpotlightContent` and
+> `agentQA/AgentQAConversation` are independent implementations of the same
+> surface — `agentQA/types.ts` says so in a comment, describing the Spotlight
+> migration as a stretch goal that never happened. They have already drifted
+> (source-chip truncation exists in one; feedback-thumb labels fall back to
+> English in the other). **Every affordance below costs double until this is
+> done.** Do it first, or accept paying twice for §6.1–§6.6.
+
+### 6.1 Discovery: the cheapest item in this document
+
+There is **no onboarding, no example prompts, no capability list, and no docs
+link on any agent surface.** A new user sees "Ask Genos anything" and a blank
+box. The most valuable things Genos does — building a milestone with a task
+tree and dependency graph from a chat thread, bulk-reprioritizing thirty tasks
+with a written rationale per change — are discoverable only by guessing the
+right sentence.
+
+Starter chips on the Genos page hero, ideally drawn from what the user actually
+has (their projects, their overdue work). Small, and probably the highest
+ratio of user-visible value to effort in the entire roadmap.
+
+### 6.2 Entry points where the work already is
+
+Verified absent: **tasks have no Genos entry point at all** — no "ask about this
+task", no "break this into subtasks", nothing on the task preview or the
+milestone view. Same for **calendar**. Same for an **individual chat message**
+(only the thread _header_ has one) and for **selected text** anywhere.
+
+Tasks are the richest write-tool target in the product and have zero invocation
+point. That is the clearest single consequence of the old conversational-only
+rule, and decision 2 removes the objection.
+
+### 6.3 Let people do something with an answer
+
+Today the entire export story on the Genos page is copy-to-clipboard. No "save
+as note", no "turn this into a task", no share link. Thread-ask has a
+save-as-note that saves the whole conversation — the pattern exists and is
+worth generalizing.
+
+### 6.4 Close the loop after a write
+
+After approving a plan that created eight tasks, the user gets a ✓ in the
+progress strip and some prose. **No link to the tasks.** This is nearly free:
+`ToolResultNoteRef` already arrives on the wire with note writes and is
+consumed only to fire a cache-invalidation event; the same shape for task
+writes gives you "→ open what I just created".
+
+### 6.5 Make approval feel safe, not heavy
+
+Approve is one-way. There is **no undo, no edit-before-approve, and no reason
+field on reject** (so the model can't self-correct). For write-heavy workflows —
+exactly the ones decision 1's audience wants — this is the friction that
+matters. Edit-before-approve is the most valuable of the three: it converts a
+near-miss proposal from a rejection into a success.
+
+### 6.6 Let people see and forget
+
+`agent_memory` is a per-tier capability (`none` / `own` / `team`) sold on the
+pricing page with **no UI to view, edit, or clear what Genos remembers**. For a
+general audience, "what does it know about me and how do I make it forget" is a
+trust question, not a settings question.
+
+Also worth fixing while in there: the settings dialog is titled **"Spotlight
+settings"** in a product branded Genos everywhere else the user looks.
+
+---
+
+## 7. The constraint nobody sees: the tool-count ceiling
+
+**The most important architectural point in this document, and the least
+obvious. Read it before scheduling §4.**
+
+Tool declarations are re-sent on **every single turn**. Today's fixed per-turn
+overhead is roughly **18k tokens — about 13k of it the 57 tool declarations**
+(measured in
+[`SPOTLIGHT_QUALITY_ASSESSMENT_2026_07.md`](./SPOTLIGHT_QUALITY_ASSESSMENT_2026_07.md),
+F6). Every ask pays it, forever.
+
+So the naive reading of §4 — "add a tool per missing endpoint", which would be
+twenty-plus new tools — is actively harmful. It would push per-turn overhead
+well past 18k, raise the cost of every request including the ones that don't use
+any new tool, and **degrade routing**: more near-identical tool descriptions
+make it harder for the model to pick correctly, which shows up as wrong-tool
+errors, not as a cost line.
+
+Two levers, and they compose:
+
+1. **Prefer fewer, richer, parameterized tools.** One `manage_note` with an
+   action parameter beats create / update / delete / share / favorite as five
+   declarations. Applied across §4.1 this turns roughly twenty-five endpoint
+   shaped tools into **eight or so well-shaped ones**. It also happens to match
+   how a person describes the request.
+2. **Make subsetting work.** The machinery already exists — `categories.py`,
+   `PERIPHERAL_FAMILIES`, `controller._tool_family`, behind
+   `RAG_TOOL_SUBSETTING`. It is **OFF** because it once dropped a tool a pro
+   model needed. That is a fixable bug in a built lever, and its value rises
+   with every tool added.
+
+**Recommendation: treat "consolidate the tool surface" as a scheduled item
+(#19), not as something that happens on its own.** It is the difference between
+§4 making Genos more capable and §4 making Genos slower and less accurate.
+
+---
+
+## 8. Tier 4 — Bigger bets
+
+Named, not planned. Each already has a technical write-up; this section exists
+so they aren't reinvented under new names.
+
+| Bet | Existing item | Why it's Tier 4 |
+| --- | --- | --- |
+| Index all attachments, images, diffs | G1 multimodal retrieval | 4–6 weeks; the one query class text search structurally cannot answer |
+| Structured / generative responses (task cards, charts, editable results) | G5 | Every answer is prose + chips today, even after creating eight tasks |
+| Expose the workspace to external agents | G4 MCP server | Cheapest big surface — the tools + ACL already are an agent API |
+| Natural language → structured query | G2 semantic layer | Collapses tool sprawl (see §7), but ACL safety is a research problem |
+| Time-travel over history | G8 temporal retrieval | "What did this milestone look like in June?" — `TaskActivity` already records it |
+
+All five are in
+[`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) §7d.
+
+---
+
+## 9. Deliberately left out
+
+Recorded so they don't get re-proposed — the convention borrowed from
+[`../operations/PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md) §7.
+
+- **Autonomous writes without approval.** Offered on 2026-08-02 and explicitly
+  declined. The approval rule is documented as identical on every tier, by rule;
+  a "trust this tool" preference would be the first exception. Revisit only with
+  a real reason and a real undo (§6.5) already shipped.
+- **Multi-agent orchestration.** The docs argue repeatedly for a well-tuned
+  single agent over a swarm, citing Anthropic and Cognition. Nothing here needs
+  it.
+- **More first-party integrations.** `PRODUCT_READINESS_PLAN` §7 has already
+  moved on this: the public API shipped, so the argument is no longer "do the
+  API first" but **"the API is there, let people use it."**
+- **Voice input.** Plausible for a mobile, general audience — listed as a
+  candidate, not a recommendation. It competes with §6.1 for the same
+  "make Genos approachable" budget and loses on cost.
+- **Making the model picker and effort levels more prominent.** They are
+  developer-shaped controls. Decision 1 argues for burying them further, not
+  surfacing them.
+- **Rebuilding retrieval quality.** Several proposed levers (hierarchical
+  retrieval, plan-then-execute, cross-encoder rerank alone) were measured to
+  move nothing and **closed on measurement**. Don't reopen without a new
+  measurement.
+
+---
+
+## 10. The two arguments this roadmap has to answer
+
+Both come from documents in this repo that are worth taking seriously.
+
+### 10.1 "AI features — Genos is _ahead_ here"
+
+[`PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md) §7 lists
+AI features under _deliberately left out_: _"Genos is **ahead** here. The gap
+list is deliberately all non-AI, because the differentiator isn't what's
+stopping adoption."_
+
+**That was right, and it answers a different question.** That document ranks
+**adoption blockers** — "if there is no X, most users don't want to use it" —
+and by that test AI was never the blocker. This document asks what makes users
+_happy_ once they're in, which is a retention question, not an acquisition one.
+
+Where it needs qualifying: **"ahead" is true of answering and not of doing.**
+Thirteen write tools against ~214 REST endpoints is not ahead of anything; it is
+an assistant that can describe your workspace far better than it can help you
+run it. And the audience premise moved on 2026-08-02 (decision 1) — a general
+audience wants a doer more than an analyst.
+
+### 10.2 "Measure before you build"
+
+The documented culture, and a good one: several proposals were **closed on
+measurement** rather than built. Applied honestly here:
+
+- **Tier 0 needs no evidence.** These are defects. A silently wrong date and a
+  stub that returns nothing are not hypotheses.
+- **Tier 1 is a judgment call about audience**, not a measurable question — no
+  amount of data from thirteen users settles "should the assistant be able to
+  make a project."
+- **Tiers 2 and 3 are exactly where evidence should decide** — and **there
+  isn't any.** The 👍/👎 feedback surface has shipped with **zero production
+  data**. Thirteen users, one team, nobody paying, no organic traffic.
+
+The uncomfortable conclusion, which this repo's own cost docs already reach in
+almost these words: **getting user evidence is itself the missing work item.**
+Ship Tier 0 because it's free, pick one Tier-1 theme because someone has to
+choose, and **treat "get ten people using Genos and watch what they ask for" as
+a scheduled item** — not as something that will happen on its own.
+
+The single cheapest step toward that: the feedback signal already exists and
+collects nothing. Make sure it's actually reaching a dashboard someone reads.
+
+---
+
+## 11. Suggested order
+
+1. **Tier 0, all five** (§3) — days, no evidence required, and #3.3 alone
+   changes how the product reads to a non-technical user.
+2. **Example prompts on the empty state** (§6.1) — smallest change with the
+   largest change in perceived capability.
+3. **The deferred-action primitive** (§5.1) — the keystone. Reminders and
+   recurring briefs are the most-expected assistant behaviours and nothing
+   in §4.2, §5.2 or §5.3 exists without it.
+4. **Converge the two renderers** (§6 prerequisite), then **entry points**
+   (§6.2) and **close the loop after a write** (§6.4).
+5. **Organize my stuff** (§4.1) — built as ~8 consolidated tools, not ~25
+   endpoint-shaped ones (§7), with the subsetting flag fixed alongside.
+6. **Attach a file to an ask** (§4.3a).
+7. **Re-decide "act in chat"** (§4.4) on purpose, with whatever usage evidence
+   exists by then.
+
+Items 1–2 are worth doing regardless of what happens to the rest of this
+document.
+
+---
+
+## Further reading
+
+- [`SPOTLIGHT_ARCHITECTURE.md`](./SPOTLIGHT_ARCHITECTURE.md) — current state
+  (known stale in places: it says "~25 tools"; the number is **57**).
+- [`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) —
+  the technical roadmap (A1–G8) this doc links to for Tier 4.
+- [`SPOTLIGHT_AGENT_LIMITATIONS.md`](./SPOTLIGHT_AGENT_LIMITATIONS.md) — the
+  honest limits list; §3 here is the subset worth fixing first.
+- [`SPOTLIGHT_TEMPORAL_REASONING.md`](./SPOTLIGHT_TEMPORAL_REASONING.md) —
+  §3.1 is gap 1 of that document, already scoped.
+- [`../operations/PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md)
+  — the adoption-blocker counterpart; §10.1 engages its §7 directly.
+- [`../operations/UX_TIER_MODEL_PLAN.md`](../operations/UX_TIER_MODEL_PLAN.md),
+  [`../operations/SUBSCRIPTION_TIERS.md`](../operations/SUBSCRIPTION_TIERS.md)
+  — the tier ladder behind "free is read-only".
+
+**A note on numbers.** Tool counts and step caps drift across docs (25 / 50 /
+57; `AGENT_MAX_STEPS` 5 / 8 / 10). Verified against code on 2026-08-02:
+**57 tools (44 read, 13 write)** and **`AGENT_MAX_STEPS = 10`**
+(`apis/settings.py`; the `5` in `controller.py` is an unreachable fallback).

@@ -30,7 +30,9 @@ root.
   state) → `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
   (Tier 1–4 roadmap) → `SPOTLIGHT_Q0_Q2_PROGRESS.md` (execution log).
   `SPOTLIGHT_EVALS_CI.md` explains the evals-in-CI deploy gate + how the eval
-  suite is refined.
+  suite is refined. `GENOS_CAPABILITY_ROADMAP.md` is the **product**
+  counterpart to the (technical) future-architecture doc: what Genos should be
+  able to _do_ next, and the decisions behind that ranking.
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine
