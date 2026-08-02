@@ -869,9 +869,12 @@ map so `tier_for_price` can never resolve a pack price to a tier.
 
 **Exactly-once.** `AiCreditEntry.external_ref` holds the Checkout
 Session id under a partial unique index; a redelivered webhook is an
-`IntegrityError`, not a second grant. `payment_status` is honoured —
-konbini/bank-transfer sessions complete `unpaid` and grant only on
-`async_payment_succeeded`. A lost webhook self-heals via
+`IntegrityError`, not a second grant. **Checkout is card-only** (owner
+decision 2026-08-03, genos-api #290) — konbini/bank transfer settle
+days after the session completes, all downside for an instantly
+delivered good, so they are not offered. The `payment_status` guard and
+the `async_payment_succeeded` branch remain as defense in depth for the
+day the method list is widened. A lost webhook self-heals via
 `reconcile_credit_packs` on `/billing/refresh/`, which the client
 already calls on every return from Stripe.
 
@@ -886,6 +889,15 @@ on backend-django. `purchasable_credit_packs()` derives availability
 from that config, so an unset var sells nothing and an unpriced
 currency is simply not offered. Buying requires `credits_authoritative()`
 (already true in prod) and a non-unlimited effective tier.
+
+No webhook-endpoint changes: `checkout.session.completed` — already
+subscribed for subscriptions — is sufficient, since checkout is
+card-only. **Local testing has one extra step the first time**: the
+compose file forwards env vars by explicit list, so the variable also
+needs its line in `genos-platform/docker/docker-compose.yml`
+(platform #39) — set in `.env` alone it silently never reaches Django
+and the catalogue stays empty. Railway has no such list; the service
+variable is enough.
 - Fixing OpenAI (§8.3).
 - Localising the credit strings (§8.7).
 
