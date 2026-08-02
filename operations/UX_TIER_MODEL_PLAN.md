@@ -32,11 +32,25 @@ the reference for tier *resolution*, Stripe, and ops — only the limit table ch
 
 **Still dark after merge (deliberate):**
 
-- **The digest never fires until the Railway cron service exists.** The
-  command, migration, delivery and config-as-code all shipped; creating
-  the service is a dashboard step — runbook:
-  [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.15. Until then Pro/Max
-  *advertise* a digest on the pricing page and receive nothing.
+- ~~**The digest never fires until the Railway cron service exists.**~~
+  **✅ RESOLVED — the `agent-digest` cron is LIVE and delivering**
+  (verified 2026-08-02 against production: service present on `0 * * * *`,
+  auto-deploys from `main`, digests delivered 2026-07-31 and 2026-08-01 at
+  23:00 UTC = 08:00 JST). Setup runbook, for reference:
+  [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) §4.15.
+
+  ⚠️ **Do not read a quiet tick as a broken cron.** `sent=0 skipped=0
+  failed=0` is the NORMAL log line for ~23 of every 24 hourly ticks — the
+  command selects on the user's LOCAL 08:00, so most ticks match nobody.
+  Confirm delivery from `InboxItems(item_type=6)` / `digest_last_sent_at`,
+  never from the cron's exit status.
+
+  ⚠️ **Reach is tier-gated to near-zero today.** A digest needs
+  `pro`/`max`; as of 2026-08-02 production has ONE qualifying account (a
+  personal `tier=max`) and every team is on the `free` plan, so 11 of the
+  12 digest-enabled users correctly receive nothing. Sizing digest cost or
+  judging digest quality off production volume will mislead you — use
+  `agent_digest --preview --user-id <id>`.
 - **`AGENT_AUTO_EFFORT` is unset**, so "auto" resolves like an unset
   preference. Measure the router's cost in an A/B before flipping
   (`AGENT_COST_OPTIMIZATION.md` method).
