@@ -247,6 +247,16 @@ curl -H "Authorization: Bearer $TOK" $API/api/v2/agent/features/
 # → {"tier": "pro", "tier_source": "team", "tier_team": "Acme", ...}
 ```
 
+Both write commands **pin** what they set (`tier_set_by='operator'`) so
+Stripe cannot reset it to free — see §8.3, which is also where the
+`--source stripe` escape hatch lives.
+
+> Two different things are called a tier's *source*, so read the noun
+> carefully: the `tier_source` key above is `personal` | `team` (which
+> **entity** granted the effective tier), while the `tier_set_by`
+> **column** is `stripe` | `operator` (who last **wrote** the personal
+> tier).
+
 On Railway prefix with `railway run --service backend-django python
 backend_django/manage.py …` (see RAILWAY_DEPLOY.md §4.6.5). Locally:
 `docker exec genos-api python manage.py …`.
@@ -591,6 +601,123 @@ buttons or from inside the portal — moves them onto a **current** price
 at the new rate with proration, and there is no way back to the legacy
 price once they leave it. Say so in any upgrade prompt: it is a one-way
 door, and the plans page now makes that door a single click.
+
+### 8.3 Tier provenance — why an operator-set tier survives Stripe
+
+**Status: implemented (api #292, 2026-08-03).** This section is kept at
+length because the *reasoning* is the part that isn't obvious from the
+code, and because the two rejected options are worth not re-litigating.
+
+`reconcile_from_stripe` rewrites `user.tier` from what Stripe says, and
+"Stripe says nothing" means `free`. It had exactly one carve-out —
+`enterprise`, skipped as operator-managed. A hand-set `core`/`pro`/`max`
+had none, so any return from checkout or the portal silently demoted it.
+
+Observed on 2026-08-03: an account set to `max` by hand read `free`
+minutes later, with `tier for … : max -> free (reconcile)` in the log.
+
+#### Why this got worse when credit packs shipped
+
+It used to be nearly unreachable. The reconcile bails at **"no billing
+account"** when the user has no `stripe_customer_id`, and a comped
+account that never bought anything never had one. So comping was safe
+by accident.
+
+Credit packs removed that accident. Buying one calls `ensure_customer`,
+which **binds a customer id to an account that has no subscription** —
+precisely the shape the reconcile then reads as "lapsed, set to free".
+Any comped user who buys credits becomes demotable on their next return
+from Stripe. That is a new exposure created by a feature that has
+nothing to do with tiers, which is what makes it worth writing down
+rather than filing.
+
+#### Why it cannot just be "skip the reconcile"
+
+Nothing records *why* a tier holds its value. `user.tier` is a bare
+string, so the reconcile cannot distinguish:
+
+- *comped by an operator, no subscription intended* — must be left alone
+- *paid once, subscription lapsed or was cancelled* — **must** be reset
+  to `free`, and doing so is the entire purpose of the repair path
+
+Both are "tier is pro, Stripe has nothing". Protecting the first without
+provenance means never demoting the second, which would leave lapsed
+subscribers on a paid tier indefinitely.
+
+#### The options, and why A won
+
+| | What | Cost | Risk |
+| --- | --- | --- | --- |
+| **A. Tier provenance** ✅ | A `tier_set_by` (`stripe` \| `operator`) column, written by `feature_access set-tier`; the reconcile declines to reset an `operator` tier. | Migration + CLI + a branch in two functions. | Low. An operator who forgets the flag gets the old behaviour. |
+| **B. Comp via enterprise only** | Document that comping means `enterprise`, which is already protected. | Nothing. | Enterprise carries *unlimited* credits and every capability — it cannot express "comp them at Pro". |
+| **C. Accept it** | Re-run `set-tier` after any billing round-trip. | Nothing. | Silent, and the person who notices is the comped customer losing access. |
+
+**A**, because it generalises the carve-out that already existed for
+enterprise rather than inventing a new concept. B and C both stay
+available and cost nothing, but B can only comp at the top of the ladder
+and C fails quietly at the customer's expense.
+
+#### What was built
+
+Two columns — `CustomUser.tier_set_by` and `TeamMaster.plan_set_by`,
+each `stripe` | `operator` — and one rule at the two functions every
+tier write in the product already passes through
+(`stripe_billing._set_personal_tier` / `_set_team_plan`):
+
+> A **Stripe reset-to-free** against an operator-set tier is declined.
+> Every other Stripe write applies **and** returns the account to
+> billing management.
+
+`free` is exactly the removal: it is the only tier Stripe ever writes
+that isn't a live subscription's plan (`tier_for_price` returns only
+`PURCHASABLE_PLANS`).
+
+**The asymmetry is the design, not an oversight.** `tier_set_by` records
+who *last wrote* the tier, not what anyone intended by it. Someone
+comped at `pro` who later subscribes to `pro` must lose the pin —
+otherwise they keep `pro` for free the day they cancel. That release
+writes no new tier *value*, which is why the `previous == tier` early
+return had to go from both the service and the CLI; the CLI's was also
+why re-running `set-tier` on an already-correct tier silently failed to
+pin it.
+
+One consequence to state rather than discover: subscribing at a **lower**
+tier than the comp lowers the account. An explicit act at checkout wins,
+and the operator can re-pin.
+
+Contrast with `enterprise`, which is skipped *entirely* — even by an
+upgrade. Two protections of different strength, deliberately: enterprise
+is contract-managed and sits above every purchasable plan, so there is
+nothing Stripe could say about it worth acting on.
+
+Migration `0182` defaults every existing row to `stripe` (the old
+behaviour) and backfills `enterprise` to `operator`. That subset is not
+a guess — no configured price maps to enterprise and the checkout arm
+refuses any plan outside `PURCHASABLE_PLANS`, so an enterprise row can
+only have been set by hand. It also closes a gap that predated the
+column: the reconcile always skipped enterprise, but `handle_event`
+never did. `core`/`pro`/`max` are deliberately **not** backfilled —
+pinning a genuinely lapsed subscriber would freeze them on a paid tier
+forever, which is the failure the reconcile exists to prevent.
+
+#### Comping an account
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py feature_access set-tier --email <email> --tier max"
+```
+
+Pins by default; prints `'max' (unchanged) — now operator-set` when the
+tier was already right, so you can see the pin landed. `--source stripe`
+hands the account back to billing when a comp ends. `set-team-plan`
+takes the same flag.
+
+**Comps predating api #292 are still demotable** until re-run once — the
+migration could not tell them from lapsed subscribers.
+
+The credits themselves are unaffected either way — the ledger is keyed
+on the user, not the tier, and a demotion does not claw back a granted
+allowance (§8.6 of `AI_CREDIT_MODEL_AS_BUILT.md`).
 
 ## 9. Enabling the limits (the flip)
 
