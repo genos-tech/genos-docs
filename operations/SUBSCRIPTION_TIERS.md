@@ -183,8 +183,25 @@ blocks a write and never hides data.
 | Web searches | `search_web` tool pre-flight (+ a reach-gate `ToolError` defence) | `ToolError` in the transcript |
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |
 | Note creations (monthly) | personal/task/chat note REST creates + `create_note` tool (one shared cap) | 429 / `ToolError` |
-| Upload size | all 7 attachment endpoints via `views/utils/upload_limits.check_upload_size` (chat endpoints fall back to their historical 25 MiB while dark; everything else to a 200 MiB absolute ceiling) | 413 with the same `limit_reached` payload |
+| Upload size | every attachment endpoint **and all four avatar endpoints** (api #293) via `views/utils/upload_limits.check_upload_size`; the client guard resolves the same tier value (fe #371) | 413 with the same `limit_reached` payload |
 | Message retention | `MessagesDeltaView` / `ThreadMessagesDeltaView` (filter + `retention` envelope key), `MessageDetailView` (404), and the RAG retrieval filter (§6) | hidden rows + frontend banner |
+
+> **Upload size is enforced in two places, and only one of them is the
+> enforcement.** The server is authoritative; the client guard exists so
+> a 60 MB file is refused instantly instead of after a slow multipart
+> POST. Until fe #371 that client guard was a flat 5 MB — the *free*
+> tier's number — so the browser, not the plan, was the binding
+> constraint for every paying user, and a Max subscriber's 100 MB
+> entitlement was unreachable. Two rules keep it honest: the client
+> resolves the tier from `/agent/features/` rather than a constant, and
+> when it *can't* (payload not loaded, fetch failed, `upload_max_mb`
+> null) it stays permissive and lets the 413 answer. A client guard that
+> is stricter than the server is invisible — nothing errors, the
+> entitlement is simply absent.
+>
+> Note the `fallback_bytes` arm of `check_upload_size` (chat's historical
+> 25 MiB) is now unreachable: it applies only when the tier supplies no
+> cap, and every tier supplies one.
 
 ### Counting semantics (monthly caps)
 

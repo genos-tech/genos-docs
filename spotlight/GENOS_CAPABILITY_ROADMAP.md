@@ -70,7 +70,7 @@ days, **M** = one to two weeks, **L** = three weeks or more.
 | 2 | [Friendly names in the UI](#33-users-are-reading-function-signatures) | 0 | **S** | People see `Approval required: update_tasks_bulk` and `create_task(title="…")` |
 | 3 | [Answer in the user's language](#34-seven-localized-locales-zero-language-signal) | 0 | **S** | A fully-Japanese UI can return an English answer |
 | 4 | [Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing) | 0 | **S** | "Who mentioned me?" routes to a stub that always returns empty |
-| 5 | [Stop selling what doesn't exist](#35-two-capabilities-are-on-the-pricing-page-with-no-product) | 0 | **S** | The pricing page advertises file uploads and agent memory; neither has any UI |
+| 5 | [Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product) | 0 | **S** | The pricing page advertises agent memory, which has no UI. (Upload limits were on this row too — wrongly; see §3.5) |
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) | 3 | **S** | Today a new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | [Organize, not just create](#41-organize-my-stuff) | 1 | **M** | Genos can make a task but cannot make a project, a folder, or delete anything |
@@ -203,17 +203,35 @@ Japanese user asking a short question containing English task titles can get an
 English answer inside a fully Japanese interface. Send the locale; instruct the
 model to answer in it.
 
-### 3.5 Two capabilities are on the pricing page with no product
+### 3.5 A capability on the pricing page with no product
 
-`AgentFeatures.upload_max_mb` and `AgentFeatures.agent_memory` are fetched by
-the frontend and rendered **only in billing** — the plan comparison sells a
-file-size limit and a memory scope. There is no attachment control anywhere
-(§4.3) and no memory UI anywhere (§6.6).
+> **Corrected 2026-08-03.** This section originally named **two**:
+> `upload_max_mb` and `agent_memory`. `upload_max_mb` did not belong —
+> and the error was expensive, because it read as "the field is
+> decorative" and that is why the limit was believed unbuilt. It is a
+> live, backend-enforced entitlement: `check_upload_size` was already
+> wired into every attachment endpoint with its own test file.
+>
+> What was true is narrower and was the real bug: the **client** never
+> read the value. It used a flat 5 MB — the free tier's number — so the
+> browser rather than the plan was the binding constraint, and a Max
+> subscriber's 100 MB entitlement was unreachable through the UI.
+> Nothing errored; the entitlement was simply absent while looking
+> present. Fixed in fe #371 / api #293 (which also closed four avatar
+> endpoints that had no size check at all).
+>
+> The lesson generalises past this row: **"sold but not built" and "built
+> but unreachable" look identical from the pricing page.** They have
+> different fixes, so the audit has to reach the enforcement code, not
+> just the render site.
+
+`AgentFeatures.agent_memory` is fetched by the frontend and rendered **only in
+billing** — the plan comparison sells a memory scope with no UI to view, edit,
+or clear what Genos remembers (§6.6).
 
 This is a trust problem, not a feature gap, and it has a zero-cost resolution:
-either build them or stop listing them. Note the ordering implication — if
-§4.3 and §6.6 are scheduled, this resolves itself and no billing change is
-needed.
+either build it or stop listing it. Note the ordering implication — if §6.6 is
+scheduled, this resolves itself and no billing change is needed.
 
 ---
 
@@ -269,7 +287,9 @@ magnitude in cost:
 **(a) Attach a file to an ask — Tier 1, M.** "Read this PDF and make tasks from
 it." "Here's a screenshot of the error." One request, one document, in the
 context window. No indexing, no storage design, no retrieval change. This is
-the high-delight half, and it is what `upload_max_mb` already implies (§3.5).
+the high-delight half. Note it needs no new limit: `upload_max_mb` is already
+enforced everywhere a file enters the product (§3.5), so an agent attachment
+inherits the tier ceiling by using the same guard.
 
 **(b) Index every attachment in the workspace — Tier 4, L.** That is
 [G1 multimodal retrieval](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) — 4–6 weeks, and
