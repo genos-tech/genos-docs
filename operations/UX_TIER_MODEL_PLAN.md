@@ -183,7 +183,7 @@ Re-verify before relying on these — they are point-in-time.
 | 🔴 **Premium models are currently unenforced.** `llm_models.yaml` says `free: {highend: 0}`, but `agent_views.py:958` skips the per-model `check_remaining` entirely when credits are authoritative. | code read + flag check | **Free users can use Opus today.** §5 closes a live cost leak, it does not merely add a fence. |
 | A class cap can never gate "High". Gemini's three rungs are class light/light/**middle**, so gemini-at-High is not `highend`. | `llm_models.yaml` rung comments | The ceiling must be on the **effort rung**, not the cost class. |
 | `ensure_monthly_grant` has `delta = target - already; if delta <= 0: return` | `credit_ledger.py:96` | Cutting entitlements cannot claw back or go negative. |
-| Upload limits already equal the target exactly (5/25/50/100/200 MB) | `settings.py` TIER_QUOTAS + `upload_limits.py` | No work. |
+| Upload limits already equal the target exactly (5/25/50/100/200 MB) | `settings.py` TIER_QUOTAS + `upload_limits.py` | ~~No work.~~ **The server was right; the CLIENT capped every tier at a flat 5 MB (fe #371), and avatars had no check at all (api #293). "The numbers are correct" only checked one of the two halves.** |
 | Tool registry: **57 tools — 13 write (`requires_approval=True`), 44 read** | enumerated from `agent/tools/*.py` | The agency ladder's raw material. |
 | `SUBSCRIPTION_TIERS.md` §8.2 covers **price** grandfathering only (Stripe price ids, `tier_for_price()`); there is no entitlement-grandfathering mechanism | doc read | See §12 open question 3. |
 

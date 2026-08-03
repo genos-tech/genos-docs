@@ -206,6 +206,25 @@ easiest via Console → Cloud Run → Jobs → job → execution → Logs.
 
 ## Media storage (uploads + default emoji)
 
+> ⚠️ **Cloud Run truncates the upload tier ladder, and nothing in
+> Terraform mitigates it.** Cloud Run rejects non-streamed requests over
+> **32 MiB** at the edge — before Django, so the response is a Google
+> 413 with no body, no `limit_reached`, and no `limit_mb`. The per-file
+> tier ceilings are 5 / 25 / 50 / 100 / 200 MB
+> ([`SUBSCRIPTION_TIERS.md`](./SUBSCRIPTION_TIERS.md) §1.2), so **pro,
+> max and enterprise would all silently cap at ~32 MB** on GCP. Railway
+> (today's prod) has no such ceiling: Django's
+> `DATA_UPLOAD_MAX_MEMORY_SIZE` does not apply to multipart FILE parts,
+> and gunicorn has no body-size setting — so the tier limit is reached
+> and answers properly there.
+>
+> This matters at restore time, not now (the GCP env was destroyed
+> 2026-07-30). Whoever brings it back must either raise the limit,
+> switch those uploads to a streamed/resumable path, or lower the top
+> tiers to match — and say which. It is written here rather than filed
+> because the tier docs assert the ladder is correct and needs no work,
+> which is true of the application and not of the edge.
+
 User uploads — avatars, task attachments, custom + default emoji — are
 `FileField`s under `MEDIA_ROOT`, which Django serves `/media/*` from
 directly (`apis/urls.py` `serve_media`, in prod too — **not** the
