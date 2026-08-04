@@ -68,9 +68,27 @@ Three bounds are what make one-time consent sound rather than sloppy:
    membership on every add, so a grant cannot be re-shared onward to a third
    organization.
 2. **`role_ceiling` clamps** (`viewer` or `editor`). The guest team chooses
-   within what the host allowed. Lowering a ceiling later does not retroactively
-   demote people already admitted — the host's blunt instrument is revoke.
-3. **Either side may revoke, and revoking deletes rows.**
+   within what the host allowed. It defaults to **`editor`**: a share exists so
+   two organizations can work on one thing, and while the default was `viewer`
+   with no UI able to change it, every share ever made arrived read-only — a
+   project the guest team could not add a task to, a folder they could not write
+   a note in. `viewer` is now an explicit choice on the offer.
+   **Raising** a ceiling promotes the people already admitted (otherwise the
+   control appears to do nothing, and the guest team's only route to the new
+   role is for their manager to eject each colleague and re-add them).
+   **Lowering** does not retroactively demote — taking write access away
+   mid-edit is the worse surprise, and the host's blunt instrument is revoke.
+   `set_role_ceiling` rewrites `participant_ids(grant)` only, never every row on
+   the object: the host's own people hold rows there too, and restamping one of
+   those would mark a colleague as an external guest of their own project.
+3. **Revoking deletes rows.** A share may be withdrawn by either side's
+   managers. A whole **connection** may only be ended by a team **owner**, on
+   either side: declining a connection costs nothing, but ending one deletes
+   live access for everybody in every share it carries, in both companies, with
+   no way back but to negotiate it again. Either side may still make that call,
+   because a connection is mutual and neither party should need the other's
+   agreement to walk away. `revoke_connection` raises `not_the_owner` (403) for
+   anyone else, including a host editor.
 
 The host keeps a **veto, not a pen**: it may remove one individual participant
 (so ejecting a person is not the same as ending the share) but may never add the
@@ -155,7 +173,8 @@ translate error codes and shape payloads; every "may you" question is answered
 one layer down, where a new endpoint cannot forget it. Error codes map to status
 the usual way — 404 for anything that must not confirm existence
 (`not_found`, `not_owned`, `bad_object`, `team_unavailable`), 403 only for
-`not_a_manager`, where the caller has already proved they belong.
+`not_a_manager` and `not_the_owner`, where the caller has already proved they
+belong.
 
 `/team/share/object/` exists for one case a team-keyed lookup cannot serve: an
 external participant reads a shared project or folder while switched into the
@@ -173,9 +192,42 @@ membership of the team named in it refuses them their own share.
 | Guest-team awareness | `types/admin.ts` (`Team.isGuest`), `hooks/common/useTeamManagement.ts`, `features/admin/services/switchTeam.ts` |
 | "Shared with you" labels in the lists | `features/tasks/components/ProjectIdentityRow.tsx`, `features/chat/components/sidebar/ChatListItemTitle.tsx`, `features/notes/team-notes/components/TeamNoteFolderTree.tsx` |
 | Inbox request cards | `features/inbox/components/InboxBubble.tsx`, `InboxCrossTeamChips.tsx` |
+| People from another team | `components/ui/avatars/userDirectory.ts`, consulted by `useUserProfile` |
 
-`canAdmit` is computed **server-side** (`visible_shares_for_object`) so the
-"only that guest team's managers may add people" rule has one definition.
+`canAdmit` and `canSetCeiling` are computed **server-side**
+(`visible_shares_for_object`) so "only that guest team's managers may add
+people" and "only the host decides how much they may do" each have one
+definition.
+
+Three pieces of copy in these surfaces are load-bearing, because each replaced a
+sentence that was false to somebody:
+
+- **A share row names both teams** (`ownerTeamName` → `teamName`). It used to
+  say "You shared this" or "They shared this with you" off `side` alone, which
+  is a claim about the READER — so it contradicted itself for anyone who belongs
+  to both teams, which during a rollout is everybody testing it. Two team names
+  cannot be wrong for any reader. `side` is still what decides which controls to
+  render.
+- **A connected-team row is chipped Owner or Guest**, and the chip is always
+  about the OTHER team: they host work we were let into, or they work in ours.
+  Both false is a real third state (connected, nothing shared yet) and gets no
+  chip. An absent chip used to carry the guest case, which read as the reader's
+  own team being labelled owner.
+- **Disconnect is offered to the team owner only**, matching what the server
+  will do, and stays behind `ModalLeaveConfirm` reporting how many participants
+  the cascade withdrew.
+
+Cross-team people cannot come from `teamMemberProfiles`: it is one team's
+roster, so a guest asking it about the host's owner gets `undefined`, which
+renders as a nameless row with a "?" avatar — and that hit the GM owner field,
+the GM member list, message bubbles and task assignees in shared projects.
+Widening the roster fetch was the wrong fix (it hands a guest the host's staff
+list). Instead `userDirectory` keeps the identities that already ride along on
+payloads the reader is entitled to — `ChannelMember.user`, `Message.sender`, a
+share's participants — and `useUserProfile` falls back to it, roster first.
+Nothing is fetched, and presence is deliberately not stored: an external
+person's online state is in none of those payloads, so they render offline
+rather than wrongly green.
 
 ### genos-sockets, genos-collab
 
@@ -272,22 +324,58 @@ Three properties to preserve if you touch this:
 
 ### The team in the request is not the team that owns the thing
 
-This is the bug class the whole phase kept producing, and it will produce it
-again. Every note-folder handler took `team_id` from the request and scoped its
-lookup by it — sound while every folder in the list belonged to that team. A
-shared folder belongs to the **host**, so those handlers answered *not found*
-for every write on it, including on the subfolders the caller had just been
-allowed to create.
+This is the bug class the whole phase kept producing, and it produced it twice
+more after Phase 5. Every v2 endpoint takes a `team_id` and most use it twice:
+as authorization ("is the caller in this team") and as a **filter**
+(`.filter(team=team_id, project=…)`). The authorization half is per-object and
+still answers correctly. The filter half silently matches zero rows when the
+object belongs to the host, so the symptom is never a 403 — it is an empty task
+list, a 404 on a note that plainly exists, and a 400 from whatever the client
+tried next with half-loaded state. Guests could open a shared project and find
+it empty.
 
-`_resolve_folder(folder_id, viewing_team_id, user_id)` in
-`team_note_folder_views.py` is the fix: resolve by id, take the owning team from
-the folder, then confirm reach (own team, or inside a subtree shared with the
-team being viewed) and report anything else as **missing**. Every check
-downstream runs against the owning team. `PersonalNoteMasterView.post` and the
-folder POST derive the owning team the same way, from the parent folder.
+Two layers fix it, and the difference between them matters:
 
-If you add a handler that writes to something shareable, assume the request's
-team is only a hint about where the caller is standing.
+- **Per-handler, where the owning team is genuinely ambiguous.**
+  `_resolve_folder(folder_id, viewing_team_id, user_id)` in
+  `team_note_folder_views.py` resolves by id, takes the owning team from the
+  folder, confirms reach (own team, or inside a subtree shared with the team
+  being viewed) and reports anything else as **missing**.
+  `PersonalNoteMasterView.post` and the folder POST derive it the same way,
+  from the parent folder.
+- **Once, for everything else.** `align_team_to_object`
+  (`origin/views/utils/foreign_team_scope.py`), called from
+  `AuthenticatedAPIView.initial`, rewrites `team_id` to the team that owns the
+  object a request names — project, task, folder or note, in the query string
+  or the body, under either the `team_id`/`project_id` or the older
+  `team`/`project` spelling. Fixing that filter at each of the ~110 call sites
+  would be a hundred chances to miss one, and the misses are invisible in
+  review because the wrong version looks exactly like the right one.
+
+The rewrite is a **substitution, never a grant**:
+
+- It happens only if the caller passes the object's OWN access check
+  (`is_project_member`, `can_access_task`, `get_folder_role`,
+  `get_effective_role`). A stranger who guesses an id changes nothing about
+  their request and gets the same nothing as before.
+- No view's authorization is relaxed. Views that ask "is the caller a member of
+  `team_id`" are now asked about the owning team, so a guest is refused the
+  host's administrative endpoints exactly as they are when switched into the
+  host's shell. That shell is the behaviour this collapses onto — already
+  shipped, already tested.
+- `/team/share*` and `/team/connection*` are exempt: there `team_id` means the
+  OTHER team, and rewriting it would invert the call.
+- A write lands under the host too, which is the point:
+  `test_a_task_the_guest_creates_is_filed_under_the_host_team`. Filed under the
+  guest's team it would sit in the host's project, visible to neither side.
+
+Cost is one indexed lookup per request that carries both a `team_id` and an
+object id, cached per object for five minutes. `test_gettask_query_count_stays_collapsed`
+budgets it explicitly.
+
+If you add a handler that writes to something shareable, you still may not
+assume the request's team owns it — the alignment covers the parameters listed
+above and nothing else.
 
 ## Per-surface notes
 
@@ -334,6 +422,18 @@ never see it. It is now *narrowed* for outsiders rather than refused — and the
 narrowing is the part that matters, because the unnarrowed list is the "find a
 project to ask to join" surface and must stay members-only. Shared projects also
 appear in the guest team's own list; see **Finding it afterwards**.
+
+A project's **PM chat** has to reach its guests too, and `ChannelListView`
+narrowed by owning team so it did not. That was not a missing conversation: a
+project carries no image of its own, so the client reads its avatar off the PM
+channel (`chatType 3` matched by `project.projectId`) and reaches the project
+profile through it. Without the row a shared project rendered with no icon in
+the task-table header and the sidebar, and had no route into its settings at
+all. The list now also admits `kind=PM` channels whose project is shared with
+the viewing team, and `hostTeamName` keys on "the owning team is not the team
+being viewed" rather than on `is_external` — a shared project's PM chat is an
+ordinary internal channel of the host that appears in a guest's sidebar for the
+same reason an external GM does.
 
 ### Notes — shared folders
 
@@ -413,7 +513,14 @@ and now includes host teams reached through a chat or folder grant
 (`host_team_ids_for_user`) — not only project guests. Each team carries
 `isGuest`, and the client needs it: a narrowed roster is otherwise
 indistinguishable from a small team, and every member-only affordance rendered
-there offers an action the server refuses. The switcher labels those teams, the
+there offers an action the server refuses.
+
+`isGuest` is decided **after** ownership. `TeamMaster.owner` is the source of
+truth for ownership and the membership row is optional, so a team owner without
+one fell into the guest-shell branch and was marked a guest of their own team —
+which, downstream, also meant `host_team_ids_for_user` withheld the grants their
+own team had been offered. Both now union owned teams into the member set before
+anything is classified as a shell. The switcher labels those teams, the
 switch skips the `/team/join/` call that re-affirms a membership row, and Leave
 Team, create-project, join-project and new-team-folder are hidden.
 
@@ -456,9 +563,14 @@ accepted grant on a chat, project or folder.
 | `test_external_search.py` | entry gates, the sentinel, roster tool, assignment |
 | `test_cross_team_notices.py` | renderable bodies, every path notifies, relay standing |
 | `test_external_discovery.py` | accept admits the accepter, shared objects in the guest's own lists, guest writes and subfolder lifecycle inside a share |
+| `test_external_workspace.py` | working in a share from the guest's OWN team: task and note reads, a guest's write filed under the host, the shared project's PM chat, editor-by-default and raising the ceiling |
 
-genos-sockets covers the relay in `tests/test_cross_team_notice.py`; the
-frontend covers the inbox card in `src/__tests__/InboxBubbleCrossTeam.test.tsx`.
+genos-sockets covers the relay in `tests/test_cross_team_notice.py`. On the
+frontend: `InboxBubbleCrossTeam.test.tsx` (the request card),
+`ObjectSharesPanel.test.tsx` (both team names, the ceiling toggle and who may
+turn it), `ConnectedTeamsPanel.test.tsx` (Owner/Guest chip, owner-only
+disconnect) and `crossTeamUserDirectory.test.tsx` (people from another team
+resolving, and never displacing the roster).
 
 Every surface carries the same **negative** battery: unconnected team denied,
 pending grant denied, revoked grant denied, and a member of a connected team who
