@@ -38,7 +38,8 @@ the sentence to argue with before writing the code.
 
 ```
 1. Connect the teams.   A requests → B's owner/editor approves.   Once per pair.
-2. Grant the object.    A offers project X to B → B accepts.       Once per object.
+2. Grant the object.    A offers project X to B → B accepts,
+                        and the accepter is admitted by that act. Once per object.
    ────────────────────────────────────────────────────────────────────────────
 3. Roster.              B's owner/editors add and remove B's OWN people,
                         any time, with no request back to A.       Repeatedly.
@@ -48,6 +49,13 @@ Step 3 is the point of the design. A share between two organizations that
 needed a signature per head would not be used, and by step 3 the host has
 already consented to the thing that matters: which team, which object, up to
 which role.
+
+Step 2 admitting its own accepter is not a convenience. Accepting used to admit
+**nobody**, and the roster that admits people lives inside the shared object's
+own profile — which you need access to open. The only way to use a share was to
+already be using it. `respond_to_grant` therefore writes the accepter's
+participation row at the ceiling, and one person having reached the object is
+what makes step 3 possible at all.
 
 No new role was added. `MANAGER_ROLES = (OWNER, EDITOR)` in
 `origin/services/member_roles.py` already means "may administer", and
@@ -163,6 +171,8 @@ membership of the team named in it refuses them their own share.
 | API client | `features/admin/services/teamConnections.ts` |
 | External chat create / manage | `features/chat/components/modals/ModalCreateGM.tsx`, `ModalGMProfile.tsx`, `ExternalSharesPanel.tsx` |
 | Guest-team awareness | `types/admin.ts` (`Team.isGuest`), `hooks/common/useTeamManagement.ts`, `features/admin/services/switchTeam.ts` |
+| "Shared with you" labels in the lists | `features/tasks/components/ProjectIdentityRow.tsx`, `features/chat/components/sidebar/ChatListItemTitle.tsx`, `features/notes/team-notes/components/TeamNoteFolderTree.tsx` |
+| Inbox request cards | `features/inbox/components/InboxBubble.tsx`, `InboxCrossTeamChips.tsx` |
 
 `canAdmit` is computed **server-side** (`visible_shares_for_object`) so the
 "only that guest team's managers may add people" rule has one definition.
@@ -222,6 +232,63 @@ Accepting the relay's body from the client would make the event a way to push
 arbitrary inbox content at any user, which is why nothing in the emit is trusted
 beyond the id.
 
+## Finding it afterwards
+
+The feature could share three kinds of object and show the receiving team none
+of them. Worth stating plainly, because every list in this product is written
+the same way and each one was wrong here for the same reason: **it filtered on
+the team that owns the object.** A shared project was reachable only by
+noticing the host company in the team switcher and changing teams — a surface
+nobody was told about, and the wrong place to look anyway, since people read
+their own sidebar.
+
+So each list now answers "mine, plus what was shared with me", and the shared
+rows say whose they are:
+
+| List | Widened in | Labelled with |
+| --- | --- | --- |
+| Projects | `ProjectsView.get` | `isExternal`, `hostTeamId`, `hostTeamName` |
+| Chats | `ChannelListView.get` | `isExternal`, `teamId`, `hostTeamName` |
+| Team Notes folders | `TeamNoteFolderView.get` (`_external_folders`) | `isExternal`, `hostTeamId`, `hostTeamName` |
+| Team Notes notes | `TeamNoteMetaView.get` | grouped per owning team |
+
+One function decides what is in play: `external_objects_for_member(object_type,
+guest_team_id, user_id)` returns the objects the **person** participates in
+through an active grant to that team. Per-person, not per-team: the grant names
+team B, but a colleague of the accepter who was never admitted must still see
+nothing, and every test in `test_external_discovery.py` says so twice.
+
+Three properties to preserve if you touch this:
+
+- **The widening is a union with the caller's own memberships, never a relaxed
+  tenant filter.** Nothing here reads "any object of a connected team".
+- **A shared note folder is re-rooted** (`parentFolderId: None`) because its
+  real parent is a folder the caller cannot see; its descendants keep their real
+  parents, so the subtree renders normally underneath.
+- **The host's own row is not labelled as somebody else's.** Both sides of a
+  share are `isExternal`; `hostTeamName` is emitted only when the owning team is
+  not the team being viewed (`viewer_team_id` in the channel serializer's
+  context). Without that the "shared by" badge appears on the owner's own chat.
+
+### The team in the request is not the team that owns the thing
+
+This is the bug class the whole phase kept producing, and it will produce it
+again. Every note-folder handler took `team_id` from the request and scoped its
+lookup by it — sound while every folder in the list belonged to that team. A
+shared folder belongs to the **host**, so those handlers answered *not found*
+for every write on it, including on the subfolders the caller had just been
+allowed to create.
+
+`_resolve_folder(folder_id, viewing_team_id, user_id)` in
+`team_note_folder_views.py` is the fix: resolve by id, take the owning team from
+the folder, then confirm reach (own team, or inside a subtree shared with the
+team being viewed) and report anything else as **missing**. Every check
+downstream runs against the owning team. `PersonalNoteMasterView.post` and the
+folder POST derive the owning team the same way, from the parent folder.
+
+If you add a handler that writes to something shareable, assume the request's
+team is only a hint about where the caller is standing.
+
 ## Per-surface notes
 
 ### Chat — `is_external` channels
@@ -250,14 +317,23 @@ comes from `can_access_task`, which asks only about membership.
 
 Nothing else changed for tasks, comments, attachments, activity, task notes,
 milestones or sprints. `JoinProjectView` still refuses non-members and **stays
-that way**: external additions go only through the grant path. Task
+that way**: external additions go only through the grant path. It now also
+requires the CALLER to be a member of the project's owning team — an external
+participant is a project member, so membership of the project alone would have
+let them add the host's own people once accepting started admitting them. Task
 dependencies stay same-team.
+
+`ProjectMasterView.get` returns the owning `teamId`, so the profile modal can
+tell "my project" from "a project shared with me" and withhold the host-only
+controls (offer onward, add members directly) rather than showing controls the
+server refuses. The guest's way to staff their side is the same one panel down.
 
 The one real gap Phase 3 closed was **discovery**: the project list was gated on
 team membership, so someone admitted to a host project could open it by id and
 never see it. It is now *narrowed* for outsiders rather than refused — and the
 narrowing is the part that matters, because the unnarrowed list is the "find a
-project to ask to join" surface and must stay members-only.
+project to ask to join" surface and must stay members-only. Shared projects also
+appear in the guest team's own list; see **Finding it afterwards**.
 
 ### Notes — shared folders
 
@@ -280,6 +356,23 @@ guard the ordinary invite path would have let an outsider add and evict the
 host's own people in the host's folder. Symmetrically, `_grant_members` stays
 closed to external people: the host consents to the team and the object, never
 to the individuals.
+
+Two deliberate exceptions, both about the guest's OWN work inside the share,
+since "you may write notes here but not group them" was parity the feature
+claimed and did not have:
+
+- **Subfolders.** An editor-ceiling guest may create them (the folder POST
+  authorizes a subfolder by the role on its **parent**, and files it under the
+  parent's team). Their subfolder is forced to inherit and grants nobody:
+  `visibility="public"` would hand every member of a company they do not work
+  for a folder inside the share, and an explicit roster would re-share the
+  host's data onward.
+- **Renaming and deleting that subfolder.** DELETE is owner-gated rather than
+  team-gated, and still refuses when anyone else's content is inside, so it only
+  ever removes their own work. Rename goes through `_guest_may_rename`, which
+  allows a **name-only** payload on a folder they own that is not itself the
+  shared root — moving it would drag the host's content out of the share, and
+  re-scoping is refused everywhere else here.
 
 Notes under shared-project tasks already work, from the project grant.
 
@@ -324,8 +417,16 @@ there offers an action the server refuses. The switcher labels those teams, the
 switch skips the `/team/join/` call that re-affirms a membership row, and Leave
 Team, create-project, join-project and new-team-folder are hidden.
 
+This is now the **secondary** way in, kept because it is the host's-eye view of
+the same objects. The primary way is the guest's own lists (**Finding it
+afterwards**), so no flow may depend on somebody discovering the team switcher.
+The team-profile header of a host team reached this way is chipped **Owner** —
+naming what the team is, rather than the reader's standing in it.
+
 ## Invariants — do not trade these away
 
+0. **A list may widen per PERSON, never per team.** "Objects of a team we are
+   connected to" is not a query this product asks.
 1. **Never put `team_id` in the JWT.** It stays request-supplied and
    membership-checked.
 2. **Never add a fourth `member_role` to `TeamMembers`.** §4.1 rejected exactly
@@ -354,6 +455,7 @@ accepted grant on a chat, project or folder.
 | `test_external_notes.py` | shareability rails, post-grant rails, folder admin |
 | `test_external_search.py` | entry gates, the sentinel, roster tool, assignment |
 | `test_cross_team_notices.py` | renderable bodies, every path notifies, relay standing |
+| `test_external_discovery.py` | accept admits the accepter, shared objects in the guest's own lists, guest writes and subfolder lifecycle inside a share |
 
 genos-sockets covers the relay in `tests/test_cross_team_notice.py`; the
 frontend covers the inbox card in `src/__tests__/InboxBubbleCrossTeam.test.tsx`.
