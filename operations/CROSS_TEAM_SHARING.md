@@ -128,9 +128,11 @@ project indefinitely.
 | --- | --- |
 | Models | `origin/models/common/team_models.py` — `TeamConnection`, `ExternalGrant`, `ShareStatus` |
 | Connection lifecycle | `origin/services/team_connection.py` |
-| Grants + delegated roster + cascades | `origin/services/external_grants.py` |
-| Membership predicates | `origin/views/utils/scope_guards.py` |
+| Grants + delegated roster + cascades + presence audience | `origin/services/external_grants.py` |
+| Membership predicates, the people directory, reachable projects | `origin/views/utils/scope_guards.py` |
 | Endpoints | `origin/views/common/team_connection_views.py` |
+| Roster incl. the other teams' people | `origin/views/common/team_views.py` — `_external_people_rows` |
+| Heartbeat audience | `origin/views/common/notification_views.py` — `PresenceAudienceView` |
 | Inbox notices | `item_type` 7 (connection request), 8 (share offer) |
 
 `TeamConnection` stores its pair **normalized** (`team_lo` / `team_hi` sorted) so
@@ -166,6 +168,7 @@ DELETE /api/v2/team/share/participants/        withdraw people (either side)
 GET    /api/v3/channels/<id>/shares/           the same, keyed on a channel
 
 GET    /api/v2/team/notice/                    the card(s) to relay live
+GET    /api/v2/user/presence/teams/            which team rooms my heartbeat belongs in
 ```
 
 Authorization lives in the **services**, not the views. The views resolve ids,
@@ -192,7 +195,10 @@ membership of the team named in it refuses them their own share.
 | Guest-team awareness | `types/admin.ts` (`Team.isGuest`), `hooks/common/useTeamManagement.ts`, `features/admin/services/switchTeam.ts` |
 | "Shared with you" labels in the lists | `features/tasks/components/ProjectIdentityRow.tsx`, `features/chat/components/sidebar/ChatListItemTitle.tsx`, `features/notes/team-notes/components/TeamNoteFolderTree.tsx` |
 | Inbox request cards | `features/inbox/components/InboxBubble.tsx`, `InboxCrossTeamChips.tsx` |
-| People from another team | `components/ui/avatars/userDirectory.ts`, consulted by `useUserProfile` |
+| People from another team | the roster itself (`isExternal` / `homeTeam*` on `UserProps`), plus `components/ui/avatars/userDirectory.ts` as the fallback `useUserProfile` consults |
+| The external mark | `components/ui/misc/ExternalChip.tsx`, `features/chat/components/shared/ExternalChatChip.tsx`, the team badge in `components/ui/avatars/UserAvatar.tsx` |
+| Add-member pickers | `utils/teamRoster.ts` (`ownTeamOnly`), applied in every add/invite modal |
+| Presence + cache rules | `db/workers/handlers/users.handlers.ts`, `db/workers/handlers/tasks.handlers.ts`, `db/repositories/checkpoints.ts` |
 
 `canAdmit` and `canSetCeiling` are computed **server-side**
 (`visible_shares_for_object`) so "only that guest team's managers may add
@@ -217,17 +223,16 @@ sentence that was false to somebody:
   will do, and stays behind `ModalLeaveConfirm` reporting how many participants
   the cascade withdrew.
 
-Cross-team people cannot come from `teamMemberProfiles`: it is one team's
-roster, so a guest asking it about the host's owner gets `undefined`, which
-renders as a nameless row with a "?" avatar — and that hit the GM owner field,
-the GM member list, message bubbles and task assignees in shared projects.
-Widening the roster fetch was the wrong fix (it hands a guest the host's staff
-list). Instead `userDirectory` keeps the identities that already ride along on
-payloads the reader is entitled to — `ChannelMember.user`, `Message.sender`, a
-share's participants — and `useUserProfile` falls back to it, roster first.
-Nothing is fetched, and presence is deliberately not stored: an external
-person's online state is in none of those payloads, so they render offline
-rather than wrongly green.
+Cross-team people cannot come from `teamMemberProfiles` *alone*: it is one
+team's roster, so a guest asking it about the host's owner got `undefined`,
+which renders as a nameless row with a "?" avatar — and that hit the GM owner
+field, the GM member list, message bubbles and task assignees in shared
+projects. `userDirectory` keeps the identities that already ride along on
+payloads the reader is entitled to (`ChannelMember.user`, `Message.sender`, a
+share's participants) and `useUserProfile` falls back to it, roster first. It
+fetches nothing, so it fills in whoever happens to have been mentioned, and
+carries no team and no presence. **The People from another team** section below
+is what made the roster itself answer.
 
 ### genos-sockets, genos-collab
 
@@ -235,8 +240,12 @@ Rooms, message delivery and document access are **unchanged**: rooms are
 `channel:{kind}:{id}`, authorization is membership from Django, and genos-collab
 authorizes every document open against `collab/access/check/` and fails closed.
 
-The one addition is the relay described in **How the other side finds out**:
-`socketio_events/cross_team_notice_handlers.py`, event `cross_team_request_notice`.
+Two additions. The relay described in **How the other side finds out**
+(`socketio_events/cross_team_notice_handlers.py`, event
+`cross_team_request_notice`), and the heartbeat audience in
+`socketio_events/heartbeat_handlers.py`, which asks
+`user/presence/teams/` which team rooms to publish a status into instead of
+assuming they are the sender's own (see **People from another team**).
 
 ## How the other side finds out
 
@@ -403,6 +412,27 @@ A grant with `object_type=project` writes `ProjectMembers` rows with
 people to the host's project would defeat the grant. Read and write on the tasks
 comes from `can_access_task`, which asks only about membership.
 
+**Team-wide task lists have to reach a shared project.** `member_project_ids`
+answers only for projects filed under the team being viewed, which is right
+until another team shares one: the guest's `ProjectMembers` row is written
+against the HOST team. Every list scoped that way — the dashboard's capacity
+roll-up, the task-meta tree, assigned-task counts, team task search — returned
+nothing for exactly the work the person was invited to do, while the project's
+own task list was full. `reachable_project_ids` (`scope_guards`) unions the two
+and the `team=` clause beside it is dropped: every id it returns is either filed
+under the viewed team or is an object the caller holds a participation row on.
+
+The client half of that bug outlived the server half. `syncWithCheckpoint`
+stores a watermark meaning "I hold everything up to here", so a full load that
+returned nothing — which is what a guest got before the above — left a watermark
+with no rows behind it, and every later sync asked only for changes since. The
+task table, board and dashboard stayed empty for good while the single-task
+preview beside them worked, because it reads a different store. Two rules now:
+`loadProjectTasks` drops the watermark and re-asks in full when the store holds
+nothing for that project, and `loadTeamTasks` — which clears the shared
+`taskMeta` store — forgets every `tasks:*` watermark with it. Whoever empties a
+store owes that call.
+
 Nothing else changed for tasks, comments, attachments, activity, task notes,
 milestones or sprints. `JoinProjectView` still refuses non-members and **stays
 that way**: external additions go only through the grant path. It now also
@@ -434,6 +464,90 @@ the viewing team, and `hostTeamName` keys on "the owning team is not the team
 being viewed" rather than on `is_external` — a shared project's PM chat is an
 ordinary internal channel of the host that appears in a guest's sidebar for the
 same reason an external GM does.
+
+### People from another team
+
+Everything that draws a person — an avatar, a member row, an assignee cell, a
+mention, the profile modal — resolves through the one roster the client caches
+from `GET /api/v2/team/getTeamMembers/`. Anyone missing from it renders as a
+blank circle with no name, no email and no online state, so cross-team
+collaborators rendered that way **on both sides**: the roster was one team's
+membership rows, and by definition they are in the other team's.
+
+So the roster answers for them too. `external_people_for_member`
+(`scope_guards`) returns the other teams' people this caller shares work with,
+and `_external_people_rows` (`team_views`) shapes them exactly like a member
+row plus `isExternal`, `homeTeamId`, `homeTeamName`, `homeTeamImgPath`. Three
+properties are load-bearing:
+
+- **Co-participation on a specific object is the unit** — the same rule that
+  decides access. Never "everyone in a team that holds a grant": a colleague of
+  an admitted person has no access and is nobody here, and neither does sharing
+  one project put the other company in every desk's directory.
+- **It answers in both directions from one function.** The client asks the same
+  question either way and caches one roster per team, so two helpers meant one
+  side of every shared chat rendered with names and the other with blanks.
+- **`teamId` stays the team being asked about**, because that is the roster the
+  row belongs to and the key the client reads it by. The person's real team
+  travels beside it in `homeTeam*`. Conflating the two makes another company's
+  staff read as your own colleague.
+
+`memberRole` is `guest`: there is no membership row to read a role from.
+
+**Recognizing someone is not admitting them.** Every "add a member" picker
+filters `isExternal` out through `ownTeamOnly` (`utils/teamRoster.ts`) — chat
+create and add-members, project create, note folder members, note sharing —
+because access across teams comes from a share and the participants the other
+team admits, and the server refuses anything else. Lists that merely NAME
+people (mentions, assignees, filters, search) must **not** filter, or the blank
+row comes back.
+
+**The marks.** One `ExternalChip` (`components/ui/misc/ExternalChip.tsx`) is
+used by the chat sidebar row, the three pane headers (via `ExternalChatChip`,
+which reads the flag off the chat's list row because `ChatProps` carries none),
+the GM profile header, the shared note folder and the profile modal — the same
+mark has to be recognizable as the same mark, or a reader learns four badges
+and checks none. `UserAvatar` badges an external person's face with their team's
+icon, top-left, because bottom-right is presence.
+
+The GM profile **re-reads its member list every time it opens**. `syncChannel`
+fetches a channel's roster once and never again while the cache holds anything,
+trusting live `channel.member_added` events — which only reach people already in
+the channel when they fired. For a chat shared afterwards that is every guest,
+so the owning team opened the profile and saw their own side and nobody else.
+
+**Presence crosses the boundary too.** `genos-sockets` broadcasts a heartbeat
+into a room per team and used to ask `team/getMyTeams/` who that is — the teams
+a person can switch into, which stops at the team boundary, so anyone reached
+through a share was in no room the other side listens to and rendered
+permanently offline to the people they are in a chat with.
+`GET /api/v2/user/presence/teams/` (`PresenceAudienceView` →
+`presence_team_ids_for_user`) answers the wider question: own teams, host teams
+they participate in, and guest teams they share an object with. The socket layer
+falls back to the old question if it fails, because presence inside your own
+team is the part people notice. `user_id` rides in the query only because that
+service's HTTP cache keys on the query string; Django checks it against the
+token and refuses anyone else's, which is also what stops that cache being
+poisoned with a chosen key.
+
+The room is the coarsest part of this: a socket room is per team, so a status
+published into a guest team's room is delivered to everyone in it, not only the
+people on the shared object. Nothing renders from it — a person the roster does
+not carry is not written into it (see the heartbeat rule below), so they appear
+in no directory or picker — but the payload (name, email, avatar) is on the wire
+inside a team the two organizations deliberately connected. Narrowing it further
+needs per-object rooms, which the socket layer does not have; do not "fix" it by
+widening the roster to match.
+
+Two client-cache rules fall out of this, both of which had already broken:
+
+- **A heartbeat must not refile a roster row.** It carries the sender's
+  `myself`, so its `teamId` is whichever team that person is looking at.
+  Written over the stored row (keyed by `userId`, indexed by `teamId`) it drops
+  an external person out of the roster they were read from, taking `isExternal`
+  and `homeTeam*` with them. `users.handlers` keeps the stored identity and
+  takes only status from the payload.
+- **A watermark must not outlive the rows it vouches for.** See **Tasks**.
 
 ### Notes — shared folders
 
@@ -546,6 +660,10 @@ naming what the team is, rather than the reader's standing in it.
 7. **No plan inheritance** — `get_effective_tier` walks `TeamMembers`, so
    external members keep their own tier. Creations and AI asks charge the acting
    user, not the host team.
+8. **Naming a person is not admitting them.** The roster names everyone you
+   share an object with, so that they render at all; every "add a member"
+   picker filters them out. A picker that offers an outsider is offering an
+   action the server refuses.
 
 ## Tests
 
@@ -564,13 +682,20 @@ accepted grant on a chat, project or folder.
 | `test_cross_team_notices.py` | renderable bodies, every path notifies, relay standing |
 | `test_external_discovery.py` | accept admits the accepter, shared objects in the guest's own lists, guest writes and subfolder lifecycle inside a share |
 | `test_external_workspace.py` | working in a share from the guest's OWN team: task and note reads, a guest's write filed under the host, the shared project's PM chat, editor-by-default and raising the ceiling |
+| `test_external_people.py` | the other teams' people in both rosters and marked with their own team, a shared project's tasks in every team-wide list, the heartbeat audience |
 
-genos-sockets covers the relay in `tests/test_cross_team_notice.py`. On the
-frontend: `InboxBubbleCrossTeam.test.tsx` (the request card),
+genos-sockets covers the relay in `tests/test_cross_team_notice.py` and the
+heartbeat audience (including its fallback) in `tests/test_socketio_events.py`.
+On the frontend: `InboxBubbleCrossTeam.test.tsx` (the request card),
 `ObjectSharesPanel.test.tsx` (both team names, the ceiling toggle and who may
 turn it), `ConnectedTeamsPanel.test.tsx` (Owner/Guest chip, owner-only
-disconnect) and `crossTeamUserDirectory.test.tsx` (people from another team
-resolving, and never displacing the roster).
+disconnect), `crossTeamUserDirectory.test.tsx` (people from another team
+resolving, and never displacing the roster),
+`externalPeopleMarks.test.tsx` (the team badge, the chip on an open chat, and
+outsiders kept out of add-member pickers),
+`db/presenceKeepsRosterIdentity.test.ts` (a heartbeat may not refile a roster
+row) and `db/staleTaskCheckpoint.test.ts` (a watermark may not outlive its
+rows).
 
 Every surface carries the same **negative** battery: unconnected team denied,
 pending grant denied, revoked grant denied, and a member of a connected team who
