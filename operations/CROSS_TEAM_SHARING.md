@@ -138,6 +138,8 @@ POST   /api/v2/team/share/participants/        admit people   (guest managers)
 DELETE /api/v2/team/share/participants/        withdraw people (either side)
 
 GET    /api/v3/channels/<id>/shares/           the same, keyed on a channel
+
+GET    /api/v2/team/notice/                    the card(s) to relay live
 ```
 
 Authorization lives in the **services**, not the views. The views resolve ids,
@@ -167,9 +169,58 @@ membership of the team named in it refuses them their own share.
 
 ### genos-sockets, genos-collab
 
-**No changes.** Rooms are `channel:{kind}:{id}` and authorization is membership
-from Django; genos-collab authorizes every document open against Django's
-`collab/access/check/` and fails closed.
+Rooms, message delivery and document access are **unchanged**: rooms are
+`channel:{kind}:{id}`, authorization is membership from Django, and genos-collab
+authorizes every document open against `collab/access/check/` and fails closed.
+
+The one addition is the relay described in **How the other side finds out**:
+`socketio_events/cross_team_notice_handlers.py`, event `cross_team_request_notice`.
+
+## How the other side finds out
+
+Both approvals are useless if the team being asked never sees the request, and
+the first cut of this feature failed at exactly that. Three things had to be
+true, and each was wrong in its own way:
+
+**The card has to render.** `item_body` must be **BlockNote blocks**. The inbox
+renders it through the message preview and reads structured fields from
+`item_optionals`; a `{"title", "text"}` dict is the digest's shape (item type 6)
+and only the digest card knows how to draw it, so a dict here is an empty card.
+Bodies are built in `origin/services/cross_team_notices.py`.
+
+**The card has to be answerable.** `InboxBubble` decides both the type chip and
+whether to show Approve/Reject from the item type; 7 and 8 fell outside its
+range, so they rendered as bordered boxes with a date. They answer over **HTTP**
+(`/team/connection/respond/`, `/team/share/respond/`) like the ownership claim,
+not over a socket event, and the answer is written back to IndexedDB by the card
+itself — otherwise a recycled row comes back offering Approve on a settled
+request.
+
+**Somebody has to push it.** Inbox types 1-4 are filed BY genos-sockets, which
+sends the row to the receiver in the same breath. These are filed by Django, so:
+
+- the notice is created inside the service that creates the thing —
+  `offer_grant`, `respond_to_grant`, `request_connection`'s endpoint,
+  `respond_to_connection`. **Not in the views**: external-chat creation calls
+  `offer_grant` directly, and when the view owned the notice, that path silently
+  told nobody. One choke point per event, or the next path repeats it.
+- web push and email ride along via `schedule_push_for_inbox_item`.
+- live delivery is a relay: the requester's client emits
+  `cross_team_request_notice` with only an id (`connectionId`, `grantId`, or the
+  `objectType`/`objectId` of a just-created object — an external chat can owe
+  three teams a card and its creator never sees the grant ids). genos-sockets
+  reads the payload back from `GET /api/v2/team/notice/` **with the caller's own
+  token**, which returns notices only to the side that asked and only while they
+  are unanswered, then `send()`s to each receiver's personal room.
+
+Answers travel back the same way as activity rows (item type 0, `kind`
+`team_connection_answer` / `external_share_answer`). Not decoration: a decline
+is deliberately withheld from the asking side's lists, so without the activity
+a "no" is indistinguishable from "not yet".
+
+Accepting the relay's body from the client would make the event a way to push
+arbitrary inbox content at any user, which is why nothing in the emit is trusted
+beyond the id.
 
 ## Per-surface notes
 
@@ -302,6 +353,10 @@ accepted grant on a chat, project or folder.
 | `test_external_project.py` | guest rows, task reach, discovery narrowing |
 | `test_external_notes.py` | shareability rails, post-grant rails, folder admin |
 | `test_external_search.py` | entry gates, the sentinel, roster tool, assignment |
+| `test_cross_team_notices.py` | renderable bodies, every path notifies, relay standing |
+
+genos-sockets covers the relay in `tests/test_cross_team_notice.py`; the
+frontend covers the inbox card in `src/__tests__/InboxBubbleCrossTeam.test.tsx`.
 
 Every surface carries the same **negative** battery: unconnected team denied,
 pending grant denied, revoked grant denied, and a member of a connected team who
