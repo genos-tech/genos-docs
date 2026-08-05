@@ -197,7 +197,8 @@ membership of the team named in it refuses them their own share.
 | Inbox request cards | `features/inbox/components/InboxBubble.tsx`, `InboxCrossTeamChips.tsx` |
 | People from another team | the roster itself (`isExternal` / `homeTeam*` on `UserProps`), plus `components/ui/avatars/userDirectory.ts` as the fallback `useUserProfile` consults |
 | The external mark | `components/ui/misc/ExternalChip.tsx`, `features/chat/components/shared/ExternalChatChip.tsx`, the team badge in `components/ui/avatars/UserAvatar.tsx` |
-| Add-member pickers | `utils/teamRoster.ts` (`ownTeamOnly`), applied in every add/invite modal |
+| Add-member pickers | `components/ui/PersonPicker.tsx` (the autocomplete) filtered by `utils/teamRoster.ts` (`ownTeamOnly`), applied in every add/invite modal |
+| A shared folder in the guest's sidebar | `features/notes/team-notes/utils/guestFolders.ts`, used by `NoteSidebar` + the `isSelected` override on `NoteTypeSection` |
 | Presence + cache rules | `db/workers/handlers/users.handlers.ts`, `db/workers/handlers/tasks.handlers.ts`, `db/repositories/checkpoints.ts` |
 | Sharing a folder as you create it | `features/notes/team-notes/modals/ModalTeamFolderName.tsx`, the submit in `features/notes/common/components/NoteSidebar.tsx` |
 | The live relay's socket | a required prop on `ObjectSharesSection`, from `ModalProjectProfile` and `ModalTeamFolderMembers`; the inbox re-pull in `App`'s `onIDBRefreshed` |
@@ -544,6 +545,23 @@ team admits, and the server refuses anything else. Lists that merely NAME
 people (mentions, assignees, filters, search) must **not** filter, or the blank
 row comes back.
 
+That includes the **guest side's own admit picker**, which reaches the roster
+through `fetchOwnTeamRoster` rather than the cached one. The filter lives inside
+that function, which is the only thing that makes its name true: it calls
+`getTeamMembers`, and that endpoint returns the people you share work with as
+well. So the picker had begun listing the HOST team's members as people the
+guest's manager could admit — an action the server refuses, offered in the one
+place whose whole subject is who may be let in.
+
+**One picker for all of them.** `components/ui/PersonPicker.tsx` — type to
+filter, one pick at a time, self first, avatar beside "Name - email", the same
+shape as a task's assignee and reporter fields. Both roster surfaces here used
+to render every candidate as a row of buttons (the folder's behind a search box
+that showed nothing until typed at), which is fine for four colleagues and
+unusable for forty. It avatars through `UserAvatar`/context rather than
+`AvatarWithStatus` + four hooks, which is what lets a modal with none of that
+plumbing use it.
+
 **The marks.** One `ExternalChip` (`components/ui/misc/ExternalChip.tsx`) is
 used by the chat sidebar row, the three pane headers (via `ExternalChatChip`,
 which reads the flag off the chat's list row because `ChatProps` carries none),
@@ -643,6 +661,27 @@ claimed and did not have:
   re-scoping is refused everywhere else here.
 
 Notes under shared-project tasks already work, from the project grant.
+
+**Where the guest sees it.** Under **Shared Notes**, not Team Notes — the same
+place a note a colleague shared with you appears, because it is the same
+sentence with a bigger noun. The host keeps seeing it in their own Team Notes;
+from their side nothing was shared *in*. `splitFoldersByOwnership`
+(`features/notes/team-notes/utils/guestFolders.ts`) splits the forest by
+`isExternal`, and both sections render the same `TeamNoteFolderTree`, since a
+lent folder is still a team folder in every mechanical sense.
+
+Its notes stay **bucket 8** (team) even though their rows hang under the bucket-4
+section. The bucket is not decoration: the tab, the deep-link reveal in
+`useNoteManagement` (which expands note ancestors under `8-<id>` and the
+containing folder chain) and the delete path all key on it, so relabelling these
+notes bucket 4 to match the section would leave a note opened from a link
+sitting inside a tree that never unfolds. What that costs is the section
+highlight, which can no longer be read off the open note's bucket — hence the
+`isSelected` override on `NoteTypeSection`: Shared Notes claims it when the open
+team note is inside a lent folder (`isInGuestFolder`, walked up the chain
+because only the lent folder itself carries the mark), and Team Notes yields it.
+Without that, opening a shared folder's note unfolded and lit up a section its
+row is not in.
 
 ### Search and Genos
 
@@ -749,9 +788,13 @@ resolving, and never displacing the roster),
 outsiders kept out of add-member pickers),
 `db/presenceKeepsRosterIdentity.test.ts` (a heartbeat may not refile a roster
 row), `db/staleTaskCheckpoint.test.ts` (a watermark may not outlive its rows,
-including when the store is short rather than empty) and
+including when the store is short rather than empty),
 `teamFolderExternalOption.test.tsx` (creating a folder for another organization
-resolves to private, and refuses to share with nobody).
+resolves to private, and refuses to share with nobody),
+`personPicker.test.tsx` (the add-a-person autocomplete, and the guest's own
+roster call leaving the host team's people out) and
+`guestFoldersInSharedNotes.test.tsx` (a lent folder and its subfolders read as
+theirs, and which section claims the highlight for a note inside one).
 
 Every surface carries the same **negative** battery: unconnected team denied,
 pending grant denied, revoked grant denied, and a member of a connected team who
