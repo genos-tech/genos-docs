@@ -683,6 +683,11 @@ because only the lent folder itself carries the mark), and Team Notes yields it.
 Without that, opening a shared folder's note unfolded and lit up a section its
 row is not in.
 
+The **tag filter stays with its chips**, which are in Team Notes: the visible
+set is passed per section and the chip row is built from our own folders only.
+Applied across both, a chip would empty the list beneath it and simultaneously
+add or remove a folder from another section.
+
 ### Search and Genos
 
 Two questions, and both were being asked slightly wrong before Phase 5.
