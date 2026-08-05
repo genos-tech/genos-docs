@@ -143,6 +143,19 @@ other people did to you.
 - `BubbleMoreMenu.tsx` / `BubbleThreadMoreMenu.tsx` — the "Remind me…"
   item, directly below "Flag for later". Once set, the item's label *is*
   the time, so the menu answers "when?" without a second click.
+
+  Both menus report `onMenuOpenChange(true)` for as long as **either the
+  menu or a dialog opened from it** is on screen, and the bubbles keep the
+  hover toolbar mounted while that holds. The dialogs live inside a toolbar
+  that exists only while the cursor is on the bubble, so reporting just the
+  menu's own state let an open dialog be unmounted the moment the pointer
+  moved away. The reminder picker exposed it in production: its
+  `datetime-local` field opens the browser's own date picker *outside* the
+  bubble, so moving the mouse towards a date closed the whole dialog before
+  anything could be clicked. `ThreadMessageBubble` needed a second fix for
+  the same symptom — its toolbar was mounted as `<BubbleActions />`, an
+  inline component, so React rebuilt the subtree (resetting the menu, closing
+  the dialog) on every re-render of the bubble.
 - `chatListItemForFlagMessages.tsx` — the reminder chip on the flagged
   row, so the list can tell a bookmark apart from one that will come back
   on its own.
@@ -160,11 +173,14 @@ stale cached row would promise a nudge the server has already delivered.
 
 Backend: `python manage.py test origin.tests.test_message_reminders`.
 Frontend: `ReminderPresets`, `ChannelServiceReminders`,
-`InboxBubbleMessageReminder` under `src/__tests__/`.
+`InboxBubbleMessageReminder`, `BubbleMenuOverlayLifetime` under
+`src/__tests__/`.
 
 Manually: set a reminder for ~2 minutes out, confirm the message appears in
 the flagged list with its chip, then wait for the push and the Activities
 card. Unflag a message with a pending reminder and confirm nothing arrives.
+In both the main chat and a thread, open the custom date picker and move the
+mouse off the message before clicking a date — the dialog must survive it.
 
 ## Limits
 
