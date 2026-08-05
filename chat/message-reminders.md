@@ -60,6 +60,16 @@ minutely cron: manage.py message_reminder_tick
         └─ schedule_push_for_reminder() → Web Push (category message_reminder)
 ```
 
+⚠️ **Both halves of that delivery are the cron's work, so no cron means no
+reminder — silently.** Setting one still succeeds, the flag and the "reminder
+set for …" chip still appear, and then nothing arrives: no push, no inbox
+card, no log line. The feature shipped before its Railway service existed
+and failed exactly this way in production. Creating the service is
+[`../operations/RAILWAY_DEPLOY.md`](../operations/RAILWAY_DEPLOY.md) §4.19;
+`GET /api/v3/reminders/` warns when it sees pending rows more than 10
+minutes past their time, which is the only alarm available while nothing is
+firing them.
+
 **Web Push for a reminder ignores presence.** Every other category skips
 a recipient who has a visible tab, on the reasoning that an open app will
 show them the event in-app. A reminder is the user's own appointment with
@@ -94,7 +104,9 @@ other people did to you.
 - `origin/views/chat/pin_flag_views.py` — `MessageReminderView`
   (POST/DELETE) and `MessageReminderListView` (GET). The flag endpoints in
   the same module call `cancel_pending` on complete/delete, which is where
-  invariant 2 is enforced.
+  invariant 2 is enforced. The GET also runs `warn_if_overdue` over the rows
+  it just read: a dispatcher that is not running says nothing about itself,
+  and this is the only request that looks at exactly the evidence.
 - `origin/services/webpush_dispatch.py` — `schedule_push_for_reminder`,
   and the `skip_visible` parameter on `_queue_push` that lets it bypass
   presence.
