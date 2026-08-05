@@ -199,6 +199,8 @@ membership of the team named in it refuses them their own share.
 | The external mark | `components/ui/misc/ExternalChip.tsx`, `features/chat/components/shared/ExternalChatChip.tsx`, the team badge in `components/ui/avatars/UserAvatar.tsx` |
 | Add-member pickers | `utils/teamRoster.ts` (`ownTeamOnly`), applied in every add/invite modal |
 | Presence + cache rules | `db/workers/handlers/users.handlers.ts`, `db/workers/handlers/tasks.handlers.ts`, `db/repositories/checkpoints.ts` |
+| Sharing a folder as you create it | `features/notes/team-notes/modals/ModalTeamFolderName.tsx`, the submit in `features/notes/common/components/NoteSidebar.tsx` |
+| The live relay's socket | a required prop on `ObjectSharesSection`, from `ModalProjectProfile` and `ModalTeamFolderMembers`; the inbox re-pull in `App`'s `onIDBRefreshed` |
 
 `canAdmit` and `canSetCeiling` are computed **server-side**
 (`visible_shares_for_object`) so "only that guest team's managers may add
@@ -292,6 +294,30 @@ a "no" is indistinguishable from "not yet".
 Accepting the relay's body from the client would make the event a way to push
 arbitrary inbox content at any user, which is why nothing in the emit is trusted
 beyond the id.
+
+**A client-driven relay needs the client to actually hold the socket.** Two
+things made the note-folder and project offers arrive only on the other side's
+next reload, and both are the kind of failure that leaves no trace anywhere:
+
+- `ObjectSharesSection` read the socket from a React context whose provider was
+  never mounted, so `relayCrossTeamRequest` was handed `null` for the feature's
+  whole life and returned immediately. It is a required prop now, threaded from
+  the two surfaces that render it, and the context is deleted. Mounting that
+  provider would have been the worse fix: it called `io()` itself, with no
+  `userId` / `teamId` query string, and genos-sockets joins its rooms from those
+  — a second connection in no room at all.
+- the receiving side never repainted. `useInboxManagement` reads IDB once on
+  mount, and `App`'s post-refresh re-pull (`onIDBRefreshed`) listed chats,
+  members, activity and tasks but not the inbox. So a request that landed in a
+  background refresh sat in IndexedDB unrendered until the next page load —
+  which, with the missing relay above, is why a request took **two** reloads to
+  appear, and why any inbox request that arrives while a tab is idle was one
+  reload late.
+
+Live delivery still depends on the requester's socket being up at that moment;
+the row and the push do not. Anything stronger means moving the create into
+genos-sockets (how types 1-4 work) — worth it only if this proves unreliable in
+practice.
 
 ## Finding it afterwards
 
@@ -422,16 +448,32 @@ own task list was full. `reachable_project_ids` (`scope_guards`) unions the two
 and the `team=` clause beside it is dropped: every id it returns is either filed
 under the viewed team or is an object the caller holds a participation row on.
 
-The client half of that bug outlived the server half. `syncWithCheckpoint`
+The client half of that bug outlived the server half — twice. `syncWithCheckpoint`
 stores a watermark meaning "I hold everything up to here", so a full load that
 returned nothing — which is what a guest got before the above — left a watermark
 with no rows behind it, and every later sync asked only for changes since. The
 task table, board and dashboard stayed empty for good while the single-task
-preview beside them worked, because it reads a different store. Two rules now:
-`loadProjectTasks` drops the watermark and re-asks in full when the store holds
-nothing for that project, and `loadTeamTasks` — which clears the shared
-`taskMeta` store — forgets every `tasks:*` watermark with it. Whoever empties a
-store owes that call.
+preview beside them worked, because it reads a different store.
+
+The first repair tested for an EMPTY store, which is the same mistake one level
+in: a guest who had created a single task of their own in the shared project had
+a store that was not empty and still held nothing the project already contained.
+An unchanged row is never mentioned in a delta, so nothing in any later answer
+can reveal the gap — and the visible symptom was arbitrary in a way that reads
+as three unrelated bugs. Milestone progress counted no children, the dashboard
+showed zeros, and a CLOSED milestone's tasks were missing from the table and
+board while the same tasks opened fine from the milestone preview beside them,
+because everything that worked came from a live endpoint and everything that
+didn't came from this store. Closed milestones looked singled out only because
+old work is exactly what predates a share.
+
+So the server states the target and the client checks it:
+`GetProjectTasksView` puts `totalCount` — how many rows the caller should hold
+for the project — on every incremental answer (a full answer is its own count),
+and `loadProjectTasks` forgets the watermark and re-asks in full when it holds
+fewer. Also, `loadTeamTasks` — which clears the shared `taskMeta` store —
+forgets every `tasks:*` watermark with it. Whoever empties a store owes that
+call, and whoever hands out a watermark owes a way to check it.
 
 Nothing else changed for tasks, comments, attachments, activity, task notes,
 milestones or sprints. `JoinProjectView` still refuses non-members and **stays
@@ -562,6 +604,18 @@ explicitly private**:
 
 A shared folder cannot then be made public or inheriting
 (`externally_shared` blocks it, counting pending offers).
+
+That requirement is the server's, and the folder-creation dialog now carries it
+so the user never has to know it. "Who can access this folder" offers a third
+answer beside the team and an invite list — **share with another organization**,
+shown only when the team has a live connection — which picks the connected teams
+inline, resolves to `private`, and offers the folder to each of them on create
+(`ModalTeamFolderName` → `NoteSidebar`'s submit → `offerExternalShare` +
+`relayCrossTeamRequest`). Group chats have asked outright since they learned to
+be external; a folder made you deduce that "only people I invite" was the
+restriction sharing needs, then find the sharing panel afterwards, which is a
+feature only its author can find. Refuses to submit with no team picked: that
+would silently narrow the folder and share it with nobody.
 
 Folder **administration** — renaming, re-parenting, re-scoping, and the folder's
 own member roster — is host-members-only (`_require_host_member`). An external
@@ -694,8 +748,10 @@ resolving, and never displacing the roster),
 `externalPeopleMarks.test.tsx` (the team badge, the chip on an open chat, and
 outsiders kept out of add-member pickers),
 `db/presenceKeepsRosterIdentity.test.ts` (a heartbeat may not refile a roster
-row) and `db/staleTaskCheckpoint.test.ts` (a watermark may not outlive its
-rows).
+row), `db/staleTaskCheckpoint.test.ts` (a watermark may not outlive its rows,
+including when the store is short rather than empty) and
+`teamFolderExternalOption.test.tsx` (creating a folder for another organization
+resolves to private, and refuses to share with nobody).
 
 Every surface carries the same **negative** battery: unconnected team denied,
 pending grant denied, revoked grant denied, and a member of a connected team who
