@@ -6,7 +6,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
-One Railway project, 17 services:
+One Railway project, 18 services:
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
 | --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
@@ -26,6 +26,7 @@ One Railway project, 17 services:
 | `email-notify`              | `/`              | `railway-email-notify.toml`                 | Dockerfile        |
 | `email-digest`              | `/`              | `railway-email-digest.toml`                 | Dockerfile        |
 | `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
+| `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
 
@@ -1284,6 +1285,127 @@ never drains, is ours.
 > precedent as email-notify's transient-mail branch. ERROR stays
 > reserved for _our_ failures.
 
+### 4.19 reminder-tick (cron service) — message reminders
+
+Fires the `MessageReminder` rows whose time has come ("remind me about
+this message in 3 hours" — genos-api #308,
+[`../chat/message-reminders.md`](../chat/message-reminders.md)). Each pass
+takes the due rows, files an Inbox item in the **Activities** tab for each,
+and web-pushes the person who asked for it.
+
+> ⚠️ **Until this service exists, setting a reminder appears to work and
+> then nothing whatsoever happens.** This is the one cron whose absence is
+> completely silent, and it shipped that way: the feature reached
+> production before the service existed, and the first report was a user
+> who got no push _and_ no inbox card. Both halves of the delivery are
+> this cron's work, so there is nothing left to half-succeed — the
+> `MessageReminder` row just sits there, pending, for as long as the
+> service is missing. (`GET /api/v3/reminders/` now logs a WARNING when it
+> sees rows more than 10 minutes past their time, which is the only signal
+> that exists when the tick is not running at all.)
+
+**Every minute is the product.** The shortest preset is 20 minutes, so a
+five-minute cron would make "remind me in 20 minutes" up to 25% late. The
+query is one indexed lookup over a partial index that is empty on most
+ticks, so this is cheap to run.
+
+Needs **no Redis** (it deliberately ignores presence — a reminder reaches
+you even at your desk) and **no LLM/Vertex or email variables**. It does
+need the VAPID triple, for the reason in the warning below.
+
+```bash
+railway add --service reminder-tick
+
+railway variables --service reminder-tick \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "WEBPUSH_VAPID_PUBLIC_KEY=<same value as backend-django>" \
+  --set "WEBPUSH_VAPID_PRIVATE_KEY=<same value as backend-django>" \
+  --set "WEBPUSH_VAPID_ADMIN_EMAIL=<same value as backend-django>" \
+  --set "WEBPUSH_MEDIA_BASE_URL=<same value as backend-django>"
+```
+
+> ⚠️ **Same silent VAPID triple as §4.15**, with a sharper edge here: a
+> reminder without a push is a reminder that arrives only if the user
+> happens to open their Inbox, which defeats the point. The service runs
+> green either way. Check it:
+> `railway variables --service reminder-tick --kv | grep WEBPUSH`.
+>
+> `WEBPUSH_MEDIA_BASE_URL` is cosmetic (the sender's avatar on the push
+> card; the app icon is used without it), but copy it anyway so the card
+> matches every other notification.
+
+**One-time dashboard step:** `railway open` → `reminder-tick` →
+**Settings → Source**:
+
+- Root Directory: `/` (the split `genos-api` repo)
+- Config-as-code Path: `railway-reminder-tick.toml` (repo root — no
+  `backend_django/` prefix; see the Topology path note)
+
+The schedule (`* * * * *`) and start command live in that toml.
+
+#### Verify without waiting a minute (and flush a backlog)
+
+`backend-django` shares the image and the variables, so it can run the
+same command by hand. This is also the recovery lever: reminders that came
+due while the service was missing are still pending, and one manual pass
+delivers all of them, oldest first.
+
+```bash
+# 1. What is due right now? Delivers nothing.
+railway ssh --service backend-django \
+  "python manage.py message_reminder_tick --dry-run"
+
+# 2. Deliver it for real (identical to what the cron runs).
+railway ssh --service backend-django \
+  "python manage.py message_reminder_tick"
+
+# 3. Then let the cron take over.
+railway redeploy --service reminder-tick --yes    # optional: one real tick
+```
+
+Expected line: `message_reminder: N fired, M skipped (of K due, oldest Ss
+late)`.
+
+Reading the result:
+
+- `0 fired (of 0 due)` → **normal**. Most ticks have nothing to do; that
+  is what a minutely cron over an empty index looks like.
+- `oldest` growing into the hundreds of seconds, tick after tick → the
+  cron is not keeping up (or is not running). Past 10 minutes the command
+  logs a WARNING of its own.
+- `skipped` counts reminders that were retired at the last moment rather
+  than failing: the message was deleted, or the user had already unflagged
+  or completed it. Not an error — see the three invariants in
+  [`../chat/message-reminders.md`](../chat/message-reminders.md).
+- Inbox card appears but no push → the VAPID triple above.
+- Push arrives but the Inbox list does not update until a reload → **also
+  expected.** Inbox items are fetched at mount, and this cron has no
+  socket connection to announce anything (same as the digest, §4.15). The
+  push _is_ the live channel.
+
+Health check, from backend-django:
+
+```bash
+railway ssh --service backend-django "python manage.py shell -c \"
+from origin.services.message_reminders import due_reminders
+from origin.models.chat.unified_models import MessageReminder as R
+print('pending:', R.objects.filter(fired_at=None, cancelled_at=None).count())
+print('due now:', len(due_reminders()))
+print('fired  :', R.objects.exclude(fired_at=None).count())
+\""
+```
+
+A `due now` that stays above zero across two checks a minute apart is the
+signal that nothing is firing them.
+
+To pause the feature without deleting anything, remove the cron schedule
+in the dashboard. Reminders keep accruing and will all fire when it comes
+back, so pause it for minutes, not days.
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
@@ -1305,6 +1427,7 @@ never drains, is ours.
 | `email-notify`                             | `/`              | `railway-email-notify.toml` (split repo — see §4.16)                                    |
 | `email-digest`                             | `/`              | `railway-email-digest.toml` (split repo — see §4.17)                                    |
 | `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
+| `reminder-tick`                            | `/`              | `railway-reminder-tick.toml` (split repo — see §4.19)                                   |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 
