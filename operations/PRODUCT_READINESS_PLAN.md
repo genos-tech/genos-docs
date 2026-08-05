@@ -727,6 +727,42 @@ the identity keeps referential integrity and still satisfies erasure:
 a team that still has other active members, and the UI names those teams
 _before_ the user types a confirmation. Solo teams are closed with them.
 
+**Deletion is account-wide, so the per-team exit has to be visible next to it
+— fe #386.** Someone in two teams who is done with only one must _leave that
+team_; deletion is the wrong tool and it can't be scoped. Leaving already
+worked (`POST /team/leave/` soft-deletes the membership and cascades the
+cross-team share revocation through `remove_team_member`), but it lived only
+inside a team's own profile modal — so Settings → Account showed a two-team
+user exactly one exit and it was the irreversible one. The Account panel now
+lists the memberships with a Leave on each, above deletion, and the deletion
+copy points at that list. Guest shells are omitted (reached through a share,
+no membership to give up, `LeaveTeamView` refuses); a team you own shows the
+transfer-ownership reason instead of a button, which is the same rule the
+server enforces; leaving the team on screen clears `teamId`/`teamName` and
+lands on `/jointeam`.
+
+**Making Leave visible exposed that Leave didn't finish the job — api #307.**
+`remove_team_member` soft-deleted the membership row and revoked what that
+roster underwrote in OTHER teams, then stopped — but `TeamMembers` is not what
+reads check. A project asks `ProjectMembers`, a channel asks `ChannelMember`,
+a team folder asks `NoteFolderPermission`, and each of those rows outlived the
+departure still granting what it granted. The project rows did worse than keep
+access: `GetMyTeamsView` builds a **guest shell** for any team the caller holds
+a `ProjectMembers` row in, so the team someone had just left came back in their
+switcher labelled Guest with its projects open. Leaving now clears the near
+side too — project rows deleted (the `post_delete` receiver takes the PM
+channel row with them), the team's channel memberships soft-deleted, team-folder
+grants dropped. The single exception is a `NoteFolderPermission` row stamped
+`via_group_type="external_grant"`: another team's roster pays for that one.
+Channel and project rows carry no provenance column, so they go and the guest
+team re-admits if needed — **a row wrongly kept is silent access after leaving,
+a row wrongly dropped is a re-invite**, and that asymmetry is why the cascade
+errs toward revoking.
+
+Account deletion doesn't run either cascade (it bulk-updates `TeamMembers`
+directly), which is inert rather than a hole: `is_active=False` means no
+session can ever use the rows it leaves behind.
+
 **Export** streams one JSON document: profile, notification preferences,
 memberships with resolved roles, personal notes (BlockNote JSON, lossless),
 todos, tasks they own or are assigned, messages and comments they wrote, and
