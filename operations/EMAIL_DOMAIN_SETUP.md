@@ -23,7 +23,7 @@ Today's env vars on the `backend-django` service:
 ```
 EMAIL_BACKEND=anymail.backends.resend.EmailBackend
 RESEND_API_KEY=re_xxx
-DEFAULT_FROM_EMAIL=Genos Support <onboarding@resend.dev>
+DEFAULT_FROM_EMAIL=Genos <onboarding@resend.dev>
 FRONTEND_BASE_URL=https://genos.up.railway.app
 ```
 
@@ -192,7 +192,7 @@ If those return the expected values but the provider still shows
 On Railway, on the `backend-django` service → **Variables**:
 
 ```
-DEFAULT_FROM_EMAIL=Genos Support <noreply@yourdomain.com>
+DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain.com>
 ```
 
 That's the only change. Everything else (`EMAIL_BACKEND`,
@@ -220,7 +220,7 @@ for the env-var-only swap. Or buy the cheapest one.
   ```
   EMAIL_BACKEND=anymail.backends.resend.EmailBackend
   RESEND_API_KEY=re_xxx
-  DEFAULT_FROM_EMAIL=Genos Support <noreply@yourdomain.com>
+  DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain.com>
   ```
 - Dashboards: per-message logs, bounces, opens — all built in
 - Strengths: dead-simple onboarding, modern UI, generous free tier
@@ -239,7 +239,7 @@ for the env-var-only swap. Or buy the cheapest one.
   ```
   EMAIL_BACKEND=anymail.backends.sendgrid.EmailBackend
   SENDGRID_API_KEY=SG.xxx
-  DEFAULT_FROM_EMAIL=Genos Support <noreply@yourdomain.com>
+  DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain.com>
   ```
 - Strengths: established (Twilio-owned), high deliverability
 - Weaknesses: heavier UI, requires more verification hoops, free tier
@@ -258,7 +258,7 @@ for the env-var-only swap. Or buy the cheapest one.
   EMAIL_BACKEND=anymail.backends.mailgun.EmailBackend
   MAILGUN_API_KEY=key-xxx
   MAILGUN_SENDER_DOMAIN=yourdomain.com
-  DEFAULT_FROM_EMAIL=Genos Support <noreply@yourdomain.com>
+  DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain.com>
   ```
 - Strengths: cheap at scale, granular routing rules
 - Weaknesses: harder onboarding, more DNS records to add
@@ -278,7 +278,7 @@ for the env-var-only swap. Or buy the cheapest one.
   ```
   EMAIL_BACKEND=anymail.backends.amazon_ses.EmailBackend
   ANYMAIL_AMAZON_SES_CLIENT_PARAMS='{"aws_access_key_id":"AKIA...","aws_secret_access_key":"...","region_name":"us-east-1"}'
-  DEFAULT_FROM_EMAIL=Genos Support <noreply@yourdomain.com>
+  DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain.com>
   ```
   (or use IAM role / instance metadata in production)
 - Strengths: cheapest, very high deliverability
