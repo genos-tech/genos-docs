@@ -26,10 +26,12 @@ published: false
 ## TL;DR
 
 - AI Agentのread toolは即時実行、write toolは必ず承認待ちにする
-- write toolを選んだ時点で、引数とagent stateをDBへ保存し、streamを終了する
+- write toolを選んだ時点で、引数とfunction-call stateをDBへ保存し、streamを終了する
 - UIはtoolごとのpreviewを表示する。承認はone-shot token付きの別request
 - backendは保存したstepsからconversationを復元し、tool実行後にagent loopを再開
 - 複数taskを作る計画は1回で承認できるが、JSONではなくtask tree全体を見せる
+- 現在のtoken消費は論理的にはone-shotだが、並行requestを直列化するDB lockは
+  まだなく、exactly-onceを保証する設計ではない
 
 ## 「AIが勝手に実行する」と「チャットするだけ」の間が欲しかった
 
@@ -102,14 +104,40 @@ workerをapproval待ちで占有する理由もありません。
 
 そのため、pause時点で次を永続化します。
 
-- `AgentRun`: query、user/team、status、pending tool、one-shot token
-- `AgentStep`: step index、tool name、arguments、ここまでのtool results
+- `AgentRun`: query、user/team、status、one-shot token、session参照
+- `AgentStep`: pending tool、step index、raw arguments、tool results、
+  provider固有のthought signature
 - session: 過去turnとの関連
 
 そしてresponse streamを終了します。
 
 Agentの状態をprocess memoryに置かないので、承認requestは別workerへ届いても
 再開できます。
+
+`AgentStep.result_json`はserver-sideの再構築用で、clientへそのまま流すものでは
+ありません。また、approval cardへ出すfriendly argumentsと、再実行に使うraw
+argumentsを分けています。表示用に`project_id: 46`を`WRD`のような名前へ変えても、
+実行時はserverが保存したcanonical IDを使います。
+
+state transitionを単純化すると、次の形です。
+
+```text
+running
+  ├─ final answer ───────────────→ done
+  ├─ fatal error ────────────────→ error
+  ├─ step budget exhausted ──────→ step_cap
+  └─ requires_approval tool ─────→ awaiting_approval
+                                      │
+                    approve / reject │ tokenを消費してrunningへ
+                                      ▼
+                                   running
+                                      ├─ final after approve → done
+                                      ├─ final after reject  → rejected
+                                      └─ another write       → awaiting_approval
+```
+
+`rejected`は「toolを実行せずloopへ拒否resultを返した後」のterminal statusです。
+拒否buttonを押した瞬間に、conversationを捨てて終了する状態ではありません。
 
 ## 承認requestは「toolを直接叩くAPI」ではない
 
@@ -128,7 +156,6 @@ backend側では、少なくとも次を検証します。
 1. `run_id`がrequest userのものか
 2. runが本当にpending状態か
 3. tokenが一致し、まだ使用されていないか
-4. tool argumentsが保存時から差し替わっていないか
 
 承認されたら、保存済みのrunとstepsからmessagesを再構築し、pending toolを
 実行します。そのresultをfunction responseとして加え、Agent loopへ戻します。
@@ -139,7 +166,20 @@ conversationへ入れて再開します。Agentは拒否を受けて別案を返
 
 重要なのは、承認endpointがclientから渡された任意のtool + argumentsを
 実行する汎用APIではないことです。実行対象は、serverがpause時に保存した
-pending actionです。
+pending actionです。clientのdecision payloadにはtool arguments自体を含めません。
+
+### approvalはauthorizationの代わりではない
+
+利用者がApproveしたからといって、対象entityへ書き込めるとは限りません。
+
+- runを再開できるのは、そのrunを開始したuser
+- 実行時のtoolはserver-sideの`ToolContext`からuser/team scopeを取る
+- approvalを待っている間にplan downgradeやops kill-switchでtoolが無効になれば、
+  保存済みcallでもvetoする
+- toolごとのproject/task ACLとserver-side validationは承認後も必要
+
+承認が保証するのは「このpreviewを見たuserが実行を選んだ」という意思です。
+「その変更が有効」「現在も権限がある」「競合がない」は別の検証です。
 
 ## raw JSONを見せても、承認にはならない
 
@@ -216,8 +256,24 @@ pause/resumeには、再送の問題があります。
 利用者がApproveを二度押す。network timeout後にclientがretryする。
 同じtokenが別requestでほぼ同時に届く。
 
-最低限、pending stateの遷移とone-shot tokenの消費をtransaction内で行い、
-一度running/completedへ進んだrunは再承認できないようにします。
+現在の実装は、`status == awaiting_approval`とtoken一致を確認し、tokenを`NULL`へ
+してstatusを`running`へ変えてからresumeします。一度保存された後のretryは
+`409`またはtoken mismatchで拒否されます。
+
+ただし、ここは現状を強く言えません。検証と更新を`select_for_update()`付きの
+transactionで囲んでいないため、ほぼ同時に来た2 requestがどちらも更新前の
+`awaiting_approval`を読めるrace windowがあります。one-shot tokenという
+データモデルだけでは、並行実行に対するexactly-onceにはなりません。
+
+改善するなら、少なくとも次が必要です。
+
+```text
+transaction.atomic()
+  → AgentRunをselect_for_update()
+  → owner / status / tokenを再検証
+  → token消費 + running遷移をcommit
+  → 勝ったrequestだけがtoolを実行
+```
 
 さらに各write tool側でも、可能な範囲でidempotencyを持たせるべきです。
 特に外部API（Calendarなど）は、「backendでtimeoutしたが外部では作成済み」
@@ -234,10 +290,11 @@ AI Agentに操作権限を与えるとき、選択肢は
 の2つではありません。
 
 readは進める。write直前で状態を保存して止まる。人が変更内容を理解できる
-形でpreviewする。承認後は別requestで、安全にloopを再開する。
+形でpreviewする。承認後は別requestでloopを再開する。
 
 このpause/resume境界を作ることで、AIに面倒な整理を任せながら、
-共有データを変える決定は人に残せました。
+共有データを変える決定は人に残せました。ただし、それはACL、validation、
+transaction、idempotencyの代替ではありません。
 
 Genosはまだ個人開発のMVPで、Webブラウザ専用です。ログイン不要のデモは
 [genosai.dev](https://genosai.dev)で試せます。

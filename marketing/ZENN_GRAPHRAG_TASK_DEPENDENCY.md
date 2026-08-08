@@ -32,6 +32,8 @@ published: false
 - ただし、誤ヒットからグラフ全体へノイズを広げないため、起点には
   lexical anchorを要求している
 - cross-lingualなvector-only起点は、現在も意図的に未解決のまま
+- ここでいうGraphRAGはtask dependency専用のretrieval overlayであり、
+  workspace全体のknowledge graphやLLMによるedge抽出ではない
 
 ## Embeddingを改善しても、見つからないタスクがあった
 
@@ -74,7 +76,8 @@ BM25 + dense kNN
 
 ここでいうGraphRAGは、LLMで文章から巨大なknowledge graphを抽出するものでは
 ありません。アプリケーションがすでに持っている、明示的なタスク依存関係を
-使うだけです。
+使うだけです。project membershipやnote referenceもデータとしては存在しますが、
+このpathでは探索しません。
 
 処理は次のとおりです。
 
@@ -93,6 +96,23 @@ graph_score = s * (w ** h)
 
 現在のデフォルトは`w = 0.9`です。1-hopなら`0.9s`、2-hopなら`0.81s`。
 同じtaskへ複数経路で到達した場合は、最も高いscoreを採用します。
+
+### 同じdependencyでも、2つの経路がある
+
+Genosには、この自動展開とは別に`get_task_blockers`というagent toolがあります。
+
+```text
+retrieval overlay:
+  通常検索の上位task → dependencyを展開 → grounding候補へ追加
+
+reactive tool:
+  modelがdependency質問だと判断 → 指定taskのblocker / blocked taskを直接取得
+```
+
+前者は検索順位の仕組みで、後者はtool selectionの仕組みです。同じ
+`TaskDependency`を読むため混同しやすいのですが、評価の失敗も異なります。
+overlayが失敗すれば関連taskがtop-Nへ入らず、tool pathが失敗すればmodelが
+toolを選ばない、または起点taskを誤ります。
 
 ## なぜvector検索の1位を、そのまま起点にしないのか
 
@@ -158,22 +178,28 @@ OFFです。
 「閲覧できるtask Aが、閲覧できないtask Bをblockしている」という事実も、
 情報漏えいになり得ます。
 
-グラフ探索でIDへ到達しても、そのまま結果には入れません。neighborの取得には
-通常検索と同じteam + entity visibility filterを必ず通します。
+現在の実装では、DBのedge walk自体は`team_id`で絞ります。これはtenant境界ですが、
+entityごとの閲覧可否をedge queryで判定しているわけではありません。
+
+グラフ探索でIDへ到達しても、そのまま結果には入れず、neighborの取得時に
+通常検索と同じ`team_id + acl_user_ids` filterを必ず通します。
 権限のないtaskは、タイトルを隠すのではなく、存在自体を検索結果へ注入しません。
 
-Graphを追加したときに、既存のretrieval ACLを迂回しないことが重要でした。
+つまり「edgeを辿れた」と「結果として開示できる」を分離しています。現在の
+出力経路ではACLを継承できますが、将来edge provenanceや到達件数をUIへ出すなら、
+それらも不可視nodeの存在を漏らさないか再設計が必要です。
 
 ## 1-hopから2-hopへ変えた根拠
 
-評価には、1-hop用と2-hop用を分けて用意しました。
+評価には、1-hop用と2-hop用を分けて用意しました。どちらも通常の検索品質全体を
+代表するbenchmarkではなく、固定fixture上のretrieval-nativeな回帰caseです。
 
 - 直接blockされる「ヒーロー画面の実装」が出るか
 - さらに下流の「アクセシビリティ監査」が出るか
 
 最大1-hopでは、2-hop targetのrecallは`0.0`。最大2-hopにすると、そのケースは
-`1.0`になり、その比較では既存ケースのregressionなし、追加DB queryは
-上限1回でした。
+`1.0`になりました。1→2-hopでfrontier queryが最大1回増えるため、探索全体では
+最大2回の`TaskDependency` queryになります。
 
 この狭い測定結果を根拠に、デフォルトを2-hopにしています。
 「深く歩けば歩くほどよい」とは考えていません。3-hopは、先に専用の赤い
@@ -181,6 +207,14 @@ evalケースを作り、ノイズを増やさないと確認できるまで追�
 
 cross-lingual + 2-hopのケースは、今も意図的に赤いまま残しています。
 未解決の境界を見えなくするより、次に解くべき問題として固定するためです。
+
+もう1つ重要なのはeval modeです。通常の`eval`検索はBM25 + vector + RRFの
+deterministic coreを測るため、rerankerやgraph overlayを既定でOFFにしています。
+GraphRAG専用caseだけが`overlays: true`でopt-inします。GraphRAGの効果を測る
+ケースと、raw retrievalのCI floorを同じ母集団として扱わないためです。
+
+agentのbehavior evalには、別途`get_task_blockers`を選べるかを見るcaseがあります。
+retrieval recallが緑でも、modelが正しいtoolを使う保証にはなりません。逆も同じです。
 
 ## まとめ
 
@@ -200,8 +234,12 @@ Genosはチャット・タスク・ノートをつなげて保存するワーク
 個人開発しています。ログイン不要のデモは
 [genosai.dev](https://genosai.dev)で公開中です。
 
-まだMVPで、現在のGraphRAGもtask dependencyだけです。もっと良い
-fusion方法や、vector-only起点のnoise guardに経験がある方がいれば、
+まだMVPで、現在自動展開するedgeはtask dependencyだけです。さらに、注入した
+neighborはLLM rerankerを再通過せず、target taskの本文freshnessはOpenSearchの
+最終index時点に依存します。dependency edgeはDBから最新を読めても、本文まで
+同じ時点とは限りません。
+
+もっと良いfusion方法や、vector-only起点のnoise guardに経験がある方がいれば、
 ぜひコメントで教えてください。
 
 ---
