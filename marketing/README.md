@@ -72,6 +72,9 @@ to be treated as spam.
 - **Platform culture wins.** Reddit/HN punish marketing-speak hard; note.com
   rewards personal narrative; Zenn expects technical substance. When editing,
   edit *within* the platform's voice.
+- **LP blog is English-only.** The public site blog (`genos-frontend` `/blog`)
+  syncs English drafts only. Japanese note/Zenn pieces stay on those
+  platforms and are not mirrored on genosai.dev.
 
 ## Facts the content may use (verified 2026-08-08)
 
