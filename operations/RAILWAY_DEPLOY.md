@@ -1559,6 +1559,112 @@ above `MEDIA_ROOT` in `apis/settings.py`.
 
 ---
 
+## 9. Structured logs — `LOG_FORMAT=json` (so Railway classifies errors as errors)
+
+Railway's Log Explorer colours and filters lines **by level**, but it does not
+read the level out of a plain-text line. It classifies by stream and shape:
+
+- **stdout → `info`, stderr → `error`** — the default when a line is not JSON.
+  So a Python `log.error(...)` printed as text lands as **`info`** (stdout), and
+  anything a service writes to **stderr** is force-stamped **`error`** even when
+  it's a harmless warning.
+- **single-line JSON with a recognised `level` field → that level.** This is the
+  only way to make Railway agree with the app about severity. Accepted values are
+  `debug` / `info` / `warn` / `error` (note **`warn`**, not `warning`); other keys
+  become queryable attributes (`@logger:origin*`). The JSON **must be one physical
+  line** — a pretty-printed or multi-line object is not parsed.
+
+Every Genos backend service therefore supports a `LOG_FORMAT` env var
+(default `text` = the human-readable local format; `json` = one JSON line per
+record with `{level, message, logger, timestamp}` + the Railway
+`service`/`deployment`/`replica` context). **Set `LOG_FORMAT=json` on each
+backend service** so real errors are filterable instead of buried as `info`.
+
+### Which services get it
+
+`LOG_FORMAT=json` only does something on services that run **our code**. Every
+service built from the `genos-api` image loads the same Django `LOGGING` config,
+so the web service **and all of its cron siblings** honour it, plus the two
+non-Django app services:
+
+| Set `LOG_FORMAT=json` | Why |
+| --- | --- |
+| `backend-django` | Web API — app logs via Django `LOGGING`. |
+| `backend-flask` | Sockets — `utils/custom_logger.py`. Also fixes framework loggers (werkzeug/engineio/socketio) that otherwise hit stderr → `error`. |
+| `backend-collab` | Hocuspocus — `logger.js`. In JSON mode **all** levels go to stdout, so `warn`/`error` are no longer force-stamped `error` via stderr. |
+| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
+
+> **Env vars are not shared between Railway services** (§4.7) — you must set
+> `LOG_FORMAT=json` on **each** service above individually. A convenience loop:
+>
+> ```bash
+> for svc in backend-django backend-flask backend-collab \
+>            opensearch-reindexer opensearch-maintenance demo-user-cleanup \
+>            agent-judge-sampler ai-cost-dashboard-daily ai-cost-dashboard-weekly \
+>            ai-cost-dashboard-monthly agent-digest email-notify email-digest \
+>            webhook-deliver reminder-tick; do
+>   railway variables --service "$svc" --set "LOG_FORMAT=json"
+> done
+> # cron services pick it up on their next scheduled run; redeploy the
+> # long-running ones now:
+> for svc in backend-django backend-flask backend-collab; do
+>   railway redeploy --service "$svc" --yes
+> done
+> ```
+
+### Which services do NOT (and why)
+
+| Skip | Why |
+| --- | --- |
+| **`opensearch`** | Stock `opensearchproject/opensearch:3.6.0` image — **not our code**. It logs through its own log4j2 config, so `LOG_FORMAT` is meaningless here. Structuring its logs is a separate log4j2 task, and low value: it's a derived cache of Postgres, not where app errors surface. |
+| `opensearch-dashboards`¹, `Postgres`, `Redis` | Third-party images / managed plugins — same reason. |
+| `frontend` | Static assets served to the browser; no server-side log stream to classify. |
+
+¹ Only present if you added Dashboards; the core topology (§Topology) doesn't.
+
+### Why this matters most for the crons
+
+The cron services subclass `CronCommand` (`genos-api`'s
+`origin/management/cron_command.py`), which raises (non-zero exit → Railway
+marks the run **failed**) if anything logs at `ERROR` on the `origin` logger,
+and keeps expected/benign degradation at `WARNING`. With `LOG_FORMAT=json` that
+intent survives into the dashboard: a real incident is queryable as
+
+```
+@level:error AND @logger:origin*
+```
+
+and you can alert on it. Without it, that same ERROR is just another `info` line.
+
+### Verify
+
+After redeploy, confirm the lines are actually JSON with real levels:
+
+```bash
+railway logs --service backend-django --lines 50
+```
+
+You should see one JSON object per line, e.g.
+`{"level":"error","message":"…","logger":"origin.webhooks","timestamp":"…Z","service":"backend-django"}`.
+Then in the **Log Explorer**, `@level:error` should surface only genuine errors.
+Roll out one service at a time and eyeball the Explorer before the next — it's
+env-gated, so backing out is just unsetting the var (no code change, no rebuild).
+
+> **Two honest caveats.**
+>
+> 1. **Gunicorn's own lines stay text.** `backend-django`'s gunicorn runs without
+>    `--capture-output`/`--log-config` (see the Dockerfile `CMD`), so gunicorn's
+>    startup/access lines use gunicorn's format, not Django's `LOGGING` — they'll
+>    still read as `info`. Only application logging is structured. That's fine:
+>    the errors you care about come through the app loggers.
+> 2. **Cron progress lines stay text.** The management commands print progress
+>    (e.g. "reindexed N chunks") via `self.stdout.write`, which bypasses the
+>    logging system by design — that's status, not errors, and correctly stays
+>    `info`. Real failures go through the `origin` logger and get proper JSON
+>    levels.
+
+---
+
 ## Stopping and restarting services
 
 ### Pause everything (recommended for full-day breaks)
