@@ -36,6 +36,12 @@ Memorystore, OpenSearch Service → has a managed equivalent on AWS
 
 - All Python (Django + Flask) source code
 - `Pipfile` / `Pipfile.lock`
+
+  Both of these hold **only while the sockets service stays at one
+  instance**. Scaling it needs a code + `Pipfile` change (the Redis message
+  queue — Stage 1.3, and item 6 below); nothing about the migration itself
+  forces that, but Cloud Run's autoscaling default will if you let it.
+
 - Dockerfile build steps (you may need to add Cloud SQL's IAM auth plugin, otherwise unchanged)
 - All `os.environ.get("X")` calls — env vars are env vars
 - Database schema and migrations
@@ -72,9 +78,15 @@ Memorystore, OpenSearch Service → has a managed equivalent on AWS
 
 3. **Cloud Run request timeout.** Default is 5 min, max is 60 min (gen2).
    Long-lived Socket.IO connections must use Cloud Run gen2 with
-   `--timeout=3600` AND `session affinity` enabled to keep the same
-   instance for the lifetime of the WebSocket. If you outgrow 60 min, move
-   the Flask service to **GKE** (Kubernetes) where there's no timeout cap.
+   `--timeout=3600` AND `session affinity` enabled. What affinity is
+   demonstrably for is the *polling handshake*: it is several separate HTTP
+   requests, and one landing on an instance that doesn't hold the `sid` is
+   answered `400 "Invalid session <sid>"` (measured — see below). An
+   established WebSocket is a single upgraded TCP connection, so there is no
+   follow-up request for a load balancer to misroute; treat that as inference
+   from the protocol, **not** as a Cloud Run behaviour we measured. Enable
+   affinity either way. If you outgrow 60 min, move the Flask service to
+   **GKE** (Kubernetes) where there's no timeout cap.
 
 4. **PostgreSQL connection method.** Cloud Run reaches Cloud SQL via
    either:
@@ -92,6 +104,24 @@ Memorystore, OpenSearch Service → has a managed equivalent on AWS
      --update-secrets JWT_SECRET_KEY=JWT_SECRET_KEY:latest
    ```
 
+6. **Cap the sockets service at one instance** until the Redis message queue
+   is wired (see [BACKEND_SCALING.md](BACKEND_SCALING.md) Stage 1.3).
+   Cloud Run autoscales by default, and this is the one service that is not
+   yet safe to scale horizontally:
+
+   ```bash
+   gcloud run services update backend-flask --max-instances=1
+   ```
+
+   Skipping this is worse than a crash, because nothing fails visibly: with
+   two instances up, a message sent by a client on instance A is simply never
+   delivered to a client on instance B. `/health` is green on both, and the
+   sender sees their own message. It reads as "chat is flaky for some
+   people". This is the one Railway→GCP difference that can bite *without*
+   any code change, since Railway runs this service as a single replica
+   today. Lift the cap only after 1.3 ships — and note that session affinity
+   (item 3) is a separate prerequisite that solves a different problem.
+
 ---
 
 ## WebSocket gotcha (Flask)
@@ -100,7 +130,17 @@ This is the only piece where GCP is materially different from Railway.
 
 **Cloud Run gen2** does support WebSockets, but:
 - 60-minute hard cap per request (Socket.IO reconnects when hit; fine for most apps)
-- Requires `--session-affinity` (otherwise reconnects scatter across instances and `message_queue` traffic spikes)
+- Requires `--session-affinity`. Without it the follow-up requests of a
+  polling handshake scatter across instances, and a `sid` the receiving
+  instance doesn't know is answered `400 "Invalid session <sid>"` (that
+  response measured against the Railway sockets host 2026-08-13), so
+  clients re-handshake in a loop — each flap re-running the `/v3` connect
+  handler's Django fan-out. No client forces `transports: ['websocket']`
+  today, so every connection starts on polling — and making them
+  websocket-only is not a one-line client flag (it needs the JWT moved off
+  the handshake header first; see
+  [BACKEND_SCALING.md](BACKEND_SCALING.md) §2.2 option 1). Assume polling,
+  and enable affinity.
 - Requires `--cpu-boost` for fast cold-start handshakes
 - Concurrency setting matters — set `--concurrency=200` (default 80 is too low for gevent)
 
@@ -108,9 +148,24 @@ This is the only piece where GCP is materially different from Railway.
 clients on cellular reconnecting constantly). GKE has no timeout but adds
 significant infra overhead — a Deployment + Service + Ingress + autoscaler.
 
-For an MVP, start with Cloud Run gen2 + session affinity + REDIS_URL
-message queue. Migrate to GKE only if Socket.IO connection churn
-becomes the dominant cost.
+For an MVP, start with Cloud Run gen2 + session affinity. Cross-instance
+broadcasts additionally need the Redis message queue, which is **not wired
+yet**: genos-sockets constructs `SocketIO(...)` with no `message_queue`,
+does not depend on `redis`, and does not read `REDIS_URL` anywhere
+(verified 2026-08-13). So cross-instance broadcasts simply do not happen
+today — and **setting `REDIS_URL` alone changes nothing**, because no code
+reads it. Wiring it up is a code + `Pipfile` change: see
+[BACKEND_SCALING.md](BACKEND_SCALING.md) Stage 1.3, which also covers the
+failure mode where `message_queue` is set *without* the `redis` package.
+That one is worth knowing precisely, because the obvious guess about it is
+wrong in both directions: it does **not** fail at startup and it is **not**
+silent. The process boots and `/health` stays 200, clients on the same
+process still receive everything (local fan-out runs before the publish),
+and only *cross-instance* propagation is lost — while the logs fill with
+two ERROR lines per emit plus a retrying listener thread. So it is
+invisible in a health check and at one instance, loud in the logs, and
+harmless to same-instance delivery. Migrate to GKE only if Socket.IO
+connection churn becomes the dominant cost.
 
 ---
 
@@ -154,8 +209,9 @@ end. Total wall-clock ~10 days assuming familiarity with GCP.
    Smoke test with `curl` against the Cloud Run URL.
 
 4. **Day 6: Deploy Flask + collab.**
-   Same pattern. Enable `--session-affinity` and `--cpu-boost`. Test
-   WebSocket round-trip from a local browser.
+   Same pattern. Enable `--session-affinity`, `--cpu-boost`, and
+   `--max-instances=1` on the Flask service (item 6 above). Test WebSocket
+   round-trip from a local browser.
 
 5. **Day 7: Search engine.**
    Spin up Elastic Cloud (or your chosen option). Run

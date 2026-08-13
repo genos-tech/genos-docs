@@ -260,6 +260,34 @@ railway variables --service backend-flask \
 
 > `VITE_*` variables are baked into the bundle **at build time**. After changing any of them, you must redeploy the frontend. See §4.9 for which of these the v3 chat depends on.
 
+**The command above is the first-provisioning form.** `${{frontend.RAILWAY_PUBLIC_DOMAIN}}` resolves to a `*.up.railway.app` name, which is the right value only until a custom domain exists. Once the frontend is served from `genosai.dev`, that origin is what `CORS_ORIGINS` must contain — re-running the command verbatim **replaces** the value (it does not append), so every browser at the apex is refused. Note the direction, because it is the opposite of a self-healing failure: by trap 2 below the value is read once at import, so the break lands **at** the next restart and then persists until someone sets the variable correctly *and* restarts again. Whether the `railway variables --set` itself triggers that restart is **not measured here** — assume it might, i.e. assume the break can be immediate. The custom-domain cutover therefore includes re-setting this variable.
+
+**The live value on `backend-flask` is exactly one entry, the apex `https://genosai.dev` — not `www`, and not the sockets host itself.** Three probes against `app.genosai.dev`, all measured 2026-08-13/14:
+
+1. The apex preflight returns `200` with `access-control-allow-origin: https://genosai.dev`, `access-control-allow-credentials: true` and `access-control-allow-methods: OPTIONS, GET, POST`.
+2. `https://www.genosai.dev` and `https://app.genosai.dev` are both rejected `400` with **no** `access-control-*` headers — so neither is in the list.
+3. `GET /health` with **no** `Origin` header returns `200`, `access-control-allow-origin: https://genosai.dev`, and `vary: Cookie` — **no `Vary: Origin`**.
+
+Probe 3 is what pins the list to a single entry, and the reasoning matters because it is easy to get wrong. flask-cors 6.0.5 given an Origin-less request does **not** echo the whole list; it emits exactly one origin, the sorted-first one. Measured in the sockets image: `['https://genosai.dev']` → that origin with **no** `Vary`; `['https://genosai.dev','https://app.genosai.dev']` → `https://app.genosai.dev` **plus `Vary: Origin`**; `['https://zzz.example','https://aaa.example']` → `https://aaa.example` **plus `Vary: Origin`**. So the sizing signal is not the emitted value — it is the *presence* of `Vary: Origin`, which appears once more than one value is possible. Production emits no `Vary: Origin` and independently refuses `www.` and `app.`, so the list has one entry. (The three measurements are facts; "`Vary: Origin` ⇒ more than one possible value" is inference from flask-cors' behaviour, not something the probe proves directly. Re-derive it rather than trusting this snapshot.)
+
+So "just add `www`" / "add the app host" is a deliberate edit, not a given — and every added origin costs a restart (below).
+
+Four traps in how that value is parsed and matched, all invisible from the outside:
+
+- **Exact string, no normalization.** `python-engineio` tests `origin not in allowed_origins`, so `https://genosai.dev/` (trailing slash, either in the config or in the request) and `https://Genosai.dev` (case) fail to match — reproduced against the pinned `python-engineio` 4.13.3 in the sockets image, 2026-08-13. A cosmetic typo is a total outage for that origin.
+- **Import-time evaluation.** `Config.CORS_ORIGINS` is a class-body assignment in `genos-sockets/config/config.py`, evaluated once when the module is imported, so a `CORS_ORIGINS` change only takes effect on a **process restart**, which drops every live socket. Batch the change.
+- **A whitespace-only value fails OPEN at the engine.io layer.** `CORS_ORIGINS` unset or `""` falls back to `["http://localhost:3000"]`, but `"  "` and `","` parse to `[]` — and `[]` is engineio's "CORS handling disabled" value, so the origin guard is skipped entirely and any origin is served (`200`, no `access-control-*` header, so browsers still block but non-browser clients are unrestricted). Both measured against `python-engineio` 4.13.3 in the running image, 2026-08-13. Never write "empty means localhost" without this caveat.
+- **`/health` is more permissive than `/socket.io/`.** The plain HTTP routes are handled by flask-cors, which matches the host case-**insensitively** (`https://Genosai.dev` → `200` + echoed header, verified against flask-cors 6.0.5 in the image, 2026-08-13), while engineio rejects it. A green `/health` CORS check does not prove sockets will connect.
+
+> **Neither a callable nor a regex works as the *shared* value — the two consumers do not agree on matching.** `genos-sockets/app.py` passes the one `Config.CORS_ORIGINS` to **both** — `SocketIO(..., cors_allowed_origins=Config.CORS_ORIGINS, …)` and `CORS(app, resources={r"/*": {"origins": Config.CORS_ORIGINS}})` — so any clever value has to satisfy both. All measured in the sockets image (`python-engineio` 4.13.3, `flask-cors` 6.0.5), 2026-08-13/14:
+>
+> - **A callable** is supported natively by engineio, but flask-cors given a callable emits **no** `Access-Control-Allow-Origin` at all, with no error and a `200` status. Sockets keep connecting while every plain HTTP route silently stops sending the header.
+> - **A regex string is the mirror-image failure, and it is worse.** flask-cors honours it, but engineio has **no regex branch** — `isinstance(str)` means one *literal* origin — so as the shared value a pattern like `https://.*\.genosai\.dev` makes `/socket.io/` answer a header-less `400` to **every** origin while `/health` still returns `200` + a correct header. That is a total, invisible socket outage that a browser can only report as a missing `Access-Control-Allow-Origin`.
+> - Worse still, flask-cors compiles a `*`-containing entry as an **unanchored** regex: with `https://*.genosai.dev` configured, `/health` returns `200` + `Access-Control-Allow-Origin` + `allow-credentials` for `https://xgenosai.dev.evil.example`. A pattern that looks like a wildcard host is an origin bypass on the HTTP routes.
+> - Case is also inconsistent: an entry `https://GENOSAI.dev` is matched case-**insensitively** by flask-cors (`/health` → `200` + a header for `https://genosai.dev`) and refused by engineio (`400`, header-less). A trailing slash or missing scheme is refused by both.
+>
+> **If a pattern is ever genuinely needed, the two consumers must be given separate values** — a pattern for flask-cors, an explicit literal list for `cors_allowed_origins`. Never one shared regex or callable.
+
 ### 4.6 backend-django — AI / search variables
 
 #### 4.6.1 OpenSearch connection
@@ -1776,14 +1804,55 @@ Path-doubling. Config-as-code Path is relative to Root Directory. If Root Direct
 
 ### CORS / WebSocket blocked (`No 'Access-Control-Allow-Origin' header`)
 
-The `CORS_ORIGINS` / `CSRF_TRUSTED_ORIGINS` reference variables didn't resolve (service-name mismatch or domain not yet generated). Bake in the literal domain:
+Several unrelated failures produce that one browser message, so read the response bytes before touching any variable (the sockets service is `backend-flask`, served at `app.genosai.dev` — see [ENVIRONMENTS.md](ENVIRONMENTS.md)):
 
 ```bash
-railway variables --service backend-flask \
-  --set "CORS_ORIGINS=https://your-frontend.up.railway.app"
-railway variables --service backend-django \
-  --set "CSRF_TRUSTED_ORIGINS=https://your-frontend.up.railway.app"
+ORIGIN="https://genosai.dev"     # ← your frontend origin, exactly as the browser sends it
+URL="https://app.genosai.dev/socket.io/?EIO=4&transport=polling"
+
+curl -i -X OPTIONS "$URL" -H "Origin: $ORIGIN"   # preflight
+curl -i "$URL" -H "Origin: $ORIGIN"              # the actual handshake poll
 ```
+
+**Run both.** The origin guard sits above method dispatch, so a refused origin fails identically on either — but a *passing* OPTIONS is answered by engineio's preflight branch with a fixed `200`, `content-type: text/plain`, body `OK` (verified in 4.13.3: `elif method == 'OPTIONS': r = self._ok()`), so the handshake-body and `Invalid session` shapes below are unreachable with OPTIONS alone. The GET is the request the browser actually makes.
+
+**This is a point-in-time probe, not a diagnosis.** It tells you what the process is doing *right now*; it cannot tell you what happened during an earlier failure. The shapes below are the ones we have actually observed — treat them as a starting set, not a closed one.
+
+- `400`, `content-type: text/plain`, body `"Not an accepted origin."`, **no `access-control-*` headers at all** → the service is up and python-engineio rejected the Origin. This is the CORS case; fix `CORS_ORIGINS` on `backend-flask` (§4.5).
+- `404`, `content-type: application/json`, `x-railway-fallback: true`, body like `{"status":"error","code":404,"message":"Application not found","request_id":"…"}` → the Railway edge answered instead of the container. Nothing to do with CORS; read the deploy/crash logs. The reliable tell is **`x-railway-fallback: true` plus a JSON body**, not the status code — treat any edge-shaped status that way. **Provenance caveat:** this shape was reproduced against a `*.up.railway.app` hostname with no service behind it — it has *not* been observed on `app.genosai.dev` itself, so treat the exact body/status as indicative rather than exact.
+- `200` with a handshake body but **no `access-control-*` header at all** → `CORS_ORIGINS` parsed to an empty list, which disables engineio's origin guard entirely (§4.5, trap 3). Browsers still block, non-browser clients are unrestricted. Fix the variable; do not read the `200` as healthy.
+- `200` with `access-control-allow-origin` echoed back → **CORS is fine at this instant.** Do not keep tuning `CORS_ORIGINS`. Two directions from here:
+  - If the failure is reproducing, look further along the session: a poll with an unknown `sid` answers `400 "Invalid session <sid>"` and *does* carry CORS headers — see [BACKEND_SCALING.md](BACKEND_SCALING.md) §2.2.
+  - If the failure is **not** reproducing, this branch is the expected result and no curl shape will prove anything. Go to the Railway deploy/restart history and the container logs for the incident window: a process restart, crash or deploy during the request is enough to produce a header-less browser error with the allow-list measurably correct.
+
+(The engineio-rejection, `Invalid session` and Origin-echo shapes were measured against `app.genosai.dev` on 2026-08-13/14; the empty-list shape was reproduced against the same image locally.)
+
+> **The production incident that motivated this section is not root-caused.** What measurement refutes is narrower than it first looks, so be precise about which claim died. **Refuted:** that the *standing* allow-list is missing the frontend origin — the apex is allowed today (§4.5), and the request that failed carried a `sid`, which means a handshake from that same origin succeeded against the process that was running seconds earlier. (The `sid` really does prove that much: engine.io-client sets `extraHeaders` on *every* XHR poll including the first, so an origin the server refuses cannot produce a `sid` at all.) **Not refuted:** a *wrong value in force at that moment*. engineio's origin guard runs **above** the `sid` lookup, so a process that restarted mid-session with a different `CORS_ORIGINS` would answer a poll carrying a still-valid `sid` with exactly the reported symptom — the `sid` was issued by the *earlier* process and says nothing about the new one's config. Same for a variable edited and later reverted. The other live hypothesis is that a non-engineio responder — the Railway edge — answered that one poll while the single process was briefly unreachable. Both leave no trace once the container is healthy, which is why the recipe above cannot close the case. To separate them, check two things for the incident window, neither of which the curl probe can reach: the Railway **variable-change and deploy/restart history** for `backend-flask`, and the container logs for the single `<origin> is not an accepted origin.` ERROR line — engineio logs that at ERROR only for the **first** refused origin per process and at INFO for every one after (including a *different* origin — they share one message key), so its absence at `LOG_LEVEL=WARNING` proves nothing, and its presence dates the bad value to that process's lifetime. Once [genos-sockets#24](https://github.com/genos-tech/genos-sockets/pull/24) is merged and deployed, each boot also names the allow-list the process actually parsed, which timestamps the value per process instead of leaving it to be inferred. Do not treat this section as a solved postmortem.
+
+**Inspect the effective allow-list read-only.** `railway variables` shows the stored string, not what the process actually parsed at import. A request with **no `Origin` header** makes the service name one of its configured origins in the response instead: `curl -i https://app.genosai.dev/health` returns `200` with `access-control-allow-origin: https://genosai.dev` (measured 2026-08-13). Mechanism: flask-cors 6.0.5 defaults `always_send=True`, so with no request Origin it emits **one** configured origin — the sorted-first one, never the whole list — and adds `Vary: Origin` only when more than one value is possible, which is what §4.5 uses to size the list. Preflight each candidate origin as above to test for the rest. Readings that are *not* breakage: **no** `access-control-allow-origin` on this Origin-less probe means the list is `*` with credentials enabled, or empty — configuration problems, not a dead service. (A third cause needs a code change rather than a variable change: if `Config.CORS_ORIGINS` is ever made a **callable**, engineio accepts it but flask-cors emits no ACAO at all, so this probe goes quiet while sockets are fine. Measured against flask-cors 6.0.5 in the image.) Either way: no restart, no dropped sockets.
+
+Note also that anything you read this way is the value of the **current** process, captured at its import (§4.5, trap 2). It is not necessarily the value that was live during an earlier failure — a deploy or restart in between replaces it silently.
+
+**Why a bad origin looks like a missing header rather than a 403.** python-engineio's origin guard is header-less: `handle_request` has three early `400` returns — bad origin, `Invalid transport`, unsupported Engine.IO version — each carrying only `Content-Type: text/plain` and **no `access-control-*` header of any kind**, because they return before CORS headers are attached. The origin check also sits *above* the method dispatch, so a rejected Origin kills plain GET/POST polls and the WebSocket upgrade too, not just preflights (read from the pinned `python-engineio` 4.13.3 in the sockets image and reproduced against it, 2026-08-13). Two corollaries: "it's only the preflight" and "WebSockets aren't subject to CORS so the upgrade still works" are both wrong here.
+
+**And the logs under-report it.** engineio's `_log_error_once` de-duplicates on a single key — `'bad-origin'` — for *all* origins, so only the **first** refused origin in the process's lifetime logs at `ERROR`; every later rejection drops to `INFO`, **including a different origin** (verified against `python-engineio` 4.13.3). So an empty `ERROR` log is not evidence that origins are being accepted, and log volume tells you nothing about how many clients are affected. Grep at `INFO` for the incident window.
+
+**Fixing the engineio-rejection branch** (the `400 "Not an accepted origin."` shape above) — and **only** if `railway variables` shows `CORS_ORIGINS` still holding a literal, unresolved `${{…}}` string: the reference variable didn't resolve (service-name mismatch or domain not yet generated). Bake in the literal domain. **`--set` replaces the whole variable, it does not append**, so write out every origin that must keep working, comma-separated:
+
+```bash
+# Every origin the app is served from, comma-separated. Do NOT drop the apex.
+railway variables --service backend-flask \
+  --set "CORS_ORIGINS=https://genosai.dev,https://your-frontend.up.railway.app"
+railway variables --service backend-django \
+  --set "CSRF_TRUSTED_ORIGINS=https://genosai.dev,https://your-frontend.up.railway.app"
+```
+
+> **Two hazards here, and the second is the one that bites.**
+>
+> 1. The change needs a **process restart** to take effect, which drops every live socket — `Config.CORS_ORIGINS` is evaluated at import (`genos-sockets/config/config.py`). Batch the edit; don't iterate on it live.
+> 2. `--set` **overwrites**. The live value today is the single entry `https://genosai.dev` (§4.5), so running either command with only a `*.up.railway.app` origin removes the apex and refuses every real browser on the next restart. Comma is the separator (that is also why a bare `","` parses to `[]` — §4.5, trap 3), and matching is exact-string with no normalization, so no trailing slashes and no uppercase.
+>
+> Matching rules and how the deployed value was measured: §4.5.
 
 ### Frontend build fails: `EBUSY: resource busy or locked` on `node_modules/.vite`
 
@@ -2050,6 +2119,9 @@ railway variables --service frontend \
 railway domain --service frontend
 
 # CORS / CSRF (after frontend domain exists)
+# First provisioning only — these are *.up.railway.app values, and --set
+# overwrites. Once a custom domain is live, that origin must be in the value
+# too (comma-separated) or every real browser is refused. See §4.5.
 railway variables --service backend-django \
   --set "CSRF_TRUSTED_ORIGINS=https://\${{frontend.RAILWAY_PUBLIC_DOMAIN}}" \
   --set "CORS_ALLOWED_ORIGINS=https://\${{frontend.RAILWAY_PUBLIC_DOMAIN}}"

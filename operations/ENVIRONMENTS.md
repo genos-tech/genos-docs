@@ -138,7 +138,7 @@ roll back between them by changing DNS. This doc is the map + the switch runbook
 | --- | --- | --- |
 | Frontend | `genosai.dev` | `gcp.genosai.dev` |
 | API (django) | `api.genosai.dev` | `api.gcp.genosai.dev` |
-| Sockets (flask) | (Railway) | `ws.gcp.genosai.dev` |
+| Sockets (flask) | `app.genosai.dev` | `ws.gcp.genosai.dev` |
 | Collab (node) | (Railway) | `collab.gcp.genosai.dev` |
 | Compute | Railway services | **Cloud Run** ×4 |
 | Postgres | Railway plugin | **Cloud SQL** (private IP) |
@@ -152,6 +152,24 @@ roll back between them by changing DNS. This doc is the map + the switch runbook
 
 **DNS** (both hosted at Cloudflare): Railway lives on the **bare** `genosai.dev`
 records; GCP lives on `gcp.*` subdomains. They never collide.
+
+> ⚠️ **The sockets host is `app.genosai.dev`, and it is NOT the web client.**
+> Verified 2026-08-13: `CNAME u5iq0vkh.up.railway.app` (+ A `69.46.46.82`),
+> and every response carries `server: railway-hikari` with **no `cf-ray`**. Those
+> two together are the load-bearing signals: Railway served it, and no Cloudflare
+> proxy was in the socket path on that date — i.e. the record was DNS-only (grey
+> cloud). Responses also carry `x-railway-edge: hnd1`, but that is whichever
+> Railway edge PoP served the probe (Tokyo, here), not a per-service constant —
+> don't treat a different value as evidence the topology changed. And the grey/orange
+> state is a per-record Cloudflare toggle that nothing in this doc pins for the
+> *Railway* names — the DNS-only rule below is a requirement on the `gcp.*` records
+> only — so it can be flipped at any time without a repo change. **Before blaming
+> or clearing the proxy for a header-less socket failure, re-check for a `cf-ray`
+> header rather than relying on this note.**
+> `https://app.genosai.dev/` returns
+> `{"service":"chat-app-flask","status":"ok"}` and any SPA route on it 404s from
+> Werkzeug; the client is the apex `genosai.dev`. Triage recipe for socket/CORS
+> errors: [RAILWAY_DEPLOY.md](RAILWAY_DEPLOY.md) → "CORS / WebSocket blocked".
 
 ### GCP DNS records (Cloudflare, all **DNS-only / grey cloud**)
 All four are subdomains → a single CNAME each. **Do not proxy (orange cloud)** or
@@ -328,6 +346,10 @@ domain to Railway. **Capture these BEFORE step 3 of Runbook A** (current live
 values, for reference):
 - `genosai.dev` A → `69.46.46.71`
 - `api.genosai.dev` → CNAME `p2bwi2xb.up.railway.app` (+ A `69.46.46.83`)
+- `app.genosai.dev` (sockets) → CNAME `u5iq0vkh.up.railway.app` (+ A `69.46.46.82`)
+
+(All three re-verified 2026-08-13. `collab.genosai.dev` returns no CNAME, so
+collab is still on its generated Railway domain — nothing to capture for it.)
 
 To roll back: in Cloudflare, restore the bare-domain records to the Railway values
 above (delete the GCP A/AAAA/CNAMEs on the bare names). Railway keeps running
