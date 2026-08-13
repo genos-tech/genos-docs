@@ -120,7 +120,8 @@ User types question, presses Enter
    │
    ▼
 [agentApi.askAgentStream]  ──> POST /api/v2/agent/ask/
-                                body: { query, team_id, session_id?, allow_web_search? }
+                                body: { query, team_id, session_id?, allow_web_search?,
+                                        locale? }
                                 Reads response.body as a ReadableStream and parses
                                 line-delimited JSON events (NDJSON).
    │
@@ -294,7 +295,7 @@ def run_agent(...):
             │ step = client.generate_step(           │
             │           messages,                    │
             │           tools=_build_tool_declarations(ctx),
-            │           system=AGENT_SYSTEM_PROMPT)  │
+            │           system=system_instruction)   │
             └────────────────────────────────────────┘
                                     │
                 ┌───────────────────┴────────────────────┐
@@ -327,6 +328,17 @@ def run_agent(...):
                              append function_response to messages
                              continue loop (next step)
 ```
+
+`system_instruction` is **not** the frozen `AGENT_SYSTEM_PROMPT` constant. `_drive_loop`
+builds it as the base prompt + any per-run `system_extra`, then appends up to two per-user
+tail lines: the asking user's current date (`AGENT_INJECT_CURRENT_DATE`, env-wired — api
+#335) and, for non-English UI locales, an answer-language directive derived from the
+request body's `locale` (`AGENT_INJECT_LANGUAGE`, a code-level default only, not env-wired
+— api #336). Both are deliberately coarse (date-granular, locale-granular) and appended
+at the *tail*, so the ~15K-token head stays byte-identical and the prompt caches still
+hit; the language line is empty for English, so the majority path is unchanged. The cache
+consequences are per-provider — see
+[`AGENT_COST_OPTIMIZATION.md`](../operations/AGENT_COST_OPTIMIZATION.md) lever #1.
 
 Loop exits via:
 - **Final text** (model emits text instead of a function call) → exit normally, emit `done`.

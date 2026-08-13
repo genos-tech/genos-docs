@@ -157,6 +157,31 @@ across calls *and* requests — every one of those misses re-bought identical
 bytes at full rate. If the prefix hit reliably, medium lands at roughly
 **$0.040 before any other lever**.
 
+> **Update 2026-08-13 — "byte-identical across requests" now needs a caveat.**
+> `_drive_loop` appends up to two per-user tail lines to the system
+> instruction: the asking user's current date (api #335) and, for non-English
+> UI locales, an answer-language directive (api #336). Both are deliberately
+> coarse — **date-granular and locale-granular**, never per-second or
+> per-query — and both go at the *tail*, after the base prompt and any
+> `system_extra`. So the ~15K-token head (system prompt + tool declarations)
+> is still byte-identical everywhere, the language line is **empty for English
+> and unknown locales** (the majority path), and what varies is a ~20-token
+> tail keyed on **(day, timezone, locale)**.
+>
+> Per provider, from the comment at the injection site: Claude's cache
+> breakpoint sits on the tools block, so the whole `system` string is already
+> outside the cached prefix — no effect. OpenAI's automatic prefix cache still
+> shares the stable head, which is exactly why the lines are appended at the
+> tail rather than the front. **Gemini is the one that matters for lever #1
+> below**: an explicit `CachedContent` handle digests the whole string, so it
+> must either be keyed on that (day, timezone, locale) tuple — acceptable, the
+> cardinality is tiny and the TTL is hours — **or** cache only
+> `AGENT_SYSTEM_PROMPT` + the tool declarations and let the tail lines ride
+> outside the cached block. The second is cleaner: ~20 tokens should not
+> fragment a ~15K-token cache entry. See
+> [`SPOTLIGHT_ARCHITECTURE.md`](../spotlight/SPOTLIGHT_ARCHITECTURE.md) "The
+> step loop".
+
 ## Levers, ranked by the data
 
 | # | Lever | Expected at medium | Status |

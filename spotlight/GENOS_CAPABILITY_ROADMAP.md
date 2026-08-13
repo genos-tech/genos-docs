@@ -1,6 +1,8 @@
 # Genos capability roadmap — from "ask anything" to "do anything"
 
 **Status:** written 2026-08-02. **Verified against code the same day.**
+**Updated 2026-08-13: all five Tier-0 items (§3) shipped** — api #335/#336/#337,
+frontend #464/#465/#466.
 **Question this answers:** _"Genos can already answer almost anything about
 your workspace. What can't it **do** — and which of those actually matter?"_
 
@@ -64,13 +66,17 @@ below is one of those three.
 If you read one section, read this one. Size is engineering effort: **S** =
 days, **M** = one to two weeks, **L** = three weeks or more.
 
+**Items 1–5 shipped 2026-08-13** (§3) — struck below, kept in place rather than
+renumbered because later sections cite these numbers. The live queue starts at
+**#6**.
+
 | # | Item | Tier | Size | Why a user cares |
 | --- | --- | --- | --- | --- |
-| 1 | [Tell the agent what day it is](#31-the-agent-does-not-know-what-day-it-is) | 0 | **S** | "What's due this week?" is answered against a guessed date — and it fails silently |
-| 2 | [Friendly names in the UI](#33-users-are-reading-function-signatures) | 0 | **S** | People see `Approval required: update_tasks_bulk` and `create_task(title="…")` |
-| 3 | [Answer in the user's language](#34-seven-localized-locales-zero-language-signal) | 0 | **S** | A fully-Japanese UI can return an English answer |
-| 4 | [Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing) | 0 | **S** | "Who mentioned me?" routes to a stub that always returns empty |
-| 5 | [Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product) | 0 | **S** | The pricing page advertises agent memory, which has no UI. (Upload limits were on this row too — wrongly; see §3.5) |
+| 1 | ~~[Tell the agent what day it is](#31-the-agent-does-not-know-what-day-it-is)~~ **✅ SHIPPED (api #335)** | 0 | **S** | "What's due this week?" was answered against a guessed date — and it failed silently |
+| 2 | ~~[Friendly names in the UI](#33-users-are-reading-function-signatures)~~ **✅ SHIPPED (frontend #464)** | 0 | **S** | People saw `Approval required: update_tasks_bulk` and `create_task(title="…")` |
+| 3 | ~~[Answer in the user's language](#34-seven-localized-locales-zero-language-signal)~~ **✅ SHIPPED (api #336, frontend #465)** | 0 | **S** | A fully-Japanese UI could return an English answer |
+| 4 | ~~[Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing)~~ **✅ SHIPPED (api #337)** | 0 | **S** | "Who mentioned me?" routed to a stub that always returned empty |
+| 5 | ~~[Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product)~~ **✅ SHIPPED (frontend #466 — reworded, not removed)** | 0 | **S** | The pricing row implied a manageable memory store; the capability is real (recall scope) but still has no UI — see §3.5. (Upload limits were on this row too — wrongly; see §3.5) |
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) | 3 | **S** | Today a new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | [Organize, not just create](#41-organize-my-stuff) | 1 | **M** | Genos can make a task but cannot make a project, a folder, or delete anything |
@@ -117,7 +123,7 @@ Source of truth: `origin/search_engine/agent/tools/__init__.py` and
 | GitHub | `fetch_pr`, `list_pr_comments`, `list_pr_files`, `list_pr_reviews`, `list_pr_commits` | — |
 | **Chat** | `fetch_chat_thread`, `list_channel_members` | **none** |
 
-† `list_my_mentions` is a stub — see §3.2.
+† `list_my_mentions` was a stub; wired to `MessageMention` (api #337) — see §3.2.
 
 **Three facts worth stating plainly, because they shape everything below:**
 
@@ -141,11 +147,35 @@ morning digest. The agent is not thin. It is _narrow_.
 
 ## 3. Tier 0 — Broken promises
 
-These are **defects, not bets.** They need no user research to justify, and
-four of the five are days of work. Everything in this tier is a case where
-Genos looks less capable than it is.
+> **✅ All five shipped 2026-08-13.** api #335 date grounding · api #337
+> `list_my_mentions` · frontend #464 friendly names · api #336 + frontend #465
+> answer language · frontend #466 pricing wording. Each subsection below opens
+> with a shipped note; **the analysis under it is preserved as written on
+> 2026-08-02**, present tense and all, rather than retro-edited — so the note
+> records what changed and the prose stays a snapshot of why it mattered.
+
+These were **defects, not bets.** They needed no user research to justify, and
+all five were days of work or less. Everything in this tier was a case where
+Genos looked less capable than it is.
 
 ### 3.1 The agent does not know what day it is
+
+> **✅ Shipped 2026-08-13 (api #335).** `_drive_loop` — the funnel every agent
+> surface passes through (fresh run, write-approval resume, and the
+> retrieval-capable critique, which re-enters the loop) — now appends the asking
+> user's current calendar date to the system instruction, gated on
+> `AGENT_INJECT_CURRENT_DATE` (default on). The one path it does **not** reach is
+> the precision-only critique rewrite, a direct call under
+> `AGENT_SELF_CRITIQUE_SYSTEM` that carries no `ctx`; it rewrites an existing
+> draft rather than reasoning about dates, so that is by omission, not by design.
+> Two deliberate refinements over the naive scope below: the date is resolved in
+> the **asking user's timezone** (`origin.services.user_time`), not the server's
+> UTC day, so it matches what the date-taking tools already return; and it
+> injects the **date only, never the wall-clock time**, so the per-run string
+> stays stable for the whole day and the Gemini/OpenAI prefix caches still hit
+> within a run. Fail-open — a malformed user id or DB blip degrades to the
+> server day rather than breaking generation. Covered by
+> `origin/tests/test_agent_current_date.py`.
 
 `controller.py` builds `system_instruction = base_prompt` (+ an optional tier
 extra) and nothing in `origin/search_engine/agent/` ever resolves the current
@@ -161,6 +191,33 @@ already in
 
 ### 3.2 A tool that is advertised and returns nothing
 
+> **✅ Shipped 2026-08-13 (api #337).** Wired to `MessageMention` (outcome
+> one). The deferral reason below — "waits on an indexer rewrite" — turned out
+> to be a **false blocker**: reading a user's mentions is a plain indexed ORM
+> lookup, and the v3 `MessageMention` table is already populated on the live
+> message send/edit path and ships a purpose-built `(mentioned_user,
+> ts_created_at)` index ("all mentions of me, newest first"), independent of the
+> semantic-search chunker. `_run` now returns real rows newest-first, each
+> carrying the `chat_type_label` / `chat_id` / `thread_id` / `is_thread` keys the
+> controller already reads to build clickable chat chips — so wiring it needed
+> **zero controller / registry / cheat-sheet change**, only the tool body.
+> Security is preserved end-to-end: tenant guard on `ctx.team_id`, me-scoped to
+> `mentioned_user_id == ctx.user_id` (the LLM cannot request another user's
+> mentions), and a **live-membership ACL applied in-SQL** (the
+> `list_my_milestones` pattern — `ChannelMember` for DM/GM/MDM, `ProjectMembers`
+> for PM, mirroring `chat_acl_user_ids`) so a mention in a channel the user has
+> since **left** is not surfaced; soft-deleted messages/channels are excluded and
+> the message body is `wrap_workspace_content`-wrapped. Adds `since` / `limit`
+> params. Covered by `origin/tests/test_agent_list_my_mentions.py` (14 tests).
+>
+> **Deliberately scoped (follow-up):** this covers **direct @user mentions on
+> chat messages** only. Group @-mentions (e.g. `@engineering`) are not expanded
+> into `MessageMention` rows yet (deferred at `message_views.py:445-451` pending
+> the `via_group_id` schema fix), and task/note-comment mentions live on the
+> Activity feed (`ActivityType.MENTION`), not `MessageMention` — a broader
+> "tagged anywhere" surface is tracked rather than folded in here, and the tool
+> description says so explicitly so the model doesn't over-claim.
+
 `tools/list_my_mentions.py` always returns `{"since": None, "mentions": []}` —
 the legacy `MentionFact` table was dropped and the v3 `MessageMention`
 replacement waits on an indexer rewrite. The tool's own description says it is
@@ -174,6 +231,19 @@ returns nothing is worse than an absent one, because the user concludes the
 answer is "nobody mentioned you" rather than "this doesn't work yet."
 
 ### 3.3 Users are reading function signatures
+
+> **✅ Shipped 2026-08-13 (frontend #464).** All three leaks closed. An
+> i18n-keyed `tool_name` → friendly-label map (all 57 registered tools; parity
+> with the backend registry checked **by hand, not pinned by a test** — unlike
+> the registry↔categories map in §2, so a 58th backend tool would quietly fall
+> back to its raw name) drives both the tool-progress strip and the
+> approval-card title on every surface (Spotlight, thread-ask, note-ask); the
+> arg-dump fallback (`humanReadableCall`) is gone. `create_task`, `update_task`,
+> and `add_comment` now have structured previews alongside the existing three.
+> That raw-name fallback is safe by construction, so a new backend tool can't
+> crash the strip. The strings themselves are **English only for now** — the
+> keys live in the shared i18n structure and the other six locales
+> deep-merge-fall-back to English, so translating them is a clean follow-up.
 
 Three places leak engineering identifiers onto a non-technical user's screen:
 
@@ -192,6 +262,34 @@ one most directly implied by decision 1.
 
 ### 3.4 Seven localized locales, zero language signal
 
+> **✅ Shipped 2026-08-13 (api #336, frontend #465).** The frontend now
+> forwards the active UI locale on every `/agent/ask/` call (from the shared
+> `resolveInitialLocale()`, so an in-session language switch is reflected
+> immediately). The ask view resolves it — request body → falling back to the
+> stored `User.language` — normalises it against the seven UI locales, threads
+> it through `ToolContext`, and **persists it on `AgentRun`** so a leg resumed
+> via `/decide/` (which carries no body locale) keeps answering in the same
+> language. `_drive_loop` appends a "reply in {language}" directive as a
+> trailing line, after the §3.1 date line. One asymmetry worth knowing: the
+> kill switch is read as `SEARCH_ENGINE.get("AGENT_INJECT_LANGUAGE", True)`
+> — a **code-level default only**, not env-wired the way
+> `AGENT_INJECT_CURRENT_DATE` is in `apis/settings.py` — so rolling this one
+> back is a deploy, not an environment variable. The self-critique rewrite is
+> pinned to the draft's language at the prompt level (`prompts.py`) so a
+> revision can't drift. English/unknown/empty → no directive, so the
+> majority path stays byte-identical and the cacheable prefix is unperturbed.
+> Single source of truth for the locale→language map is the new
+> `origin/search_engine/agent/languages.py` (the digest command's private copy
+> was folded into it). Covered by `origin/tests/test_agent_language.py`.
+>
+> **Deliberately out of scope (follow-up):** the abstention / cost-ceiling /
+> credits-exhausted messages are hardcoded English system strings that _replace_
+> the model's answer on those paths, so a Japanese user hitting an empty
+> workspace still sees an English line. This section scopes to model-generated
+> prose; localizing those three canned strings across seven locales is a
+> separate i18n task (real translations, not model-inferred) and is tracked
+> rather than folded in here.
+
 The UI ships in `en, ja, es, fr, zh, ar, hi`, RTL included. The ask request
 sends `query, team_id, mentions, session_id, thread_context, note_context,
 new_conversation, resume` — **no locale, no `Accept-Language`.** The locale
@@ -204,6 +302,36 @@ English answer inside a fully Japanese interface. Send the locale; instruct the
 model to answer in it.
 
 ### 3.5 A capability on the pricing page with no product
+
+> **✅ Resolved 2026-08-13 (frontend #466) — by rewording, not removing.**
+> A pre-flight audit found this had quietly _regressed_: the UX-tier
+> ladder work had since added `agent_memory` as an advertised per-tier
+> row (header "What it remembers": none / own / team) on both the public
+> `/plans` and the in-app plan comparison — while no view/edit/clear UI
+> was ever built. But reaching the enforcement code (the lesson below)
+> showed `agent_memory` is **not** decorative: it is search **recall
+> scope**, enforced at two seams. `get_agent_memory()` drives
+> `memory_exclude_lanes()`, applied unconditionally at the **`/search/`
+> (Spotlight typeahead) entry point** (`search_engine/views.py`), and
+> `memory_disabled_tools()` (`agent/tool_tiers.py`), which simply does not
+> declare `search_past_conversations` at `none`. **Be precise about the
+> scope, because it is a billing claim:** the agent's own grounding pins
+> both memory lanes out for _every_ tier (`agent/tools/search_kb.py` —
+> "grounding guard, tier-independent"), so `own`-vs-`team` differentiates
+> **Spotlight search results, not the agent's answers**. Either way it is
+> a real, tested entitlement (`test_memory_lanes.py`), so "stop listing
+> it" would have hidden a _working_ differentiator, and "build §6.6" is a
+> separate M-sized item. The zero-cost honest fix was to **reword**: the
+> row header "What it remembers" (which implied a manageable memory store)
+> became **"What it draws on"** across all seven locales — truthful to the
+> recall-scope behaviour that is actually enforced, and tone-matched to
+> its siblings ("What Genos does", "How deeply it thinks"). The per-tier
+> cells ("This conversation" / "Your history" / "Your team's knowledge")
+> were already accurate and are unchanged; the six non-English strings are
+> machine-reworded and want a native-speaker pass. If a genuinely
+> manageable memory store is ever wanted, that remains §6.6 (item #18);
+> the orphaned `capMemory*` i18n strings (dead keys still carrying the old
+> wording) are a tracked cleanup.
 
 > **Corrected 2026-08-03.** This section originally named **two**:
 > `upload_max_mb` and `agent_memory`. `upload_max_mb` did not belong —
@@ -434,6 +562,11 @@ pricing page with **no UI to view, edit, or clear what Genos remembers**. For a
 general audience, "what does it know about me and how do I make it forget" is a
 trust question, not a settings question.
 
+(The billing copy was reworded from "What it remembers" to "What it draws on" in
+frontend #466 — see §3.5 — so this is now a **missing-feature** item, not a
+truthfulness one. The entitlement is real; the way to inspect it is what's
+missing.)
+
 Also worth fixing while in there: the settings dialog is titled **"Spotlight
 settings"** in a product branded Genos everywhere else the user looks.
 
@@ -549,8 +682,9 @@ audience wants a doer more than an analyst.
 The documented culture, and a good one: several proposals were **closed on
 measurement** rather than built. Applied honestly here:
 
-- **Tier 0 needs no evidence.** These are defects. A silently wrong date and a
-  stub that returns nothing are not hypotheses.
+- **Tier 0 needed no evidence.** These were defects. A silently wrong date and a
+  stub that returned nothing were not hypotheses — all five shipped 2026-08-13
+  without a single measurement being taken.
 - **Tier 1 is a judgment call about audience**, not a measurable question — no
   amount of data from thirteen users settles "should the assistant be able to
   make a project."
@@ -571,8 +705,9 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
 
 ## 11. Suggested order
 
-1. **Tier 0, all five** (§3) — days, no evidence required, and #3.3 alone
-   changes how the product reads to a non-technical user.
+1. ~~**Tier 0, all five** (§3)~~ **✅ SHIPPED 2026-08-13** — api #335/#336/#337,
+   frontend #464/#465/#466. #3.3 alone changed how the product reads to a
+   non-technical user.
 2. **Example prompts on the empty state** (§6.1) — smallest change with the
    largest change in perceived capability.
 3. **The deferred-action primitive** (§5.1) — the keystone. Reminders and
@@ -586,8 +721,8 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
 7. **Re-decide "act in chat"** (§4.4) on purpose, with whatever usage evidence
    exists by then.
 
-Items 1–2 are worth doing regardless of what happens to the rest of this
-document.
+Item 1 shipped 2026-08-13; item 2 is worth doing regardless of what happens to
+the rest of this document.
 
 ---
 
@@ -600,7 +735,7 @@ document.
 - [`SPOTLIGHT_AGENT_LIMITATIONS.md`](./SPOTLIGHT_AGENT_LIMITATIONS.md) — the
   honest limits list; §3 here is the subset worth fixing first.
 - [`SPOTLIGHT_TEMPORAL_REASONING.md`](./SPOTLIGHT_TEMPORAL_REASONING.md) —
-  §3.1 is gap 1 of that document, already scoped.
+  §3.1 is gap 1 of that document — **shipped (api #335)**; gaps 2 and 3 remain.
 - [`../operations/PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md)
   — the adoption-blocker counterpart; §10.1 engages its §7 directly.
 - [`../operations/UX_TIER_MODEL_PLAN.md`](../operations/UX_TIER_MODEL_PLAN.md),
