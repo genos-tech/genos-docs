@@ -21,7 +21,7 @@ Companion reads: [`SPOTLIGHT_AGENT_LIMITATIONS.md`](SPOTLIGHT_AGENT_LIMITATIONS.
 
 | # | Gap | Severity | Fix size |
 |---|---|---|---|
-| 1 | The agent is never told what "now" is | **High** — silently wrong answers | ~5 lines |
+| 1 | ~~The agent is never told what "now" is~~ **✅ SHIPPED (api #335)** | **High** — silently wrong answers | ~5 lines (shipped larger — see below) |
 | 2 | No tool returns a single task's event history | **High** — the asked question is unanswerable | new tool, ~150 lines |
 | 3 | Summary prompts never ask for chronology | Medium — output shape only | prompt edit |
 
@@ -32,6 +32,16 @@ temporal.
 ---
 
 ## Gap 1 — the agent has no idea what day it is
+
+> **✅ Shipped 2026-08-13 (api #335).** Built at the `_drive_loop` funnel (not
+> just `run_agent`), so a fresh run, a write-approval resume and the
+> retrieval-capable critique (which re-enters the loop) are all grounded. The
+> precision-only critique rewrite is the exception — a direct call under
+> `AGENT_SELF_CRITIQUE_SYSTEM` carrying no `ctx`, so it gets no date line; it
+> only rewrites an existing draft. See the **Fix** section below for how the
+> shipped version refined the naive scope (per-user timezone; date-only for
+> prompt-cache safety; fail-open; flag-gated on `AGENT_INJECT_CURRENT_DATE`).
+> The analysis below is preserved as written on 2026-07-21.
 
 `run_agent` builds the system instruction like this
 (`origin/search_engine/agent/controller.py`, ~L1711):
@@ -79,6 +89,27 @@ system_instruction = f"{AGENT_SYSTEM_PROMPT}\n\nToday's date is {today:%Y-%m-%d 
 
 Cheap, additive, no schema change, benefits every query on every surface.
 Worth doing regardless of whether gaps 2 and 3 get built.
+
+**Shipped as (api #335), with three refinements over the sketch above:**
+
+1. **Per-user timezone, not server `localdate()`.** Agent context is personal
+   scope, so `timezone.localdate()` (server zone) would give a Tokyo user the
+   wrong "today" near the date boundary. The shipped `_current_date_line`
+   resolves the asking user's zone via `origin.services.user_time`
+   (`zone_for_user_id`) — the same personal-scope rule the date-taking tools
+   already follow — and names it: `Today's date is 2026-07-31 (Friday) in the
+   Asia/Tokyo timezone.`
+2. **Date only, never the wall-clock time.** The line is part of the model
+   prefix that the Gemini explicit cache and the OpenAI prefix cache key on; a
+   per-second value would turn a guaranteed prefix hit into a guaranteed miss on
+   every loop step. A date is stable for the whole day, and it is appended after
+   the base prompt and any per-run `system_extra` so the cached head still hits.
+   (It is no longer *last*: api #336 appends the answer-language directive after
+   it. Both are per-user, low-cardinality tail lines, so the rationale holds.)
+3. **Fail-open and flag-gated.** A malformed user id or unavailable DB degrades
+   to the server day rather than 500-ing the ask (grounding is an enhancement,
+   never a reason to break generation). Gated on `AGENT_INJECT_CURRENT_DATE`
+   (default on) as a rollback lever. Tests: `origin/tests/test_agent_current_date.py`.
 
 ---
 
@@ -212,7 +243,7 @@ gaps 1 and 2, and validate with `summary_cases.yaml` first.
 ## Suggested sequencing
 
 1. **Gap 1 (date injection)** — smallest, highest silent-error reduction,
-   independently useful. Land first.
+   independently useful. Land first. **✅ Done (api #335).**
 2. **Gap 2 (`get_task_timeline`)** — the actual feature. Additive: a new tool
    can't regress existing routing except by competing for selection, which the
    trajectory evals will catch.

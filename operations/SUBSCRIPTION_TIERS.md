@@ -42,7 +42,7 @@ per the conversational-only standing rule):
 |---|---|---|---|---|---|
 | **What Genos does** (`agent_tool_level`) | `read` — answers; drafts writes for pasting | `act` — single writes, with approval | `organize` — composite writes (a milestone + task tree in ONE approval) | `organize` | `organize` |
 | **How deeply it thinks** (`max_effort` + `auto_effort`) | `low` (= the default depth — no felt change at the flip) | `medium` | `high` + adaptive | `high` + adaptive | `high` + adaptive |
-| **What it remembers** (`agent_memory`) | `none` — this conversation | `own` — + your past conversations | `team` — + collected team answers | `team` | `team` |
+| **What it draws on** (`agent_memory`) † | `none` — this conversation | `own` — + your past conversations | `team` — + collected team answers | `team` | `team` |
 | **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
 | **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
 | **Comes to you** (`digest_cadence`) | — | — | weekly digest | daily digest | daily |
@@ -52,6 +52,22 @@ The effort ceiling **clamps, never 403s** (a saved preference outlives
 a downgrade); agent-history windows **hide, never delete** (§5's rule,
 applied to agent sessions); safety surfaces (approval previews,
 citations, undo) are identical on every tier by rule.
+
+† **Row label reworded 2026-08-13** (frontend #466, JA 「何を参照するか」).
+The row shipped as *"What it remembers"*, which implied a memory store
+the user could inspect or curate — there is no such UI. The
+entitlement itself is real and unchanged. Be precise about what it
+buys, because it is a billing claim: `agent_memory` widens recall
+scope on **Spotlight search results**, not on the agent's answers. The
+agent's own grounding pins both memory lanes out for *every* tier
+(`origin/search_engine/agent/tools/search_kb.py` — "grounding guard,
+tier-independent"), and the one non-test caller of
+`memory_exclude_lanes()` is the `/search/` typeahead entry point in
+`origin/search_engine/views.py`; `memory_disabled_tools()`
+(`agent/tool_tiers.py`) additionally undeclares
+`search_past_conversations` at `none`. Pinned by
+`origin/tests/test_memory_lanes.py`. Background:
+[`GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §3.5.
 
 ### 1.2 Fair use (the footer — no longer the product)
 

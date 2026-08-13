@@ -12,6 +12,16 @@ max=…/daily, credits 5/30/70/150). This doc is now the design RECORD;
 **Supersedes:** the volume-based rows in `SUBSCRIPTION_TIERS.md` §1 (that doc stays
 the reference for tier *resolution*, Stripe, and ops — only the limit table changes).
 
+**Update 2026-08-13 — the Memory row's *label* changed.** The pillar-C row
+shipped as *"What it remembers"* and was reworded to **"What it draws on"**
+(JA 「何を参照するか」) in frontend #466. The entitlement, the lanes, and every
+per-tier value are unchanged — only the billing-page wording moved, because
+"remembers" implied a memory store the user could inspect or curate and there is
+no such UI. **This doc is left as written**, so §1.2's table and §6 still show
+the original label; `SUBSCRIPTION_TIERS.md` §1.1 carries the current one, with a
+footnote on what the entitlement actually widens. Rationale:
+[`GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §3.5.
+
 **What shipped, by PR:**
 
 | Pillar | PRs |

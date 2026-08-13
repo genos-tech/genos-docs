@@ -8,9 +8,13 @@ update it whenever a cap moves or a capability lands.
 Companion reads: [`SPOTLIGHT_ARCHITECTURE.md`](SPOTLIGHT_ARCHITECTURE.md)
 (how it works today) and
 [`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](SPOTLIGHT_FUTURE_ARCHITECTURE.md) (the
-roadmap). Values below are the **code defaults**; every `SEARCH_ENGINE[...]`
-key can be overridden per-environment via env var (Railway `backend-django`
-is the prod source of truth) without a code change.
+roadmap). Values below are the **code defaults**; most `SEARCH_ENGINE[...]`
+keys can be overridden per-environment via env var (Railway `backend-django`
+is the prod source of truth) without a code change. **Caveat:** "most", not
+"every" — a key is only an operator lever if `apis/settings.py` actually reads
+it from the environment. `AGENT_INJECT_LANGUAGE` is read via
+`SEARCH_ENGINE.get(..., True)` but has no `os.environ` binding, so it is a
+code-level default only. Check `settings.py` before promising a rollback.
 
 > Scope note: everything here was read out of `genos-api` source. File/line
 > references drift — treat them as pointers, re-grep before relying on them.
@@ -23,6 +27,8 @@ is the prod source of truth) without a code change.
 |---|---|---|---|
 | Max tool calls per request | **10** (per-effort under `AGENT_EFFORT_LEVELS` — see [EFFORT_LEVELS.md](../operations/EFFORT_LEVELS.md)) | `AGENT_MAX_STEPS` | `apis/settings.py` |
 | Grounding chunks per entity | **3** × the per-tool entity limit | `max_chunks_per_entity` (code) | `search.py` — the old `AGENT_CONTEXT_CHUNKS` setting was dead code and was removed (api #155) |
+| Inject the asking user's current date | **on** | `AGENT_INJECT_CURRENT_DATE` | `apis/settings.py` (env-wired) — api #335, see §4b |
+| Inject an answer-language directive | **on** | `AGENT_INJECT_LANGUAGE` | `agent/controller.py` only — **not** env-wired (see the caveat above), so rollback is a deploy. api #336 |
 
 - When a run hits `AGENT_MAX_STEPS` without a final answer, the controller
   stops and emits an error — a complex "do X, then Y, then Z" request can
@@ -72,14 +78,19 @@ is the prod source of truth) without a code change.
 
 ## 4b. Time & event order
 
-The agent **cannot reason about when things happened or in what order**. Two
-independent causes, both missing inputs rather than model limits:
+The agent **still cannot reconstruct the order in which things happened** —
+but it now knows what day it is. One cause remains, and it is a missing input
+rather than a model limit:
 
-- **No current date is injected into the system prompt.** `system_instruction`
-  is `AGENT_SYSTEM_PROMPT` verbatim (`agent/controller.py` ~L1711), so relative
-  phrasing ("last week", "is this overdue", "how long has this been open")
-  is resolved against the model's training cutoff — silently, with no
-  abstention.
+- ~~**No current date is injected into the system prompt.**~~ **✅ Fixed (api
+  #335).** `_drive_loop` appends `Today's date is YYYY-MM-DD (Weekday) in the
+  <zone> timezone.`, resolved in the **asking user's** timezone
+  (`origin.services.user_time.zone_for_user_id`) — date only, never the
+  wall-clock time, so the value is stable for a whole day and the prompt-prefix
+  caches still hit. Fail-open to the server day; rollback lever
+  `AGENT_INJECT_CURRENT_DATE` (default on). Relative phrasing ("last week", "is
+  this overdue") is now resolved against a real anchor rather than the model's
+  training cutoff.
 - **No tool returns a single task's event history.** `TaskActivity` is a
   complete per-task audit log and three tools already read it
   (`get_my_throughput`, `get_task_throughput_stats`, `get_top_task_closers`) —
