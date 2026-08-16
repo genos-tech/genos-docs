@@ -1313,13 +1313,20 @@ never drains, is ours.
 > precedent as email-notify's transient-mail branch. ERROR stays
 > reserved for _our_ failures.
 
-### 4.19 reminder-tick (cron service) — message reminders
+### 4.19 reminder-tick (cron service) — message + to-do reminders
 
-Fires the `MessageReminder` rows whose time has come ("remind me about
-this message in 3 hours" — genos-api #308,
-[`../chat/message-reminders.md`](../chat/message-reminders.md)). Each pass
-takes the due rows, files an Inbox item in the **Activities** tab for each,
-and web-pushes the person who asked for it.
+Fires the reminder rows whose time has come — `MessageReminder` ("remind me
+about this message in 3 hours" — genos-api #308,
+[`../chat/message-reminders.md`](../chat/message-reminders.md)) and
+`ToDoItemReminder` ("remind me about this to-do at 3pm" —
+[`../chat/todo-reminders.md`](../chat/todo-reminders.md)). Each pass takes
+the due rows of **both** kinds, files an Inbox item in the **Activities** tab
+for each, and web-pushes the person who asked for it.
+
+The to-do kind needed **no new service**: it was deliberately added to this
+command rather than given a cron of its own, precisely because of the silent
+failure described next — one service to exist is one service to notice. If
+this service is already deployed, there is nothing to do here for it.
 
 > ⚠️ **Until this service exists, setting a reminder appears to work and
 > then nothing whatsoever happens.** This is the one cron whose absence is
@@ -1395,8 +1402,14 @@ railway ssh --service backend-django \
 railway redeploy --service reminder-tick --yes    # optional: one real tick
 ```
 
-Expected line: `message_reminder: N fired, M skipped (of K due, oldest Ss
-late)`.
+Expected output — **one line per reminder kind**, since this single command
+drains both (that is deliberate: a second cron service would be a second way
+for a whole feature to fail silently):
+
+```
+message_reminder: N fired, M skipped (of K due, oldest Ss late)
+todo_reminder:    N fired, M skipped (of K due, oldest Ss late)
+```
 
 Reading the result:
 
@@ -1407,8 +1420,10 @@ Reading the result:
   logs a WARNING of its own.
 - `skipped` counts reminders that were retired at the last moment rather
   than failing: the message was deleted, or the user had already unflagged
-  or completed it. Not an error — see the three invariants in
-  [`../chat/message-reminders.md`](../chat/message-reminders.md).
+  or completed it (for a to-do: the row was deleted or ticked off). Not an
+  error — see the three invariants in
+  [`../chat/message-reminders.md`](../chat/message-reminders.md) and
+  [`../chat/todo-reminders.md`](../chat/todo-reminders.md).
 - Inbox card appears but no push → the VAPID triple above.
 - Push arrives but the Inbox list does not update until a reload → **also
   expected.** Inbox items are fetched at mount, and this cron has no
