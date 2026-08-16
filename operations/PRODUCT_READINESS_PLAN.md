@@ -210,9 +210,10 @@ deploy and cron run while the channel is enabled (genos-api #247 and
 genos-docs #60). **Diagnosis is one curl with a junk token** — the API host must answer
 400 with the unsubscribe page; the frontend host answering 200 is the smell.
 
-**Residual code gaps** (EMAIL_NOTIFICATIONS.md §3): `muted_targets` parity —
-a muted thread still emails, a gap inherited from push — and locales beyond
-en/ja.
+**Residual code gaps** (EMAIL_NOTIFICATIONS.md §3): locales beyond en/ja, and
+no `comments` email category (the inline-comment fan-out can never mail).
+`muted_targets` parity closed 2026-08-16 — both away channels now share one
+mute predicate (genos-api #342, genos-frontend #478).
 
 The original finding, kept because the ranking argument still explains
 the sequencing: there were exactly four outbound email paths in the
