@@ -56,20 +56,36 @@ the following one). Plus a free `datetime-local` pick.
 ## Delivery
 
 ```
-minutely cron: manage.py message_reminder_tick
-  → message_reminders.fire_due()
-      for each pending reminder with remind_at <= now (oldest first):
-        ├─ retire if moot (message deleted, or no active flag)
-        ├─ claim: UPDATE ... SET fired_at WHERE fired_at IS NULL   ← the lock
-        ├─ InboxItems(item_type=9)      → Inbox “Activities”
-        └─ schedule_push_for_reminder() → Web Push (category message_reminder)
+*/5 cron: manage.py message_reminder_tick --drain-seconds 240
+  └─ one pass per minute inside the single run (CronCommand.drain_passes)
+      → message_reminders.fire_due()
+          for each pending reminder with remind_at <= now (oldest first):
+            ├─ retire if moot (message deleted, or no active flag)
+            ├─ claim: UPDATE ... SET fired_at WHERE fired_at IS NULL   ← the lock
+            ├─ InboxItems(item_type=9)      → Inbox “Activities”
+            └─ schedule_push_for_reminder() → Web Push (category message_reminder)
 ```
 
+**Why a five-minute cron makes minutely passes.** Resolution has to be about a
+minute — the whole promise is "at 3pm", and a reminder that arrives at 3:04 has
+broken it — but Railway's cron floor *is* five minutes, and a `cronSchedule`
+below it never fires at all rather than degrading. So the schedule sits on the
+floor and the run drains: `drain_passes()` loops for `--drain-seconds`, taking a
+fresh `now` each minute. 240 rather than 300 because Railway skips a scheduled
+run whose predecessor is still alive, and a run that overlaps its own successor
+would silently halve the rate. The full trap, including why a manual trigger
+made the broken schedule look fixed, is
+[`../operations/RAILWAY_DEPLOY.md`](../operations/RAILWAY_DEPLOY.md) §4.19.
+
 ⚠️ **Both halves of that delivery are the cron's work, so no cron means no
-reminder — silently, and now for both kinds of reminder.** Setting one still succeeds, the flag and the "reminder
-set for …" chip still appear, and then nothing arrives: no push, no inbox
-card, no log line. The feature shipped before its Railway service existed
-and failed exactly this way in production. Creating the service is
+reminder — silently, and now for both kinds of reminder.** Setting one still
+succeeds, the flag and the "reminder set for …" chip still appear, and then
+nothing arrives: no push, no inbox card, no log line. **This has now failed
+in production twice**, both times this way: first the feature shipped before
+its Railway service existed, then the service existed with a `* * * * *`
+schedule that — being under the cron floor — never fired. The second was even
+quieter than the first, because a service *was* there to look at and it looked
+healthy. Creating the service is
 [`../operations/RAILWAY_DEPLOY.md`](../operations/RAILWAY_DEPLOY.md) §4.19;
 `GET /api/v3/reminders/` warns when it sees pending rows more than 10
 minutes past their time, which is the only alarm available while nothing is
@@ -90,6 +106,101 @@ an "Open in …" chip that routes through the URL-link modal.
 
 There is deliberately **no chat-sidebar activity row**: that feed is what
 other people did to you.
+
+### Live delivery — how a fired reminder reaches an already-open tab
+
+Everything above is the server's half. It is not enough on its own, and the
+reason is structural: **the inbox has exactly one live path, and a cron cannot
+use it.** That path is a socket `"message"` event with `wsType: "inbox"` and
+`alreadyExist === false`, and it is a *client relay* — Django returns the inbox
+payload to the client whose request created the item, and that client emits it.
+It therefore exists only for items one user's action created for another. A
+reminder has no acting client. So the row the cron filed sat there unannounced
+until something happened to re-read `GET /inbox/`, which in practice meant a
+page reload. Both kinds of reminder shipped with that gap and it was reported
+as a bug: "the push arrived, the inbox did not."
+
+The clean fix — let the cron reach the sockets server — is not available:
+genos-sockets has no HTTP ingress, no auth scheme to build one on, and no Redis
+message queue to publish through. So the client closes the gap instead.
+**Whoever has reason to believe the inbox just changed says so**, over a window
+event (`inboxResyncEvent.ts`, same shape and same rationale as
+`selfEchoEvent.ts` — the senders are a service singleton, a hook and a
+service-worker message, none of which can reach React state). `useInboxResync`
+answers by running the same checkpointed delta sync the wake refresh uses, then
+repainting, then announcing anything new:
+
+```
+requestInboxResync(reason, deliveredTag?)          ← window event "inbox:resync"
+  useInboxResync (mounted once, App.tsx)
+    ├─ snapshot itemIds from IndexedDB (not React state — it may not have read yet)
+    ├─ inboxChannel.request("loadInbox")           ← the `?since=` delta, not a full load
+    ├─ setInboxItems(...)                          ← the repaint; ALL rows, however old
+    └─ for each row that is new AND a reminder AND due within 30 min:
+         notifyReminderDue()  →  manager.notify({ id: "<kind>:<reminder_id>", … })
+```
+
+**Two callers ask, and they are complementary rather than redundant.** The
+reminder sweep timer (`reminderSweep.ts`) already existed to re-read the
+pending set shortly after the soonest reminder's time; it now also asks for a
+resync. It fires whether or not a push arrived, which is the entire point. The
+other caller is a push *actually arriving*: `sw.js` forwards every push to every
+tab as `{type: "push-received", tag, url}` and `pushBridge.ts` turns a
+reminder-tagged one into a resync. That covers what no timer could — a reminder
+set on another device after this tab loaded, which this tab has no pending row
+for and therefore armed no timer against.
+
+**The page announces the reminder itself, unconditionally.** This is the fix for
+the other half of the reported bug — a phone that got its reminder while the
+laptop got nothing — and the reasoning is worth keeping, because the obvious
+alternative is wrong. A reminder is the one notification with no in-app channel:
+every other category is routed from a socket event by `notificationRouter`,
+which raises a toast when the tab is visible and an OS card when it is not.
+A cron-filed item reaches that router never, so Web Push was the *only* channel,
+and a device whose push subscription has quietly died is a device that gets
+nothing at all. Two ways that happens with no event either side observes: the
+server **prunes** an endpoint the push service rejects with 404/410, and a 403
+(the push service refusing the signature after a VAPID key rotation) is not
+pruned and simply fails forever. `getSubscription()` returns a healthy-looking
+subscription in both cases, so the page cannot test for it — and must not
+*assume* it works. Hence: reminders are deliberately **absent** from the
+manager's `PUSH_COVERED_CATEGORIES`, exactly as `agent_run_done` is, so a
+push-capable hidden tab still raises its own card.
+
+**Which means two cards for one reminder — collapsed by a shared tag, not by
+suppressing either side.** `NotificationManager.notify` passes `intent.id` as
+the browser notification `tag`; the server pushes with
+`tag=f"{kind}:{reminder.id}"`; `reminderIntentId()` reconstructs that exact
+string from the row's optionals. Whichever card is second *replaces* the first
+rather than stacking beside it. Those two formats are the entire de-duplication
+mechanism and must stay byte-identical — `ReminderNotice.test.ts` asserts the
+format for that reason. Per *reminder*, not per message or per to-do: two
+reminders about the same subject are two separate moments.
+
+One refinement on top: when the resync was triggered by a push that already
+showed a card, the request carries that `deliveredTag` and the page skips its
+own notification for it while still syncing and repainting. The worker's card is
+the richer one (action buttons, `requireInteraction`), so it wins the tie. Any
+*other* reminder in the same delta still gets announced.
+
+Two bounds keep this from misfiring. Only rows **due within 30 minutes** are
+announced (the inbox repaints regardless): a device with an empty IndexedDB
+pulls the whole recent inbox on its first sync, every row looks new to the
+diff, and without the bound a fresh laptop would fire one notification per
+historical reminder. Half an hour rather than something tight because the chain
+has real slack — a five-minutely cron, a 90s sweep grace, throttled background
+timers — all of which is still "just now" to a person, while last night is not.
+And overlapping requests coalesce: a resync in flight sets a re-run flag rather
+than starting a second sync, since a push and its sweep timer land within
+seconds of each other, but it does re-run rather than drop, because the two can
+be about *different* reminders.
+
+Finally, the subscription is re-asserted on tab-visible (throttled to 30
+minutes, in `useNotifications.ts`) and `pushsubscriptionchange` re-subscribes
+and re-registers the new endpoint. `ensurePushSubscription` is an idempotent
+upsert keyed on endpoint, so repairing a rotted subscription is just calling it
+again — tied to becoming visible because the only moment the repair is worth
+anything is when the user is about to rely on it.
 
 ## Components
 
@@ -126,8 +237,11 @@ other people did to you.
   `MAX_HORIZON`, `warn_if_overdue`. Lifted out of `message_reminders` when
   the to-do kind arrived, and re-exported from it, so "not the past, not
   beyond a year" stays one behaviour rather than two that drift.
+- `origin/management/cron_command.py` — `CronCommand.drain_passes()` and the
+  `--drain-seconds` / `--drain-interval` arguments every cron command inherits.
+  Shared with the webhook dispatcher, which sits under the same cron floor.
 - `railway-reminder-tick.toml` + `railway-reminder-tick-entrypoint.sh` —
-  the minutely Railway cron service (`* * * * *`).
+  the Railway cron service: `*/5 * * * *` with `--drain-seconds 240`.
 - `origin/tests/test_message_reminders.py` — the endpoints, the window
   validation, the flag couplings, idempotent firing, moot retirement.
 
@@ -189,15 +303,44 @@ other people did to you.
   had drifted apart before: the digest could not be approved yet still
   made the badge claim there was something to approve.
 
+Live delivery (see the section above) adds five more, all shared with the to-do
+kind:
+
+- `src/features/inbox/inboxResyncEvent.ts` — the `"inbox:resync"` window event,
+  its `reason` / `deliveredTag` detail, and `requestInboxResync()`.
+- `src/hooks/inbox/useInboxResync.ts` — the listener: delta sync, repaint,
+  announce. Mounted **once** in `App.tsx` beside `useNotifications`, not inside
+  `useInboxManagement` — that hook has neither the token nor the manager, and a
+  per-route mount would leave the app deaf to a sweep on most screens. Its
+  inputs are held in a ref so the listener is installed once and never torn
+  down: a sweep firing in a re-subscribe gap is simply lost, since each
+  reminder's timer fires exactly once.
+- `src/services/notifications/reminderNotice.ts` — `isReminderItem`,
+  `reminderIntentId`, `isReminderTag`, `notifyReminderDue`. Composes the card
+  from optionals so it reads in the viewer's language, and deliberately leaves
+  `senderId` unset: the manager drops any intent from the current user, and
+  reminding yourself about your own message is an ordinary thing to have asked
+  for.
+- `src/services/notifications/pushBridge.ts` — binds the service-worker
+  `message` channel once: a reminder-tagged `push-received` becomes a resync,
+  and a `pushsubscriptionchange` renewal re-registers the endpoint.
+- `public/sw.js` — forwards every push to every tab
+  (`matchAll({type: "window", includeUncontrolled: true})`) and handles
+  `pushsubscriptionchange`. The OS card is shown regardless of whether any tab
+  took the message, and a `postMessage` that throws cannot prevent it.
+
 Reminders are **not** cached in IndexedDB — one small GET at boot, and a
 stale cached row would promise a nudge the server has already delivered.
 
 ## Testing
 
-Backend: `python manage.py test origin.tests.test_message_reminders`.
+Backend: `python manage.py test origin.tests.test_message_reminders`, plus
+`origin.tests.test_cron_command` for the drain loop (that one is shared, so a
+change to it can break the webhook dispatcher too).
 Frontend: `ReminderPresets`, `ChannelServiceReminders`,
 `InboxBubbleMessageReminder`, `BubbleMenuOverlayLifetime` under
-`src/__tests__/`.
+`src/__tests__/`, and for live delivery `ReminderNotice`, `InboxResync`,
+`PushBridge` and the push describes in `ServiceWorkerCaching`.
 
 Manually: set a reminder for ~2 minutes out, confirm the message appears in
 the flagged list with its chip, then wait for the push and the Activities
@@ -205,10 +348,24 @@ card. Unflag a message with a pending reminder and confirm nothing arrives.
 In both the main chat and a thread, open the custom date picker and move the
 mouse off the message before clicking a date — the dialog must survive it.
 
+Two more to check specifically, because both shipped broken and neither is
+visible from the server side. **Do not reload while waiting**: the Inbox list
+must gain the row on its own. And a notification must appear even on a device
+whose push is not working — the honest way to test that is to revoke
+notification permission for the site, leave the tab visible, and confirm the
+in-app toast still arrives. Then leave a tab hidden for an hour and come back:
+exactly one card per reminder, not two (the shared tag), and the subscription
+revalidation should have run on becoming visible.
+
 ## Limits
 
-- Resolution is the cron interval: a reminder fires within about a minute
-  of its time, never before it.
+- Resolution is the **drain pass**, about a minute, never before the time
+  asked for. Not the cron interval — the schedule is five-minutely and the
+  passes inside a run are what keep the resolution.
+- A reminder due in the ~60s gap between one run's last pass and the next
+  run's first waits for that next run. Widening `--drain-seconds` to close it
+  would risk overlapping runs, which Railway resolves by *skipping* the new
+  one — a worse failure than a minute's lateness.
 - Horizon is one year (`MAX_HORIZON`).
 - Snooze is "set another time" — there is no one-tap snooze on the
   delivered notification yet.

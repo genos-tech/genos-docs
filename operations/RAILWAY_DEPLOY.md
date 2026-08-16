@@ -38,6 +38,29 @@ One Railway project, 18 services:
 > Setting both a prefixed path and a split-repo source triggers the
 > path-doubling error in Troubleshooting.
 
+> ⚠️ **Cron floor: five minutes, and asking for less gets you nothing.**
+> Twelve of the services above are crons. Railway will not schedule a job
+> more often than every five minutes — *"the shortest time between
+> successive executions of a cron job cannot be less than 5 minutes"* — and
+> a `cronSchedule` below that floor does **not** degrade to five-minutely.
+> **It never fires.** The service deploys green, logs nothing, and sits dead.
+>
+> Its signature is unmistakable once you know it, and baffling until then:
+> pressing **Trigger** in the Railway UI runs the job, and then the schedule
+> appears to work — because a manual run bypasses the scheduler and seeds a
+> last-run timestamp. So one poke "arms" the service until the next deploy,
+> which re-creates the dead schedule. `reminder-tick` and `webhook-deliver`
+> both shipped with `* * * * *` and behaved exactly this way in production.
+>
+> Where per-minute resolution is genuinely the product, put it in the
+> **command**, not the schedule: `CronCommand.drain_passes` (genos-api) runs
+> repeated passes inside one container with `--drain-seconds N`. Both
+> services above now use `*/5 * * * *` with `--drain-seconds 240` — four
+> one-minute passes per run. **240, not 300:** Railway does not terminate a
+> running deployment and **skips** a scheduled run whose predecessor is
+> still alive, so a drain that overran its window would cancel the next tick
+> and halve the rate. Leave the minute of slack.
+
 The two Python services (`backend-django`, `backend-flask`) share the root `Pipfile` / `Pipfile.lock`, so both build from the repo root and use "Config-as-code Path" to select the right `railway.toml`.
 
 > **Note on `railway run`:** `railway run --service X -- <cmd>` injects Railway's environment variables into a process running **on your local machine**, not inside the Railway container. Commands that connect to `*.railway.internal` hostnames (like OpenSearch) will fail from your laptop — those hostnames only resolve inside Railway's private network. Use the approaches described in §4.6 and §6 instead.
@@ -460,7 +483,14 @@ railway variables --service opensearch-reindexer \
 - Root Directory: `/`
 - Config-as-code Path: `backend_django/railway-reindexer.toml`
 
-The cron schedule (`*/10 * * * *`) and start command are defined in that toml file. After saving, Railway triggers the first run immediately and follows the schedule thereafter.
+The cron schedule (`*/10 * * * *`) and start command are defined in that toml file.
+
+> **Railway does not run a cron on deploy.** The first run is the next
+> schedule boundary — up to ten minutes here, and *never* if the schedule is
+> below the five-minute floor (see Topology). So an empty log right after
+> saving is not yet evidence of anything; an empty log twenty minutes later
+> is. Use **Trigger** in the UI if you want a run now, but note that a manual
+> run also masks a dead schedule — see the cron-floor warning.
 
 ### 4.8 demo-user-cleanup (cron service)
 
@@ -1277,8 +1307,10 @@ railway variables --service webhook-deliver \
 
 **One-time dashboard step:** Settings → Source → Root Directory `/`
 (the split `genos-api` repo), Config-as-code Path
-`railway-webhook-deliver.toml`. Schedule (`* * * * *`) and start command
-live in the toml.
+`railway-webhook-deliver.toml`. Schedule (`*/5 * * * *`) and start command
+(with `--drain-seconds 240`, four one-minute passes per run) live in the
+toml. This service also shipped with `* * * * *` and so never ran on its own
+either — see the cron-floor warning under Topology.
 
 **Nothing is queued until somebody creates an endpoint**, so a brand-new
 deployment correctly reports `0 delivery(ies) due` forever until a team
@@ -1339,10 +1371,22 @@ this service is already deployed, there is nothing to do here for it.
 > sees rows more than 10 minutes past their time, which is the only signal
 > that exists when the tick is not running at all.)
 
-**Every minute is the product.** The shortest preset is 20 minutes, so a
-five-minute cron would make "remind me in 20 minutes" up to 25% late. The
-query is one indexed lookup over a partial index that is empty on most
-ticks, so this is cheap to run.
+**Every minute is the product — but the schedule can't say so.** The
+shortest preset is 20 minutes, so a genuinely five-minutely tick would make
+"remind me in 20 minutes" up to 25% late. Railway's floor is five minutes
+regardless (see the cron-floor warning under Topology), so the resolution
+comes from the command instead: `cronSchedule = "*/5 * * * *"` with
+`--drain-seconds 240`, which runs four one-minute passes inside one
+container. The query is one indexed lookup over a partial index that is
+empty on most passes, so this is cheap to run either way.
+
+> ⚠️ **This service shipped with `* * * * *` and therefore never ran on its
+> own.** It is the reference case for the cron-floor warning above: the
+> deploy was green, the logs were empty, and one manual **Trigger** made it
+> appear to work until the next deploy. Symptom from the user's side is
+> identical to the service not existing at all — reminders set fine and then
+> nothing happens. If you are debugging that, check the schedule in the toml
+> *before* the VAPID triple below.
 
 Needs **no Redis** (it deliberately ignores presence — a reminder reaches
 you even at your desk) and **no LLM/Vertex or email variables**. It does
@@ -1380,7 +1424,8 @@ railway variables --service reminder-tick \
 - Config-as-code Path: `railway-reminder-tick.toml` (repo root — no
   `backend_django/` prefix; see the Topology path note)
 
-The schedule (`* * * * *`) and start command live in that toml.
+The schedule (`*/5 * * * *`) and start command (with `--drain-seconds 240`)
+live in that toml.
 
 #### Verify without waiting a minute (and flush a backlog)
 
@@ -1413,8 +1458,13 @@ todo_reminder:    N fired, M skipped (of K due, oldest Ss late)
 
 Reading the result:
 
-- `0 fired (of 0 due)` → **normal**. Most ticks have nothing to do; that
-  is what a minutely cron over an empty index looks like.
+- `0 fired (of 0 due)` → **normal**. Most passes have nothing to do; that
+  is what a per-minute drain over an empty index looks like. A scheduled run
+  repeats the pair four times with a ` [pass 1]`…` [pass 4]` suffix on each
+  line, one pass per minute of its window. A hand-run prints no suffix
+  (`--drain-seconds` defaults to 0), so it looks exactly like the block
+  above — deliberately, since that is the output this runbook tells you to
+  read.
 - `oldest` growing into the hundreds of seconds, tick after tick → the
   cron is not keeping up (or is not running). Past 10 minutes the command
   logs a WARNING of its own.
@@ -1425,10 +1475,24 @@ Reading the result:
   [`../chat/message-reminders.md`](../chat/message-reminders.md) and
   [`../chat/todo-reminders.md`](../chat/todo-reminders.md).
 - Inbox card appears but no push → the VAPID triple above.
-- Push arrives but the Inbox list does not update until a reload → **also
-  expected.** Inbox items are fetched at mount, and this cron has no
-  socket connection to announce anything (same as the digest, §4.15). The
-  push _is_ the live channel.
+- Push arrives but the Inbox list does not update until a reload → **was
+  expected, and is now a bug.** This cron still has no socket connection to
+  announce anything (same as the digest, §4.15) — that part is unchanged and
+  unfixable from here, because genos-sockets has no HTTP ingress and the
+  `wsType: "inbox"` event is relayed by the client whose request created the
+  item. What changed is that the *client* now closes the gap: the reminder
+  sweep timer and an arriving push each trigger a delta sync
+  (`useInboxResync`). See
+  [`../chat/message-reminders.md`](../chat/message-reminders.md) §Live
+  delivery.
+- No push AND no card, on one device only, while another device on the same
+  account gets both → that device's push subscription, not this cron. A
+  subscription can be silently dead (server-pruned on 404/410, or 403-ing
+  since a VAPID rotation) and the browser still reports a healthy one. Since
+  the fix above, the page raises its own notification regardless and
+  re-asserts the subscription on tab-visible, so this should self-heal within
+  one sitting — if it doesn't, check `WEBPUSH_VAPID_PUBLIC_KEY` here against
+  the frontend's `VITE_VAPID_PUBLIC_KEY`.
 
 Health check, from backend-django:
 
