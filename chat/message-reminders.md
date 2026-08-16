@@ -4,6 +4,11 @@ Status: **shipped**. Any chat or thread message can be given a time; when
 that time comes the message is handed back to the user as a Web Push
 notification and an Inbox → Activities card.
 
+To-do rows have the same feature, built on the machinery described here —
+[`todo-reminders.md`](todo-reminders.md) covers only what differs. Anything
+below that talks about the cron, the time window, the push function or the
+inbox type applies to both kinds.
+
 ## Why
 
 Flagging a message ("Flag for later") is a bookmark you have to remember to
@@ -61,7 +66,7 @@ minutely cron: manage.py message_reminder_tick
 ```
 
 ⚠️ **Both halves of that delivery are the cron's work, so no cron means no
-reminder — silently.** Setting one still succeeds, the flag and the "reminder
+reminder — silently, and now for both kinds of reminder.** Setting one still succeeds, the flag and the "reminder
 set for …" chip still appear, and then nothing arrives: no push, no inbox
 card, no log line. The feature shipped before its Railway service existed
 and failed exactly this way in production. Creating the service is
@@ -114,7 +119,13 @@ other people did to you.
   (on by default, coarse-gated by `enable_inbox`).
 - `origin/management/commands/message_reminder_tick.py` — the cron entry
   point; logs `fired/skipped/due` and warns when `max_late_seconds` shows
-  the tick falling behind.
+  the tick falling behind. It drains to-do reminders in the same pass (each
+  kind with its own `--limit`, reported on its own line) and keeps its
+  message-era name so the Railway service needs no change.
+- `origin/services/reminder_window.py` — `validate_remind_at`,
+  `MAX_HORIZON`, `warn_if_overdue`. Lifted out of `message_reminders` when
+  the to-do kind arrived, and re-exported from it, so "not the past, not
+  beyond a year" stays one behaviour rather than two that drift.
 - `railway-reminder-tick.toml` + `railway-reminder-tick-entrypoint.sh` —
   the minutely Railway cron service (`* * * * *`).
 - `origin/tests/test_message_reminders.py` — the endpoints, the window
