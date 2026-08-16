@@ -379,9 +379,10 @@ flaw to the people we ask to trust these signatures.)
 
 **At-least-once.** Deduplicate on `X-Genos-Delivery`.
 
-Deliveries go through a durable outbox drained every minute, so a
+Deliveries go through a durable outbox drained about once a minute, so a
 receiver being down loses nothing — that is the normal case, not the
-exception, which is why this is not an inline POST.
+exception, which is why this is not an inline POST. Treat the interval as
+best-effort: it is a dispatcher's schedule, not a latency guarantee.
 
 Retries back off exponentially: **1m, 2m, 4m, 8m, 16m**, then the
 delivery is marked `FAILED`. Any 2xx is success; a redirect is not.
