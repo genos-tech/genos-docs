@@ -148,6 +148,14 @@ is still about a to-do the user can go and look at.
   option.
 - `TodoItemMoreMenu.tsx` — the "Remind me…" item. Once set, the label *is* the
   time ("Reminder: 3:00 PM"), so the menu answers "when?" without a click.
+- `TodoItemRow.tsx` — the bell on a scheduled row, same icon as that menu item
+  and reading the same `reminderLabel` string, so the two can't disagree about
+  a time the user is relying on. It exists because the menu is closed at rest:
+  without it a resting list looked identical whether a row was coming back on
+  its own or not. It is the row's one non-button icon — it reports, and the
+  menu keeps sole ownership of changing or removing the reminder. It stays on
+  a completed row a reminder outlived, since hiding it would deny something
+  that exists.
 - `src/features/inbox/components/InboxBubble.tsx` — the `kind` switch: the
   sentence, the type chip's label, and the open chip's icon and wording. The
   quoted preview and the deep-link plumbing are shared with the message card.
