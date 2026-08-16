@@ -2,9 +2,9 @@
 
 Status: **Slice 1 shipped** — chat & thread **@mentions** are delivered as OS
 notifications via the browser's Web Push, working when the app tab is
-hidden or closed. Other notification categories still use the existing
-in-app path only. This doc covers what's built, how to configure/test it,
-and the current limitations.
+hidden or closed. Every other category has since been added to the same
+path (see "Current limitations"). This doc covers what slice 1 built, how
+to configure/test it, and where it has been corrected since.
 
 ## Why
 Until now, notifications were **in-app only**: the page showed a toast (or
@@ -157,25 +157,45 @@ auto-applies. Railway serves HTTPS, so the service worker + push work.
   push (in the Django `runserver` output).
 
 ## Current limitations
-- **Coverage = mentions only** (chat + thread `MENTION` activities via the
-  message-create hook). NOT pushed yet: plain chat messages, non-mention
-  thread replies, task comments, reactions, inbox, and **task-body / note
-  mentions** (those go through other code paths without the dispatch hook).
-- **Mute parity is partial:** `webpush_gating` honors `push_enabled` +
-  coarse `enable_mentions` + per-category override, but does **not** yet
-  apply `muted_chats` / `muted_targets`. A muted chat/thread can still
-  push a mention. (Full parity = a later phase; mirror
-  `NotificationManager`'s mute logic in Python + a parity test.)
+- **Coverage is no longer mentions-only.** Since this was written, push
+  grew to every activity category — plain chat messages, non-mention
+  thread replies, task comments, inline comments, reactions, inbox,
+  reminders, agent-run notices, and task-body / note mentions — each with
+  its own `_PUSH_DEFAULTS` entry (all default ON) and its own dispatch
+  entry point in `webpush_dispatch`. The bullets below that still say
+  "mentions" are describing this slice, not today's behavior.
+- **Mute parity: done, with three documented fail-opens.** Both away
+  channels (push and email) call ONE predicate — `is_activity_muted` in
+  `webpush_gating`, `is_chat_muted` on the plain-message path, which has a
+  channel but no Activity row. `muted_chats` covers the coarse per-chat
+  mute; `muted_targets` covers per task / thread / note, honoring each
+  entry's optional `categories` scope. What deliberately does NOT mute:
+  `target_type: "chat"` entries (no UI writes them; `muted_chats` is the
+  chat mute), `note` entries without a `note_type` (personal/task/chat
+  notes have independent primary keys, so a bare note id names up to three
+  notes — the client now always writes the discriminator), and
+  category-scoped entries naming a client-vocabulary category the server
+  doesn't use (`mention_task_body` vs the server's `mention_task`). Each
+  errs toward delivering, because an extra notification is visible and a
+  wrongly suppressed one is not. Thread mutes are one notch *stricter*
+  than the client's: the server matches `thread_root_id or parent_id`, so
+  a nested reply in a muted thread is suppressed away from the app even
+  though the client still toasts it. genos-api #342 + genos-frontend #478.
 - **FE/BE category coupling:** `PUSH_COVERED_CATEGORIES` (frontend) must
   stay in lockstep with what the server actually pushes — a category
   listed there but not pushed loses its hidden-tab notification; one
   pushed but missing there double-notifies.
 - **Deep-link granularity:** a thread mention's push opens the **parent
   channel**, not the specific thread.
-- **Presence dead-zone:** a just-hidden tab keeps its visible-key for up to
-  the TTL (~90 s); during that window neither the push nor the page
-  notification fires for that one event. It's a separate HTTP heartbeat,
-  not folded into the socket `presence.ping`.
+- ~~**Presence dead-zone:** a just-hidden tab keeps its visible-key for up
+  to the TTL (~90 s); during that window neither the push nor the page
+  notification fires for that one event.~~ **Closed** — hiding now clears
+  presence explicitly (`clear_visible` in `presence.py`, called from the
+  frontend's `visibilitychange` + `pagehide`), so push fires right away.
+  The hole it closed was worst on iOS, where a backgrounded PWA's
+  JavaScript is suspended after ~30 s: the page had stopped raising its own
+  notification while the server was still suppressing push. It is still a
+  separate HTTP heartbeat, not folded into the socket `presence.ping`.
 - **Dispatch durability:** sends are fire-and-forget on a thread pool (no
   retry / persistence). Productionize with a queue (e.g. RQ on the
   existing Redis), especially before enabling the high-volume plain-chat
@@ -192,9 +212,12 @@ auto-applies. Railway serves HTTPS, so the service worker + push work.
   icons require `WEBPUSH_MEDIA_BASE_URL`.
 
 ## Suggested follow-ups
-1. Plain-`chats` fan-out (channel members) — the highest-volume path;
-   pair with the RQ queue and group-chat-off-by-default.
-2. Full mute parity in `webpush_gating` + a FE/BE parity test.
-3. Task-body / note mention coverage (hook those activity paths).
-4. Thread-accurate deep-links; per-category customization config.
-5. A "push" settings toggle (`push_enabled`) in the notification settings UI.
+Items 1-3 of the original list are done — the plain-`chats` fan-out,
+full mute parity, and task-body / note mention coverage all shipped (see
+the two corrected bullets above). What remains:
+
+1. The RQ queue for dispatch durability (still fire-and-forget on a thread
+   pool), which the high-volume plain-`chats` fan-out now makes more
+   pressing rather than less.
+2. Thread-accurate deep-links; per-category customization config.
+3. A "push" settings toggle (`push_enabled`) in the notification settings UI.

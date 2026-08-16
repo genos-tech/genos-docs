@@ -108,9 +108,20 @@ bad unsubscribe host must never stop email from being sent.
 
 ## 3. Known gaps / future work
 
-- `muted_targets` is not consulted by push OR email (documented in
-  `email_gating.py`) — a muted thread still emails. Shared-gating
-  follow-up.
+- ~~`muted_targets` is not consulted by push OR email — a muted thread
+  still emails.~~ **Closed** (genos-api #342): the two away channels share
+  one mute predicate in `webpush_gating` — `is_activity_muted` on the
+  activity paths, `is_chat_muted` on the plain-message one — so a muted
+  chat / thread / task / note silences email and push alike. Email was the
+  worse channel to leak on: the outbox row outlives the moment and still
+  sends minutes after the mute. Fail-opens are listed in
+  `21_web_push_notifications_implementation.md`; the note branch needs the
+  `note_type` the client now writes (genos-frontend #478).
+- Every activity category is email-gated but `comments` is NOT: the
+  BlockNote inline-comment fan-out has no `_EMAIL_DEFAULTS` entry, and
+  `should_email` fails closed, so it can never send. That is a missing
+  registration plus a product call on the default (push has it ON), not a
+  mute gap — the frontend `EMAIL_CATEGORIES` has no toggle for it either.
 - `task_assign` category is wired end-to-end but nothing produces
   TASK_ASSIGN activities yet (assignment rides the mention fan-out);
   the FE deliberately shows no toggle for it until a producer exists.
