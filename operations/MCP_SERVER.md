@@ -174,16 +174,21 @@ not the one most references describe.
 standalone GET stream. Version and capabilities now travel in each
 request's `params._meta`. Anything up to `2025-11-25` still handshakes.
 
-**Genos answers both.** Not hedging:
+**Genos answers both**, and which one a client picks changed under us:
 
-- **Legacy is what connects today.** Claude Code 2.1.201 sends
+- **Modern is what connects today.** Claude Code **2.1.236** opens with
+  `server/discover` at `2026-07-28` and, seeing that version supported,
+  never sends `initialize` at all.
+- **Legacy is still what older clients send.** Claude Code 2.1.201 sends
   `initialize` at `2025-11-25`, then `notifications/initialized`, then a
   GET for the removed stream (it accepts the `405`), then `tools/list`.
-  Verified against a probe server; the transcript is replayed as a test.
-- **Modern is fall-forward insurance.** The spec's compatibility matrix
-  has exactly one broken cell — a modern client against a legacy-only
-  server — and it has **no client-side fallback**. Without the modern
-  path, a client upgrade would break the integration silently.
+
+Both transcripts were captured off the wire against a probe server and
+are replayed as tests. The modern path was written as fall-forward
+insurance — the spec's compatibility matrix has one broken cell, a modern
+client against a legacy-only server, with no client-side fallback — and
+it became the live path **within one minor client version**. Worth
+knowing before assuming which branch your traffic takes.
 
 **Stateless, single JSON response, no SSE.** The API runs gunicorn
 `gthread` with 8 threads and `--max-requests 1000`: a held-open stream
@@ -194,7 +199,36 @@ Deliberately not implemented: sessions, resumable streams, MRTR /
 `inputRequests`, `subscriptions/listen`, `x-mcp-header`, pagination.
 None of it serves this loop.
 
-### 5.1 Scope is enforced per tool, not per method
+### 5.1 `tools/list` must carry cache hints on the modern era
+
+**Status:** genos-api #347.
+
+`2026-07-28` made `tools/list` a *cacheable* result, which adds two
+required fields to it — `ttlMs` and `cacheScope`. Clients validate them
+as a pair, and a missing pair fails in a way that reads like anything but
+a schema problem: **the server shows as `Connected` with zero tools.**
+Claude Code 2.1.236 reports
+
+```text
+Invalid result for tools/list:
+  path ["ttlMs"]:      expected number, received undefined
+  path ["cacheScope"]: expected one of "public"|"private"
+```
+
+Genos sends `ttlMs: 0` and `cacheScope: private` — don't store this. Both
+values are load-bearing, not timidity: the visible tool set depends on the
+key's **scope**, so a shared entry would be wrong for whoever asked
+second, and on `AGENT_DISABLED_TOOLS`, a kill switch a cached list would
+keep contradicting. Raise the TTL only once the list stops depending on
+the caller.
+
+The hints go on `tools/list` alone. They are only in the schema for
+results the spec calls cacheable, so stamping them onto `ping`,
+`server/discover` or `tools/call` would invent fields — and a tool call
+is a side-effecting answer that must never be replayed from a cache.
+Legacy results carry neither field, since its schema has no such thing.
+
+### 5.2 Scope is enforced per tool, not per method
 
 Everywhere else in the public API, `HasRequiredScope` keys read-vs-write
 on the **HTTP method**, so a new endpoint inherits the rule instead of
@@ -211,7 +245,7 @@ in `test_mcp_endpoint`. There is also no "new endpoint" to forget: one
 view, one dispatcher, and a write tool cannot reach the registry without
 passing the check.
 
-### 5.2 Access is a plan capability; writes are a key scope
+### 5.3 Access is a plan capability; writes are a key scope
 
 Two different gates, deliberately, because they answer different
 questions.
@@ -236,7 +270,7 @@ fails closed because its doubtful action — sending an unsolicited email
 
 **May this key write?** — the API key's scope, not the agent tier ladder
 (`tool_tiers.disabled_tools_for_level`), which governs what *Genos's own
-LLM* may do autonomously. See §5.1 for why scope cannot be read off the
+LLM* may do autonomously. See §5.2 for why scope cannot be read off the
 HTTP method here.
 
 Note the asymmetry with REST, which is intended: `POST
@@ -267,6 +301,8 @@ bodies, so direct invocation cannot bypass them.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `404`, "Team not found" | The key's user is no longer a member of the team it names. A key outlives the membership that justified it — the check runs per request. |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
+| "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
+| "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
 | `403` with an Origin message | A browser is calling it. Real MCP clients send no `Origin`; the check exists for DNS rebinding. |
 | `403` saying the plan doesn't include MCP | The workspace is on Free or Core. Upgrade under Settings → Plan & Usage; the connection needs no change. REST keeps working meanwhile. |
 | Tool returns a permission error | The key's **user** cannot see that task. Same ACL as the UI (§3.2). |
