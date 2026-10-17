@@ -125,14 +125,22 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, description, priority, effort, due date |
+| `update_task` | Status, title, markdown description, priority, effort, due date; `milestone_id` moves the task into a milestone (`''` detaches it) |
 | `add_comment` | Comment on a task — how the agent reports back |
-| `create_task` | Split discovered work into its own task |
+| `create_task` | Split discovered work into its own task — markdown body, and `milestone_id` files it under a milestone |
 | `assign_task` | Assign or unassign a task |
-| `update_tasks_bulk` | Priority / due date / status / effort across many tasks at once |
+| `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
 | `create_note` | A new personal or task note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile a note (every edit is version-snapshotted) |
+
+A body written by `update_task` or `update_note` shows up in an editor
+that already has the task or note open: the server pushes it into the
+live collaborative doc, and comment threads in that doc survive the
+rewrite. A milestone move links the task exactly like dragging it there
+in the UI does — parent, root and sprint follow, and its sub-tasks move
+with it. A milestone row itself can't be moved, and the target must be in
+the task's own project.
 | `create_todo_item` | A private to-do for the caller |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos |
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
