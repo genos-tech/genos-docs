@@ -186,6 +186,16 @@ railway variables --service backend-collab \
 railway domain --service backend-collab
 ```
 
+Then point backend-django at collab, so an agent / MCP `update_task` body
+rewrite reaches the editor (MIP-694). Use **https** (it is a plain HTTP
+POST, not the browser's `wss://`). Without it the body still saves, but a
+task that was already opened keeps showing its old body:
+
+```bash
+railway variables --service backend-django \
+  --set "COLLAB_INTERNAL_URL=https://\${{backend-collab.RAILWAY_PUBLIC_DOMAIN}}"
+```
+
 > `DJANGO_BASE_URL` is read by `backend_collab/server.js` for the note
 > role-check gate in `onLoadDocument` (it fetches `<DJANGO_BASE_URL>/note/role/check/`).
 > If it is unset the server falls back to the compose-only host
