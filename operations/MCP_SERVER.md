@@ -91,10 +91,10 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-27 of the 57 in the agent registry — **every write tool the registry
+36 of the 57 in the agent registry — **every write tool the registry
 has**, plus the reads worth their context. The cut is still deliberate on
 the read side: every tool costs the connected agent context on **every**
-request it makes, and the 30 left out mostly answer questions Genos's own
+request it makes, and the 21 left out mostly answer questions Genos's own
 assistant gets asked ("who closed the most tasks last sprint"), not
 questions something implementing a task has.
 
@@ -116,6 +116,24 @@ questions something implementing a task has.
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
+
+**GitHub pull requests** (MIP-689). Each one takes a PR URL, usually the
+one already in a task comment, so an agent can see what became of the PR
+it opened without the user relaying it:
+
+| Tool | Does |
+| --- | --- |
+| `get_pr` | State (open / draft / merged / closed), merge time, branches, diff size, body excerpt |
+| `list_pr_reviews` | Formal reviews, newest first: APPROVED, CHANGES_REQUESTED, … |
+| `list_pr_comments` | Conversation **and** inline review comments, with `file_path` / `line` |
+| `list_pr_files` | Changed files with status and line counts, no patches |
+| `list_pr_commits` | Commits in order: short sha, author, first message line |
+
+They run with the **key owner's own** GitHub connection (Integrations in
+Genos), so they see exactly the repos that person can see. Without a
+connection they return "GitHub is not connected". A repo the person can't
+see returns not-found. A dead GitHub grant or an unreachable GitHub comes
+back as a tool error saying so, never as an empty list.
 
 ### 3.2 Writing
 
@@ -447,9 +465,10 @@ bodies, so direct invocation cannot bypass them.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
 - **Custom fields.** No registry tool reads or writes them.
-- **The other 30 registry tools.** All reads, and the cost of a tool is
-  paid on every request, so they earn their way in. Measured: today's 27
-  tools are ~6.8k tokens of every request; all 57 would be ~13k.
+- **The other 21 registry tools.** All reads, and the cost of a tool is
+  paid on every request, so they earn their way in. Measured (chars/4 over
+  `tools/list`): today's 36 tools are ~8.4k tokens of every request, of
+  which the five PR reads are ~690; all 57 would be ~13k.
 - **An API key is broader than this endpoint.** `ApiKeyAuthentication` is
   a global authentication default, so a key also authenticates the
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,
