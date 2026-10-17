@@ -423,7 +423,7 @@ bodies, so direct invocation cannot bypass them.
 | --- | --- |
 | `401` on every call | Key revoked, expired, or the header is missing the `ApiKey` scheme. |
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
-| `404`, "Team not found" | The key's user is no longer a member of the team it names. A key outlives the membership that justified it — the check runs per request. |
+| `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
