@@ -108,6 +108,25 @@ open), never opened (fragment populated; the REST seed then correctly skips).
 **genos-collab needed zero changes** — the headless client is just another
 authenticated client.
 
+**Task bodies had the same gap and no bridge at all** (MIP-694): the agent /
+MCP `update_task` rewrote `TaskMaster.content`, but the editor renders the Yjs
+doc `task-body:<id>`, so any task that had ever been opened kept its old body
+on screen, and the next keystroke autosaved the old body back. A client-side
+fix like the note one can't cover an MCP write, because there's no browser
+in that loop. So this one is **server-side**:
+after the row commits, genos-api (`origin/services/collab_push.py`) posts the
+stored blocks to genos-collab's `POST /internal/documents/replace-blocks`
+(`bodyReplace.js`), which applies them through a Hocuspocus direct connection
+with the same diffed `blocksToYXmlFragment`. Open editors get a broadcast,
+stale IndexedDB replicas converge on their next sync, and the doc's comment
+threads are untouched. Auth is a 60-second HS256 JWT signed with the shared
+JWT secret and carrying `aud: "genos-collab-internal"`, which a user token
+can't satisfy. It's best-effort: with collab down or `COLLAB_INTERNAL_URL`
+unset, the body still saves and that one write stays stale on screen.
+Re-sending a body pushes again (the block ids are fresh), which is the repair
+for docs that went stale before this shipped. MCP `update_note` still has
+the old gap, because its only bridge is the browser (filed separately).
+
 ### Note-body entity links (#55 / #71)
 
 The agent already cites entities everywhere with a token grammar (`task:12`,
