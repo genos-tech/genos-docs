@@ -2,7 +2,8 @@
 
 **Status:** genos-api #285 (endpoint), on top of #282 (markdown task
 bodies), #283 (`ts_updated_at` on tool writes) and #284 (comment
-notification parity). Roadmap item **G4** in
+notification parity); #347 (modern-era cache hints); #356 (every built
+write published — §3.2, §3.3). Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
 Genos speaks [MCP](https://modelcontextprotocol.io) at
@@ -46,7 +47,7 @@ flattened, with checkboxes and code fences reduced to prose.
 
 | Decision | Take it this way |
 | --- | --- |
-| **Scope** | `write` if you want the agent to set status and comment back — which is the point. A `read` key still works for everything else. |
+| **Scope** | `write` if you want the agent to set status and comment back — which is the point. It also grants every other write in §3.2, with **no confirmation step** (§3.3), so `read` is the right choice for an integration that only needs to look. |
 | **Team binding** | Bind it to a team. A personal token works but has to name a team in the URL (§2.3). |
 
 Keys are shown once. `gnos_…`, stored as a SHA-256 hash.
@@ -90,11 +91,14 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-14 of the 57 in the agent registry. The cut is deliberate: every tool
-costs the connected agent context on **every** request it makes, and
-most of the 57 answer questions Genos's own assistant gets asked ("who
-closed the most tasks last sprint"), not questions something
-implementing a task has.
+27 of the 57 in the agent registry — **every write tool the registry
+has**, plus the reads worth their context. The cut is still deliberate on
+the read side: every tool costs the connected agent context on **every**
+request it makes, and the 30 left out mostly answer questions Genos's own
+assistant gets asked ("who closed the most tasks last sprint"), not
+questions something implementing a task has.
+
+### 3.1 Reading
 
 | Tool | Does |
 | --- | --- |
@@ -104,20 +108,75 @@ implementing a task has.
 | `list_projects` | Projects, with the ids and codes other tools take |
 | `list_milestones` | Milestones in a project, with progress |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
-| `get_task_blockers` | What a task is waiting on |
+| `get_task_blockers` | What one task is waiting on |
+| `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
+| `list_note_folders` | How personal notes are filed — the only tool that sees folders |
 | `get_current_user` | Who the key acts as |
-| `get_team_members` | Members and their ids |
-| **`update_task`** | Status, title, description, priority, effort, due date |
-| **`add_comment`** | Comment on a task — how the agent reports back |
-| **`create_task`** | Split discovered work into its own task |
+| `get_team_members` | Team members and their ids |
+| `list_project_members` | Members of **one** project — who may be assigned work there |
 
-The three in bold write and need a **write-scoped** key. A read-only key
-is not shown them at all, and is refused with an actionable message if it
-asks for one anyway (a client may be working from a cached list).
+### 3.2 Writing
 
-### 3.1 Naming a task
+These need a **write-scoped** key. A read-only key is not shown them at
+all, and is refused with an actionable message if it asks for one anyway
+(a client may be working from a cached list).
+
+| Tool | Does |
+| --- | --- |
+| `update_task` | Status, title, description, priority, effort, due date |
+| `add_comment` | Comment on a task — how the agent reports back |
+| `create_task` | Split discovered work into its own task |
+| `assign_task` | Assign or unassign a task |
+| `update_tasks_bulk` | Priority / due date / status / effort across many tasks at once |
+| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
+| `create_note` | A new personal or task note — markdown body, structure preserved |
+| `update_note` | Retitle, rewrite or refile a note (every edit is version-snapshotted) |
+| `create_todo_item` | A private to-do for the caller |
+| `update_todo_item` | Tick off or edit one of the caller's to-dos |
+| `create_calendar_event` | Put an event on the caller's Google Calendar |
+| `update_calendar_event` | Change an existing event |
+| `delete_calendar_event` | Cancel an event — **not reversible from here** |
+
+Prefer the batched ones. `create_task_plan` is the only way to wire
+dependencies between tasks as they are created, and `update_tasks_bulk`
+is all-or-nothing, which is what you want when reprioritizing a
+milestone: one invalid entry rejects the batch instead of leaving it half
+applied.
+
+### 3.3 There is no approval step on this connection
+
+**Status:** genos-api #356.
+
+In the Genos UI every one of these writes pauses on a confirmation card.
+**Over MCP none of them do.** The API key's `write` scope *is* the
+authorization, granted once when you minted the key, and nothing in the
+MCP layer consults the tools' `requires_approval` flag.
+
+That is deliberate, not an oversight. There is no user watching an MCP
+connection — a pause nobody can answer is a hang, and the agent would
+burn its turn waiting for a card that will never be clicked. The
+[capability roadmap](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §9 records
+"autonomous writes without approval" as declined; that decision is about
+**Genos's own in-app agent**, which does have a user present, and this
+surface is the documented exception to it.
+
+Two consequences worth knowing before you mint a write key:
+
+- **A published write runs the moment it is called.** The mitigation is
+  that most of them are recoverable in the UI — note edits are
+  version-snapshotted, task changes are in the activity feed with your
+  name on them, and `update_tasks_bulk` records a `rationale` per change.
+- **`delete_calendar_event` is the one with no undo.** It is published
+  because cancelling a meeting is a thing you ask an agent to do, but it
+  is the tool to think about when deciding whether an integration gets a
+  write key or a read one.
+
+If you want a human in the loop, the gate is the key: give the agent a
+read-scoped key and it can do everything in §3.1 and nothing in §3.2.
+
+### 3.4 Naming a task
 
 `get_task`, `update_task`, `add_comment` and `get_task_blockers` all
 accept any of:
@@ -132,7 +191,28 @@ Numeric ids are the one form nobody has to hand. Resolution is
 **team-scoped** — `PRJ-123` is only unique within a team, and resolving
 across teams would be a quiet ACL hole.
 
-### 3.2 What the agent may see
+### 3.5 Naming a note
+
+A note needs **two** arguments, not one: `note_id` *and* `note_type`.
+The three note tables mint ids independently, so id 12 is a personal
+note, a task note and a chat note all at once — neither value identifies
+a note alone.
+
+A pasted note URL is therefore worth more than a task URL is, because the
+path carries the family:
+
+```
+/workspace/notes/my/12                            personal note 12
+/workspace/notes/task/project/5/task/9/note/12    task note 12
+```
+
+`my`, `team` and `shared` are sidebar buckets over one table, so all
+three are `note_type: 'personal'`. A bare numeric id determines no family
+and the `note_type` you passed is used as-is — nothing guesses one, since
+a guess would be a confident write against the wrong table.
+`search_workspace` returns both halves for every note it finds.
+
+### 3.6 What the agent may see
 
 Exactly what you may see. Every tool enforces its own ACL against the
 key's user, using the same `scope_guards` helpers the app uses — MCP adds
@@ -148,6 +228,8 @@ Say what you would say to a colleague:
 > "Work on PRJ-142."
 > "What's in the auth milestone, and what's blocked?"
 > "Pick up my highest-priority open task."
+> "Break PRJ-142 down into sub-tasks and wire up the order."
+> "Write up what you just did as a note and file it under Specs."
 
 A worked loop, verified end to end against a live stack:
 
@@ -161,6 +243,33 @@ A worked loop, verified end to end against a live stack:
 
 Writes show up in the Genos activity feed **with your name as the
 actor** — the key is you, and the audit trail says so.
+
+### 4.1 Planning, not just executing
+
+The loop above is one task. What §3.2 adds is the step before it: the
+agent can now *write the plan* rather than only work a plan you typed.
+
+> "Read the auth milestone, split what's left into sub-tasks, and order
+> them so nothing is blocked on something later."
+
+That is `get_milestone_summary` → `list_task_dependencies` →
+`create_task_plan`, and the last call is the reason it works in one
+pass — dependencies between tasks being created can only be wired by
+array index, as the plan is created, so repeated `create_task` calls
+cannot express it.
+
+Three habits worth putting in your agent's instructions, for the same
+reason the server states them in its own `instructions` string:
+
+- **Read before writing.** There is no confirmation step to catch a
+  misread (§3.3), and `update_task`'s `content_text` replaces the whole
+  description rather than patching it.
+- **Batch.** One `update_tasks_bulk` over thirty single calls: it is
+  all-or-nothing, so a bad entry rejects the batch instead of leaving a
+  milestone half reprioritized, and it records a `rationale` per change.
+- **Notes for prose, tasks for work.** `create_note` is the right home
+  for a design write-up or a hand-off; `create_task_plan` for anything
+  somebody has to do.
 
 ---
 
@@ -245,6 +354,13 @@ in `test_mcp_endpoint`. There is also no "new endpoint" to forget: one
 view, one dispatcher, and a write tool cannot reach the registry without
 passing the check.
 
+What *is* forgettable is the per-entry `write` flag the check reads —
+hand-set on each of the 13, and a `False` there would hide nothing and
+refuse nothing. So it is not trusted: a test asserts it equals the
+registry's own `requires_approval` for every published tool, which is
+exactly the set of tools that mutate. The per-tool refusal test cannot
+catch that one on its own, because it iterates over the same flag.
+
 ### 5.3 Access is a plan capability; writes are a key scope
 
 Two different gates, deliberately, because they answer different
@@ -305,7 +421,9 @@ bodies, so direct invocation cannot bypass them.
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
 | `403` with an Origin message | A browser is calling it. Real MCP clients send no `Origin`; the check exists for DNS rebinding. |
 | `403` saying the plan doesn't include MCP | The workspace is on Free or Core. Upgrade under Settings → Plan & Usage; the connection needs no change. REST keeps working meanwhile. |
-| Tool returns a permission error | The key's **user** cannot see that task. Same ACL as the UI (§3.2). |
+| Tool returns a permission error | The key's **user** cannot see that task. Same ACL as the UI (§3.6). |
+| A note tool says it needs `note_type` | A bare numeric note id names no family, and nothing guesses one (§3.5). Pass `note_type`, or paste the note's URL. |
+| A write happened with no confirmation | Expected — there is no approval step on this connection (§3.3). A read-scoped key is the gate. |
 
 ---
 
@@ -313,10 +431,17 @@ bodies, so direct invocation cannot bypass them.
 
 - **OAuth.** API keys are right for v1. OAuth matters when a third party
   connects on a user's behalf rather than you connecting your own agent.
-- **Chat and note writes.** Read-only for both today. Worth adding once
-  usage shows what is actually missing rather than guessing.
-- **The other 43 registry tools.** Same reason — the cost of a tool is
-  paid on every request, so they earn their way in.
+- **Chat writes.** Still absent, and the one real gap against "anything a
+  user can do in the UI": there is no send-message tool in the registry
+  at all, so this is not a publishing decision — it is a tool that does
+  not exist yet. Chat notes are read-only for the same reason;
+  `create_note` and `update_note` cover personal and task notes only.
+- **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
+  so an attachment has nowhere to travel. Structural, not a cut.
+- **Custom fields.** No registry tool reads or writes them.
+- **The other 30 registry tools.** All reads, and the cost of a tool is
+  paid on every request, so they earn their way in. Measured: today's 27
+  tools are ~6.8k tokens of every request; all 57 would be ~13k.
 - **An API key is broader than this endpoint.** `ApiKeyAuthentication` is
   a global authentication default, so a key also authenticates the
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,

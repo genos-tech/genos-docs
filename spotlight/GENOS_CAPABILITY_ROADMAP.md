@@ -37,8 +37,11 @@ before anything else.
 
 3. **Proactive Genos is in scope. Autonomous writes are not.** Scheduled and
    event-triggered work ("remind me Friday", "tell me when this gets blocked")
-   is wanted. Every write still pauses for approval — pre-authorizing writes was
-   offered and explicitly declined. §5 covers this; §9 records the refusal.
+   is wanted. Every write **in the app** still pauses for approval —
+   pre-authorizing writes was offered and explicitly declined. §5 covers this;
+   §9 records the refusal, and the one documented exception: the MCP surface,
+   where no user is present to answer a card and the `write` key scope is the
+   authorization instead.
 
 **Theme weighting given:** _Organize my stuff_, _Meetings & time_, _Files &
 images_. **"Act in chat" was offered and not selected** — it is kept in §4.4
@@ -127,9 +130,13 @@ Source of truth: `origin/search_engine/agent/tools/__init__.py` and
 
 **Three facts worth stating plainly, because they shape everything below:**
 
-- **Every write tool is approval-gated.** The model proposes arguments; the
-  controller pauses; the user confirms. This is a design principle, not an
-  implementation detail, and §9 keeps it.
+- **Every write tool is approval-gated _in the app_.** The model proposes
+  arguments; the controller pauses; the user confirms. This is a design
+  principle, not an implementation detail, and §9 keeps it. The gate lives in
+  the **controller**, not in the tools — so the MCP surface, which does not go
+  through it, has no card and uses the API key's `write` scope as the standing
+  authorization (§9, [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md)
+  §3.3). All thirteen writes are published there.
 - **`delete_calendar_event` is the only delete tool in the registry.** Genos
   cannot delete a task, a note, or a todo.
 - **The free tier has `agent_tool_level: read`** — no write tools are declared
@@ -607,6 +614,35 @@ Two levers, and they compose:
 (#19), not as something that happens on its own.** It is the difference between
 §4 making Genos more capable and §4 making Genos slower and less accurate.
 
+### 7.1 This ceiling is the in-app prompt's, not MCP's
+
+Worth separating, because the same sentence was read as a reason to withhold
+already-built tools from the MCP catalog — and the numbers do not support that.
+
+The cost above is paid by **Genos's own agent**, on every turn, out of one
+shared budget it does not control. An MCP client's budget is its own: the
+connected agent's operator chose to connect, pays its own context, and can
+disable tools client-side. Measured on the published catalog:
+
+| Catalog | Tools | Tool declarations |
+| --- | --- | --- |
+| MCP at launch | 14 | ~2.5k tokens |
+| MCP today (#356) | 27 | ~6.8k tokens |
+| Genos's in-app agent | 57 | ~13k tokens |
+
+Publishing the ten remaining **write** tools cost ~3.9k tokens on an MCP
+request — plus ~0.4k for the three reads their descriptions refer to — and
+nothing at all in the app, because the two prompts are separate. Withholding
+them bought no measurable context back from the budget that is actually
+constrained; it only meant a connected agent could read a milestone and not
+reorder it.
+
+So the lever applies asymmetrically: **consolidate before adding NEW tools to
+the registry** (§4, where every tool lands in the in-app prompt), but a
+registry write already built and already paid for is close to free to publish.
+The remaining 30 unpublished tools are all reads, and those still earn their
+way in — see [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §7.
+
 ---
 
 ## 8. Tier 4 — Bigger bets
@@ -632,10 +668,26 @@ All five are in
 Recorded so they don't get re-proposed — the convention borrowed from
 [`../operations/PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md) §7.
 
-- **Autonomous writes without approval.** Offered on 2026-08-02 and explicitly
-  declined. The approval rule is documented as identical on every tier, by rule;
-  a "trust this tool" preference would be the first exception. Revisit only with
-  a real reason and a real undo (§6.5) already shipped.
+- **Autonomous writes without approval — _in the app_.** Offered on 2026-08-02
+  and explicitly declined. The approval rule is identical on every tier, by
+  rule; a "trust this tool" preference would be the first exception. Revisit
+  only with a real reason and a real undo (§6.5) already shipped.
+
+  **The MCP surface is the one exception, and it is deliberate** (genos-api
+  #356, [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.3).
+  Nothing in the MCP layer consults `requires_approval`. The rule above assumes
+  a user is present to answer the card; on an MCP connection nobody is, so a
+  pause is a hang rather than a safeguard. The authorization moves one step
+  earlier instead — to minting a `write`-scoped API key, which is an explicit,
+  revocable, per-integration grant the user makes once in Settings → Developer.
+  A read-scoped key is the gate for anyone who wants one.
+
+  This is not the declined proposal wearing a different hat. What was declined
+  was dropping the card **where there is a user to show it to**; this is a
+  surface that has no card to drop. Keep the two apart when either is revisited:
+  shipping §6.5's undo would change the in-app answer, and would make
+  `delete_calendar_event` — currently the one published write with no undo —
+  recoverable here too.
 - **Multi-agent orchestration.** The docs argue repeatedly for a well-tuned
   single agent over a swarm, citing Anthropic and Cognition. Nothing here needs
   it.
