@@ -121,8 +121,9 @@ in `search_engine/agent/tools/`):
 
 - `create_note` / `update_note` handle only `personal` and `task` notes;
   chat notes are out of scope (`create_note.py`, `update_note.py`).
-- `add_comment` strips @mentions and rich formatting — plain text only
-  (`add_comment.py`).
+- `add_comment` parses markdown (headings, lists, code, tables, links) like
+  `update_task`, but can't @-mention: it has no way to resolve a user id
+  (`add_comment.py`, MIP-696).
 - Calendar is the only entity the agent can **delete**.
 
 ## 6. Quotas, metering & gating
