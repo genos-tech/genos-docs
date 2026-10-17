@@ -91,7 +91,7 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-37 of the 58 in the agent registry — **every write tool the registry
+39 of the 60 in the agent registry — **every write tool the registry
 has**, plus the reads worth their context. The cut is still deliberate on
 the read side: every tool costs the connected agent context on **every**
 request it makes, and the 21 left out mostly answer questions Genos's own
@@ -103,7 +103,7 @@ questions something implementing a task has.
 | Tool | Does |
 | --- | --- |
 | `get_task` | One task in full — description, status, assignee, comments |
-| `list_my_tasks` | The caller's own queue, most urgent first |
+| `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, status, priority, assignee, overdue |
 | `list_projects` | Projects, with the ids and codes other tools take |
 | `list_milestones` | Milestones in a project, with progress |
@@ -111,6 +111,7 @@ questions something implementing a task has.
 | `get_task_blockers` | What one task is waiting on |
 | `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7) |
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
+| `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
 | `list_note_folders` | How personal notes are filed — the only tool that sees folders |
@@ -146,12 +147,18 @@ all, and is refused with an actionable message if it asks for one anyway
 | --- | --- |
 | `update_task` | Status, title, markdown description, priority, effort, due date; `milestone_id` moves the task into a milestone (`''` detaches it) |
 | `add_comment` | Comment on a task — how the agent reports back |
+| `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `create_task` | Split discovered work into its own task — markdown body, and `milestone_id` files it under a milestone |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
 | `create_note` | A new personal or task note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile a note (every edit is version-snapshotted) |
+| `create_todo_item` | A private to-do for the caller |
+| `update_todo_item` | Tick off or edit one of the caller's to-dos |
+| `create_calendar_event` | Put an event on the caller's Google Calendar |
+| `update_calendar_event` | Change an existing event |
+| `delete_calendar_event` | Cancel an event — **not reversible from here** |
 
 A body written by `update_task` or `update_note` shows up in an editor
 that already has the task or note open: the server pushes it into the
@@ -160,11 +167,6 @@ rewrite. A milestone move links the task exactly like dragging it there
 in the UI does — parent, root and sprint follow, and its sub-tasks move
 with it. A milestone row itself can't be moved, and the target must be in
 the task's own project.
-| `create_todo_item` | A private to-do for the caller |
-| `update_todo_item` | Tick off or edit one of the caller's to-dos |
-| `create_calendar_event` | Put an event on the caller's Google Calendar |
-| `update_calendar_event` | Change an existing event |
-| `delete_calendar_event` | Cancel an event — **not reversible from here** |
 
 Prefer the batched ones. `create_task_plan` is the only way to wire
 dependencies between tasks as they are created, and `update_tasks_bulk`
@@ -205,8 +207,8 @@ read-scoped key and it can do everything in §3.1 and nothing in §3.2.
 
 ### 3.4 Naming a task
 
-`get_task`, `update_task`, `add_comment`, `get_task_blockers` and
-`get_task_history` all accept any of:
+`get_task`, `update_task`, `add_comment`, `add_task_delivery`,
+`get_task_blockers` and `get_task_history` all accept any of:
 
 ```
 PRJ-123                                          the display id
@@ -270,6 +272,55 @@ and tag, start-date and custom-field changes are not recorded at all.
 Neither are changes made by bulk cascades (moving a milestone's subtree,
 deleting a milestone, pushing a sprint, moving a task between projects),
 which write with a queryset `update()` that fires no signal.
+
+### 3.8 Branch ↔ task: delivery links
+
+**Status:** MIP-687.
+
+A task records which branches and PRs are delivering it, as structured
+rows (`TaskDelivery`: repo, branch, PR URL, state, merged time). `get_task`
+returns them as `deliveries`. Before this, the only link was a PR URL
+inside a comment or the task's link list: you could get from a task to its
+PR, but never back again.
+
+Links come from two places:
+
+- **The GitHub webhook**, for a branch whose name carries the display id
+  (`feature/PRJ-42-x`, `prj-42`). When the PR opens, the task gets a link.
+  Every later event on that PR (closed, merged, reopened, retitled)
+  updates the state of **every** link to it, including links made by
+  hand. This works only on repos with a registered Genos webhook, and only
+  within the teams of whoever registered it.
+- **`add_task_delivery`**, for any other branch: one named before the
+  convention, or one that names no task (`feat/mcp-publish-built-writes`).
+  It takes `pr_url`, or `branch` + `repo`, or both. You can record a
+  branch before its PR exists; the PR is attached to that link when it
+  opens. With GitHub connected, the PR's state is read on the spot.
+  Otherwise the state is `unknown` until the webhook next reports it.
+
+Writing the same link twice changes nothing. There is one row per task
+and PR (URL casing doesn't matter) and one row per task and branch until
+a PR exists, so an agent can record a link without checking first.
+
+`find_task_by_delivery` goes the other way. It checks stored links first,
+then a display id in the branch name, and **nothing else**. A branch that
+neither covers returns `matches: []`, not the closest title. An agent
+picking up work mid-branch needs to know "not linked", because a guess
+means writing to the wrong task.
+
+`list_my_tasks` filters on the same rows:
+
+| `delivery` | Tasks |
+| --- | --- |
+| `open_pr` | A PR is open (drafts count): what's in flight |
+| `merged_pr` | A PR merged and the task is still not Closed, usually one to close |
+| `no_pr` | No PR recorded |
+
+A link whose state is `unknown` is in neither `open_pr` nor `merged_pr`,
+because putting it in either would be a guess. It still counts as a PR,
+so `no_pr` leaves it out. Links that existed before the table (`pr_linked`
+history entries, auto-linked PR URLs) were backfilled as `unknown`, apart
+from PRs that had auto-closed their task, which are recorded as merged.
 
 ---
 
