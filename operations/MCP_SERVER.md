@@ -91,7 +91,7 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-36 of the 57 in the agent registry — **every write tool the registry
+37 of the 58 in the agent registry — **every write tool the registry
 has**, plus the reads worth their context. The cut is still deliberate on
 the read side: every tool costs the connected agent context on **every**
 request it makes, and the 21 left out mostly answer questions Genos's own
@@ -109,6 +109,7 @@ questions something implementing a task has.
 | `list_milestones` | Milestones in a project, with progress |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
 | `get_task_blockers` | What one task is waiting on |
+| `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7) |
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
@@ -204,8 +205,8 @@ read-scoped key and it can do everything in §3.1 and nothing in §3.2.
 
 ### 3.4 Naming a task
 
-`get_task`, `update_task`, `add_comment` and `get_task_blockers` all
-accept any of:
+`get_task`, `update_task`, `add_comment`, `get_task_blockers` and
+`get_task_history` all accept any of:
 
 ```
 PRJ-123                                          the display id
@@ -244,6 +245,31 @@ Exactly what you may see. Every tool enforces its own ACL against the
 key's user, using the same `scope_guards` helpers the app uses — MCP adds
 no second, laxer path. A task in a project you are not a member of comes
 back as a permission error even when its display id resolves.
+
+### 3.7 Checking what happened: `get_task_history`
+
+**Status:** MIP-690.
+
+With no approval step and no undo, the agent's way to confirm a write
+stuck — and to see who else touched the task — is to read the task's
+history. Every entry carries the actor and a `via` saying how the change
+arrived:
+
+| `via.kind` | Meaning |
+| --- | --- |
+| `app` | Someone signed in to the Genos UI |
+| `agent` | Genos's own assistant, after the user approved the write |
+| `api_key` | A public-API or MCP call. Also carries `key_id`, `key_name` and `key_prefix`, so a connected agent can tell its own writes from a UI edit by the same person |
+| `pr_merge` | Closed by a merged GitHub PR (`pr_url` says which). No actor — the webhook is unauthenticated |
+| `dependencies` | The automatic Open↔Blocked flip when a blocker opens or closes |
+| `github` | A linked PR or a PR comment arriving from GitHub |
+| `unknown` | Recorded before MIP-690, or by a process with no request (a management command) |
+
+Not in the history: description edits are listed without their text,
+and tag, start-date and custom-field changes are not recorded at all.
+Neither are changes made by bulk cascades (moving a milestone's subtree,
+deleting a milestone, pushing a sprint, moving a task between projects),
+which write with a queryset `update()` that fires no signal.
 
 ---
 
@@ -467,8 +493,9 @@ bodies, so direct invocation cannot bypass them.
 - **Custom fields.** No registry tool reads or writes them.
 - **The other 21 registry tools.** All reads, and the cost of a tool is
   paid on every request, so they earn their way in. Measured (chars/4 over
-  `tools/list`): today's 36 tools are ~8.4k tokens of every request, of
-  which the five PR reads are ~690; all 57 would be ~13k.
+  `tools/list`): the 36 tools before `get_task_history` were ~8.4k tokens
+  of every request, of which the five PR reads are ~690; all 57 would
+  have been ~13k.
 - **An API key is broader than this endpoint.** `ApiKeyAuthentication` is
   a global authentication default, so a key also authenticates the
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,
