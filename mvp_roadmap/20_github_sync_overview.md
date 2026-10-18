@@ -19,7 +19,7 @@ Features driven by this convention:
 | Branch chips | Live branches whose name contains `display_id` | TaskMainBlock "Branches" section |
 | PR badges in task table | PRs whose head branch matched `display_id` (live + persisted) | DraggableTaskRow `pr` cell |
 | Auto-append PR URLs to `task.links` | Same PRs as above, marked `isAutoLinked: true` | DynamicURLManager "Links" section |
-| Auto-close on PR merge (opt-in) | `pull_request.closed.merged` event whose head ref contains `display_id` of an assignee-opted-in task | Task status flips to "Closed" |
+| Auto-close on PR merge (opt-in) | `pull_request.closed.merged` event whose head ref contains `display_id` of an assignee-opted-in task (or that a recorded `TaskDelivery` links to it), once none of the task's other PRs is still open | Task status flips to "Closed" |
 | PR-comment activity | `issue_comment` / `pull_request_review_comment` events on a PR whose head matches `display_id` | TaskActivityFeed `pr_comment_added` row |
 
 ---
@@ -136,6 +136,10 @@ All payloads pass through HMAC-SHA256 signature verification first (`X-Hub-Signa
 A task only auto-closes if **its assignee** has `auto_close_on_pr_merge=True` (toggle in Settings → Tasks). Default off. The reporter's preference is ignored — the assignee owns the "done" decision.
 
 A PR's branch can contain multiple display IDs (`feature/GEN-42-and-GEN-99`) — each matched task is evaluated independently against its own assignee's setting. Tasks already in `DONE_STATUSES` are skipped (no clobber on webhook replays or post-merge hotfix re-merges).
+
+**Every PR must merge (MIP-710).** A task delivered by several PRs (api + frontend + docs) closes when the **last** one merges, not the first. On each merge, `_other_open_prs` reads the task's `TaskDelivery` rows; any other PR still `open` (drafts included) holds the close, and the merge is logged and left at that. Only `open` holds it: a PR closed without merging was abandoned, a branch-only link has no PR to wait on, and an `unknown` row was never read — holding on any of them would pin the task open with nothing left to merge. The merging PR is excluded by URL, so it never holds itself even if its own row's state sync failed.
+
+Because of the hold, a merge also matches tasks that a recorded delivery links to the PR (`add_task_delivery` on a branch that names no task), not only tasks whose display id is in the head ref — otherwise a task whose last PR sits on such a branch would never close. Both matches are limited to the registrar's teams (`_repo_team_ids`).
 
 ### 4.2 PR-comment activity — actor attribution
 
@@ -290,7 +294,7 @@ Both sources are deduped by `html_url`.
 
 ### Auto-close
 
-- **First merge wins**: when multiple matching PRs exist (hotfix, v2, etc.), only the first PR's merge auto-closes the task. Subsequent merges are no-ops because the task is already in `DONE_STATUSES`. Manually reopen if needed — not auto-reopened.
+- **Only known PRs hold the close**: the hold reads `TaskDelivery`, so a PR counts only once the webhook (or `add_task_delivery`) has recorded it. A PR opened on a repo with no registered hook isn't known and doesn't hold anything. A later PR opened after the task closed doesn't reopen it — reopen manually if needed.
 - **Reporter preference ignored**: only the assignee's opt-in matters. Tasks with multiple stakeholders only honor the assignee.
 - **No "reverse close"**: closing the PR without merging does not close the task. (Different from the merge path on purpose.)
 
