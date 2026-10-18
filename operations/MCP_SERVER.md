@@ -91,7 +91,7 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-39 of the 60 in the agent registry — **every write tool the registry
+41 of the 62 in the agent registry — **every write tool the registry
 has**, plus the reads worth their context. The cut is still deliberate on
 the read side: every tool costs the connected agent context on **every**
 request it makes, and the 21 left out mostly answer questions Genos's own
@@ -151,6 +151,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_task` | Split discovered work into its own task — markdown body, and `milestone_id` files it under a milestone |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
+| `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
 | `create_note` | A new personal or task note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile a note (every edit is version-snapshotted) |
@@ -168,8 +169,14 @@ in the UI does — parent, root and sprint follow, and its sub-tasks move
 with it. A milestone row itself can't be moved, and the target must be in
 the task's own project.
 
-Prefer the batched ones. `create_task_plan` is the only way to wire
-dependencies between tasks as they are created, and `update_tasks_bulk`
+Prefer the batched ones. `create_task_plan` wires dependencies between
+tasks as it creates them; `update_task_dependencies` wires them between
+tasks that already exist. It refuses a self-dependency, a duplicate, a
+task the key's owner can't see (at **either** end, since a link shows
+each task's title on the other) and any edge that would close a cycle,
+however long — the UI refuses only the direct reverse. Flipping an edge
+is one call: remove it and add the reverse together. A task with an open
+blocker turns Blocked automatically. Like it, `update_tasks_bulk`
 is all-or-nothing, which is what you want when reprioritizing a
 milestone: one invalid entry rejects the batch instead of leaving it half
 applied.
