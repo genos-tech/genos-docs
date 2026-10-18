@@ -131,6 +131,10 @@ export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(
 
 > `JWT_SECRET` must be identical across `backend-flask`, `backend-django`, and `backend-collab`. Rotating it requires redeploying all three.
 >
+> Every production secret is listed by name in
+> [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md), with what rotating it breaks.
+> Record a rotation there.
+>
 > `FIELD_KEY` is generated **once per project**. On a project that already has
 > one, copy backend-django's `OAUTH_TOKEN_ENCRYPTION_KEY` instead: a new key
 > cannot decrypt the OAuth tokens and webhook secrets already stored.
