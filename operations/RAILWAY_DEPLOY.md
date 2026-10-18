@@ -125,9 +125,38 @@ railway variables --service Redis
 export JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export FLASK_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export DJANGO_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+# Fernet key for OAuth tokens + webhook signing secrets at rest (§4.18).
+export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 ```
 
 > `JWT_SECRET` must be identical across `backend-flask`, `backend-django`, and `backend-collab`. Rotating it requires redeploying all three.
+>
+> `FIELD_KEY` is generated **once per project**. On a project that already has
+> one, copy backend-django's `OAUTH_TOKEN_ENCRYPTION_KEY` instead: a new key
+> cannot decrypt the OAuth tokens and webhook secrets already stored.
+
+### 3.1 What refuses to boot (MIP-719)
+
+Every service now **fails closed**: a missing variable stops the process
+instead of letting it come up on a dev fallback. On Railway that is a deploy
+that never passes its healthcheck, so the previous deployment keeps serving.
+Nothing goes down; the new deploy just doesn't go live until the variable is
+set.
+
+`DJANGO_DEBUG` is **off unless it is exactly `true`** (it used to default to
+on, which meant open credentialed CORS, no Secure cookies and no HSTS on any
+service that lost the variable). Set `DJANGO_DEBUG=false` anyway: it is what
+every block below does, and it makes the intent visible in the dashboard.
+
+| Service | Refuses to start without |
+| --- | --- |
+| `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), and a valid Fernet `OAUTH_TOKEN_ENCRYPTION_KEY` |
+| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there |
+| `backend-collab` | `JWT_SECRET`, `PG_PASSWORD` (it no longer falls back to `postgres`) |
+| `backend-flask` | Nothing new refuses to start, but `CORS_ORIGINS` unset (or whitespace/commas only) falls back to `http://localhost:3000`, so every real origin is refused. Set it (§4.5) |
+
+`DJANGO_DEBUG=true` turns off every check in the first two rows. It is for
+the docker-compose dev stack only.
 
 ---
 
@@ -144,10 +173,16 @@ railway variables --service backend-django \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "OAUTH_TOKEN_ENCRYPTION_KEY=$FIELD_KEY" \
   --set "ALLOWED_HOSTS=\${{RAILWAY_PUBLIC_DOMAIN}}"
 
 railway domain --service backend-django
 ```
+
+> **The first deploy is held until §4.5 sets `CORS_ALLOWED_ORIGINS`.** The
+> web boot check (§3.1) refuses the localhost default, and the frontend's
+> domain doesn't exist yet. Expected, and harmless on a new project: there is
+> no earlier deployment to keep serving.
 
 > `REDIS_URL` is read by `apis/settings.py:CACHES`. Use the
 > `\${{Redis.REDIS_URL}}` reference (not a hardcoded string) so the
@@ -309,7 +344,7 @@ Four traps in how that value is parsed and matched, all invisible from the outsi
 
 - **Exact string, no normalization.** `python-engineio` tests `origin not in allowed_origins`, so `https://genosai.dev/` (trailing slash, either in the config or in the request) and `https://Genosai.dev` (case) fail to match — reproduced against the pinned `python-engineio` 4.13.3 in the sockets image, 2026-08-13. A cosmetic typo is a total outage for that origin.
 - **Import-time evaluation.** `Config.CORS_ORIGINS` is a class-body assignment in `genos-sockets/config/config.py`, evaluated once when the module is imported, so a `CORS_ORIGINS` change only takes effect on a **process restart**, which drops every live socket. Batch the change.
-- **A whitespace-only value fails OPEN at the engine.io layer.** `CORS_ORIGINS` unset or `""` falls back to `["http://localhost:3000"]`, but `"  "` and `","` parse to `[]` — and `[]` is engineio's "CORS handling disabled" value, so the origin guard is skipped entirely and any origin is served (`200`, no `access-control-*` header, so browsers still block but non-browser clients are unrestricted). Both measured against `python-engineio` 4.13.3 in the running image, 2026-08-13. Never write "empty means localhost" without this caveat.
+- **A whitespace-only value used to fail OPEN at the engine.io layer; it now fails closed (MIP-719).** `"  "` and `","` used to parse to `[]`, and `[]` is engineio's "CORS handling disabled" value: the origin guard was skipped and any origin was served (`200`, no `access-control-*` header, so browsers still blocked but non-browser clients were unrestricted; measured against `python-engineio` 4.13.3, 2026-08-13). The parser now treats them like unset, `["http://localhost:3000"]`, so every real origin is refused and the boot log says `CORS_ORIGINS is blank ('  ')`. A list containing `*` is still allow-all.
 - **`/health` is more permissive than `/socket.io/`.** The plain HTTP routes are handled by flask-cors, which matches the host case-**insensitively** (`https://Genosai.dev` → `200` + echoed header, verified against flask-cors 6.0.5 in the image, 2026-08-13), while engineio rejects it. A green `/health` CORS check does not prove sockets will connect.
 
 > **Neither a callable nor a regex works as the *shared* value — the two consumers do not agree on matching.** `genos-sockets/app.py` passes the one `Config.CORS_ORIGINS` to **both** — `SocketIO(..., cors_allowed_origins=Config.CORS_ORIGINS, …)` and `CORS(app, resources={r"/*": {"origins": Config.CORS_ORIGINS}})` — so any clever value has to satisfy both. All measured in the sockets image (`python-engineio` 4.13.3, `flask-cors` 6.0.5), 2026-08-13/14:
@@ -1112,6 +1147,7 @@ railway variables --service email-notify \
   --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
   --set "REDIS_URL=\${{Redis.REDIS_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
@@ -1205,6 +1241,7 @@ railway add --service email-digest
 railway variables --service email-digest \
   --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
