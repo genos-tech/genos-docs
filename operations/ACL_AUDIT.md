@@ -41,6 +41,12 @@ that launders a guess into a fact.
 | medium (19)    | ✅ closed — api #259/#265/#269/#270/#271/#272/#273                                           |
 | low / ok (135) | correctly scoped                                                                             |
 
+> **Superseded as a completeness claim — see [2026-10-18](#2026-10-18-what-this-audit-missed).**
+> "All 208 rows closed" was true of the rows. It was not true of the API: a
+> later code audit found routes this one never listed, open to any signed-in
+> user in any tenant. Those are closed now, and the question this table
+> could not answer — _is there a route nobody checked?_ — is asked by CI.
+
 ### The last row was misfiled in this document, by its author
 
 `GithubWebhookView.post` was carried here — in a published revision of this
@@ -99,6 +105,64 @@ removed, which is the other half of why "re-read first" is not ceremony:
   inaccessible task looked harmless, but `test_404_when_task_unknown`
   pins 404 for an unknown id — so the two would have become
   distinguishable, an existence oracle (api #268).
+
+## 2026-10-18: what this audit missed
+
+A second, code-first audit (the MIP-617 pre-launch security pass) found
+routes where **any signed-in user, in any tenant, could read or change
+another tenant's data by id** — after every row above was closed. They were
+fixed as MIP-711's sub-tasks, each with a cross-tenant test that fails
+before its fix:
+
+| Status                                    | Where                                                                                                    | What was open                                                                                                                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅ api #384                               | `task_views.py` — attachments, body attachment, comments, reactions, mentions, dependencies, task create | No `can_access_task` at all. Upload/list/delete any task's files; comment or react **as any `sender_id`**; edit or delete anyone's comment; link any two tasks; create a task in any project.  |
+| ✅ api #385                               | `favorite_note_views.py` · `recent_note_views.py`                                                        | Favorite/recent any `note_id`, then read its title back from the sidebar — every personal, task and chat note on the install, ids being sequential.                                            |
+| ✅ collab #14                             | Hocuspocus `onAuthenticate` · `connection.readOnly`                                                      | A note viewer's edits were accepted and broadcast; revoking access left open editors connected (now re-checked periodically).                                                                  |
+| ✅ api #386 · sockets #26 · frontend #507 | task comment / reaction / heartbeat / `typing` / `presence.ping`                                         | Broadcast rooms, comment authors and presence cards taken from the client: post into another project's room, impersonate a colleague's roster row, ship phone/email across a cross-team share. |
+| api #391 (review)                         | `CheckProjectExistsView` · `ProjectMasterView.delete`                                                    | Existence oracles: "does team X have a project named Y" for any team; an owner-only refusal (200) for a real project id vs 404 for a made-up one.                                              |
+
+**Two of these were rows here, marked ❌ not a defect.** The "re-read was
+worth doing" table above refutes `AllFavoriteNotesMetaView.get` and
+`AllRecentNotesMetaView.get` because they _call `validate_request_user`_.
+They did — and it proves only that the caller asked for **their own list**.
+What was on the list was never checked: the ids went straight into
+`note_id__in`. The refutation read the guard that was there and didn't ask
+what it guarded. The lesson in this file is "read the handler"; the
+refinement is **read it for the id that crosses the boundary, not for the
+presence of a check.**
+
+The rest were never rows. The audit's passes were scoped to list and
+enumeration endpoints plus single-object GETs, so writes on task
+sub-resources, the collab and socket servers, and yes/no endpoints fell
+outside what it was asked to find.
+
+### The replacement: every route declares its check, in CI
+
+A table can't show the route nobody listed, so the completeness question now
+lives in `genos-api` itself (api #391):
+
+- `origin/tests/route_access.py` holds one entry per routed DRF view — 242
+  classes — as one of `public(reason)`, `signed_in(reason)`,
+  `self_only(reason)` or `checked(*helpers)`.
+- `origin/tests/test_route_access.py` walks the URL resolver and fails on a
+  routed view with no entry (naming it), a stale entry, a `public` entry
+  that isn't actually anonymous (or the reverse), a named helper none of the
+  view's handlers can reach, a handler of a `checked` view that reaches none
+  of its helpers and never refers to the caller, or a `self_only` view that
+  never mentions `request.user`.
+
+It cannot prove a reachable helper is applied to the **right id** — that is
+exactly the `validate_request_user` mistake above, and it stays the job of
+each endpoint's cross-tenant test. What it guarantees is that a new route
+can't ship without someone writing down, in the PR, what stops a stranger.
+
+The same PR found a fail-closed bug the other way round: the two v3
+surface-activity endpoints checked a bare `TeamMembers` row, which refused a
+team **owner** without one in their own team. Use `is_team_member`, which
+counts ownership. It also deleted `GetAllTeamsView` (every team's name and
+email, to any caller) and `NotePermissionView`: unrouted and unreferenced,
+and one `path()` away from live.
 
 ## Scale
 
