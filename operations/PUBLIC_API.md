@@ -84,7 +84,31 @@ Two kinds of key, distinguished by whether a team is attached:
 | **Team key**              | still that user                           | one team, always                       | bots and integrations that must outlive one person's involvement |
 
 A team key **ignores** a `team_id` naming a different team; otherwise the
-binding would be advisory.
+binding would be advisory. The binding covers every route, including the
+ones that name an object instead of a team: `GET/PATCH /tasks/<id>/`
+answers 404 for a task outside the key's team, and `POST /tasks/` refuses
+a `project_id` from another team, even when the key's owner can reach
+both. (A personal token still spans its owner's teams; its owner's ACL
+is what narrows it.)
+
+**A team key works only while its owner is a member of that team**
+(MIP-718). The membership is re-checked on every request, strictly:
+`TeamMembers`, not guest or cross-team access. Leaving the team also
+revokes the leaver's keys for it (`drop_in_team_access` →
+`revoke_team_api_keys`), so the owner's list shows them as gone instead
+of live-looking. Personal tokens are left alone, because leaving one team
+is no reason to break a script that works in the others. Deleting an
+account revokes every key the person held.
+
+**A key authenticates under `/api/public/` and nowhere else**
+(MIP-718). Before that, `ApiKeyAuthentication` was in DRF's
+`DEFAULT_AUTHENTICATION_CLASSES`, so a key was a full session on every
+`v2`/`v3` endpoint, none of which read its scope or team. A leaked
+**read-only** key could export the account, delete it, or invite
+members. Now the default is JWT only, and `PublicApiView` (which MCP
+inherits) is the one view family that names the key class.
+`test_api_keys.TestOnlyPublicViewsAcceptAKey` walks every route and fails
+if any other view starts accepting a key, however it got there.
 
 Both act as a _person_. There is no non-human principal in Genos — adding
 one would mean teaching every ACL check, audit trail and attribution
@@ -109,12 +133,43 @@ curl -X POST https://api.genosai.dev/api/v2/api-keys/ \
 `scope` is `read` (default) or `write`. `team_id` is optional — omit it
 for a personal token; supplying it requires owner/editor on that team.
 
+**Every key expires.** `expires_in_days` is an integer from 1 to 365.
+Omitting it, or sending `null`, means **90 days**; there is no "never",
+and a boolean is a 400 rather than being read as `1`. (Until MIP-718 a
+key defaulted to never expiring and could be set to last ten years, so
+the keys that leak, the ones pasted into a CI config and forgotten,
+were exactly the ones that never stopped working.) Keys made before that
+change still carry `expires_at = null` and stay valid until revoked.
+Settings → Developer labels them "Never expires — replace it".
+
 The response carries `key` **once**. Only a SHA-256 hash is stored, so
 there is no recovery path; a lost key is re-created, not retrieved.
 
 Revoke with `DELETE /api/v2/api-keys/<id>/`. Revocation is checked on
 **every** request, not cached — the point of revoking is that it takes
 effect the moment you realise a key leaked.
+
+### The owner's view of team keys
+
+`/api/v2/api-keys/` lists only the caller's **own** keys, so a team key an
+editor minted, which acts on the team for up to a year, used to be
+invisible to the person accountable for it. The team **owner** now has:
+
+```
+GET    /api/v2/team/api-keys/?team_id=<uuid>        every live key bound to the team
+DELETE /api/v2/team/api-keys/<id>/?team_id=<uuid>   revoke one of them
+```
+
+Both use a session JWT. The list leaves out revoked and expired keys, and
+adds `userId`, `userName` and `userEmail` to each entry so the owner can
+see who made it. The owner gets this, but editors don't, even though
+editors can mint team keys: an editor revoking another editor's
+integration is a dispute between peers with no one above them to
+appeal to. Anyone but the owner gets 404 (not 403), and so do a
+malformed `team_id`, a personal token's id, and another team's key id.
+None of those responses say whether the team or the key exists. In
+Settings → Developer this is the "Team API keys" section, shown only
+when the list call succeeds.
 
 A key stops working immediately when its user is deactivated or deleted,
 because the authenticator re-checks `is_active` and `is_deleted` itself.
