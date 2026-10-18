@@ -1,6 +1,12 @@
 # OpenSearch Operator Commands
 
-Quick reference for inspecting the chunk index from the dockerised dev setup. The security plugin is disabled locally ([docker-compose.yml](../docker/docker-compose.yml) — `DISABLE_SECURITY_PLUGIN=true`), so plain `curl` works with no auth. In production, prepend `-u <user>:<pass>` and use `https://`.
+Quick reference for inspecting the chunk index from the dockerised dev setup. The security plugin is disabled locally (genos-platform `docker/docker-compose.yml` — `DISABLE_SECURITY_PLUGIN=true`), so plain `curl` works with no auth.
+
+**These are for local dev only.** Production OpenSearch (RAILWAY_DEPLOY §4.4) takes HTTPS and the `genos_app` login, and it's reachable only on Railway's private network. That login is confined to `knowledge_chunks*`: listings like `_cat/indices` show only those indices, and other indices, cluster settings and the security API get a 403. Inspect production through the app's client from the `backend-django` dashboard shell, which has no `curl` anyway:
+
+```bash
+python manage.py shell -c "from origin.search_engine.opensearch_client import get_client as c, get_index_alias as a; print(c().cluster.health()['status'], c().count(index=a())['count'])"
+```
 
 | What | Where |
 |---|---|

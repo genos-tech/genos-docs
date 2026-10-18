@@ -44,6 +44,21 @@ fails auth between services, not at boot.
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in and calendar connect | Ken | Unknown | In-flight sign-ins |
 | `WEBPUSH_VAPID_PRIVATE_KEY` / `WEBPUSH_VAPID_PUBLIC_KEY` | Web Push. The frontend's `VITE_VAPID_PUBLIC_KEY` must be the same pair | Ken | Unknown | **Every push subscription.** Browsers must resubscribe, and the frontend has to be rebuilt with the new public key. |
 
+## OpenSearch (the `opensearch` service and its clients)
+
+Set on the `opensearch` service. The genos-api services read them as
+reference variables (`${{opensearch.…}}`, RAILWAY_DEPLOY §4.4), so each one
+is set in one place only. Made by `genos-platform/docker/opensearch/make-certs.sh`
+(the TLS three) or `openssl rand` (the password).
+
+| Name | Protects | Owner | Last rotated | A rotation breaks |
+| --- | --- | --- | --- | --- |
+| `OPENSEARCH_APP_PASSWORD` (clients: `OPENSEARCH_PASSWORD`) | The `genos_app` login: read and write on every tenant's search index | Ken | Unknown | Search and indexing until every client has redeployed. The node loads the new password at boot, so redeploy `opensearch` first, then the clients. |
+| `OPENSEARCH_TLS_KEY` / `OPENSEARCH_TLS_CERT` | The node's TLS identity, HTTP and transport. **The certificate expires**: record the date `make-certs.sh` prints below, and renew before it | Ken | Unknown | Rotated with `OPENSEARCH_TLS_CA`, always: see that row. |
+| `OPENSEARCH_TLS_CA` (clients: `OPENSEARCH_CA_CERT`) | The only CA the clients trust for OpenSearch. `make-certs.sh` discards the CA's private key, so every renewal is a new CA and a new node pair together | Ken | Unknown | Search on every client until it redeploys with the new CA. Set all three on `opensearch`, redeploy it, then redeploy the clients straight after. |
+
+Cert expiry: unknown until the first `make-certs.sh` run (MIP-721 cutover).
+
 ## genos-sockets (backend-flask)
 
 | Name | Protects | Owner | Last rotated | A rotation breaks |
@@ -70,7 +85,6 @@ name.
 
 | What | Where | Owner | Notes |
 | --- | --- | --- | --- |
-| OpenSearch | No credentials yet: the security plugin is off, and only the private network reaches it | — | MIP-721 adds a user and TLS. They'll belong in the genos-api table. |
 | Genos API keys (`gnos_…`) | Created per user in Settings and stored as SHA-256 hashes | Each key's owner | Revoke unused ones in Settings. A key used by an agent is stored on that machine; keep it in the OS keychain, not in a script. |
 | WarpStream account and agent keys (`aks_…`) | WarpStream console | Ken | Used only by the 2025 experiments in `genos-platform/infra/deployments`. Three keys were committed there, so revoke them. |
 | GitHub `genos-tech` org | GitHub | Ken | Secret scanning: each repo runs the blocking `secret-scan` workflow (gitleaks). On genos-frontend, which is public, also turn on GitHub secret scanning and push protection. |
