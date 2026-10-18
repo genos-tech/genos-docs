@@ -14,7 +14,7 @@ One Railway project, 18 services:
 | `backend-flask`             | `/`              | `backend/railway.toml`                      | Nixpacks (Pipenv) |
 | `backend-django`            | `/`              | `backend_django/railway.toml`               | Nixpacks (Pipenv) |
 | `backend-collab`            | `backend_collab` | _(auto-detected)_                           | Nixpacks (Node)   |
-| `opensearch`                | n/a              | n/a (Docker image)                          | Docker image      |
+| `opensearch`                | `/` (genos-platform) | `docker/opensearch/Dockerfile` (§4.4)   | Dockerfile        |
 | `opensearch-reindexer`      | `/`              | `backend_django/railway-reindexer.toml`     | Nixpacks (Pipenv) |
 | `demo-user-cleanup`         | `/`              | `backend_django/railway-demo-cleanup.toml`  | Dockerfile        |
 | `agent-judge-sampler`       | `/`              | `backend_django/railway-judge-sampler.toml` | Dockerfile        |
@@ -245,22 +245,67 @@ railway variables --service backend-django \
 
 ### 4.4 opensearch
 
-```bash
-railway add --service opensearch --image opensearchproject/opensearch:3.6.0
+The node runs with the security plugin **on** (MIP-721): HTTPS only, one
+login (`genos_app`) whose role covers the `knowledge_chunks*` indices and
+nothing else, and a certificate signed by our own CA. Its index holds every
+tenant's searchable text, so it gets the same care as the database.
 
+The service builds from the **genos-platform** repo: source repo
+`genos-tech/genos-platform`, Root Directory `/`, Dockerfile path
+`docker/opensearch/Dockerfile` (dashboard → `opensearch` → **Settings →
+Build**). Don't point it at the stock `opensearchproject/opensearch` image:
+the stock image ships demo users whose password hashes are public.
+
+**1. Make the certificates, once, on your own machine** (needs `openssl`):
+
+```bash
+cd genos-platform/docker/opensearch
+./make-certs.sh ~/opensearch-certs      # refuses a directory that exists
+```
+
+It writes three one-line base64 files (`ca.b64`, `node.b64`,
+`node-key.b64`), prints the certificate's expiry, and throws away the CA's
+private key. Record the expiry in
+[`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md#opensearch-the-opensearch-service-and-its-clients).
+Delete the directory once the variables below are set.
+
+**2. Set the variables.** Paste the file contents in the dashboard's
+**Variables → Raw Editor** rather than on a command line, so they stay out of
+your shell history:
+
+| Variable | Value |
+| --- | --- |
+| `OPENSEARCH_APP_PASSWORD` | `openssl rand -base64 32`. 16 characters minimum, 72 bytes maximum (bcrypt). |
+| `OPENSEARCH_TLS_CA` | contents of `ca.b64` |
+| `OPENSEARCH_TLS_CERT` | contents of `node.b64` |
+| `OPENSEARCH_TLS_KEY` | contents of `node-key.b64` |
+
+```bash
 railway variables --service opensearch \
   --set "cluster.name=semantic-search-cluster" \
   --set "node.name=opensearch" \
   --set "discovery.type=single-node" \
   --set "bootstrap.memory_lock=true" \
-  --set "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m -Dperformance_analyzer.enabled=false -Dperformance_analyzer.rca.enabled=false" \
-  --set "DISABLE_INSTALL_DEMO_CONFIG=true" \
-  --set "DISABLE_SECURITY_PLUGIN=true" \
-  --set "UID=0" \
-  --set "GID=0"
+  --set "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m -Dperformance_analyzer.enabled=false -Dperformance_analyzer.rca.enabled=false"
 ```
 
-> **Volume permissions:** Railway mounts volumes owned by root, but the OpenSearch image runs as user `opensearch` (uid 1000). `UID=0`/`GID=0` tells the entrypoint to run as root so it can write to the volume. This is safe because the service is private-network only.
+**Don't set** `DISABLE_SECURITY_PLUGIN`, `UID` or `GID`. On Railway the
+image refuses to start with the security plugin disabled. It starts as root
+only to `chown` the data dir and write the certificates, then runs OpenSearch
+as the `opensearch` user, so `UID=0`/`GID=0` does nothing.
+
+> **The boot refuses, rather than starts unsafe.** The node exits with a
+> `genos-opensearch:` line when the password is missing or out of range, a
+> TLS variable is missing or isn't base64 of the right PEM block, or the
+> service has a public domain or TCP proxy (`RAILWAY_PUBLIC_DOMAIN` /
+> `RAILWAY_TCP_PROXY_DOMAIN`). It also exits if it can't load its security
+> config within five minutes of booting (securityadmin's own error follows).
+> Each boot reloads the security config from the image, so a changed
+> `OPENSEARCH_APP_PASSWORD` takes effect on the next deploy even with a volume.
+>
+> **Failed logins and refused requests** are logged as audit lines
+> (`FAILED_LOGIN`, `MISSING_PRIVILEGES`) in the service's own logs. The
+> `Authorization` header is never logged.
 >
 > The `-Dperformance_analyzer.*=false` flags disable the PerformanceAnalyzer plugin, which also tries to write to the data directory and floods the logs with `AccessDeniedException` errors on startup.
 >
@@ -268,9 +313,59 @@ railway variables --service opensearch \
 >
 > **Private-network binding (IPv6).** Railway's private network is IPv6-only on legacy environments (and dual-stack on newer ones), but the stock OpenSearch image binds `network.host: 0.0.0.0` (IPv4 only). If `opensearch.railway.internal:9200` is refused/unreachable from `backend-django` or the reindexer, add `--set "network.host=::"` to the variables above and redeploy. See [Railway private networking](https://docs.railway.com/private-networking) and the Troubleshooting section.
 
+**3. Clients.** Every service that talks to OpenSearch (`backend-django`
+§4.6, `opensearch-reindexer` §4.7, `demo-user-cleanup` §4.8,
+`opensearch-maintenance` §4.11, `agent-digest` §4.15) sets these four next to
+`OPENSEARCH_HOST`/`OPENSEARCH_PORT`, as reference variables so each value
+lives only on `opensearch`:
+
+```bash
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
+```
+
+With `DJANGO_DEBUG=false` the api refuses to connect without TLS and the
+login: the web server won't boot (`ImproperlyConfigured: OpenSearch
+needs …`), and a cron fails on its first search call. `OPENSEARCH_CA_CERT`
+is the only CA it trusts, and it checks that the certificate names the host
+it dialled. `${{opensearch.RAILWAY_PRIVATE_DOMAIN}}` is
+`opensearch.railway.internal` as long as the service is called `opensearch`,
+which is the name `make-certs.sh` puts in the certificate. If you rename the
+service, pass its new private domain as an extra argument to `make-certs.sh`
+and rotate the three TLS variables.
+
 **One-time dashboard step** (not scriptable via CLI):
 
-`railway open` → `opensearch` → **Networking** — disable the public domain. OpenSearch must only be reachable on the private Railway network (`opensearch.railway.internal:9200`).
+`railway open` → `opensearch` → **Networking** — no public domain and no TCP
+proxy. OpenSearch must only be reachable on the private Railway network
+(`opensearch.railway.internal:9200`); the image refuses to boot if either is
+attached. **No OpenSearch Dashboards in production:** it's for local
+development only (docker-compose).
+
+#### Cutover from the unsecured node (one-time, MIP-721)
+
+The api change refuses to talk to an unsecured node, so the order matters:
+
+1. Merge the genos-platform PR. Set step 1–2's variables on `opensearch`,
+   remove `DISABLE_SECURITY_PLUGIN`, `DISABLE_INSTALL_DEMO_CONFIG`, `UID` and
+   `GID`, switch its source to the Dockerfile above, and redeploy. Search is
+   down from here until step 3.
+2. Set the four client variables (step 3) on every client service. The code
+   still deployed ignores the login and the CA, so its searches and cron runs
+   fail until step 3. That's expected, and nothing is lost: the reindex in
+   step 3 rebuilds everything from Postgres.
+3. Merge the genos-api PR. Its deploy redeploys `backend-django`, and the
+   boot CMD's `opensearch_setup` creates the index on the new node. Then run
+   one full pass from the `backend-django` shell, as in §7:
+   ```bash
+   python manage.py opensearch_reindex
+   ```
+   A volume (below) doesn't carry anything across: the old node's data was
+   readable without a login, so start the secured node empty.
+4. Check one search from the app, and that the `opensearch` logs show no
+   `FAILED_LOGIN` from our own services.
 
 > **No volume needed for MVP.** OpenSearch data is a derived cache of Postgres — the `opensearch-reindexer` cron rebuilds it from Postgres every 10 minutes. Using the container's ephemeral filesystem avoids Railway's volume permission issue entirely. The only trade-off is a short cold-start window (≤10 min) after a redeploy while the first reindex pass completes.
 
@@ -286,7 +381,7 @@ Add a volume when **any** of these become true:
 
 **How to add it:**
 
-1. Ship the entrypoint that makes a volume usable. The `opensearch` service builds from this repo's `docker/opensearch/Dockerfile`, whose baked-in entrypoint starts as root, `chown`s the data dir to the `opensearch` user (uid 1000), then drops privileges. **This is required** — Railway mounts volumes owned by `root`, but the OpenSearch process runs as 1000, so without the chown the node dies on boot with `AccessDeniedException: /usr/share/opensearch/data/nodes`. (The old `UID=0`/`GID=0` + `chmod` recipe does **not** work: this image's process still runs as 1000, and its stock entrypoint has no `TAKE_FILE_OWNERSHIP` chown.) Make sure the deployed `opensearch` image is on a commit that includes this Dockerfile.
+1. Nothing to ship: the `opensearch` service already builds from genos-platform's `docker/opensearch/Dockerfile` (§4.4), whose entrypoint starts as root, `chown`s the data dir to the `opensearch` user (uid 1000), then drops privileges. That's what makes a volume usable — Railway mounts volumes owned by `root`, but the OpenSearch process runs as 1000, so without the chown the node dies on boot with `AccessDeniedException: /usr/share/opensearch/data/nodes`. (The old `UID=0`/`GID=0` + `chmod` recipe does **not** work: this image's process still runs as 1000.) The volume also keeps the security index, so each boot reloads users and roles from the image; a rotated password still takes effect.
 
 2. `railway open` → `opensearch` → **Settings → Volumes → New Volume**
    - Mount path: `/usr/share/opensearch/data`
@@ -370,7 +465,10 @@ Use a Railway reference variable so the service connection arrow appears in the 
 railway variables --service backend-django \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 ```
 
 #### 4.6.2 OpenAI embeddings
@@ -503,7 +601,10 @@ railway variables --service opensearch-reindexer \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 ```
 
 **Embedding provider — must match `backend-django`.** The reindexer writes _document_ vectors; `backend-django` embeds the _query_ at search time. If the two services use different embedding providers (or different models / dimensions), document and query vectors land in **different embedding spaces** and the semantic / k-NN lane returns noise — only the BM25 keyword lane keeps working. Env vars are **not** shared between services, so you must set the embedding config here too, identical to §4.6. Pick the variant matching `backend-django`:
@@ -557,7 +658,10 @@ railway variables --service demo-user-cleanup \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 ```
 
 > `REDIS_URL` must point at the **same** Redis instance backend-django uses.
@@ -696,7 +800,10 @@ railway variables --service opensearch-maintenance \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 ```
 
 > Like `demo-user-cleanup`, this job needs **no embedding or LLM keys** —
@@ -1057,7 +1164,12 @@ railway variables --service agent-digest \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
-  --set "OPENSEARCH_URL=..." \
+  --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
+  --set "OPENSEARCH_PORT=9200" \
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}" \
   --set "GEMINI_SA_BASE64=..." \
   --set "AI_COST_METER=true" \
   --set "AI_CREDITS_SHADOW=true" \
@@ -1774,7 +1886,7 @@ non-Django app services:
 
 | Skip | Why |
 | --- | --- |
-| **`opensearch`** | Stock `opensearchproject/opensearch:3.6.0` image — **not our code**. It logs through its own log4j2 config, so `LOG_FORMAT` is meaningless here. Structuring its logs is a separate log4j2 task, and low value: it's a derived cache of Postgres, not where app errors surface. |
+| **`opensearch`** | `opensearchproject/opensearch:3.6.0` plus our plugins and security config (§4.4), but OpenSearch itself is **not our code**. It logs through its own log4j2 config, so `LOG_FORMAT` is meaningless here. Structuring its logs is a separate log4j2 task, and low value: it's a derived cache of Postgres, not where app errors surface. |
 | `opensearch-dashboards`¹, `Postgres`, `Redis` | Third-party images / managed plugins — same reason. |
 | `frontend` | Static assets served to the browser; no server-side log stream to classify. |
 
@@ -2034,18 +2146,25 @@ python manage.py shell -c "from origin.search_engine.embeddings import get_activ
 `Bulk index reported N errors (success=0)` in the reindexer logs means the cron ran but couldn't write to OpenSearch. The hostname resolved (so it's not DNS) — the `opensearch` service is either down or not listening on the private network. Decide persistent-vs-transient from the **dashboard shell** on `backend-django` (not `railway run`, which can't reach `*.railway.internal`):
 
 ```bash
-curl http://opensearch.railway.internal:9200/_cluster/health
-curl http://opensearch.railway.internal:9200/knowledge_chunks_current/_count
+python manage.py shell -c "from origin.search_engine.opensearch_client import get_client as c, get_index_alias as a; print(c().cluster.health()['status'], c().count(index=a())['count'])"
 ```
 
+This goes through the app's own client, so it also checks the TLS and login
+variables (§4.4 step 3). The image has no `curl`. It prints health and the
+document count, e.g. `green 1234`. An `SSLError` means `OPENSEARCH_CA_CERT`
+doesn't match the node's `OPENSEARCH_TLS_CA`, or the host isn't one the
+certificate names. `AuthenticationException(401)` means `OPENSEARCH_PASSWORD`
+isn't the node's current `OPENSEARCH_APP_PASSWORD`; the node's logs show it as
+`FAILED_LOGIN`.
+
 - **Transient** — health responds, count > 0, only some ticks error: OpenSearch restarted mid-reindex. The 512 MB heap (§4.4) is tight for OpenSearch 3.x; an OOM-restart drops connections mid-`_bulk`. With the MVP's ephemeral storage the index is also rebuilt after every redeploy, leaving a ≤10-min cold-start window. Raise the heap (`-Xms1g -Xmx1g`, ≥2 GB RAM) and/or attach a volume (§4.4 Post-MVP).
-- **Persistent** — `curl` itself is refused, count is 0 / every tick errors: the node isn't reachable on the private network at all. Railway private networking is IPv6-only (legacy) / dual-stack (new), but the stock image binds `network.host: 0.0.0.0` (IPv4 only), so connections over the IPv6 `*.railway.internal` address are refused. Bind IPv6 and redeploy:
+- **Persistent** — the check itself gets `ConnectionError ... Connection refused`, count is 0 / every tick errors: the node isn't reachable on the private network at all. Railway private networking is IPv6-only (legacy) / dual-stack (new), but the stock image binds `network.host: 0.0.0.0` (IPv4 only), so connections over the IPv6 `*.railway.internal` address are refused. Bind IPv6 and redeploy:
 
 ```bash
 railway variables --service opensearch --set "network.host=::"
 ```
 
-Then re-check `_cluster/health` and read the `opensearch` service logs for OOM / `bind` / bootstrap errors. Ref: [Railway private networking](https://docs.railway.com/private-networking).
+Then re-run the check and read the `opensearch` service logs for OOM / `bind` / bootstrap errors, and for a `genos-opensearch:` line saying why the node refused to start (§4.4). Ref: [Railway private networking](https://docs.railway.com/private-networking).
 
 ### `index_not_found_exception` / `no such index [knowledge_chunks_current]` (404)
 
@@ -2138,7 +2257,10 @@ railway variables --service backend-django \
   --set "ALLOWED_HOSTS=\${{RAILWAY_PUBLIC_DOMAIN}}" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false" \
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}" \
   --set "OPENAI_API_KEY=sk-..." \
   --set "GEMINI_API_KEY=AIza..."
 railway domain --service backend-django
@@ -2163,18 +2285,16 @@ railway variables --service backend-collab \
   --set "PG_PASSWORD=\${{Postgres.PGPASSWORD}}"
 railway domain --service backend-collab
 
-# opensearch (disable public domain in dashboard after this — no volume needed)
-railway add --service opensearch --image opensearchproject/opensearch:3.6.0
+# opensearch: source genos-platform, Dockerfile docker/opensearch/Dockerfile;
+# no public domain; no volume needed. Run make-certs.sh first and paste
+# OPENSEARCH_APP_PASSWORD + OPENSEARCH_TLS_{CA,CERT,KEY} in the Raw Editor (§4.4).
+railway add --service opensearch
 railway variables --service opensearch \
   --set "cluster.name=semantic-search-cluster" \
   --set "node.name=opensearch" \
   --set "discovery.type=single-node" \
   --set "bootstrap.memory_lock=true" \
-  --set "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m -Dperformance_analyzer.enabled=false -Dperformance_analyzer.rca.enabled=false" \
-  --set "DISABLE_INSTALL_DEMO_CONFIG=true" \
-  --set "DISABLE_SECURITY_PLUGIN=true" \
-  --set "UID=0" \
-  --set "GID=0"
+  --set "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m -Dperformance_analyzer.enabled=false -Dperformance_analyzer.rca.enabled=false"
 
 # opensearch-reindexer (set Source config in dashboard after this)
 railway add --service opensearch-reindexer
@@ -2186,7 +2306,10 @@ railway variables --service opensearch-reindexer \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false" \
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}" \
   --set "OPENAI_API_KEY=sk-..."
 
 # demo-user-cleanup (set Source config in dashboard after this)
@@ -2204,7 +2327,10 @@ railway variables --service demo-user-cleanup \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 
 # agent-judge-sampler (set Source config in dashboard after this)
 # Cron: 0 * * * *  — F2: judges ~10% of grounded done-runs → AgentRunJudgement.
@@ -2232,7 +2358,10 @@ railway variables --service opensearch-maintenance \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=false"
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_USERNAME=genos_app" \
+  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}"
 
 # frontend
 railway add --service frontend
