@@ -133,6 +133,14 @@ curl -X POST https://api.genosai.dev/api/v2/api-keys/ \
 `scope` is `read` (default) or `write`. `team_id` is optional — omit it
 for a personal token; supplying it requires owner/editor on that team.
 
+`allow_destructive` opts a key into tools that can't be undone. Today that
+is one MCP tool, `delete_calendar_event` (MIP-723, and
+[MCP_SERVER.md](MCP_SERVER.md) §3.3 for why write scope alone isn't
+enough). Leaving it out, or sending `null`, means `false`. Only a JSON
+boolean is accepted (`"true"` or `1` is a 400), and `true` on a key that
+isn't write-scoped is a 400 as well. It is set when the key is minted and
+can't be changed afterwards. Responses carry it as `allowDestructive`.
+
 **Every key expires.** `expires_in_days` is an integer from 1 to 365.
 Omitting it, or sending `null`, means **90 days**; there is no "never",
 and a boolean is a 400 rather than being read as `1`. (Until MIP-718 a
