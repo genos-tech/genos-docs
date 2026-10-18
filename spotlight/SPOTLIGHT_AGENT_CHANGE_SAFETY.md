@@ -109,7 +109,15 @@ A checklist in the tools README / PR template. Every new tool ships with:
   args — `tools/base.py` — so the test pins that invariant per tool.)
 - [ ] **Injection boundary** — if it returns user-authored free text, it wraps it
   in `wrap_workspace_content(...)`. Assert the wrap. Forgetting it silently
-  reopens the prompt-injection hole.
+  reopens the prompt-injection hole. Text fetched from the internet uses
+  `wrap_web_content(...)` instead (MIP-723).
+- [ ] **Egress** — if any argument leaves Genos (a third-party query, a URL
+  fetched), it goes through the `agent/egress.py` check the way `search_web`
+  does. Retrieved text can steer the model into putting private data in
+  that argument, so the check has to run before the call goes out.
+- [ ] **Undo** — if it destroys something that can't be recovered, mark it
+  `destructive=True` in `views/public/mcp/tools.py`. On MCP, a key must then be
+  opted in with `allow_destructive` to call it (MIP-723).
 - [ ] **`requires_approval=True` for any write** (enforced generically by §4.1,
   but call it out so the author sets it deliberately).
 - [ ] **Quota/tier wiring** — external or expensive tools (web, LLM-heavy) are
