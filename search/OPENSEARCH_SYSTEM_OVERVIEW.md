@@ -254,10 +254,27 @@ ACL helpers per entity type live in
   `chat_note_acl_user_ids(...)` — owner + parent-context members +
   explicit `NotePermissionMaster` grants
 
-**Permission changes** (adding a member to a chat, etc.) require
-re-ingesting the affected entity so the new `acl_user_ids` lands in
-OpenSearch. Today this happens via the periodic `opensearch_reindex`
-cron rather than instantly on the event.
+**Permission changes** (adding or removing a project or channel member)
+require re-ingesting every entity in that scope, so the new
+`acl_user_ids` lands in OpenSearch. The incremental cron selects by
+content timestamp and can't see a membership change, so membership
+writes queue their scope in `SearchAclDirty`
+([acl_dirty.py](../backend_django/origin/search_engine/acl_dirty.py)):
+
+- `post_save` / `post_delete` receivers on `ProjectMembers` and
+  `ChannelMember`, plus a hand-placed mark wherever a queryset
+  `.update()` changes membership (no receiver sees those). A new
+  `.update()` on either table must mark too.
+- Each `opensearch_reindex` pass claims the queue, re-emits everything
+  in the claimed scopes (a metadata-only update, so nothing is
+  re-embedded) and deletes the rows it claimed. A pass with errors, a
+  dry run, or an `--entity-types` subset that skips an ACL-bearing type
+  keeps them for the next pass.
+- A scope with no readers left is tombstoned, so its old chunks are
+  purged rather than kept under the old ACL.
+
+So a removal takes effect within one cron tick (10 minutes), not
+instantly. Pending marks: `SearchAclDirty.objects.all()`.
 
 ---
 
@@ -513,9 +530,11 @@ Likely an ACL update that hasn't been re-ingested. Check:
 client.get(index=alias, id="chat:dm:5:msg:42")["_source"]["acl_user_ids"]
 ```
 
-If the user's id isn't in the list, force a reindex of the affected
-entity. Long-term fix: wire socket events to incremental reindex on
-permission changes.
+If the user's id isn't in the list, check whether the scope is still
+queued (`SearchAclDirty`) and whether the last cron pass logged errors.
+A pass with errors keeps its marks. ACLs that went stale before the
+queue existed (MIP-722) aren't queued: a full `opensearch_reindex`
+heals them without re-embedding.
 
 ### "Adding a new entity type"
 
