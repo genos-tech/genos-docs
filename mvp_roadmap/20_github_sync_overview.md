@@ -90,12 +90,18 @@ Case-insensitive, word-boundary. `GEN-42-foo`, `feature/GEN-42_fix`, `gen-42` al
 
 ### 3.3 Registered repos (`GithubWebhookRegistration`)
 
-A `(owner, repo)` row gets created the **first time** a user pastes a PR URL from that repo into any task's Links field. Auto-registration calls `POST /repos/{o}/{r}/hooks` using the saving user's OAuth token. Once registered, that repo is in scope for:
+A `(owner, repo)` row gets created the **first time** a user does either of these for a repo:
+
+- pastes a PR URL from that repo into any task's Links field, or
+- records a PR or branch of that repo with `add_task_delivery` (in-app agent or MCP; MIP-709).
+
+Auto-registration calls `POST /repos/{o}/{r}/hooks` using that user's OAuth token. If GitHub answers 422 because a hook with our payload URL already exists (e.g. one added by hand in the repo's settings page), we adopt that hook. Its events are then PATCHed to `_HOOK_EVENTS` straight away. Once registered, that repo is in scope for:
 
 - Branch / PR scanning (the `branches-for-task` and `pulls-for-task` endpoints only walk these repos)
 - Webhook event delivery (GitHub pushes events to our endpoint)
+- Webhook writes. The receiver scopes each event to the registering user's teams (`_repo_team_ids`), so a hook that exists on GitHub with **no** registration row writes nothing.
 
-If no user in the team has ever pasted a PR from a repo, that repo is invisible to the integration.
+If no user in the team has ever pasted a PR from a repo, or recorded one, that repo is invisible to the integration. When `add_task_delivery` can't install the hook, it still records the link and returns `webhook_registered: false` plus a `webhook_warning`. The reasons are: no GitHub connection, no repo admin, or `GITHUB_WEBHOOK_SECRET` unset. A repo admin fixes it by connecting GitHub and recording any PR or branch of the repo.
 
 ### 3.4 Webhook events we subscribe to
 
@@ -326,7 +332,7 @@ End users never see or touch `GITHUB_WEBHOOK_SECRET`. It travels server → GitH
 
 ### "Is auto-registration working?"
 
-After a user pastes a PR link, look in Railway logs for one of:
+After a user pastes a PR link or `add_task_delivery` records one, look in Railway logs for one of:
 - `ensure_repo_webhook: posting hook to owner/repo (user=N)` → followed by `GitHub hook create 201` or `422`-adopt
 - `ensure_repo_webhook: GITHUB_WEBHOOK_SECRET is unset` → fix env var
 - `ensure_repo_webhook: ... lacks admin` → user lacks repo admin; another user with admin must paste first
