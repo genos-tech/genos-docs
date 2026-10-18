@@ -115,7 +115,7 @@ Source of truth: `origin/search_engine/agent/tools/__init__.py` and
 | --- | --- | --- |
 | Search & memory | `search_knowledge_base`, `search_past_conversations`, `search_web` | — |
 | Fetch one thing | `fetch_task`, `fetch_note`, `fetch_chat_thread` | — |
-| Tasks | `list_tasks`, `list_task_dependencies`, `get_task_blockers`, `get_stale_tasks`, `get_task_throughput_stats` | `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk`, `assign_task`, `add_comment` |
+| Tasks | `list_tasks`, `list_task_dependencies`, `get_task_blockers`, `get_stale_tasks`, `get_task_throughput_stats` | `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk`, `assign_task`, `add_comment`, `update_task_dependencies` |
 | Projects | `list_projects`, `get_project_summary`, `get_project_activity_ranking` | — |
 | Milestones & sprints | `list_milestones`, `get_milestone_summary`, `get_milestone_assignee_counts`, `list_sprints`, `get_sprint_summary` | — |
 | People & team | `get_team_members`, `list_project_members`, `list_channel_members`, `get_workload_distribution`, `get_top_task_closers`, `get_team_task_summary` | — |
