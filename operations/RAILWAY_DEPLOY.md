@@ -586,6 +586,42 @@ All have safe defaults. Only set if you want to override.
 | `RAG_CHAT_CONTEXT_WINDOW`      | `2`       | Preceding messages folded into each chat chunk (requires reindex on change)                                                                                                                                                                                                                                                               |
 | `AGENT_DISABLED_TOOLS`         | _(unset)_ | Comma-separated agent tool names to hide from the model (e.g. `search_web,create_task`) — the fail-open per-tool kill-switch. Unset disables nothing; unknown names are logged and ignored. See [`../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](../spotlight/SPOTLIGHT_AGENT_CHANGE_SAFETY.md) §4.4 and [`ROLLBACK.md`](ROLLBACK.md) §1 |
 
+#### 4.6.7 Rate limits (MIP-724)
+
+Every authenticated endpoint has a per-user limit, and the expensive ones
+have a tighter limit of their own. The defaults are sized to stop scripts,
+not people. If real users start getting 429s, raise the rate with a
+variable. Railway redeploys the service with it, and no code change is
+needed. Rates are `N/s`, `N/min`, `N/hour` or `N/day`.
+
+| Variable                  | Default      | What it limits                                                                              |
+| ------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `THROTTLE_USER_BURST`     | `1500/min`   | Every authenticated endpoint, per user. Sized above a sockets reconnect resync (~400 calls) |
+| `THROTTLE_USER_SUSTAINED` | `20000/hour` | Every authenticated endpoint, per user                                                      |
+| `THROTTLE_SEARCH`         | `120/min`    | `POST /api/v2/search/`                                                                      |
+| `THROTTLE_AGENT`          | `30/min`     | Spotlight ask/decide (POST only)                                                            |
+| `THROTTLE_AGENT_SUMMARY`  | `60/min`     | Note and thread summary panels                                                              |
+| `THROTTLE_EXPORT`         | `5/hour`     | Account export                                                                              |
+| `THROTTLE_INVITE`         | `200/hour`   | Team invites, counted **in addresses**, not requests (one request carries at most 50)       |
+| `THROTTLE_BATCH_READ`     | `120/min`    | The task-dependency batch read                                                              |
+| `PUBLIC_API_RATE`         | `120/min`    | Public API and MCP, per API key                                                             |
+
+The sign-in, sign-up and password-reset limits are per IP and fixed in
+`auth_views.py`. **They refuse (429, `Retry-After: 60`) while Redis is
+unreachable**, so a Redis outage shows up as "try again shortly" on
+sign-in. Every other limit allows the request and logs
+`throttle.cache_unavailable action=allow`.
+
+To see what is being refused, each 429 logs a `throttle.denied scope=…`
+line. The per-scope counts are in the private-network Redis, so read
+them from inside the container (`railway run` from a laptop can't reach
+it):
+
+```bash
+railway ssh --service backend-django "python manage.py throttle_denials"              # last 24 h
+railway ssh --service backend-django "python manage.py throttle_denials --hours 48"   # as far back as kept
+```
+
 ### 4.7 opensearch-reindexer (cron service)
 
 The `backend-django` web service writes to Postgres only — it does not push to OpenSearch synchronously. A separate cron service handles incremental indexing every 10 minutes.
