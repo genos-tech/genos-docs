@@ -18,7 +18,8 @@ fails auth between services, not at boot.
 
 | Name | Services | Protects | Owner | Last rotated | A rotation breaks |
 | --- | --- | --- | --- | --- | --- |
-| `JWT_SECRET_KEY` (collab: `JWT_SECRET`) | backend-django, every genos-api cron, backend-flask, backend-collab | Signs every access and refresh token, the collab push token, and the socket and collab handshakes | Ken | Unknown | Every session: everyone is signed out. Redeploy all four together. |
+| `JWT_SECRET_KEY` (collab: `JWT_SECRET`) | backend-django, every genos-api cron, backend-collab | Signs every access and refresh token, and verifies the collab handshake. backend-flask doesn't hold it (MIP-621): it forwards each token to the api | Ken | Unknown | Every session: everyone is signed out. Redeploy the three together. |
+| `COLLAB_INTERNAL_SECRET` | backend-django, backend-collab | Signs the api's body push to collab (RAILWAY_DEPLOY §4.3), and nothing else. Must differ from `JWT_SECRET_KEY` | Ken | Never (added by MIP-621) | Body pushes until both services match again: the body still saves, but an open editor keeps its old copy |
 | `DATABASE_URL` (collab: `PG_PASSWORD`) | backend-django, every cron, backend-collab | Postgres. The URL is Railway's reference variable | Railway | Unknown | Nothing, if every service reads it as a reference variable rather than a pasted copy |
 | `REDIS_URL` | backend-django, crons that rate-limit or lock | Redis | Railway | Unknown | As `DATABASE_URL` |
 
@@ -64,11 +65,13 @@ Cert expiry: unknown until the first `make-certs.sh` run (MIP-721 cutover).
 | Name | Protects | Owner | Last rotated | A rotation breaks |
 | --- | --- | --- | --- | --- |
 | `FLASK_SECRET_KEY` | Flask session signing | Ken | Unknown | Nothing that persists |
-| `JWT_SECRET_KEY` | See "Shared" | | | |
+
+A `JWT_SECRET_KEY` left on backend-flask from before MIP-621 is unused.
+Remove it, so a leak of this service doesn't leak the user-token key.
 
 ## genos-collab (backend-collab)
 
-`JWT_SECRET` and `PG_PASSWORD`: see "Shared".
+`JWT_SECRET`, `COLLAB_INTERNAL_SECRET` and `PG_PASSWORD`: see "Shared".
 
 ## genos-frontend (built into the bundle)
 

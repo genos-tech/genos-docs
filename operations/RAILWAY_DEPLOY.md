@@ -125,11 +125,18 @@ railway variables --service Redis
 export JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export FLASK_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export DJANGO_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+# Signs only the api's body push to collab (§4.3, MIP-621). Its own value,
+# never JWT_SECRET: both services refuse to boot if the two are equal.
+export COLLAB_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 # Fernet key for OAuth tokens + webhook signing secrets at rest (§4.18).
 export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 ```
 
-> `JWT_SECRET` must be identical across `backend-flask`, `backend-django`, and `backend-collab`. Rotating it requires redeploying all three.
+> `JWT_SECRET` must be identical on `backend-django` (as `JWT_SECRET_KEY`) and
+> `backend-collab` (as `JWT_SECRET`). Rotating it requires redeploying both.
+> `backend-flask` doesn't take it: it never verifies a token itself, it forwards
+> each one to the api (MIP-621). `COLLAB_SECRET` goes on `backend-django` and
+> `backend-collab`, as `COLLAB_INTERNAL_SECRET` on both.
 >
 > Every production secret is listed by name in
 > [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md), with what rotating it breaks.
@@ -157,10 +164,26 @@ every block below does, and it makes the intent visible in the dashboard.
 | `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), and a valid Fernet `OAUTH_TOKEN_ENCRYPTION_KEY` |
 | every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there |
 | `backend-collab` | `JWT_SECRET`, `PG_PASSWORD` (it no longer falls back to `postgres`) |
-| `backend-flask` | Nothing new refuses to start, but `CORS_ORIGINS` unset (or whitespace/commas only) falls back to `http://localhost:3000`, so every real origin is refused. Set it (§4.5) |
+| `backend-flask` | `CORS_ORIGINS` (§4.5): unset or blank, or any entry containing `*`. It also refuses to start without gevent |
 
-`DJANGO_DEBUG=true` turns off every check in the first two rows. It is for
-the docker-compose dev stack only.
+**Transport (MIP-621).** Also refused, outside debug:
+
+| Service | Refuses |
+| --- | --- |
+| `backend-django` (web and crons) | A `DATABASE_URL` with `sslmode=disable`/`allow`/`prefer` (no `sslmode` now means `require`). A plain `redis://` `REDIS_URL` to a public host: use `${{Redis.REDIS_URL}}` (private) or `rediss://`. A plain `http://` `COLLAB_INTERNAL_URL` to a public host, one set without `COLLAB_INTERNAL_SECRET`, or that secret equal to `JWT_SECRET_KEY` |
+| `backend-collab` | `PG_SSLMODE=disable` to anything but loopback or a compose name (the default is `require`), `prefer`/`allow` or a typo. A plain `http://` `DJANGO_BASE_URL` to a public host. `COLLAB_INTERNAL_SECRET` equal to `JWT_SECRET` |
+
+Unset `COLLAB_INTERNAL_SECRET` doesn't stop `backend-collab`: its body-push
+endpoint answers `503`, and the api logs `collab body push skipped` instead of
+sending. The body still saves; an open editor just keeps its old copy.
+
+`backend-collab` now has a healthcheck (`/`, answered only once Postgres is
+reachable), so a collab deploy that can't reach Postgres over TLS is held back
+like the api's.
+
+`DJANGO_DEBUG=true` turns off every check in the first two rows, and the
+api's transport checks. `FLASK_DEBUG=true` turns off `backend-flask`'s. Both
+are for local development only.
 
 ---
 
@@ -188,10 +211,17 @@ railway domain --service backend-django
 > domain doesn't exist yet. Expected, and harmless on a new project: there is
 > no earlier deployment to keep serving.
 
+> `DATABASE_URL`: `${{Postgres.DATABASE_URL}}` has no `sslmode`, and the api
+> now defaults that to `require` (MIP-621). If Postgres doesn't offer TLS the
+> deploy fails its healthcheck and the previous one keeps serving. Don't add
+> `?sslmode=disable` to get past that: it's refused.
+>
 > `REDIS_URL` is read by `apis/settings.py:CACHES`. Use the
 > `\${{Redis.REDIS_URL}}` reference (not a hardcoded string) so the
 > connection arrow appears in the canvas and Railway resolves it via the
-> private network. `django_redis` is configured with `IGNORE_EXCEPTIONS=True`
+> private network. It's plain `redis://`, which the api allows only to a
+> private host such as `redis.railway.internal` (MIP-621). `REDIS_PUBLIC_URL`
+> is a public TCP proxy, and is refused. `django_redis` is configured with `IGNORE_EXCEPTIONS=True`
 > — if Redis is paused or briefly unreachable the API stays up; only cache
 > hits stop working.
 
@@ -202,11 +232,22 @@ railway add --service backend-flask
 
 railway variables --service backend-flask \
   --set "FLASK_SECRET_KEY=$FLASK_SECRET" \
-  --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "DJANGO_BASEURL=https://\${{backend-django.RAILWAY_PUBLIC_DOMAIN}}/api/v2"
 
 railway domain --service backend-flask
 ```
+
+> **The first deploy is held until §4.5 sets `CORS_ORIGINS`** (§3.1), as with
+> backend-django.
+>
+> `DJANGO_BASEURL` stays on the **public** domain. It's not a gap. The api
+> builds absolute media URLs from the request's `Host`, and sockets passes
+> those through to browsers, so through the private domain every avatar and
+> attachment link would point at `*.railway.internal`.
+>
+> On a project that set `JWT_SECRET_KEY` here before MIP-621, remove it
+> (`railway variables --service backend-flask --remove JWT_SECRET_KEY`).
+> Nothing reads it any more.
 
 ### 4.3 backend-collab
 
@@ -215,6 +256,7 @@ railway add --service backend-collab
 
 railway variables --service backend-collab \
   --set "JWT_SECRET=$JWT_SECRET" \
+  --set "COLLAB_INTERNAL_SECRET=$COLLAB_SECRET" \
   --set "DJANGO_BASE_URL=https://\${{backend-django.RAILWAY_PUBLIC_DOMAIN}}/api/v2" \
   --set "PG_HOST=\${{Postgres.PGHOST}}" \
   --set "PG_PORT=\${{Postgres.PGPORT}}" \
@@ -228,12 +270,43 @@ railway domain --service backend-collab
 Then point backend-django at collab, so an agent / MCP `update_task` body
 rewrite reaches the editor (MIP-694). Use **https** (it is a plain HTTP
 POST, not the browser's `wss://`). Without it the body still saves, but a
-task that was already opened keeps showing its old body:
+task that was already opened keeps showing its old body. The push is signed
+with `COLLAB_INTERNAL_SECRET`, the same value as collab's (MIP-621):
 
 ```bash
 railway variables --service backend-django \
-  --set "COLLAB_INTERNAL_URL=https://\${{backend-collab.RAILWAY_PUBLIC_DOMAIN}}"
+  --set "COLLAB_INTERNAL_URL=https://\${{backend-collab.RAILWAY_PUBLIC_DOMAIN}}" \
+  --set "COLLAB_INTERNAL_SECRET=$COLLAB_SECRET"
 ```
+
+> **Postgres TLS (MIP-621).** collab asks Postgres for TLS by default
+> (`PG_SSLMODE` unset means `require`: encrypted, certificate not checked,
+> like libpq). `verify-full` with `PG_SSLROOTCERT` (a path to the CA) checks
+> the certificate too. `disable` is refused here; it is for the compose stack.
+>
+> **Private network, optional.** Both collab ↔ api hops may skip the public
+> internet. Plain `http://` is allowed to a `*.railway.internal` host, and
+> traffic there is encrypted between services by Railway. Both services listen
+> on `::` for it. The URL needs the target's listen port: set `PORT` as a
+> service variable on each target first, so `${{<service>.PORT}}` resolves to
+> the port it actually listens on. Then:
+>
+> ```bash
+> railway variables --service backend-collab \
+>   --set "DJANGO_BASE_URL=http://\${{backend-django.RAILWAY_PRIVATE_DOMAIN}}:\${{backend-django.PORT}}/api/v2"
+> railway variables --service backend-django \
+>   --set "COLLAB_INTERNAL_URL=http://\${{backend-collab.RAILWAY_PRIVATE_DOMAIN}}:\${{backend-collab.PORT}}"
+> ```
+>
+> The api adds its own `RAILWAY_PRIVATE_DOMAIN` to `ALLOWED_HOSTS`, so the
+> private host is accepted. Check a note opens and an `update_task` body
+> reaches an open editor afterwards. Keep the public forms above on a project
+> that hasn't done this.
+>
+> **Upgrading a project from before MIP-621:** set `COLLAB_INTERNAL_SECRET` on
+> **both** services before merging. The api then refuses to boot with
+> `COLLAB_INTERNAL_URL` set and no secret, and a mismatch only shows up as
+> `collab body push failed ... 401` in the api log.
 
 > `DJANGO_BASE_URL` is read by `backend_collab/server.js` for the note
 > role-check gate in `onLoadDocument` (it fetches `<DJANGO_BASE_URL>/note/role/check/`).
@@ -443,7 +516,7 @@ Four traps in how that value is parsed and matched, all invisible from the outsi
 
 - **Exact string, no normalization.** `python-engineio` tests `origin not in allowed_origins`, so `https://genosai.dev/` (trailing slash, either in the config or in the request) and `https://Genosai.dev` (case) fail to match — reproduced against the pinned `python-engineio` 4.13.3 in the sockets image, 2026-08-13. A cosmetic typo is a total outage for that origin.
 - **Import-time evaluation.** `Config.CORS_ORIGINS` is a class-body assignment in `genos-sockets/config/config.py`, evaluated once when the module is imported, so a `CORS_ORIGINS` change only takes effect on a **process restart**, which drops every live socket. Batch the change.
-- **A whitespace-only value used to fail OPEN at the engine.io layer; it now fails closed (MIP-719).** `"  "` and `","` used to parse to `[]`, and `[]` is engineio's "CORS handling disabled" value: the origin guard was skipped and any origin was served (`200`, no `access-control-*` header, so browsers still blocked but non-browser clients were unrestricted; measured against `python-engineio` 4.13.3, 2026-08-13). The parser now treats them like unset, `["http://localhost:3000"]`, so every real origin is refused and the boot log says `CORS_ORIGINS is blank ('  ')`. A list containing `*` is still allow-all.
+- **A whitespace-only value used to fail OPEN at the engine.io layer; it now fails closed (MIP-719).** `"  "` and `","` used to parse to `[]`, and `[]` is engineio's "CORS handling disabled" value: the origin guard was skipped and any origin was served (`200`, no `access-control-*` header, so browsers still blocked but non-browser clients were unrestricted; measured against `python-engineio` 4.13.3, 2026-08-13). The parser now treats them like unset, `["http://localhost:3000"]`, and since MIP-621 that stops the boot (§3.1), as does a list containing `*`.
 - **`/health` is more permissive than `/socket.io/`.** The plain HTTP routes are handled by flask-cors, which matches the host case-**insensitively** (`https://Genosai.dev` → `200` + echoed header, verified against flask-cors 6.0.5 in the image, 2026-08-13), while engineio rejects it. A green `/health` CORS check does not prove sockets will connect.
 
 > **Neither a callable nor a regex works as the *shared* value — the two consumers do not agree on matching.** `genos-sockets/app.py` passes the one `Config.CORS_ORIGINS` to **both** — `SocketIO(..., cors_allowed_origins=Config.CORS_ORIGINS, …)` and `CORS(app, resources={r"/*": {"origins": Config.CORS_ORIGINS}})` — so any clever value has to satisfy both. All measured in the sockets image (`python-engineio` 4.13.3, `flask-cors` 6.0.5), 2026-08-13/14:
@@ -744,7 +817,7 @@ and the two it does **not** need.
 | `VITE_DJANGO_URL`  | `frontend` (§4.5)                       | Django host root (**no `/api` suffix**) for every `/api/v3/...` call — channels, messages, attachment/inline upload, GM profile image. If unset, the client falls back to `VITE_API_BASE_URL` with its `/api/vN` suffix stripped, so keep `VITE_API_BASE_URL` correctly suffixed too. |
 | `VITE_WS_BASE_URL` | `frontend` (§4.5)                       | The v3 socket connects to the **`/v3` namespace** on `backend-flask` (`io(VITE_WS_BASE_URL + "/v3")`). Point it at the Flask service (`wss://…`), same value the legacy socket uses.                                                                                                  |
 | `DJANGO_BASEURL`   | `backend-flask` (§4.2)                  | The Flask `/v3` handlers call Django through this (`…/api/v2`) — e.g. GM-join approval (`POST /api/v2/gm/join/fromInbox/`) and activity emits.                                                                                                                                        |
-| `JWT_SECRET_KEY`   | `backend-django` + `backend-flask` (§3) | Must be identical across services — it authenticates the `/v3` socket connection.                                                                                                                                                                                                     |
+| `JWT_SECRET_KEY`   | `backend-django` (§3)                   | Signs the token the `/v3` socket connection forwards; the api verifies it (backend-flask doesn't need it).                                                                                                                                                                            |
 
 **Do NOT set these for the cutover:**
 
@@ -2281,6 +2354,7 @@ railway add --database redis
 export JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export FLASK_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export DJANGO_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+export COLLAB_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 
 # backend-django
 railway add --service backend-django
@@ -2305,7 +2379,6 @@ railway domain --service backend-django
 railway add --service backend-flask
 railway variables --service backend-flask \
   --set "FLASK_SECRET_KEY=$FLASK_SECRET" \
-  --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "DJANGO_BASEURL=https://\${{backend-django.RAILWAY_PUBLIC_DOMAIN}}/api/v2"
 railway domain --service backend-flask
 
@@ -2313,6 +2386,7 @@ railway domain --service backend-flask
 railway add --service backend-collab
 railway variables --service backend-collab \
   --set "JWT_SECRET=$JWT_SECRET" \
+  --set "COLLAB_INTERNAL_SECRET=$COLLAB_SECRET" \
   --set "DJANGO_BASE_URL=https://\${{backend-django.RAILWAY_PUBLIC_DOMAIN}}/api/v2" \
   --set "PG_HOST=\${{Postgres.PGHOST}}" \
   --set "PG_PORT=\${{Postgres.PGPORT}}" \
