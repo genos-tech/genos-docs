@@ -95,13 +95,13 @@ A `(owner, repo)` row gets created the **first time** a user does either of thes
 - pastes a PR URL from that repo into any task's Links field, or
 - records a PR or branch of that repo with `add_task_delivery` (in-app agent or MCP; MIP-709).
 
-Auto-registration calls `POST /repos/{o}/{r}/hooks` using that user's OAuth token. If GitHub answers 422 because a hook with our payload URL already exists (e.g. one added by hand in the repo's settings page), we adopt that hook. Its events are then PATCHed to `_HOOK_EVENTS` straight away. Once registered, that repo is in scope for:
+Auto-registration calls `POST /repos/{o}/{r}/hooks` using that user's OAuth token, with a freshly generated secret of the hook's own (MIP-618). That secret is stored Fernet-encrypted on the `GithubWebhookRegistration` row. If GitHub answers 422 because a hook with our payload URL already exists (e.g. one added by hand in the repo's settings page), we adopt that hook: its events are PATCHed to `_HOOK_EVENTS` and its secret is replaced with one of its own, straight away. Once registered, that repo is in scope for:
 
 - Branch / PR scanning (the `branches-for-task` and `pulls-for-task` endpoints only walk these repos)
 - Webhook event delivery (GitHub pushes events to our endpoint)
 - Webhook writes. The receiver scopes each event to the registering user's teams (`_repo_team_ids`), so a hook that exists on GitHub with **no** registration row writes nothing.
 
-If no user in the team has ever pasted a PR from a repo, or recorded one, that repo is invisible to the integration. When `add_task_delivery` can't install the hook, it still records the link and returns `webhook_registered: false` plus a `webhook_warning`. The reasons are: no GitHub connection, no repo admin, or `GITHUB_WEBHOOK_SECRET` unset. A repo admin fixes it by connecting GitHub and recording any PR or branch of the repo.
+If no user in the team has ever pasted a PR from a repo, or recorded one, that repo is invisible to the integration. When `add_task_delivery` can't install the hook, it still records the link and returns `webhook_registered: false` plus a `webhook_warning`. The reasons are: no GitHub connection, no repo admin, or `FIELD_ENCRYPTION_KEYS` unset (the hook's secret is stored encrypted, so without a key no hook is created). A repo admin fixes it by connecting GitHub and recording any PR or branch of the repo.
 
 ### 3.4 Webhook events we subscribe to
 
@@ -119,7 +119,16 @@ Defined as `_HOOK_EVENTS` in [`services/github_webhooks.py`](../backend_django/o
 
 Endpoint: `POST /api/v2/github/webhook/` ([`GithubWebhookView`](../backend_django/origin/views/common/github_views.py)).
 
-All payloads pass through HMAC-SHA256 signature verification first (`X-Hub-Signature-256` header against `GITHUB_WEBHOOK_SECRET` env var). Missing or wrong signature → 401, fail-closed.
+All payloads pass through HMAC-SHA256 signature verification first (`X-Hub-Signature-256`). Missing or wrong signature → 401, fail-closed.
+
+Each repo's hook signs with **its own secret** (MIP-618), so a leaked secret forges events for one repo, not all of them. The receiver picks the secrets to check from the payload's `repository.full_name`:
+
+- the secret on that repo's registration (all case-insensitive matches);
+- plus the legacy shared `GITHUB_WEBHOOK_SECRET`, but only while the registration still has `accepts_shared_secret` (a hook registered before MIP-618, not yet re-keyed), or when the repo has no registration at all (a hand-made hook's `ping`, which authorizes nothing: §3.3).
+
+`repository` is read before verification, so it's only a claim: it chooses the key, it isn't trusted. After verifying, the PR the event is about (`pull_request.html_url`, or `issue.pull_request.html_url` for `issue_comment`) must be in that same repo, or the delivery gets `400 repo_mismatch` and nothing is written. Otherwise a sender holding repo A's secret could sign an event about a PR in repo B.
+
+**Re-keying a legacy hook** (`github_webhooks.rekey_hook`) runs on the repo's next `ensure_repo_webhook` (any PR link or `add_task_delivery` by someone with a GitHub connection), on adoption, or for all of them at once with `python manage.py rekey_github_webhooks` (§10). The order keeps every delivery verifiable: store the new secret (while the shared one still verifies), `PATCH /repos/{o}/{r}/hooks/{id}/config` on GitHub, then clear `accepts_shared_secret`. A failure leaves both accepted; the next attempt retries with the same stored secret.
 
 | Event | Filter | Action |
 |---|---|---|
@@ -310,7 +319,8 @@ Both sources are deduped by `html_url`.
 
 ### Webhook
 
-- **Single global secret**: `GITHUB_WEBHOOK_SECRET` is one env-var value reused across every repo we register on. A repo admin who somehow extracts the secret could forge events for any other team's tasks. Mitigated by GitHub masking the secret in its UI, but worth knowing.
+- **Shared secret until re-keyed**: a hook registered before MIP-618 still verifies with the shared `GITHUB_WEBHOOK_SECRET` until it's re-keyed (§4). While any such hook remains, that one value can forge events for every repo still on it. `rekey_github_webhooks --dry-run` reports how many are left; unset the variable once that's `0`.
+- **The manual setup steps still show the shared secret**: the Integrations page's manual instructions tell an admin to paste `GITHUB_WEBHOOK_SECRET` into a hand-made hook. Such a hook writes nothing until it's adopted, and adoption re-keys it, but the page should stop naming the variable.
 - **Localhost can't receive events**: GitHub rejects `localhost` / private-network URLs in the webhook URL field. Test webhook flows on prod or via a tunnel (ngrok, Cloudflare Tunnel).
 - **Branch deletion isn't tracked**: GitHub fires a `delete` event for branch deletion, which we don't subscribe to. We rely on the `task.links` persistence path (§6) instead.
 
@@ -324,11 +334,11 @@ Both sources are deduped by `html_url`.
 
 ## 10. Operator setup checklist (one-time)
 
-1. **Set `GITHUB_WEBHOOK_SECRET`** on Railway / wherever the backend runs. Any high-entropy random string. Without this, the receiver rejects all events fail-closed.
+1. **Set `FIELD_ENCRYPTION_KEYS`** on backend-django (the same keyring as everything else encrypted: [`RAILWAY_DEPLOY.md`](../operations/RAILWAY_DEPLOY.md) §3). Each hook's own secret is stored with it, so without it no hook is registered. `GITHUB_WEBHOOK_SECRET` is no longer needed for a new install; on an existing one, run `python manage.py rekey_github_webhooks` (it exits non-zero, and lists the hooks it couldn't re-key, while any remain) and keep the variable until `--dry-run` reports `0 hook(s) still on the shared secret`.
 2. **Set `BACKEND_BASE_URL`** to your public backend URL (e.g. `https://api.genosai.dev`). Auto-registration uses it to build the payload URL it gives GitHub.
 3. **Set the GitHub OAuth App** redirect URLs in your GitHub OAuth App settings to match the OAuth callback you've configured. End users do nothing on the GitHub side — they click "Connect GitHub" in our Integrations page, complete OAuth, and webhooks register automatically the first time they paste a PR link.
 
-End users never see or touch `GITHUB_WEBHOOK_SECRET`. It travels server → GitHub via HTTPS API and is stored against each webhook config on GitHub's side, masked in their UI.
+End users never see or touch a hook's secret. It travels server → GitHub via HTTPS API and is stored against each webhook config on GitHub's side, masked in their UI.
 
 ---
 
@@ -338,7 +348,8 @@ End users never see or touch `GITHUB_WEBHOOK_SECRET`. It travels server → GitH
 
 After a user pastes a PR link or `add_task_delivery` records one, look in Railway logs for one of:
 - `ensure_repo_webhook: posting hook to owner/repo (user=N)` → followed by `GitHub hook create 201` or `422`-adopt
-- `ensure_repo_webhook: GITHUB_WEBHOOK_SECRET is unset` → fix env var
+- `ensure_repo_webhook: FIELD_ENCRYPTION_KEYS is unset or invalid` → fix env var
+- `ensure_repo_webhook: owner/repo now signs with its own secret` → a legacy hook was just re-keyed; `hook re-key 4xx ... still on the shared secret` means the user lacked admin, and it retries next time
 - `ensure_repo_webhook: ... lacks admin` → user lacks repo admin; another user with admin must paste first
 - `ensure_repo_webhook: owner/repo already cached (hook_id=...)` → already registered
 

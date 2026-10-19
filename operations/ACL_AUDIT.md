@@ -63,8 +63,12 @@ install**, matching a task's display id (`project.code` + number) against the
 PR's head branch name. Project codes are short, guessable strings, so a
 branch named after another customer's task **closed that customer's task**.
 And the trigger is not a Genos account: one shared `GITHUB_WEBHOOK_SECRET`
-signs every registered repo's payloads, so push access to any connected repo
-produced a valid signature.
+signed every registered repo's payloads, so push access to any connected repo
+produced a valid signature. (Since MIP-618 each repo's hook has its own
+secret, and a delivery may only act on a PR in the repo it was signed for;
+hooks from before keep the shared one until re-keyed. The tenant scope from
+api #273 stays: a repo's own secret says nothing about which tenant its
+branch names may reach.)
 
 A cross-tenant write by an unauthenticated actor is **critical-tier by this
 document's own definition** — filed two tiers below it, and then given a

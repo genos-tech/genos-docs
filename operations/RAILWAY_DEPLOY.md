@@ -143,8 +143,10 @@ export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(
 > Record a rotation there.
 >
 > `FIELD_KEY` is generated **once per project**. On a project that already has
-> one, copy backend-django's `OAUTH_TOKEN_ENCRYPTION_KEY` instead: a new key
-> cannot decrypt the OAuth tokens and webhook secrets already stored.
+> one, copy backend-django's `FIELD_ENCRYPTION_KEYS` (or, on an older project,
+> `OAUTH_TOKEN_ENCRYPTION_KEY`) instead: a new key cannot decrypt the OAuth
+> tokens, webhook secrets and push keys already stored. To rotate it, see
+> `FIELD_ENCRYPTION_KEYS` in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
 
 ### 3.1 What refuses to boot (MIP-719)
 
@@ -161,8 +163,8 @@ every block below does, and it makes the intent visible in the dashboard.
 
 | Service | Refuses to start without |
 | --- | --- |
-| `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), and a valid Fernet `OAUTH_TOKEN_ENCRYPTION_KEY` |
-| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there |
+| `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), and a valid Fernet keyring in `FIELD_ENCRYPTION_KEYS` (or the old single-key name `OAUTH_TOKEN_ENCRYPTION_KEY`) |
+| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there. The crons that decrypt also fail each run without `FIELD_ENCRYPTION_KEYS`: webhook-deliver always, reminder-tick and agent-digest whenever VAPID is set (push keys are encrypted, MIP-618). Same value as backend-django's |
 | `backend-collab` | `JWT_SECRET`, `PG_PASSWORD` (it no longer falls back to `postgres`) |
 | `backend-flask` | `CORS_ORIGINS` (§4.5): unset or blank, or any entry containing `*`. It also refuses to start without gevent |
 
@@ -200,7 +202,7 @@ railway variables --service backend-django \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
-  --set "OAUTH_TOKEN_ENCRYPTION_KEY=$FIELD_KEY" \
+  --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
   --set "ALLOWED_HOSTS=\${{RAILWAY_PUBLIC_DOMAIN}}"
 
 railway domain --service backend-django
@@ -1284,8 +1286,14 @@ railway variables --service agent-digest \
   --set "AI_CREDITS_SHADOW=true" \
   --set "WEBPUSH_VAPID_PUBLIC_KEY=..." \
   --set "WEBPUSH_VAPID_PRIVATE_KEY=..." \
-  --set "WEBPUSH_VAPID_ADMIN_EMAIL=..."
+  --set "WEBPUSH_VAPID_ADMIN_EMAIL=..." \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>"
 ```
+
+> **`FIELD_ENCRYPTION_KEYS` is required whenever VAPID is set** (MIP-618):
+> push subscription keys are stored encrypted, and the run fails at start
+> without it rather than sending nothing. Keep it identical to
+> backend-django's, through every rotation.
 
 > ⚠️ **The VAPID triple is the silent one.** `webpush_sender` no-ops
 > without it, so a digest service missing those three keys runs green,
@@ -1519,24 +1527,27 @@ railway variables --service webhook-deliver \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
-  --set "OAUTH_TOKEN_ENCRYPTION_KEY=<same value as backend-django>" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
   --set "JWT_SECRET_KEY=$JWT_SECRET"
 ```
 
-> ⚠️ **`OAUTH_TOKEN_ENCRYPTION_KEY` is load-bearing here and its name is
-> misleading.** It is not only for OAuth: webhook signing secrets are
-> Fernet-encrypted at rest with the same key (`services/crypto.py`), so
+> ⚠️ **`FIELD_ENCRYPTION_KEYS` is load-bearing here.** (A service set up
+> before MIP-618 holds it as `OAUTH_TOKEN_ENCRYPTION_KEY`, still read when
+> the new name is unset; check whichever one it has.) It is not only for
+> OAuth: webhook signing secrets are Fernet-encrypted at rest with the same key (`services/crypto.py`), so
 > this cron must be able to _decrypt_ them to sign anything. It must be
 > **byte-identical to backend-django's** — backend-django encrypts the
 > secret when the endpoint is created, this service decrypts it on every
 > delivery.
 >
 > Get the failure mode right in your head, because it is not the obvious
-> one. **Unset** → `crypto._get_fernet` raises, every delivery attempt
-> errors, rows retry to `attempts=5` and land in `FAILED`. **Drifted**
-> (a different valid Fernet key) → decryption fails the same way. Either
-> way nothing is silently mis-signed; deliveries simply never arrive,
-> and the endpoint disables itself after 10 consecutive failures.
+> one. **Unset** → since MIP-618 the run fails at start, before claiming a
+> row, so every tick is a red cron run and the outbox simply waits.
+> **Drifted** (a different valid Fernet key) → the run claims rows, then the
+> first decrypt raises `InvalidToken` and the run fails. The claimed rows
+> sit in `SENDING` until the stale-claim sweep puts them back, so every
+> tick is red and nothing is delivered. Either way nothing is silently
+> mis-signed: deliveries just stop until the keys match.
 >
 > **Verify by comparing key FINGERPRINTS across the two services.**
 > Two earlier versions of this section suggested
@@ -1555,12 +1566,12 @@ railway variables --service webhook-deliver \
 > that matters, without printing the secret:
 >
 > ```bash
-> FP='import hashlib,os; k=os.environ.get("OAUTH_TOKEN_ENCRYPTION_KEY",""); \
+> FP='import hashlib,os; k=os.environ.get("FIELD_ENCRYPTION_KEYS") or os.environ.get("OAUTH_TOKEN_ENCRYPTION_KEY",""); \
 > print("SET" if k else "UNSET", hashlib.sha256(k.encode()).hexdigest()[:12] if k else "-")'
 >
 > railway ssh --service backend-django "python -c '$FP'"
 >
-> railway variables --service webhook-deliver --kv | grep OAUTH_TOKEN_ENCRYPTION_KEY \
+> railway variables --service webhook-deliver --kv | grep -E '^(FIELD_ENCRYPTION_KEYS|OAUTH_TOKEN_ENCRYPTION_KEY)=' | head -1 \
 >   | cut -d= -f2- | tr -d '\n' | shasum -a 256 | cut -c1-12
 > ```
 >
@@ -1676,9 +1687,13 @@ railway variables --service reminder-tick \
   --set "WEBPUSH_VAPID_PUBLIC_KEY=<same value as backend-django>" \
   --set "WEBPUSH_VAPID_PRIVATE_KEY=<same value as backend-django>" \
   --set "WEBPUSH_VAPID_ADMIN_EMAIL=<same value as backend-django>" \
-  --set "WEBPUSH_MEDIA_BASE_URL=<same value as backend-django>"
+  --set "WEBPUSH_MEDIA_BASE_URL=<same value as backend-django>" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>"
 ```
 
+> `FIELD_ENCRYPTION_KEYS` as in §4.15: push keys are encrypted (MIP-618), so
+> with VAPID set the run fails at start without it.
+>
 > ⚠️ **Same silent VAPID triple as §4.15**, with a sharper edge here: a
 > reminder without a push is a reminder that arrives only if the user
 > happens to open their Inbox, which defeats the point. The service runs
