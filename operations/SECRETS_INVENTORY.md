@@ -20,8 +20,8 @@ fails auth between services, not at boot.
 | --- | --- | --- | --- | --- | --- |
 | `JWT_SECRET_KEY` (collab: `JWT_SECRET`) | backend-django, every genos-api cron, backend-collab | Signs every access and refresh token, and verifies the collab handshake. backend-flask doesn't hold it (MIP-621): it forwards each token to the api | Ken | Unknown | Every session: everyone is signed out. Redeploy the three together. |
 | `COLLAB_INTERNAL_SECRET` | backend-django, backend-collab | Signs the api's body push to collab (RAILWAY_DEPLOY §4.3), and nothing else. Must differ from `JWT_SECRET_KEY` | Ken | Never (added by MIP-621) | Body pushes until both services match again: the body still saves, but an open editor keeps its old copy |
-| `DATABASE_URL` (collab: `PG_PASSWORD`) | backend-django, every cron, backend-collab | Postgres. The URL is Railway's reference variable | Railway | Unknown | Nothing, if every service reads it as a reference variable rather than a pasted copy |
-| `REDIS_URL` | backend-django, crons that rate-limit or lock | Redis | Railway | Unknown | As `DATABASE_URL` |
+| `DATABASE_URL` (collab: `PG_PASSWORD`) | backend-django, every cron, backend-collab | Postgres. The URL is Railway's reference variable | Railway | Unknown | Every **new** connection until each service redeploys: open connections keep working, reconnects fail. A reference variable reaches a service at its next deploy, not at runtime. Rotate with two overlapping logins: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §7.1 |
+| `REDIS_URL` | backend-django, crons that rate-limit or lock | Redis | Railway | Unknown | Caching (harmless) and **sign-in**, which refuses while Redis is unreachable (MIP-724). Redis can hold the old and new password at once: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §7.2 |
 
 ## genos-api (backend-django and its crons)
 
