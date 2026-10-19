@@ -196,9 +196,11 @@ gcloud beta run domain-mappings describe --domain api.gcp.genosai.dev \
   therefore has its **own frontend image**: the GCP image is built with
   `VITE_API_BASE_URL=https://api.gcp.genosai.dev/api/v2` (+ ws/collab `gcp.*`).
   Changing which domain the GCP frontend serves ⇒ **rebuild + redeploy**.
-- **JWT**: within an environment, `JWT_SECRET_KEY` (api + sockets) and `JWT_SECRET`
-  (collab) must share one value. The two environments may use *different* values —
-  that's fine; each is internally consistent.
+- **JWT**: within an environment, `JWT_SECRET_KEY` (api) and `JWT_SECRET`
+  (collab) must share one value. sockets has none since MIP-621 (it forwards
+  tokens to the api). `COLLAB_INTERNAL_SECRET` (api + collab) is a second
+  shared value, never equal to the JWT one. The two environments may use
+  *different* values — that's fine; each is internally consistent.
 - **Data**: separate Postgres + OpenSearch per environment. No live sync.
 - **Cost**: GCP ≈ $150/mo vs Railway (see `GCP_MIGRATION.md`); keep the GCP
   OpenSearch VM / Cloud SQL sized for demo, scale up only on promotion. To run

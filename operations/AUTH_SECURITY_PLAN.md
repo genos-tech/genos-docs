@@ -252,9 +252,13 @@ jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
 service (a Node process with a much smaller attack surface, but also much less
 scrutiny) yields the ability to forge a token for any user against the main API.
 
-genos-sockets is **not** affected: `flask_jwt_extended` is initialised but no
-handler decodes anything (`config/config.py:27-30` says so explicitly) — it
-forwards the JWT to genos-api and lets the API decide.
+genos-sockets is **not** affected: no handler decodes anything — it forwards
+the JWT to genos-api and lets the API decide. Since MIP-621 it doesn't hold
+the key at all (the unused `flask_jwt_extended` init is gone). The api → collab
+body push is signed with its own `COLLAB_INTERNAL_SECRET` (MIP-621), so the
+user-token key is no longer what lets the api into collab. Collab's copy of
+it still verifies user tokens, and still mints them, which is what the fix
+below removes.
 
 **The fix:** asymmetric signing. genos-api signs with an RS256/ES256 private key;
 collab holds only the public key and can verify but never mint.
