@@ -28,7 +28,7 @@ fails auth between services, not at boot.
 | Name | Protects | Owner | Last rotated | A rotation breaks |
 | --- | --- | --- | --- | --- |
 | `DJANGO_SECRET_KEY` | Django signing: OAuth `state`, email unsubscribe links | Ken | Unknown | In-flight OAuth logins and every unsubscribe link already sent. Reset, invite and verification tokens are stored as hashes, so they survive. |
-| `OAUTH_TOKEN_ENCRYPTION_KEY` | Fernet key: stored OAuth tokens and outbound webhook signing secrets | Ken | Unknown | **Everything already encrypted.** `origin/services/crypto.py` holds one key (no `MultiFernet`), so a new key can't decrypt any of it and there's no re-encryption path yet. Don't rotate it until one exists. |
+| `FIELD_ENCRYPTION_KEYS` (old name: `OAUTH_TOKEN_ENCRYPTION_KEY`, read when the new one is unset) | Fernet keyring, newest first: stored OAuth tokens, outbound webhook signing secrets, GitHub hook secrets and Web Push subscription keys. Also on webhook-deliver, reminder-tick and agent-digest, which refuse to run without it | Ken | Unknown | Nothing, done in order (MIP-618): put the new key **first**, keep the old one second, set the same list on all four services and redeploy them; run `python manage.py rotate_field_keys` on backend-django; then drop the old key and redeploy again. Dropping the old key before that run makes everything still under it unreadable. |
 | `OPENAI_API_KEY` | Embeddings and LLM calls | Ken | Unknown | Nothing, if the old key is revoked after the deploy |
 | `GEMINI_API_KEY` | Gemini through AI Studio (RAILWAY_DEPLOY §4.6.3, option A) | Ken | Unknown | As above |
 | `GEMINI_SA_BASE64` | The Vertex service-account JSON (option B), decoded to `GEMINI_SERVICE_ACCOUNT_FILE` at boot. It's a long-lived private key: rotate it by creating a new key on the service account, then deleting the old one | Ken | Unknown | Nothing, if the old key is deleted after the deploy |
@@ -41,7 +41,7 @@ fails auth between services, not at boot.
 | `STRIPE_SECRET_KEY` | Billing API | Ken | Unknown | Nothing, if rolled in the Stripe dashboard with an overlap |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe webhooks | Ken | Unknown | Webhooks until the endpoint's secret and the variable match again |
 | `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | "Connect GitHub" | Ken | Unknown | In-flight connects. Stored tokens keep working. |
-| `GITHUB_WEBHOOK_SECRET` | Verifies GitHub PR webhooks. One secret for every installation | Ken | Unknown | Every webhook until each repo's hook uses the new secret |
+| `GITHUB_WEBHOOK_SECRET` | **Legacy.** Verifies GitHub PR webhooks only for hooks registered before MIP-618; every newer hook has its own secret, stored encrypted | Ken | Unknown | Don't rotate it: retire it. `python manage.py rekey_github_webhooks` gives each remaining hook its own secret and exits non-zero while any are left. Unset it once `--dry-run` reports `0 hook(s) still on the shared secret`. |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in and calendar connect | Ken | Unknown | In-flight sign-ins |
 | `WEBPUSH_VAPID_PRIVATE_KEY` / `WEBPUSH_VAPID_PUBLIC_KEY` | Web Push. The frontend's `VITE_VAPID_PUBLIC_KEY` must be the same pair | Ken | Unknown | **Every push subscription.** Browsers must resubscribe, and the frontend has to be rebuilt with the new public key. |
 
