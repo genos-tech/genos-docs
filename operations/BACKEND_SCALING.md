@@ -43,11 +43,15 @@ Watch these in Railway → Service → Metrics:
 | Postgres CPU > 80% on reads                           | Read replica + router       | 4     |
 | Frequent worker restarts (`SIGKILL`/OOM)              | Profile memory; bump tier   | any   |
 
-Run this from the Postgres shell (`railway connect Postgres`) when triaging
-connection issues:
-```sql
-SELECT count(*), state FROM pg_stat_activity GROUP BY state;
-SHOW max_connections;
+Run this when triaging connection issues. It runs inside the container, over
+the private network. `railway connect Postgres` needs the public TCP proxy,
+which should be off ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §5). The api
+image has no `psql`, so ask Django:
+```bash
+railway ssh --service backend-django "python manage.py shell -c \"
+from django.db import connection as c; k = c.cursor()
+k.execute('SELECT state, count(*) FROM pg_stat_activity GROUP BY state'); print(k.fetchall())
+k.execute('SHOW max_connections'); print(k.fetchone())\""
 ```
 
 ---

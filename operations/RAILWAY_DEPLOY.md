@@ -63,7 +63,7 @@ One Railway project, 18 services:
 
 The two Python services (`backend-django`, `backend-flask`) share the root `Pipfile` / `Pipfile.lock`, so both build from the repo root and use "Config-as-code Path" to select the right `railway.toml`.
 
-> **Note on `railway run`:** `railway run --service X -- <cmd>` injects Railway's environment variables into a process running **on your local machine**, not inside the Railway container. Commands that connect to `*.railway.internal` hostnames (like OpenSearch) will fail from your laptop — those hostnames only resolve inside Railway's private network. Use the approaches described in §4.6 and §6 instead.
+> **Note on `railway run`:** `railway run --service X -- <cmd>` injects Railway's environment variables into a process running **on your local machine**, not inside the Railway container. Every data store is on a `*.railway.internal` hostname (`DATABASE_URL` is `postgres.railway.internal`, plus Redis and OpenSearch), and those only resolve inside Railway's private network. So `railway run python manage.py …` fails for anything that touches the database. Use `railway ssh --service backend-django "python manage.py …"`, which runs inside the container, or the dashboard shell (§7). Backups and the public TCP proxies: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md).
 
 ---
 
@@ -615,26 +615,26 @@ Set a user's PERSONAL tier with one command — this replaces the old
 `grant` recipes for `unlimited_agent`, `paid_tier`, and `web_search`:
 
 ```bash
-railway run --service backend-django \
-  python backend_django/manage.py feature_access set-tier \
-  --email user@example.com --tier pro   # free | pro | max | enterprise
+railway ssh --service backend-django \
+  "python manage.py feature_access set-tier \
+     --email user@example.com --tier pro"   # free | pro | max | enterprise
 ```
 
 Set a TEAM's plan (one payer, every member inherits the plan as their
 effective tier — see SUBSCRIPTION_TIERS.md for the resolution rules):
 
 ```bash
-railway run --service backend-django \
-  python backend_django/manage.py feature_access set-team-plan \
-  --team-id <team-uuid> --plan pro
+railway ssh --service backend-django \
+  "python manage.py feature_access set-team-plan \
+     --team-id <team-uuid> --plan pro"
 ```
 
 Both commands are idempotent. Demoting is the same shape with a lower
 tier/plan.
 
-> `railway run` is used here because the command only writes to Postgres
-> (via `DATABASE_URL`), which is reachable from your local machine. It
-> does not touch OpenSearch or any `.railway.internal` hostname.
+> `railway ssh`, not `railway run`: `DATABASE_URL` points at
+> `postgres.railway.internal`, which a laptop can't resolve (see the note
+> under Topology).
 
 For the Tavily API key (required for the web search tool to work at all,
 regardless of tier):
@@ -1862,12 +1862,22 @@ python manage.py opensearch_reindex
 
 The `opensearch-reindexer` cron runs every 10 minutes and will pick up all existing rows within two passes. On a small workspace this is usually fine.
 
-**Option C — Trigger a one-off via CLI (Postgres-based commands only)**
+**Option C — One-off commands from the CLI**
 
-If you need to run management commands that only touch Postgres (not OpenSearch), `railway run` works:
+`railway ssh` runs a command inside the container, so it reaches Postgres, Redis and OpenSearch alike:
 
 ```bash
-railway run --service backend-django python backend_django/manage.py createsuperuser
+railway ssh --service backend-django "python manage.py opensearch_reindex"
+```
+
+A command that prompts (`createsuperuser`) may get no terminal through
+`railway ssh "…"`. Run it non-interactively, without a password, so none
+ends up in shell history. Then set the password through the sign-in page's
+"Forgot password" link, which works for an account with no password yet:
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py createsuperuser --noinput --email you@example.com --username you"
 ```
 
 After the initial full index is built, the reindexer cron handles all incremental updates automatically.
@@ -1904,8 +1914,8 @@ forces `MEDIA_ROOT` onto the existing volume regardless of what `BASE_DIR`
 resolves to. Verify with:
 
 ```bash
-railway run --service backend-django python manage.py shell -c \
-  "from django.conf import settings; print(settings.MEDIA_ROOT)"
+railway ssh --service backend-django \
+  "python manage.py shell -c \"from django.conf import settings; print(settings.MEDIA_ROOT)\""
 ```
 
 **Fresh setup — pin the path explicitly, then mount the volume at it.** Setting
@@ -1931,10 +1941,13 @@ railway redeploy --service backend-django --yes
 `/app/uploads` instead.)
 
 **Note:** files already lost to a previous wipe are unrecoverable — affected
-users must re-upload. The volume only prevents _future_ loss. When the app
-outgrows a single replica or wants CDN delivery, move media to object storage
-(`django-storages` + Cloudflare R2 / S3) and drop the volume — see the comment
-above `MEDIA_ROOT` in `apis/settings.py`.
+users must re-upload. The volume only prevents _future_ loss. It is not a
+backup either: back it up and restore it with
+[`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §3, and run `python manage.py
+media_check` to find rows whose file is missing. When the app outgrows a
+single replica or wants CDN delivery, move media to private object storage
+with signed URLs and drop the volume. The decision and what the move must
+keep (the per-file access check) are in [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.
 
 ---
 
@@ -2098,18 +2111,18 @@ railway variables --service <name>               # show all variables
 railway domain --service <name>                  # show public domain
 railway redeploy --service <name> --yes          # redeploy current build
 
-# Run a one-off command (Postgres-accessible commands only — not OpenSearch)
-railway run --service backend-django \
-  python backend_django/manage.py createsuperuser
+# Run a one-off command inside the container (railway run can't reach
+# *.railway.internal, see the note under Topology). Prompting commands: §7.
+railway ssh --service backend-django "python manage.py opensearch_reindex"
 
 # Manage AI feature access
-railway run --service backend-django \
-  python backend_django/manage.py feature_access list --feature unlimited_agent
+railway ssh --service backend-django \
+  "python manage.py feature_access list --feature unlimited_agent"
 
-# Connect to Postgres
+# Connect to Postgres / Redis from a laptop. These go through the public
+# TCP proxy, which should be off (BACKUP_RESTORE.md §5): turn it on, connect,
+# turn it off again.
 railway connect Postgres
-
-# Connect to Redis (opens redis-cli)
 railway connect Redis
 
 # Open project canvas in browser
@@ -2141,9 +2154,9 @@ railway variables --service backend-django \
 
 A hardcoded string like `opensearch.railway.internal` works at runtime but does not create the visual connection.
 
-### `Failed to resolve 'opensearch.railway.internal'` when running `railway run`
+### `Failed to resolve '….railway.internal'` when running `railway run`
 
-`railway run` executes locally — it cannot resolve `*.railway.internal` hostnames. Use the Railway dashboard shell to run commands that touch OpenSearch (see §7).
+`railway run` executes locally — it cannot resolve `*.railway.internal` hostnames, and Postgres, Redis and OpenSearch are all on one. Use `railway ssh --service backend-django "…"` or the dashboard shell (see §7).
 
 ### "No start command detected" on all services
 
