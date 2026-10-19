@@ -20,9 +20,11 @@ work; remediation therefore ships first, on its own cadence.
 | ❌      | Checked by hand and found NOT to be a defect.                                                                   |
 
 **The [R] rows contain false positives.** Of the severe rows sampled by hand,
-`UserProfileView.put` was reported `high`/unscoped and is not a defect at all —
+`UserProfileView.put` was reported `high`/unscoped and was not unscoped —
 it checks `str(request_user_id) != str(user_id)` and returns 403
-(`user_views.py:37`). Four of five sampled confirmed; one did not.
+(`user_views.py:37`). Four of five sampled confirmed; one did not. (It did
+have a real hole, a different one: it let you write your own `email` and
+`is_staff`, and the like. api #395 fixed that; see its row.)
 
 So: **re-read the handler before writing a fix for any [R] row.** This is the
 same discipline `PRODUCT_READINESS_PLAN.md` §4.2 records the hard way — that
@@ -91,6 +93,11 @@ That is roughly one in six — close to the one-in-five this document
 estimated from a five-row sample. **Fixing the list without reading the
 handlers would have produced six pointless changes to correct code**,
 each carrying its own risk of breaking something real.
+
+Not being IDOR didn't make `UserProfileView.put` safe, though. It let you
+write your own `email` (with no re-verification), `is_staff` and
+`groups`. That was a different hole, which api #395 (MIP-742) closed with
+a field allow-list.
 
 ### And the reads corrected the fixes twice
 
@@ -233,7 +240,7 @@ client-supplied parameter on every endpoint, trusted by default.
 | ✅ api #254     | `GetMyTeamsView.get`                                              | `/api/v2/team/getMyTeams/`                      | `origin/views/common/team_views.py:574`                   | Every team the _requested_ user belongs to (teamId/teamName/teamEmail/teamOwnerId/teamImgPath) AND, for each of those teams, the full member list with \*…  |
 | ✅ api #254     | `GetTeamMembersView.get`                                          | `/api/v2/team/getTeamMembers/`                  | `origin/views/common/team_views.py:694`                   | Full member roster of the requested team: userId, userName, **userEmail**, avatarImgPath, memberRole, job-title role, baseCountry, customStatus, tsJoine…   |
 | ✅ api #254     | `GetTeamMemberInfoView.get`                                       | `/api/v2/team/getTeamMemberInfo/`               | `origin/views/common/team_views.py:787`                   | One person's profile record: teamName, userId, userName, **userEmail**, avatarImgPath, isOfflineForced, job-title role, memberRole, baseCountry, customS…   |
-| ❌ not a defect | `UserProfileView.put`                                             | `/api/v2/user/profile/`                         | `origin/views/common/user_views.py:28`                    | The caller's own serialized user row. Cross-user access is correctly refused — the finding is field-level, not row-level.                                   |
+| ✅ api #395     | `UserProfileView.put`                                             | `/api/v2/user/profile/`                         | `origin/views/common/user_views.py:28`                    | The caller's own user row. Cross-user access was already refused; the real hole was field-level (email, is_staff and others were writable), fixed in #395.  |
 | ❌ not a defect | `AllFavoriteNotesMetaView.get`                                    | `/api/v2/note/favorite/meta/`                   | `origin/views/note/favorite_note_views.py:21`             | Titles of personal/task/chat notes, plus projectName, taskTitle, displayId, chatId/chatType/threadId and timestamps. No bodies, no email.                   |
 | ❌ not a defect | `AllRecentNotesMetaView.get`                                      | `/api/v2/note/recent/meta/`                     | `origin/views/note/recent_note_views.py:91`               | Titles of personal/task/chat notes, plus projectName, taskTitle, chatId/chatType/threadId and timestamps. No bodies, no email.                              |
 | ✅ api #268     | `TaskNoteMasterView.get`                                          | `/api/v2/note/task/`                            | `origin/views/note/task_note_views.py:278`                | Full task-note rows including the BlockNote `body` (complete note content), plus title, ownerId, teamId, projectId, taskId, timestamps. No email PII, bu…   |
