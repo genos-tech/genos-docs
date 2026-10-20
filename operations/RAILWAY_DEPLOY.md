@@ -128,8 +128,12 @@ export DJANGO_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 # Signs only the api's body push to collab (§4.3, MIP-621). Its own value,
 # never JWT_SECRET: both services refuse to boot if the two are equal.
 export COLLAB_SECRET=$(openssl rand -base64 48 | tr -d '\n')
-# Fernet key for OAuth tokens + webhook signing secrets at rest (§4.18).
+# Fernet key for PII, OAuth tokens and webhook signing secrets at rest
+# (§3.2, §4.18).
 export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+# HMAC key for the email blind index (§3.2, MIP-619). Its own value,
+# never FIELD_KEY: the api refuses to boot if the two rings share a key.
+export INDEX_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 ```
 
 > `JWT_SECRET` must be identical on `backend-django` (as `JWT_SECRET_KEY`) and
@@ -145,8 +149,10 @@ export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(
 > `FIELD_KEY` is generated **once per project**. On a project that already has
 > one, copy backend-django's `FIELD_ENCRYPTION_KEYS` (or, on an older project,
 > `OAUTH_TOKEN_ENCRYPTION_KEY`) instead: a new key cannot decrypt the OAuth
-> tokens, webhook secrets and push keys already stored. To rotate it, see
+> tokens, webhook secrets, push keys and PII already stored. To rotate it, see
 > `FIELD_ENCRYPTION_KEYS` in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
+> `INDEX_KEY` is the same: copy backend-django's `BLIND_INDEX_KEYS`, because
+> a new key can't find any account by its email.
 
 ### 3.1 What refuses to boot (MIP-719)
 
@@ -163,8 +169,8 @@ every block below does, and it makes the intent visible in the dashboard.
 
 | Service | Refuses to start without |
 | --- | --- |
-| `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), and a valid Fernet keyring in `FIELD_ENCRYPTION_KEYS` (or the old single-key name `OAUTH_TOKEN_ENCRYPTION_KEY`) |
-| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there. The crons that decrypt also fail each run without `FIELD_ENCRYPTION_KEYS`: webhook-deliver always, reminder-tick and agent-digest whenever VAPID is set (push keys are encrypted, MIP-618). Same value as backend-django's |
+| `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), a valid Fernet keyring in `FIELD_ENCRYPTION_KEYS` (or the old single-key name `OAUTH_TOKEN_ENCRYPTION_KEY`), and a valid `BLIND_INDEX_KEYS` that shares no key with it (§3.2) |
+| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there. **Every one also needs `FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS`** (§3.2): since MIP-619 a user row can't be read without the first. The boot doesn't check them, but a cron without them fails its run. Same values as backend-django's |
 | `backend-collab` | `JWT_SECRET`, `PG_PASSWORD` (it no longer falls back to `postgres`) |
 | `backend-flask` | `CORS_ORIGINS` (§4.5): unset or blank, or any entry containing `*`. It also refuses to start without gevent |
 
@@ -187,6 +193,100 @@ like the api's.
 api's transport checks. `FLASK_DEBUG=true` turns off `backend-flask`'s. Both
 are for local development only.
 
+### 3.2 PII keyrings: every genos-api service needs both (MIP-619)
+
+PII is encrypted at rest. That covers the user's email, phone, country,
+location and bio, plus the connected-account, team, invite and
+suppressed-address emails. The keys are two separate rings:
+
+- **`FIELD_ENCRYPTION_KEYS`** (Fernet) encrypts those columns, as it already
+  did OAuth tokens, webhook secrets and push keys.
+- **`BLIND_INDEX_KEYS`** (HMAC-SHA256) keys the hash every lookup by email
+  goes through. That includes sign-in, password reset, invites and
+  suppression. Uniqueness is enforced on the hash, ignoring case.
+
+Both are comma-separated lists, newest first. Each key is 32 url-safe
+base64-encoded bytes (`$FIELD_KEY` and `$INDEX_KEY` in §3). The two rings
+must not share a key.
+
+**Set both, with backend-django's values, on every genos-api service:**
+
+- `backend-django`;
+- `opensearch-reindexer`, `demo-user-cleanup`, `agent-judge-sampler`,
+  `opensearch-maintenance`;
+- the three `ai-cost-dashboard-*` services;
+- `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`,
+  `reminder-tick`;
+- the security-event prune cron (MIP-725).
+
+Every one of them reads user rows, and an encrypted email can't be read
+without the keyring. A cron missing a key fails its run (red in Railway).
+It isn't silently skipped. A service set up before MIP-618 may hold the
+encryption key as `OAUTH_TOKEN_ENCRYPTION_KEY`, which is still read while
+`FIELD_ENCRYPTION_KEYS` is unset.
+
+```bash
+for s in backend-django opensearch-reindexer demo-user-cleanup \
+  agent-judge-sampler opensearch-maintenance ai-cost-dashboard-daily \
+  ai-cost-dashboard-weekly ai-cost-dashboard-monthly agent-digest \
+  email-notify email-digest webhook-deliver reminder-tick; do
+  railway variables --service "$s" \
+    --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
+    --set "BLIND_INDEX_KEYS=$INDEX_KEY"
+done
+```
+
+**Rotating either ring** follows the same three steps:
+
+1. Put the new key **first**, keep the old one second, and set that list on
+   every service above. Redeploy them.
+2. Run `python manage.py rotate_field_keys` on backend-django. It
+   re-encrypts and rehashes every row with the newest keys. Values are never
+   printed, only row ids.
+3. Drop the old key and redeploy again.
+
+Dropping a key before step 2 reports nothing left makes what it protects
+unreadable or, for the index, unfindable. Nobody can sign in with an email
+hashed under a dropped key.
+
+#### Rolling it out on an existing project (two releases)
+
+Railway runs `migrate` in the new container while the old release still
+serves, so this ships as two genos-api releases.
+
+**Release A** (blind index) adds hash columns. Every lookup and uniqueness
+check moves onto them, but the columns stay plaintext.
+
+1. Check for accounts whose emails differ only in case. Migration 0201
+   stops the deploy if any exist, and reports row ids, never addresses.
+   Resolve them by hand first:
+
+   ```sql
+   SELECT lower(trim(email)), array_agg(id) FROM origin_customuser
+   GROUP BY 1 HAVING count(*) > 1;
+   ```
+
+2. Set `BLIND_INDEX_KEYS` on every service above. Check that
+   `FIELD_ENCRYPTION_KEYS` is there too.
+3. Deploy. Then run `python manage.py rotate_field_keys` once: it hashes
+   any account the old release created during the deploy.
+
+**Release B** (encryption) changes the columns to ciphertext. Merge it only
+after release A is live and step 3 has run.
+
+1. Migration 0202 fills any missing hashes, drops the plaintext unique
+   constraints, and alters the columns to `text`. That's a catalog change,
+   not a table rewrite.
+2. Migration 0203 encrypts the existing rows. It runs in committed batches
+   of 500, so the user table isn't locked for the run. A write the old
+   release makes meanwhile wins, and a rerun after a failure is safe.
+3. After the deploy, run `rotate_field_keys` once more. It encrypts what
+   the old release wrote during the window.
+
+To roll release B back, run `python manage.py migrate origin 0201`: it
+decrypts every row before restoring the old columns. It needs every key the
+rows were encrypted with.
+
 ---
 
 ## 4. Create each service
@@ -203,6 +303,7 @@ railway variables --service backend-django \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
   --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
+  --set "BLIND_INDEX_KEYS=$INDEX_KEY" \
   --set "ALLOWED_HOSTS=\${{RAILWAY_PUBLIC_DOMAIN}}"
 
 railway domain --service backend-django
@@ -709,6 +810,8 @@ railway variables --service opensearch-reindexer \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -766,6 +869,8 @@ railway variables --service demo-user-cleanup \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -857,6 +962,8 @@ railway variables --service agent-judge-sampler \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "GEMINI_API_KEY=AIza..."
   # …or the Vertex set (GEMINI_USE_VERTEX / GEMINI_PROJECT / GEMINI_LOCATION /
@@ -908,6 +1015,8 @@ railway variables --service opensearch-maintenance \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -1068,6 +1177,8 @@ for CADENCE in daily weekly monthly; do
     --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
     --set "DJANGO_DEBUG=false" \
     --set "JWT_SECRET_KEY=$JWT_SECRET" \
+    --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+    --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
     --set "ALLOWED_HOSTS=*" \
     --set "AI_COST_METER=true" \
     --set "AI_COST_ARCHIVE_URI=gs://${BUCKET}/${CADENCE}" \
@@ -1273,6 +1384,7 @@ railway variables --service agent-digest \
   --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
@@ -1290,10 +1402,11 @@ railway variables --service agent-digest \
   --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>"
 ```
 
-> **`FIELD_ENCRYPTION_KEYS` is required whenever VAPID is set** (MIP-618):
-> push subscription keys are stored encrypted, and the run fails at start
-> without it rather than sending nothing. Keep it identical to
-> backend-django's, through every rotation.
+> **`FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS` are required** (§3.2):
+> the digest reads user rows, whose email is encrypted (MIP-619). With VAPID
+> set, the run also checks the keyring at start, because push subscription
+> keys are encrypted too (MIP-618): it fails then rather than sending
+> nothing. Keep both identical to backend-django's, through every rotation.
 
 > ⚠️ **The VAPID triple is the silent one.** `webpush_sender` no-ops
 > without it, so a digest service missing those three keys runs green,
@@ -1381,6 +1494,8 @@ railway variables --service email-notify \
   --set "REDIS_URL=\${{Redis.REDIS_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
@@ -1475,6 +1590,8 @@ railway variables --service email-digest \
   --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
@@ -1528,7 +1645,8 @@ railway variables --service webhook-deliver \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
-  --set "JWT_SECRET_KEY=$JWT_SECRET"
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>"
 ```
 
 > ⚠️ **`FIELD_ENCRYPTION_KEYS` is load-bearing here.** (A service set up
@@ -1682,6 +1800,7 @@ railway variables --service reminder-tick \
   --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "DJANGO_DEBUG=false" \
   --set "ALLOWED_HOSTS=*" \
   --set "WEBPUSH_VAPID_PUBLIC_KEY=<same value as backend-django>" \
@@ -1691,8 +1810,8 @@ railway variables --service reminder-tick \
   --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>"
 ```
 
-> `FIELD_ENCRYPTION_KEYS` as in §4.15: push keys are encrypted (MIP-618), so
-> with VAPID set the run fails at start without it.
+> `FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS` as in §4.15: required
+> (§3.2), and with VAPID set the run checks the keyring at start.
 >
 > ⚠️ **Same silent VAPID triple as §4.15**, with a sharper edge here: a
 > reminder without a push is a reminder that arrives only if the user
@@ -2383,6 +2502,8 @@ export JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export FLASK_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export DJANGO_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 export COLLAB_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+export FIELD_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+export INDEX_KEY=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 
 # backend-django
 railway add --service backend-django
@@ -2392,6 +2513,8 @@ railway variables --service backend-django \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
+  --set "BLIND_INDEX_KEYS=$INDEX_KEY" \
   --set "ALLOWED_HOSTS=\${{RAILWAY_PUBLIC_DOMAIN}}" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -2441,6 +2564,8 @@ railway variables --service opensearch-reindexer \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -2462,6 +2587,8 @@ railway variables --service demo-user-cleanup \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \
@@ -2481,6 +2608,8 @@ railway variables --service agent-judge-sampler \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "GEMINI_API_KEY=AIza..."
 
@@ -2493,6 +2622,8 @@ railway variables --service opensearch-maintenance \
   --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
   --set "DJANGO_DEBUG=false" \
   --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
   --set "ALLOWED_HOSTS=*" \
   --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
   --set "OPENSEARCH_PORT=9200" \

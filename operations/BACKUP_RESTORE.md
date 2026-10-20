@@ -72,11 +72,14 @@ network instead. A temporary service with the Postgres image works (`railway
 ssh` into it, `pg_dump "$DATABASE_URL"`, then copy the file out). So does
 turning the proxy on for the length of the dump and off again afterwards.
 
-A dump is a full copy of every tenant's data, including OAuth tokens
-(encrypted with `OAUTH_TOKEN_ENCRYPTION_KEY`) and every collaborative
-document. Encrypt it at rest (an encrypted disk, or `age`/`gpg` before it
-leaves the machine). Delete local copies when the drill or migration is
-done.
+A dump is a full copy of every tenant's data, including every collaborative
+document. OAuth tokens and, since MIP-619, users' emails and profile PII are
+in it encrypted under `FIELD_ENCRYPTION_KEYS`, and emails are found through
+hashes under `BLIND_INDEX_KEYS`. A restore is unreadable without the first
+ring, and nobody can sign in without the second, so keep both with the
+backup's records, never inside the dump. The rest of the dump is plaintext:
+encrypt it at rest (an encrypted disk, or `age`/`gpg` before it leaves the
+machine). Delete local copies when the drill or migration is done.
 
 ### 2.3 Restore
 
