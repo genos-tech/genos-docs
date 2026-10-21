@@ -1,0 +1,424 @@
+# Alerts
+
+What pages Ken, how, and what to do when it does. Written for MIP-772. Every
+alert email links to a section of this file, so the section headings below are
+part of the contract: genos-api's `RUNBOOK_ANCHORS` and genos-frontend's
+`uptime-probe.mjs` link to them by name. Rename one and the links in every
+alert go dead.
+
+| Alert says | Section |
+| --- | --- |
+| `Account data exported`, `Burst of refused requests` | [Security alerts](#security-alerts) |
+| `Cron … failed`, `Cron … hasn't succeeded for …`, `Cron … has never succeeded`, `The outside uptime probe hasn't checked in` | [Cron failed or missed](#cron-failed-or-missed) |
+| `10+ server errors in 60 s` | [Server errors](#server-errors) |
+| `OpenSearch … certificate expires in …`, `… no longer verifies` | [Certificate expiring](#certificate-expiring) |
+| A failed `uptime` run in genos-frontend | [Uptime](#uptime) |
+
+---
+
+## The channel (decided 2026-10-21)
+
+**Email, to `OPS_ALERT_EMAIL`, from two senders.** No new vendor: Ken chose
+Resend email over Slack or push, and to put off a hosted uptime service, so
+everything below runs on what was already paid for.
+
+1. **Resend, from the `ops-alert-tick` cron** (genos-api). Every five minutes
+   it mails whatever alerts are waiting, all in one message, subject
+   `[Genos alert] <first alert> (+N more)`. It covers everything that happens
+   **inside** Railway: security alerts, failed or missed crons, 5xx bursts and
+   the OpenSearch certificates. Set up in
+   [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.20.
+2. **GitHub, from genos-frontend's `uptime` workflow.** Every 10 minutes it
+   checks production from outside Railway: the four hosts, their TLS
+   certificates, the `genosai.dev` registration, and the ops-alert-tick cron
+   itself. It sends nothing: a failed run **is** the alert, through GitHub's own
+   "Run failed" email. It covers whatever would stop Railway from telling
+   anyone, including Railway itself being down.
+
+The two watch each other. The probe asks genos-api's
+`/api/v2/health/alerting/` whether the tick is sending, and fails if it isn't.
+Each of those calls is also the probe's heartbeat, and the tick mails if the
+probe goes silent for two hours. GitHub disables a public repo's schedules
+after 60 days without a commit, so that silence is a real case, not a theory.
+
+What was put off: a hosted uptime service (UptimeRobot, Better Stack). Its
+checks would be more frequent and from more places than a GitHub runner, but
+it's another account and keys. Revisit when there's room for one; the probe's
+checks would move over unchanged.
+
+### One incident, one message
+
+The tick mails each incident **once**. It doesn't mail resolutions, so when
+an alert stops, nothing is sent: check the state in the Django shell (below).
+
+- An alert is keyed by what makes two alerts the same incident: `cron:<name>`,
+  `security:<action>:<caller>`, `server_errors`, `cert:opensearch-ca`,
+  `cert:opensearch-node`. While it's open, a recurrence adds to its count
+  (the state query below shows it) and isn't sent again.
+- **Crons and certificates** are states. A cron's incident resolves on its next
+  successful run; a certificate's, on the first check that finds it fine. One
+  that fires again within six hours of resolving reopens the same incident,
+  already sent, so a cron that fails every other run mails once.
+- **Security alerts and 5xx bursts** are events, so nothing reports them
+  fixed. Each resolves after an hour with no recurrence, but only once it has
+  been mailed. The next one after that is a new incident and mails again.
+
+The uptime workflow does the same thing its own way: a run fails only when a
+check **starts** failing. While a check stays down, each run passes with a
+`Still failing:` warning in its summary, and the run after it recovers logs
+`Resolved:`. Its failing set lives in the Actions cache between runs.
+
+### Looking at the state
+
+All alerts, newest first, from backend-django:
+
+```bash
+railway ssh --service backend-django "python manage.py shell -c \"
+from origin.models.common.ops_models import OpsAlert, CronHeartbeat
+for a in OpsAlert.objects.order_by('-opened_at')[:20]:
+    print(a.opened_at.strftime('%Y-%m-%d %H:%M'),
+          'open' if a.resolved_at is None else 'resolved',
+          'sent' if a.notified_at else 'UNSENT', a.occurrences, a.summary)
+for b in CronHeartbeat.objects.order_by('name'):
+    print(b.name, 'ok', b.last_succeeded_at, 'failed', b.last_failed_at, b.last_error[:80])
+\""
+```
+
+What the tick would do right now, without sending: run it by hand with
+`--dry-run` ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.20). It still
+records new alerts, but stamps nothing as sent.
+
+---
+
+## Security alerts
+
+Raised by an `alert.*` security event (MIP-725). Two exist:
+
+- **`Account data exported (user:<id>)`**: someone used Settings → **Export
+  your data** → **Download my data**. That's the one action that hands a
+  person's whole history to whoever holds the session. Expected when the user
+  asked for it; worth a look when they didn't.
+- **`Burst of refused requests: N in 60 s (<caller>)`**: one API key or
+  signed-in user was refused (403) `SECURITY_FORBIDDEN_BURST` times (default
+  20) in one minute. That's someone probing what a key or account can
+  reach, or a script that's lost its permissions and keeps trying. Anonymous
+  requests aren't counted (they are throttled per IP instead), and neither are
+  401s, so a public-API key sent to an app endpoint doesn't count.
+
+The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
+
+1. **Read the event.** The email gives the `SecurityEvent id`. From
+   backend-django:
+
+   ```bash
+   railway ssh --service backend-django "python manage.py shell -c \"
+   from origin.models.common.security_event_models import SecurityEvent as E
+   e = E.objects.get(event_id=<id>)
+   print(e.ts_created_at, e.action, e.actor_id, e.api_key_id, e.ip, e.metadata)
+   for x in E.objects.filter(actor_id=e.actor_id).order_by('-ts_created_at')[:30]:
+       print(x.ts_created_at, x.action, x.source, x.ip, x.metadata)
+   \""
+   ```
+
+   The same events are in the Railway logs as `security.event` and
+   `security.alert` lines. A team owner sees the team's own events in
+   Settings → **Security log**.
+
+2. **Decide whether it was them.** An export from the user's usual IP, after
+   a password change or before closing their account, is them. For an
+   export with no context, ask the account owner.
+
+3. **If it wasn't, cut access off.**
+   - An API key: revoke it. Its owner can in Settings → **API keys**, or from
+     a backend-django shell:
+     `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`.
+     A revoked key is refused on its next request.
+   - A user: deactivate them, from a backend-django shell:
+     `from origin.models.common.user_models import CustomUser; CustomUser.objects.filter(id="<id>").update(is_active=False)`.
+     Their existing tokens are refused on the next request, and so is each of
+     their API keys (a 401, logged with the reason `account_inactive`). Once
+     the account is theirs again, have them reset their password, then set
+     `is_active=True`.
+   - A leaked credential behind either one: [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md),
+     *When a secret leaks*.
+
+---
+
+## Cron failed or missed
+
+Every genos-api cron runs with `--heartbeat <service>`, which records its
+start, its success, or its failure with the error in `CronHeartbeat`.
+
+- **`Cron <name> failed`**: a run exited non-zero. The email carries the
+  error's first 255 characters. Raised as the run fails, so it is mailed
+  within five minutes.
+- **`Cron <name> hasn't succeeded for <age>`**: no successful run for longer
+  than its schedule allows (`CRON_SCHEDULES` in `origin/services/ops_alerts.py`):
+  20 minutes for the five-minutely crons, 35 for the reindexer, 3 hours for
+  the hourly ones, 26 hours for the daily ones, a week and 3 hours for the
+  weekly dashboard and 32 days for the monthly. The schedule is the cron's
+  interval plus slack, so one skipped run doesn't count.
+- **`Cron <name> has never succeeded`**: it has started, but no run has ever
+  finished. Usually a new service whose variables are wrong.
+
+A cron that has never started with `--heartbeat` has no row, so it isn't
+watched at all. A service created and never deployed is silent, not missed.
+
+1. **Read the error.** It's in the email, and in `CronHeartbeat.last_error`
+   (the state query above). For the full traceback: `railway logs --service
+   <name>`, or the dashboard → the service → **Deployments** → the failed
+   run.
+2. **Run it by hand** to see it fail live. backend-django shares the image and
+   most variables: `railway ssh --service backend-django "python manage.py
+   <command> --dry-run"` for the commands that have it. The command for each
+   service is the `startCommand` in its `railway-<name>.toml`.
+3. **Fix it, then trigger one run** (dashboard → the service → **Trigger**,
+   or `railway redeploy --service <name> --yes`). A successful run resolves
+   the alert.
+
+Causes seen so far:
+
+- **Variables missing on the cron.** Railway doesn't share variables between
+  services. Every genos-api cron needs `FIELD_ENCRYPTION_KEYS` and
+  `BLIND_INDEX_KEYS` ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §3.2).
+- **A schedule under five minutes.** Railway never fires it, so this shows as
+  *missed*, never *failed* (see the cron-floor warning under Topology in
+  [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md)).
+- **`demo-user-cleanup` failing daily** until MIP-783 ships. Expect it as the
+  first real alert. It stays one incident while it keeps failing.
+
+### The uptime probe went silent
+
+**`The outside uptime probe hasn't checked in for <age>`** means nothing has
+called `/api/v2/health/alerting/` with the right token for two hours. In
+genos-frontend's **Actions** tab, open the `uptime` workflow:
+
+- **"This scheduled workflow is disabled"**: GitHub turned it off after 60
+  days without a commit to the repo. Select **Enable workflow**, then **Run
+  workflow** once.
+- **Runs, but each says `OPS_HEALTH_TOKEN is not set`** or fails with
+  `alerting: health/alerting answered 404`: the secret is missing or differs
+  from backend-django's. See [Uptime](#uptime).
+- **Runs and passes**: the probe can't reach the api. Check the api's own
+  health: `curl -s https://api.genosai.dev/api/v2/health/`.
+
+The next successful call resolves it.
+
+---
+
+## Server errors
+
+**`10+ server errors in 60 s`**: backend-django answered `OPS_5XX_BURST`
+(default 10) 5xx responses in one minute, counted across all its workers.
+501 and 503 aren't counted: the app sends those on purpose when a
+dependency is missing or down, and a dead database is the uptime probe's to
+report.
+
+1. **Find them in the logs.** Each 500 is logged with its traceback and
+   request id. The burst line itself is `ops.alert server_errors` and names
+   the path of the request that crossed the threshold. In Railway's Log
+   Explorer for backend-django: `@level:error`, which needs `LOG_FORMAT=json`
+   ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §9).
+2. **Did a deploy just go out?** If the errors started with it, roll back
+   first and read later: [`ROLLBACK.md`](ROLLBACK.md) §3.
+3. **One path, or all of them?** One path is a code bug in that view. All
+   paths at once usually means a dependency: Postgres, Redis or OpenSearch.
+   Check each service's status in the dashboard.
+
+The counter lives in the throttle cache (Redis). With Redis down, nothing is
+counted, so this alert can't fire during a Redis outage. Sign-in refuses
+while Redis is down (MIP-724), so that outage shows up elsewhere.
+
+---
+
+## Certificate expiring
+
+**`OpenSearch CA certificate expires in N days`** or **`OpenSearch node
+certificate expires in …`**: within `OPS_CERT_WARN_DAYS` (default 30) of
+expiry. **`… no longer verifies`**: the node's certificate fails against the
+CA the clients hold, which is what clients see after a half-finished renewal.
+
+`make-certs.sh` makes both with a five-year lifetime, and they're renewed
+together: the CA's private key is discarded, so every renewal is a new CA and
+a new node pair.
+
+1. **Make new ones:** [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.4 runs
+   `make-certs.sh` and sets the three `OPENSEARCH_TLS_*` variables.
+2. **Roll them out in order**: redeploy `opensearch`, then each client straight
+   after. Until a client redeploys it can't reach search
+   ([`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md), OpenSearch rows).
+3. **Check:** the next tick resolves both alerts. Record the new expiry date
+   in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
+
+The check runs on `ops-alert-tick`, which reads the CA from its
+`OPENSEARCH_CA_CERT` and does a handshake (no login) for the node
+certificate. If the tick says `Not checked: OpenSearch certificates`, those
+variables are missing there.
+
+The public certificates (genosai.dev and the other hosts) are the uptime
+probe's: see below.
+
+---
+
+## Uptime
+
+A failed run of genos-frontend's `uptime` workflow. GitHub's email says only
+that the run failed. The cause is in the run: its summary lists what's
+**New**, what's **Still failing** and what's **Resolved**, and the log has one
+`::error::` line per new failure.
+
+**`<host>: <url> answered <status>`** or **`… unreachable (<error>)`**: the
+host's health URL, from a GitHub runner, failed twice 20 seconds apart.
+
+| Host | Checks | Service |
+| --- | --- | --- |
+| frontend | `https://genosai.dev/` | `frontend` |
+| api | `https://api.genosai.dev/api/v2/health/` (answers 503 when Postgres is unreachable) | `backend-django` |
+| sockets | `https://app.genosai.dev/health` | `backend-flask` |
+| collab | `https://backend-collab-production.up.railway.app/` (answers only once Postgres is reachable) | `backend-collab` |
+
+1. Check [status.railway.com](https://status.railway.com): an outage there
+   is everyone's.
+2. Open the service in the dashboard. A crash loop or failed deploy shows on
+   **Deployments**; `railway logs --service <service>` shows why.
+3. If a deploy caused it: [`ROLLBACK.md`](ROLLBACK.md) §3.
+
+**`<host>: TLS certificate expires in N days (…), renewal looks stuck`**: the
+host's edge certificate has under 21 days left (or a quarter of its lifetime,
+for a short-lived one). Railway issues these from Let's Encrypt and renews
+them about 30 days before expiry, so one this close has missed renewal.
+**`TLS certificate expired`** and **`TLS handshake failed`** are the same
+problem, later.
+
+1. Dashboard → the service → **Settings → Networking**: the custom domain
+   should show a valid certificate. A domain stuck at "waiting for DNS" can't
+   renew.
+2. DNS is at Cloudflare. The record must still point at Railway (the CNAME
+   targets are in [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)). None of the
+   four hosts is proxied (no `cf-ray`, checked 2026-10-21). If a host is
+   later switched to proxied, the certificate the probe sees is Cloudflare's,
+   not Railway's.
+3. Removing the custom domain and adding it again makes Railway issue a new
+   certificate. That host is down until it has one.
+
+**`domain: genosai.dev registration expires in N days`**: under 30 days left
+on the registration (registered 2026-05-20 at Cloudflare Registrar, expires
+2027-05-20). Renew it in the Cloudflare dashboard → **Domain
+Registration**, and check that auto-renew is on and its card is valid. Every
+host is on this domain, so an expired one takes everything down.
+**`domain: RDAP answered …`** or **`… has no expiration date`**: the
+registry's lookup service failed. Usually it clears by itself; if it
+doesn't, check the date by hand at `https://pubapi.registry.google/rdap/domain/genosai.dev`.
+
+**`alerting: …`**: the alert pipeline itself, through
+`/api/v2/health/alerting/`:
+
+- **`answered 404, so OPS_HEALTH_TOKEN differs`**: the genos-frontend
+  Actions secret `OPS_HEALTH_TOKEN` and backend-django's variable aren't the
+  same, or backend-django has none. Set both to the same value
+  ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.20).
+- **`ops-alert-tick last succeeded N min ago`** or **`has never succeeded`**:
+  the tick isn't running or is failing, so **no other alert is being sent**.
+  `railway logs --service ops-alert-tick`. A failing tick usually says why:
+  `OPS_ALERT_EMAIL is not set`, or `Could not send N alert(s): <error type>`
+  (Resend refused: check `RESEND_API_KEY` and the Resend dashboard).
+- **`N alert(s) unsent for over 15 minutes`**: the tick runs but can't send.
+  Same causes as above.
+- **`answered 503`** with no reason: the api can't reach its database. The
+  `api` check fails too.
+
+While the tick is down, alerts wait as rows rather than being lost. Its first
+successful run after the fix sends them all in one email.
+
+---
+
+## Triggering each alert once in production
+
+Do these after setting up §4.20 of [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md),
+to prove each path ends in an email. Each one is a real incident, so they
+appear in the state query above. Allow five minutes for the tick.
+
+1. **Security, export.** Sign in as yourself → Settings → **Export your
+   data** → **Download my data**. Expect `[Genos alert] Account data exported
+   (user:<your id>)`. A second export within the hour doesn't mail again.
+   (The export is throttled to five an hour.)
+2. **Security, refused burst.** Create an API key with the **Read** scope in
+   Settings → **API keys**, then POST with it 20 times to an endpoint that
+   needs write access:
+
+   ```bash
+   for i in $(seq 20); do
+     curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+       -H "Authorization: ApiKey $KEY" -H 'Content-Type: application/json' \
+       -d '{}' https://api.genosai.dev/api/public/v1/tasks/
+   done
+   ```
+
+   Twenty `403`s; expect `Burst of refused requests: 20 in 60 s (key:<id>)`.
+   Run it within one clock minute (the count is per minute, so a run split
+   across two counts twice from zero). Then revoke the key.
+3. **Cron failed.** Run a command under a drill heartbeat that fails on
+   purpose:
+
+   ```bash
+   railway ssh --service backend-django \
+     "python manage.py ai_cost_dashboard --archive-dir gs:// --heartbeat drill"
+   ```
+
+   It exits with `CommandError: 'gs://' names no bucket`. Expect `Cron drill
+   failed` with that error. `drill` isn't a watched schedule, so it's never
+   reported missed. Resolve it with one successful run:
+   `python manage.py ai_cost_dashboard --out /tmp/drill.html --heartbeat drill`.
+4. **Server errors.** No endpoint fails on demand, so count ten 500s from a
+   shell. They go through the same counter as real ones:
+
+   ```bash
+   railway ssh --service backend-django "python manage.py shell -c \"
+   from django.test import RequestFactory
+   from origin.services import ops_alerts
+   r = RequestFactory().get('/ops-alert-drill/')
+   for _ in range(ops_alerts.server_error_burst_threshold()):
+       ops_alerts.note_server_error(r, 500)
+   \""
+   ```
+
+   Expect `10+ server errors in 60 s`. Like the burst, run it within one
+   clock minute. The real middleware path is covered by genos-api's tests.
+5. **Certificate expiring.** Ask for the check with a threshold wider than
+   the certificates' lifetime, on backend-django, which has the OpenSearch
+   variables:
+
+   ```bash
+   railway ssh --service backend-django \
+     "OPS_CERT_WARN_DAYS=2000 python manage.py ops_alert_tick --dry-run"
+   ```
+
+   It prints `Would send: [Genos alert] OpenSearch CA certificate expires in
+   … days`. The dry run sends nothing, but it records both alerts. The next
+   scheduled tick, at its own 30 days, finds them fine and resolves them, then
+   mails them, marked `Resolved:`. That proves the path ends in an email.
+6. **Uptime.** In genos-frontend → **Settings → Secrets and variables →
+   Actions**, change `OPS_HEALTH_TOKEN` to a wrong value, then **Actions →
+   uptime → Run workflow**. The run fails with `alerting: health/alerting
+   answered 404`, and GitHub mails the failure. Put the right value back and
+   run it again: it passes and logs `Resolved:`.
+7. **Missed cron and the probe.** These take hours to fire, so don't stage
+   them. `demo-user-cleanup` (MIP-783) and the first time the probe is
+   disabled will exercise them for real. genos-api's tests cover both.
+
+A drill that sends no email: check the state query first (was a row
+raised?), then `railway logs --service ops-alert-tick`.
+
+---
+
+## Adding an alert
+
+- **A new cron:** extend `CronCommand` or `HeartbeatCommand`, put
+  `--heartbeat <service name>` in its `railway-*.toml` start command, and add
+  the name to `CRON_SCHEDULES` with its interval plus slack.
+  `test_ops_alerts.TestEveryCronReports` fails until all three agree. The
+  backup job (MIP-773) is the next one.
+- **A new kind:** add it to `OpsAlertKind`, give it a section here, and put
+  its anchor in `RUNBOOK_ANCHORS`.
+- **A new public host:** add it to `TARGETS` in genos-frontend's
+  `scripts/uptime-probe.mjs`, and to the table under [Uptime](#uptime).

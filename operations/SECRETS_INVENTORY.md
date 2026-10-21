@@ -22,6 +22,7 @@ fails auth between services, not at boot.
 | `COLLAB_INTERNAL_SECRET` | backend-django, backend-collab | Signs the api's body push to collab (RAILWAY_DEPLOY §4.3), and nothing else. Must differ from `JWT_SECRET_KEY` | Ken | Never (added by MIP-621) | Body pushes until both services match again: the body still saves, but an open editor keeps its old copy |
 | `DATABASE_URL` (collab: `PG_PASSWORD`) | backend-django, every cron, backend-collab | Postgres. The URL is Railway's reference variable | Railway | Unknown | Every **new** connection until each service redeploys: open connections keep working, reconnects fail. A reference variable reaches a service at its next deploy, not at runtime. Rotate with two overlapping logins: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §7.1 |
 | `REDIS_URL` | backend-django, crons that rate-limit or lock | Redis | Railway | Unknown | Caching (harmless) and **sign-in**, which refuses while Redis is unreachable (MIP-724). Redis can hold the old and new password at once: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §7.2 |
+| `OPS_HEALTH_TOKEN` | backend-django, and genos-frontend's Actions secret of the same name | Bearer token for `api/v2/health/alerting/`, which the `uptime` workflow polls to check that alerts are still being sent (RAILWAY_DEPLOY §4.20). Without it the endpoint answers 404. It signs nothing | Ken | Never (added by MIP-772) | One failed `uptime` run (`answered 404`) until both sides match again. If it's unset on backend-django, the endpoint stays dark and the tick soon alerts that the probe went silent |
 
 ## genos-api (backend-django and its crons)
 
@@ -37,7 +38,7 @@ fails auth between services, not at boot.
 | `COHERE_API_KEY` | Reranking | Ken | Unknown | As above |
 | `TAVILY_API_KEY` | Agent web search | Ken | Unknown | As above |
 | `GIPHY_API_KEY` | GIF picker | Ken | Unknown | As above |
-| `RESEND_API_KEY` | Outbound email | Ken | Unknown | As above |
+| `RESEND_API_KEY` | Outbound email, including the alerts `ops-alert-tick` sends Ken (MIP-772). Set it there too | Ken | Unknown | As above. While `ops-alert-tick` has a revoked key, alerts wait unsent and the `uptime` workflow fails with `unsent for over 15 minutes` |
 | `ANYMAIL_RESEND_SIGNING_SECRET` | Verifies Resend's bounce/complaint webhooks | Ken | Unknown | Webhooks until the Resend endpoint and the variable match again |
 | `STRIPE_SECRET_KEY` | Billing API | Ken | Unknown | Nothing, if rolled in the Stripe dashboard with an overlap |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe webhooks | Ken | Unknown | Webhooks until the endpoint's secret and the variable match again |
@@ -60,6 +61,9 @@ is set in one place only. Made by `genos-platform/docker/opensearch/make-certs.s
 | `OPENSEARCH_TLS_CA` (clients: `OPENSEARCH_CA_CERT`) | The only CA the clients trust for OpenSearch. `make-certs.sh` discards the CA's private key, so every renewal is a new CA and a new node pair together | Ken | Unknown | Search on every client until it redeploys with the new CA. Set all three on `opensearch`, redeploy it, then redeploy the clients straight after. |
 
 Cert expiry: unknown until the first `make-certs.sh` run (MIP-721 cutover).
+Since MIP-772, `ops-alert-tick` mails Ken 30 days before either the CA or
+the node certificate expires ([`ALERTS.md`](ALERTS.md), *Certificate
+expiring*). Record the date here anyway.
 
 ## genos-sockets (backend-flask)
 
@@ -91,6 +95,7 @@ name.
 | --- | --- | --- | --- |
 | Genos API keys (`gnos_…`) | Created per user in Settings and stored as SHA-256 hashes | Each key's owner | Revoke unused ones in Settings. A key used by an agent is stored on that machine; keep it in the OS keychain, not in a script. |
 | WarpStream account and agent keys (`aks_…`) | WarpStream console | Ken | Used only by the 2025 experiments in `genos-platform/infra/deployments`. Three keys were committed there, so revoke them. |
+| genos-frontend Actions secret `OPS_HEALTH_TOKEN` | genos-frontend → Settings → Secrets and variables → Actions | Ken | Same value as backend-django's (see "Shared"). The `uptime` workflow is its only reader, and the probe never prints it, since the repo's Actions logs are public. |
 | GitHub `genos-tech` org | GitHub | Ken | Secret scanning: each repo runs the blocking `secret-scan` workflow (gitleaks). On genos-frontend, which is public, also turn on GitHub secret scanning and push protection. |
 
 ## When a secret leaks

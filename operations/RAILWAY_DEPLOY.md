@@ -6,7 +6,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
-One Railway project, 18 services:
+One Railway project, 20 services:
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
 | --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
@@ -27,6 +27,8 @@ One Railway project, 18 services:
 | `email-digest`              | `/`              | `railway-email-digest.toml`                 | Dockerfile        |
 | `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
 | `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
+| `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
+| `security-event-prune`      | `/`              | `railway-security-event-prune.toml`         | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
 
@@ -39,7 +41,7 @@ One Railway project, 18 services:
 > path-doubling error in Troubleshooting.
 
 > ⚠️ **Cron floor: five minutes, and asking for less gets you nothing.**
-> Twelve of the services above are crons. Railway will not schedule a job
+> Fourteen of the services above are crons. Railway will not schedule a job
 > more often than every five minutes — *"the shortest time between
 > successive executions of a cron job cannot be less than 5 minutes"* — and
 > a `cronSchedule` below that floor does **not** degrade to five-minutely.
@@ -170,7 +172,7 @@ every block below does, and it makes the intent visible in the dashboard.
 | Service | Refuses to start without |
 | --- | --- |
 | `backend-django` (web) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`; plus `ALLOWED_HOSTS` (not `*`, not just `localhost`), `CORS_ALLOWED_ORIGINS` (not only the localhost defaults, no `*`), a valid Fernet keyring in `FIELD_ENCRYPTION_KEYS` (or the old single-key name `OAUTH_TOKEN_ENCRYPTION_KEY`), and a valid `BLIND_INDEX_KEYS` that shares no key with it (§3.2) |
-| every genos-api cron (§4.7–§4.19) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there. **Every one also needs `FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS`** (§3.2): since MIP-619 a user row can't be read without the first. The boot doesn't check them, but a cron without them fails its run. Same values as backend-django's |
+| every genos-api cron (§4.7–§4.21) | `DJANGO_SECRET_KEY`, `JWT_SECRET_KEY`, `DATABASE_URL`. The crons share the settings but never load `apis/wsgi.py`, so `ALLOWED_HOSTS=*` and no CORS variables are fine there. **Every one also needs `FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS`** (§3.2): since MIP-619 a user row can't be read without the first. The boot doesn't check them, but a cron without them fails its run. Same values as backend-django's |
 | `backend-collab` | `JWT_SECRET`, `PG_PASSWORD` (it no longer falls back to `postgres`) |
 | `backend-flask` | `CORS_ORIGINS` (§4.5): unset or blank, or any entry containing `*`. It also refuses to start without gevent |
 
@@ -217,7 +219,7 @@ must not share a key.
 - the three `ai-cost-dashboard-*` services;
 - `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`,
   `reminder-tick`;
-- the security-event prune cron (MIP-725).
+- `ops-alert-tick` (§4.20) and `security-event-prune` (§4.21).
 
 Every one of them reads user rows, and an encrypted email can't be read
 without the keyring. A cron missing a key fails its run (red in Railway).
@@ -229,7 +231,8 @@ encryption key as `OAUTH_TOKEN_ENCRYPTION_KEY`, which is still read while
 for s in backend-django opensearch-reindexer demo-user-cleanup \
   agent-judge-sampler opensearch-maintenance ai-cost-dashboard-daily \
   ai-cost-dashboard-weekly ai-cost-dashboard-monthly agent-digest \
-  email-notify email-digest webhook-deliver reminder-tick; do
+  email-notify email-digest webhook-deliver reminder-tick \
+  ops-alert-tick security-event-prune; do
   railway variables --service "$s" \
     --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
     --set "BLIND_INDEX_KEYS=$INDEX_KEY"
@@ -1919,6 +1922,197 @@ To pause the feature without deleting anything, remove the cron schedule
 in the dashboard. Reminders keep accruing and will all fire when it comes
 back, so pause it for minutes, not days.
 
+### 4.20 ops-alert-tick (cron service) — alerts to Ken (MIP-772)
+
+Every five minutes it mails whatever needs a person to `OPS_ALERT_EMAIL`,
+through Resend, all waiting alerts in one message:
+
+- `alert.*` security events (data exports, bursts of refused requests);
+- a cron that failed, or hasn't succeeded for longer than its schedule
+  allows (every cron records a heartbeat through `--heartbeat <service>` in
+  its toml);
+- a burst of 5xx from backend-django;
+- an OpenSearch certificate within 30 days of expiry.
+
+Each incident is mailed once, with a link to its section of
+[`ALERTS.md`](ALERTS.md), which also says what to do about each one.
+
+It can't report its own death, so genos-frontend's `uptime` GitHub workflow
+checks on it from outside Railway (below), along with the four public hosts.
+That workflow's failed runs are the other half of the alert channel.
+
+> ⚠️ **Until this service exists, nothing is mailed, and nothing says so.**
+> The rows pile up in `OpsAlert`. Once it runs, the first tick mails the
+> whole backlog in one email.
+
+Needs **no Redis** and **no LLM/Vertex variables**. For the certificate
+check it makes one TLS handshake with `opensearch` and logs in to nothing,
+so it takes the OpenSearch host and CA but no username or password.
+
+```bash
+railway add --service ops-alert-tick
+
+railway variables --service ops-alert-tick \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "OPS_ALERT_EMAIL=<Ken's address>" \
+  --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
+  --set "RESEND_API_KEY=<same value as backend-django>" \
+  --set "DEFAULT_FROM_EMAIL=<same value as backend-django>" \
+  --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
+  --set "OPENSEARCH_PORT=9200" \
+  --set "OPENSEARCH_USE_SSL=true" \
+  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}" \
+  --set "LOG_FORMAT=json"
+```
+
+> ⚠️ **`OPS_ALERT_EMAIL` unset fails the run** while alerts wait
+> (`N alert(s) waiting and OPS_ALERT_EMAIL is not set on this service`), and
+> the outside probe then sees the tick fail. That's on purpose: alerts
+> nobody receives are worse than a red cron.
+>
+> Without the OpenSearch variables, the run passes but prints
+> `Not checked: OpenSearch certificates: …`, and the certificates go
+> unwatched.
+
+Tuning (optional; the defaults are what ALERTS.md describes):
+
+| Variable | Default | Set on | Means |
+| --- | --- | --- | --- |
+| `OPS_CERT_WARN_DAYS` | `30` | `ops-alert-tick` | Days before an OpenSearch certificate's expiry to alert. |
+| `OPS_5XX_BURST` | `10` | `backend-django` | 5xx responses in one minute that make a burst. 501 and 503 aren't counted. |
+| `SECURITY_FORBIDDEN_BURST` | `20` | `backend-django` | 403s in one minute from one caller that make a burst. |
+| `OPS_RUNBOOK_URL` | genos-docs `operations/ALERTS.md` on `main` | `ops-alert-tick` | The page each alert links to. |
+
+**One-time dashboard step:** `railway open` → `ops-alert-tick` →
+**Settings → Source**: Root Directory `/` (the split `genos-api` repo),
+Config-as-code Path `railway-ops-alert-tick.toml`. The schedule
+(`*/5 * * * *`) and start command
+(`sh /app/railway-ops-alert-tick-entrypoint.sh --heartbeat ops-alert-tick`)
+live in that toml.
+
+**Every other cron must be redeployed once** with genos-api #406 or later,
+because that's what puts `--heartbeat <service>` into its start command.
+A cron still on an older deployment has no heartbeat, so it isn't watched.
+Each one gets a row on its first run after that (the state query in
+[`ALERTS.md`](ALERTS.md)). The weekly and monthly dashboards take up to a
+week or a month; trigger them once to see them sooner.
+
+#### The outside check: `OPS_HEALTH_TOKEN` and the uptime workflow
+
+genos-frontend's `.github/workflows/uptime.yml` runs every 10 minutes. It
+calls `https://api.genosai.dev/api/v2/health/alerting/`, which answers 503
+when the tick hasn't succeeded for 15 minutes or an alert has waited that
+long to be sent. Without the right bearer token the endpoint answers 404, as
+if it didn't exist. Set the same random value on both sides:
+
+```bash
+export OPS_TOKEN=$(openssl rand -hex 32)
+railway variables --service backend-django --set "OPS_HEALTH_TOKEN=$OPS_TOKEN"
+printf %s "$OPS_TOKEN" | gh secret set OPS_HEALTH_TOKEN --repo genos-tech/genos-frontend
+unset OPS_TOKEN
+```
+
+The token only guards the endpoint, which reveals no ids or names. It
+signs nothing, so rotating it means setting both values again; until they
+match, the probe fails once with `answered 404`.
+
+GitHub mails the failed run, not the probe. For a scheduled run the email
+goes to whoever last changed the workflow's `cron:` line, which is Ken once
+genos-frontend #518 is merged; a manual run mails whoever started it. Check
+that GitHub → **Settings → Notifications → Actions** has email on (failed
+workflows only is enough). Drill 6 in [`ALERTS.md`](ALERTS.md) proves those
+settings deliver. If whoever edits `cron:` next isn't Ken, the scheduled
+emails move to them.
+
+> ⚠️ **GitHub disables a public repo's schedules after 60 days without a
+> commit.** The tick notices (`The outside uptime probe hasn't checked in`,
+> two hours after the last call) and ALERTS.md says how to re-enable it.
+
+#### Verify
+
+```bash
+# 1. What the tick would send right now. Records new alerts but sends
+#    nothing, so OPS_ALERT_EMAIL isn't needed here.
+railway ssh --service backend-django "python manage.py ops_alert_tick --dry-run"
+
+# 2. One real tick on the service itself.
+railway redeploy --service ops-alert-tick --yes
+railway logs --service ops-alert-tick
+
+# 3. The endpoint the probe reads (with the token: 200 once the tick ran;
+#    without it: 404).
+curl -s -H "Authorization: Bearer <OPS_HEALTH_TOKEN>" \
+  https://api.genosai.dev/api/v2/health/alerting/
+```
+
+Then genos-frontend → **Actions → uptime → Run workflow**; its summary
+should say `All checks passed.`
+
+Reading the tick's output:
+
+- `No alerts to send.` → **normal.** Most ticks have nothing to do.
+- `Sent N alert(s).` → that many alerts went out in one email.
+- `Would send: [Genos alert] …` and one `  - <summary>` line per alert →
+  a dry run with alerts waiting.
+- `Overdue crons: <names>` → those crons haven't succeeded within their
+  schedule; each is an alert in this run.
+- `Resolved N quiet alert(s).` → security and 5xx alerts with no
+  recurrence for an hour. No email is sent for these.
+- `Not checked: …` → the OpenSearch variables above are missing or wrong.
+- The run fails with `Could not send N alert(s): <error type>. They stay
+  unsent; the next run tries again.` → Resend refused. Check
+  `RESEND_API_KEY` and the Resend dashboard. The probe reports the same
+  thing as `alerting: N alert(s) unsent for over 15 minutes`.
+
+How to trigger each alert once, to prove the whole path: the drills in
+[`ALERTS.md`](ALERTS.md#triggering-each-alert-once-in-production).
+
+### 4.21 security-event-prune (cron service) — audit-log retention (MIP-725)
+
+Once a day at 03:30 UTC it deletes security events older than
+`SECURITY_EVENT_RETENTION_DAYS` (default 365, never under 90). Without it
+the audit log keeps everything forever, longer than the retention period it
+promises. Shipped with MIP-725 but never written up here. If the service
+already exists, check only its Config Path and that it has redeployed with
+`--heartbeat` (§4.20).
+
+```bash
+railway add --service security-event-prune
+
+railway variables --service security-event-prune \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "LOG_FORMAT=json"
+```
+
+Also set `SECURITY_EVENT_RETENTION_DAYS` here if backend-django overrides it.
+Otherwise the cron prunes at 365 days whatever backend-django says.
+
+**One-time dashboard step:** Root Directory `/`, Config-as-code Path
+`railway-security-event-prune.toml` (schedule `30 3 * * *`).
+
+Verify:
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py prune_security_events --dry-run"
+```
+
+Expected: `[dry-run] would delete N security events older than 365 days
+(before YYYY-MM-DD).` A real run prints `Deleted N security events older
+than 365 days.`
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
@@ -1941,6 +2135,8 @@ back, so pause it for minutes, not days.
 | `email-digest`                             | `/`              | `railway-email-digest.toml` (split repo — see §4.17)                                    |
 | `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
 | `reminder-tick`                            | `/`              | `railway-reminder-tick.toml` (split repo — see §4.19)                                   |
+| `ops-alert-tick`                           | `/`              | `railway-ops-alert-tick.toml` (split repo — see §4.20)                                  |
+| `security-event-prune`                     | `/`              | `railway-security-event-prune.toml` (split repo — see §4.21)                            |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 
@@ -2118,7 +2314,7 @@ non-Django app services:
 | `backend-django` | Web API — app logs via Django `LOGGING`. |
 | `backend-flask` | Sockets — `utils/custom_logger.py`. Also fixes framework loggers (werkzeug/engineio/socketio) that otherwise hit stderr → `error`. |
 | `backend-collab` | Hocuspocus — `logger.js`. In JSON mode **all** levels go to stdout, so `warn`/`error` are no longer force-stamped `error` via stderr. |
-| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
+| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick`, `ops-alert-tick`, `security-event-prune` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
 
 > **Env vars are not shared between Railway services** (§4.7) — you must set
 > `LOG_FORMAT=json` on **each** service above individually. A convenience loop:
@@ -2128,7 +2324,7 @@ non-Django app services:
 >            opensearch-reindexer opensearch-maintenance demo-user-cleanup \
 >            agent-judge-sampler ai-cost-dashboard-daily ai-cost-dashboard-weekly \
 >            ai-cost-dashboard-monthly agent-digest email-notify email-digest \
->            webhook-deliver reminder-tick; do
+>            webhook-deliver reminder-tick ops-alert-tick security-event-prune; do
 >   railway variables --service "$svc" --set "LOG_FORMAT=json"
 > done
 > # cron services pick it up on their next scheduled run; redeploy the
