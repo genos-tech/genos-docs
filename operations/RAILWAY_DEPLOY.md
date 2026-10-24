@@ -1664,11 +1664,19 @@ railway variables --service webhook-deliver \
 > Get the failure mode right in your head, because it is not the obvious
 > one. **Unset** → since MIP-618 the run fails at start, before claiming a
 > row, so every tick is a red cron run and the outbox simply waits.
-> **Drifted** (a different valid Fernet key) → the run claims rows, then the
-> first decrypt raises `InvalidToken` and the run fails. The claimed rows
-> sit in `SENDING` until the stale-claim sweep puts them back, so every
-> tick is red and nothing is delivered. Either way nothing is silently
-> mis-signed: deliveries just stop until the keys match.
+> **Drifted** (a different valid Fernet key, or one key dropped from the ring
+> before `rotate_field_keys` finished) → the run claims rows, and a decrypt
+> that raises `InvalidToken` is handled **per endpoint**. That endpoint's
+> rows go back to `PENDING`, held for 15 minutes, and the run logs one
+> `ERROR` naming the endpoint id (never the secret), so the cron run is red.
+> The hold does not spend an attempt or count against the endpoint's
+> consecutive failures, so a key mistake never lands rows in `FAILED` or
+> disables a customer's endpoint; once the key is right the rows are
+> delivered. Other endpoints in the same pass are unaffected (MIP-761). If
+> the whole ring has drifted, every endpoint is held and nothing is
+> delivered, which is the same outage as before, now visible as one ERROR
+> per endpoint instead of a crash. Either way nothing is silently
+> mis-signed: deliveries just wait until the keys match.
 >
 > **Verify by comparing key FINGERPRINTS across the two services.**
 > Two earlier versions of this section suggested
