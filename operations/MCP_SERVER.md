@@ -206,6 +206,15 @@ Two consequences worth knowing before you mint a write key:
   that most of them are recoverable in the UI — note edits are
   version-snapshotted, task changes are in the activity feed with your
   name on them, and `update_tasks_bulk` records a `rationale` per change.
+  A rewritten task **description** is recoverable too (MIP-738):
+  `update_task` with `content_text` replaces the whole body, so for a write
+  from an API key (which includes MCP) or the in-app agent the task's history
+  keeps the body it replaced and the app can put it back. Two limits. The
+  editor's own autosave is not kept (it is a stream of small changes, and the
+  live document holds that history), so this covers a replacement, not
+  typing. And `get_task_history` tells an agent that a description changed and
+  that it is `restorable`, but never returns the old text: it is a replaced
+  document, possibly one that held an injection.
 - **`delete_calendar_event` is the one with no undo, so write scope
   alone doesn't reach it** (MIP-723). The key also needs
   `allow_destructive`, ticked when it is minted ("Also allow actions
