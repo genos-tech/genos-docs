@@ -177,6 +177,8 @@ search(query=..., mode=...)
   ├─ for each variant:
   │    ├─ _run_keyword  → BM25 multi_match over title^3 / title.prefix^4 /
   │    │                  snippet_text^2 / search_text / search_text.en^0.8
+  │    │                  typeahead: + all-words and exact-phrase queries
+  │    │                  (one msearch), each hit tagged with a lexical tier
   │    └─ _run_vector   → k-NN over embedding, per-mode ef_search
   │
   ├─ _rrf_fuse(keyword_hits, vector_hits)   per variant
@@ -187,6 +189,7 @@ search(query=..., mode=...)
   ├─ group by entity                         (keep highest score per entity)
   ├─ relevance threshold                     (absolute floor + ratio)
   ├─ representation floor                    (optional, off)
+  ├─ lexical tiers                           (typeahead only, see below)
   ├─ (optional) Cohere/LLM reranker          [RAG_USE_RERANKER=false]
   └─ apply friendly chat titles → return
 ```
@@ -207,6 +210,40 @@ Score for chunk `c` is `Σ 1 / (RRF_K + rank_c)` across all lanes that
 ranked it. `RRF_K=60`. Each lane is bounded to a `pool_size` of
 candidates. Chunks ranked by ONE lane only still pick up some score —
 hybrid degrades gracefully if e.g. the embedding API is down.
+
+### Lexical tiers (Spotlight)
+
+Typeahead only. People mostly search with a word or a few, and when they
+type a sentence that exists verbatim they expect that document. Plain
+BM25 + RRF does neither reliably: `best_fields` scores each word on its
+own, so a long body holding the exact sentence can fall out of the
+20-chunk keyword pool behind short titles sharing one of its words, and
+RRF lets a vector-only neighbour outrank a document containing every
+word typed.
+
+So the keyword lane tags each hit with its best tier:
+
+| Tier | Meaning | Found by |
+|---|---|---|
+| 0 | exact phrase (2+ words, or 2+ CJK characters) | `multi_match` `phrase` on title / snippet_text / search_text |
+| 1 | every query word appears, in any fields | `multi_match` `cross_fields`, `operator: and`, same fields |
+| 2 | some query words appear | the existing any-word query |
+| — | vector-only | the vector lane |
+
+The lane is ordered tier-first (inside a tier, the any-word query's order;
+tier hits outside its pool follow), the tier survives RRF, entity grouping
+(an entity takes its best chunk's tier) and the milestone-mirror merge,
+and the final order is:
+
+- **tier 0 always first**, restored if the relevance threshold cut it;
+- **short query** (≤ 3 words, or ≤ 6 CJK characters, since CJK has no
+  spaces): tier 1 > tier 2 > vector-only, score inside a tier;
+- **long query**: plain RRF score after the tier-0 hits (meaning matters).
+
+`ai_search` and `eval` keep the single any-word query and plain RRF, so
+the agent's grounding and the retrieval suite don't move with it (and the
+suite does not measure Spotlight's order; `test_search_lexical_tiers.py`
+does).
 
 ### Chunk-type re-weighting (v2)
 
