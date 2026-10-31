@@ -2646,7 +2646,7 @@ python manage.py opensearch_reindex   # FULL pass (no --since) — repopulates t
 `EMBEDDING_PROVIDER=vertex` reads its service-account key from a file decoded out of `$GEMINI_SA_BASE64` at container start. That decode lives in the **Dockerfile CMD**, but the `opensearch-reindexer` cron's `startCommand` _replaces_ the CMD — so the key file is never written there and Vertex auth dies with this error. The cron's start command therefore runs through `backend_django/railway-reindexer-entrypoint.sh`, which repeats the decode before the reindex (wired up in `railway-reindexer.toml`). If you still hit this:
 
 1. Confirm `$GEMINI_SA_BASE64` is set **on the `opensearch-reindexer` service** — env vars are not shared between services (§4.7). Without it the wrapper no-ops and the file stays missing.
-2. Confirm the cron's `startCommand` points at the wrapper (`sh /app/backend_django/railway-reindexer-entrypoint.sh --since-minutes 11`), not `manage.py` directly.
+2. Confirm the cron's `startCommand` points at the wrapper (`sh /app/railway-reindexer-entrypoint.sh --since-minutes 11 --catch-up --heartbeat opensearch-reindexer`), not `manage.py` directly.
 
 To repopulate immediately without waiting on the cron, run a full reindex from the **`backend-django`** dashboard shell — that container _does_ have `/tmp/gemini-sa.json` (its Dockerfile CMD decoded it at boot):
 

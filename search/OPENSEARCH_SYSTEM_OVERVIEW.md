@@ -304,7 +304,12 @@ Owner: [ingestion.py](../backend_django/origin/search_engine/ingestion.py).
 Triggered by:
 
 - `python manage.py opensearch_reindex` — full or incremental (via
-  `--since-minutes` / `--since`)
+  `--since-minutes` / `--since`). The Railway cron also passes
+  `--catch-up`, which starts the window at the cron's last successful run
+  (its `CronHeartbeat.last_succeeded_at`, minus the same overlap) when that
+  is earlier. Without it, anything written during a skipped or failed tick
+  was never re-emitted and stayed out of search until a manual full
+  reindex.
 - Demo signin handler — kicks off an incremental reindex so the demo
   workspace's content surfaces in Spotlight within ~12 s
 
