@@ -118,7 +118,7 @@ Done and checked:
 - Every cron was redeployed once by the apply, so each reports `--heartbeat`.
 - `OPS_HEALTH_TOKEN` is set on backend-django and as a genos-frontend Actions
   secret. The *uptime* workflow ran and said `All checks passed.`
-- Drills 3, 4 and 5 in [`ALERTS.md`](ALERTS.md) were run. One tick logged
+- Drills 3, 4, 5 and 6 in [`ALERTS.md`](ALERTS.md) were run, and you confirmed the drill 3 to 5 email. One tick logged
   `Sent 4 alert(s).` for the failed cron, the 5xx burst and both OpenSearch
   certificates, and Resend accepted them.
 
@@ -129,10 +129,10 @@ Left for you:
    last hop. The two certificate alerts follow as `Resolved:` on a later tick.
 2. **Drill 1** (Settings → *Export your data* while signed in) and **drill 2**
    (a Read-scope API key, then 20 refused POSTs). Both need your session.
-3. **Drill 6** (the uptime failure email): set the genos-frontend secret
-   `OPS_HEALTH_TOKEN` to a wrong value, run *uptime*, then put it back. This one
-   needs the value you restore, so generate a new token and set it on both sides
-   (setting it on backend-django redeploys it: about 30 seconds of 502s).
+3. **Drill 6 is done** (2026-11-01): the probe failed with `answered 404` and,
+   after a fresh token was set on both sides, passed and logged `Resolved:`.
+   Confirm the **GitHub failed-run email** for genos-frontend Actions run
+   41307109071 arrived.
 4. Check GitHub → Settings → Notifications → **Actions** has email on.
 
 > A new cron: add its block to `.railway/railway.ts` and `railway config apply`.
