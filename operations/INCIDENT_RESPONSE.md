@@ -201,14 +201,27 @@ app's own endpoints (MIP-718).
 - **Its owner:** Settings, **API keys**, or `DELETE /api/v2/api-keys/<id>/`
   with a session JWT.
 - **A team owner, for any team key:** `DELETE /api/v2/team/api-keys/<id>/?team_id=<uuid>`.
-- **Operator, one key** (verbatim from [`ALERTS.md`](ALERTS.md)):
+- **Operator, one key, with an audit row** (genos-api #464, MIP-865; usable
+  once it is deployed):
+  `python manage.py operator_cutoff api-key <key_id_or_prefix> --reason "<why>"`
+  (add `--dry-run` first to see what it would do). It takes the key id or the
+  display prefix (`gnos_ab12cd`); a full key pasted by mistake is not looked
+  up or echoed. It writes one `SecurityEvent` (source `operator`) with your
+  reason, and a second run says "already revoked" without a second event.
+- **Operator, one key, shell fallback** (before #464 is deployed; writes no
+  audit row, so note the time; verbatim from [`ALERTS.md`](ALERTS.md)):
   `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`
 - **All of one person's keys:** deactivate the person (§5.2). The
   authenticator refuses every key of an inactive or deleted user. This does
   not stamp the keys as revoked, so the key list still shows them live; the
   account-deletion code does both (`origin/services/account_deletion.py`).
-- **All keys on the install:** there is no bulk command. The cut is §6:
-  keys work only through backend-django.
+- **All of one team's keys:** `python manage.py operator_cutoff team-keys
+  <team_id> --reason "<why>"` (genos-api #464). It reuses
+  `revoke_team_api_keys` once per key holder, leaves personal tokens and other
+  teams' keys alone, and writes an audit row per target.
+- **All keys on the install:** there is still no bulk command. Use the switch
+  in §5.4 (`PUBLIC_API_DISABLED`) or the cut in §6: keys work only through
+  backend-django.
 - **Finding the key:** the alert gives `key:<id>`. `SecurityEvent` rows with
   `api_key_id` show its use (`api_key.used`, `api_key.rejected`).
 - A key made before MIP-718 may have no expiry; Settings, **Developer**
@@ -221,7 +234,25 @@ authenticated request, so all sessions on all devices die at once, the user's
 API keys are refused (logged as `account_inactive`), and Google/GitHub
 sign-in is refused (`origin/views/common/oauth_views.py`). Existing refresh
 tokens stop working too ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)
-§2.3). Command, verbatim from [`ALERTS.md`](ALERTS.md):
+§2.3).
+
+**With an audit row** (genos-api #464, MIP-865; usable once it is deployed):
+
+```
+python manage.py operator_cutoff user <user_id> --reason "<why>" [--dry-run]
+```
+
+It sets `is_active=False`, blacklists the user's unexpired refresh tokens and
+revokes their live API keys, and writes one `SecurityEvent` (source
+`operator`; the metadata holds your reason and ids, never a plaintext email).
+The action and its audit row share one transaction: **if the audit row cannot
+be written, the cut-off is rolled back and the command fails.** If you would
+rather the cut-off win during an incident, use the shell fallback and note the
+time. The operator name it records is the container's OS user, which on
+Railway is often `root`: put who you are in `--reason`.
+
+**Shell fallback** (before #464 is deployed; writes no audit row), verbatim
+from [`ALERTS.md`](ALERTS.md):
 
 ```
 from origin.models.common.user_models import CustomUser; CustomUser.objects.filter(id="<id>").update(is_active=False)
@@ -238,7 +269,8 @@ check before you deactivate:
   refused. Whether an already-open Socket.IO connection keeps receiving room
   broadcasts until it drops is `TBD` (not verified; test it on the local
   stack).
-- This writes no `SecurityEvent` row. Note the time in the incident record.
+- The shell fallback writes no `SecurityEvent` row; `operator_cutoff` does.
+  Either way, note the time in the incident record.
 
 Other levers on one user:
 
@@ -291,7 +323,8 @@ File a task for a real suspend switch (it would be one flag read by
 | `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 (use the Railway lines; the GCP ones are stale) |
 | Revoke the MCP/REST key | Cuts one outside agent | §5.1 |
 | Read-scope the keys | A read key cannot write | Mint a new read key; revoke the write key |
-| An MCP-wide off switch | **No single switch.** `mcp_enabled` is a per-tier plan flag that fails open on a lookup error. The only env route is `TIER_QUOTAS_JSON`, which **fully replaces** the quota table (a key left out uncaps that tier, `apis/settings.py`), so do not use it under pressure | Revoke the keys (§5.1) or take backend-django offline (§6) |
+| `PUBLIC_API_DISABLED=true` / `MCP_DISABLED=true` | Turns off all API-key access (REST v1 and MCP), or MCP only. Answers 503 **before** any key lookup, so good, bad and missing keys get the same answer. Default off. Any value other than empty, `0`, `false`, `no` or `off` turns it on, so a typo shuts the surface rather than leaving it open (genos-api #464, MIP-865) | Set on backend-django and **restart or redeploy**: the environment is read at process start. Not usable until #464 is deployed |
+| An MCP-wide switch **before #464** | None. `mcp_enabled` is a per-tier plan flag that fails open on a lookup error. The only env route is `TIER_QUOTAS_JSON`, which **fully replaces** the quota table (a key left out uncaps that tier, `apis/settings.py`), so do not use it under pressure | Revoke the keys (§5.1) or take backend-django offline (§6) |
 | `search_web` only | Stops the Tavily exfiltration path | `AGENT_DISABLED_TOOLS=search_web`, or revoke `TAVILY_API_KEY` |
 
 ---
@@ -471,11 +504,11 @@ number is given.
 | A second operator and a break-glass copy of recovery codes | No |
 | A published security contact, `SECURITY.md`, `security.txt`, `/security` page | MIP-729 (this task's open half) |
 | A maintenance page, status page and in-app banner | No |
-| A tenant suspend switch | No |
-| A single MCP off switch (today: the full-replace `TIER_QUOTAS_JSON`, or per key) | No |
-| A bulk "revoke every API key" command | No |
+| A tenant suspend switch | MIP-865 part 2, **deliberately not built**: team access is checked in about 130 places, and a flag read by only some of them would give false confidence. Needs a sweep test over every route first |
+| A single MCP off switch | MIP-865 (genos-api #464: `PUBLIC_API_DISABLED`, `MCP_DISABLED`) |
+| A bulk "revoke every API key" command | MIP-865 (#464 has `team-keys` per team; there is still no install-wide command) |
 | A broadcast email path with a vetted template | No |
-| Audit rows for operator shell actions | No |
+| Audit rows for operator actions | MIP-865 (genos-api #464: `operator_cutoff`; a hand-typed shell line still writes none) |
 | An off-Railway backup and escrowed keys | MIP-773 |
 | MFA recorded per console | MIP-771 |
 | An incident exercise | MIP-775 (yearly) |

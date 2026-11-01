@@ -111,7 +111,7 @@ Holds everything durable, including every collaborative document
 | Decrypt the PII after getting a dump | Keys live in Railway variables only | The keys are in the layer §1 says is suspect. The keys are not yet escrowed offline (MIP-773, Blocked), so losing them also loses every user |
 | Lose or destroy the data | Restore procedure rehearsed 2026-10-19 on a copy of the dev database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)) | **No backup outside Railway.** Railway's own backups: on/off, schedule and retention are `TBD` (dashboard facts, MIP-756). No timed restore from an off-Railway copy (MIP-773) |
 | Keep data forever | Retention policies exist (`retention_purge`, MIP-728) and account deletion soft-deletes and anonymises (`origin/services/account_deletion.py`) | Every retention period defaults to **keep forever** until someone sets `RETENTION_*_DAYS`, and the `retention-purge` cron is declared in `railway-retention-purge.toml` but not in `.railway/railway.ts`; the closeout (§8) treats the service as not yet created, and whether it exists on Railway is `TBD (operator)` (MIP-812, Pending). Yjs documents are not purged (MIP-812) |
-| Tamper with the audit trail | `SecurityEvent` is append-only (`AppendOnlyError`); kept 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`) | Changes an operator makes in a Django shell (`update(is_active=False)`, `revoke()`) go through `.update()` or model methods that write no `SecurityEvent` row. The operator's own actions are not audited |
+| Tamper with the audit trail | `SecurityEvent` is append-only (`AppendOnlyError`); kept 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`) | Changes an operator makes in a Django shell (`update(is_active=False)`, `revoke()`) go through `.update()` or model methods that write no `SecurityEvent` row. `operator_cutoff` (genos-api #464, MIP-865) writes an audit row, but only once it is deployed, and a hand-typed shell line still writes none |
 
 ### 4.2 Redis
 
@@ -210,7 +210,7 @@ Resend, each LLM and search vendor, PostHog, GIPHY, WarpStream. Full list in
 | Phish or reset one console password | `TBD (operator)`. MIP-771 asks for MFA on every console and recovery codes offline | **No MFA status is recorded anywhere** in the docs. Genos shows MIP-771 as Closed, but its only comment is the 2026-10-24 note that it was pulled forward; the per-account result (MFA type, members, date) the task asks for is not on it |
 | Use Railway to read or change anything | Member list reviewed (`TBD (operator)`); Railway revoked all its access tokens itself after the incident (MIP-791 comment); no repo's CI holds a Railway token | Every member reads every variable. Railway has no read-only role that hides variables (`TBD`: confirm what the plan offers). Sealing variables is the mitigation |
 | Merge a malicious change | Blocking `gitleaks` scan on every repo; `pip-audit` and `npm audit` blocking (MIP-750, MIP-751); Dependabot (MIP-753 Pending); CodeQL on api and frontend | Branch-ruleset requirement for `gitleaks (required)` is a console step (MIP-733, Pending). Dependabot security updates, secret scanning and push protection on the two public repos are console steps. genos-frontend's `uptime` workflow logs are public |
-| Use the Django admin | **Disabled** in `apis/urls.py` (`admin/` is commented out; MIP-774 confirmed a 404) | Every operator action is therefore a `railway ssh` shell command, which is not audited (§4.1) |
+| Use the Django admin | **Disabled** in `apis/urls.py` (`admin/` is commented out; MIP-774 confirmed a 404) | Every operator action is therefore a `railway ssh` command. The cut-off ones can use `operator_cutoff` (genos-api #464), which is audited; anything else typed in a shell is not (§4.1) |
 | Find old secrets in git history | Literals removed from the tree (MIP-720); `.gitleaksignore` entries only after revocation | Three WarpStream account keys and an agent key sit in `genos-platform` history since 2025-07 and are **not yet revoked** (MIP-733, Pending) |
 | Operator laptop or an agent session is compromised | Production actions need Ken's go-ahead; the MCP key is scoped to the owner's ACL | The machine holds live CLI logins to Railway and GitHub, so a compromise of it is a compromise of both (§4.5). MFA and device protections `TBD (operator)` |
 | One person, one point of failure | None. The team is effectively one operator ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §1) | No second person can rotate, restore or take Genos offline if Ken is unreachable. No break-glass copy of recovery codes is documented |
@@ -256,13 +256,13 @@ tasks.
 | 2 | MFA on every console not recorded | MIP-771 | Operator |
 | 3 | No backup outside Railway; Railway backups and encryption at rest unconfirmed; keys not escrowed | MIP-773, MIP-756 | Operator decision (location) |
 | 4 | Black-box cross-tenant check and external pen test not done | MIP-774, MIP-729 | Operator (book) |
-| 5 | MCP write tools run without approval; no single MCP off switch | (none) | Code, product decision |
+| 5 | MCP write tools run without approval. The off switch (`PUBLIC_API_DISABLED`, `MCP_DISABLED`) is in genos-api #464 | MIP-865 (switch); none (approval) | Code, product decision |
 | 6 | Content is plaintext in Postgres and OpenSearch; one OpenSearch login spans tenants | MIP-623 (research) | Accepted by scope |
 | 7 | CSP `img-src` allows any `https:` | MIP-734 | Operator go-ahead (read-only query) |
 | 8 | Retention periods unset (every period is "forever"); the cron's existence is unconfirmed | MIP-812 | Operator (numbers) |
 | 9 | Unfenced agent fields (`displayName`, `old_value`, `new_value`) | (none filed) | Code |
-| 10 | Operator shell actions are not audited | (none filed) | Code |
-| 11 | No maintenance page, tenant suspend, status page or broadcast | (none filed) | Code, product |
+| 10 | Operator shell actions are not audited; the cut-off commands are, in genos-api #464 | MIP-865 | Code |
+| 11 | No maintenance page, tenant suspend, status page or broadcast. Tenant suspend is deliberately not built: team access is checked in about 130 places, so it needs a flag plus a sweep test over every route | MIP-865 part 2 (deferred) | Code, product |
 | 12 | Access tokens live 24 h and survive logout | Deferred, out of MIP-617 | Later auth milestone |
 | 13 | No user 2FA / SSO | Out of MIP-617 | Later auth milestone |
 
