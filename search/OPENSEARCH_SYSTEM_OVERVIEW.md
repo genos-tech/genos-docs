@@ -127,6 +127,7 @@ say", "my open tasks about X", "my notes about Y" without DB round-trips:
 | `task_status`, `task_priority`, `task_assignee_id`, `task_milestone_id`, `task_sprint_id` | task chunker (incl. comments) | Status/priority/assignee filters in hybrid search |
 | `task_display_id` (keyword, as typed: `MIP-739`) | task chunker (incl. comments); milestone chunker (its backing task's id) | Finding a task by its id (MIP-739): the display-id lookup below. Null when the project has no code |
 | `note_owner_id`, `note_parent_id` | note + note-summary chunkers | "My notes about X"; parent-note traversal |
+| `context_text` (text, `.icu`/`.ja`), `context_path` (keyword, stored only), `context_acl` (keyword) | note chunker (MIP-839) | Searching a note by what contains it, and showing where it lives: see "Note containers" below |
 
 **Searchable text fields**:
 
@@ -269,6 +270,60 @@ writer puts any field `build_mappings` declares that the index lacks, once
 per process (`mapping_guard.py`). Otherwise the first chunk carrying a new
 field would dynamically map it as `text`, and its type could never be
 changed in place.
+
+### Note containers (MIP-839)
+
+The notes sidebar files a note under a container: a folder chain (My, Team
+and Shared notes), project › milestone › parent task › task (task notes),
+or the chat it hangs off (chat notes; a DM is its members' names). Each note
+chunk carries `context_text` (the names, searched), `context_path` (the same,
+shown) and `context_acl` (who may see them). Two notes titled "Meeting
+notes" in different folders are now told apart, and "Specs roadmap" finds the
+roadmap note in Specs.
+
+**Who may see the names.** A note can be readable by someone who can't see
+what contains it (a note shared out of a private folder, a task note granted
+to a non-member, a subfolder granted on its own), so the names are not a
+property of the note's readers. `context_acl` is the people who can read
+EVERY container on the path:
+
+| Notes | `context_acl` |
+|---|---|
+| My Notes folder chain | the owner |
+| Team Notes folder chain (incl. cross-team shares) | the intersection of every folder's readers on the chain; `team:<id>` stays a sentinel only when every level has it |
+| Task notes | the project's members |
+| Chat notes | the chat's members |
+
+Where the rule is unclear the person is left out: they lose a folder-name
+match, never gain a leak. Known limit: a guest let into one shared folder
+sees the share as the root of their tree, but a note in it carries its host
+path, whose parents they can't see, so they're left out of its `context_acl`
+and find those notes by title and body.
+
+**Search.** For a viewer, every keyword clause (any-word, all-words, phrase)
+becomes `bool.should[ clause, bool{ filter: context_acl ∋ viewer, must: the
+same clause with context_text added } ]`. A field can't be ACL-gated inside
+one `multi_match`, so the second branch's filter is the gate; the OR (rather
+than a replacement) lets an all-words query span fields ("Specs" in the
+folder, "roadmap" in the title). `context_text` weighs below the title and
+body (`^0.8` any-word, base weight in the tiers), so a folder name never
+outranks the note that IS the query. Not in `eval`. Typeahead and
+`ai_search`.
+
+**Result.** The row gets `context_path` only if the viewer is in
+`context_acl`; `context_acl` itself is removed from every row before
+`search()` returns. A chat note's path is the viewer-relative chat name (a DM
+shows the partner), resolved like chat rows. The agent's `search_workspace`
+returns it as a fenced `context_path` string.
+
+**Staying fresh** (incremental reindex; no re-embedding, since the text is
+unchanged and only the metadata hash moves): a folder renamed or moved (any
+scope) re-emits its whole subtree, including child notes; a renamed or moved
+task, milestone or project re-emits the task notes beneath it (a task's
+sub-tasks included); a renamed channel re-emits its chat notes. A folder
+**move** of a note changes its context without touching `ts_updated_at`
+(which would reorder the sidebar), so the move re-indexes the note and its
+children itself, best-effort like the purge beside it.
 
 ### Chunk-type re-weighting (v2)
 
