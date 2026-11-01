@@ -125,6 +125,7 @@ say", "my open tasks about X", "my notes about Y" without DB round-trips:
 |---|---|---|
 | `author_id`, `author_name`, `chat_message_id` | chat focal-message chunks | "What did Bob say about X" filter; source-chip rendering without DB |
 | `task_status`, `task_priority`, `task_assignee_id`, `task_milestone_id`, `task_sprint_id` | task chunker (incl. comments) | Status/priority/assignee filters in hybrid search |
+| `task_display_id` (keyword, as typed: `MIP-739`) | task chunker (incl. comments); milestone chunker (its backing task's id) | Finding a task by its id (MIP-739): the display-id lookup below. Null when the project has no code |
 | `note_owner_id`, `note_parent_id` | note + note-summary chunkers | "My notes about X"; parent-note traversal |
 
 **Searchable text fields**:
@@ -191,6 +192,7 @@ search(query=..., mode=...)
   ├─ representation floor                    (optional, off)
   ├─ lexical tiers                           (typeahead only, see below)
   ├─ (optional) Cohere/LLM reranker          [RAG_USE_RERANKER=false]
+  ├─ display-id lookup                       (not in eval; see below)
   └─ apply friendly chat titles → return
 ```
 
@@ -244,6 +246,29 @@ and the final order is:
 the agent's grounding and the retrieval suite don't move with it (and the
 suite does not measure Spotlight's order; `test_search_lexical_tiers.py`
 does).
+
+### Display-id lookup (MIP-739)
+
+A task's id ("MIP-739") isn't in its text, and the `standard` analyzer
+splits a typed id into `mip` + `739`, so the lanes above can't find a task
+by it. When the whole query is shaped like an id (`#?<code>-<digits>`, the
+number optional so `MIP-` and `MIP-7` work while typing), one more `_search`
+runs: a case-insensitive `term` OR `prefix` on `task_display_id`, limited to
+`task_title_content` / `milestone_title_content` chunks, under the same ACL
+and filters as every lane. Its entities (at most 10) go ahead of everything
+else — the exact id first, then by number — with `display_id_match: true`.
+Typeahead and `ai_search`; never `eval`.
+
+A renamed project code marks the project (`mark_projects_dirty`), so the
+next incremental pass re-emits its tasks and milestones with the new prefix.
+No normalizer on the field: a normalizer is an index setting, which
+`put_mapping` can't add, so the query does the case folding.
+
+New mapping fields reach the live index before the first write: the bulk
+writer puts any field `build_mappings` declares that the index lacks, once
+per process (`mapping_guard.py`). Otherwise the first chunk carrying a new
+field would dynamically map it as `text`, and its type could never be
+changed in place.
 
 ### Chunk-type re-weighting (v2)
 
