@@ -74,6 +74,7 @@ new/changed ones.
 | [chat_chunker.py](../backend_django/origin/search_engine/chunkers/chat_chunker.py) | `chat` | `chat_message`, `chat_thread_window` | DM/GM/PM/MDM messages, threads | Focal message + N preceding messages folded into `search_text` for context (`RAG_CHAT_CONTEXT_WINDOW=2`). Window chunks suppressed when a `ThreadSummary` row exists. |
 | [task_chunker.py](../backend_django/origin/search_engine/chunkers/task_chunker.py) | `task` | `task_title_content`, `task_content_chunk` (long bodies), `task_comment` | TaskMaster + TaskComments | Long bodies (>1500 chars) split: title chunk + content chunk. Comments get one chunk each. All carry `task_status`/`assignee_id`/etc. |
 | [note_chunker.py](../backend_django/origin/search_engine/chunkers/note_chunker.py) | `note` | `note_section` | PersonalNote / TaskNote / ChatNote | Heading-bounded sections. Title prepended to every section's `search_text` so topical queries still surface the right section. |
+| [note_folder_chunker.py](../backend_django/origin/search_engine/chunkers/note_folder_chunker.py) | `note_folder` | `note_folder` | PersonalNoteFolder (My Notes, Team Notes, cross-team shared) | One chunk per folder: the name, plus its parents as gated context (MIP-841). Typeahead only. |
 | [thread_summary_chunker.py](../backend_django/origin/search_engine/chunkers/thread_summary_chunker.py) | `thread_summary` | `thread_summary` | `ThreadSummary` rows (created on-demand when a user clicks ✨ Ask) | One chunk per summary. |
 | [note_summary_chunker.py](../backend_django/origin/search_engine/chunkers/note_summary_chunker.py) | `note_summary` | `note_summary` | `NoteSummary` rows (created on-demand) | One chunk per summary. |
 
@@ -324,6 +325,43 @@ sub-tasks included); a renamed channel re-emits its chat notes. A folder
 **move** of a note changes its context without touching `ts_updated_at`
 (which would reorder the sidebar), so the move re-indexes the note and its
 children itself, best-effort like the purge beside it.
+
+### Folders as results (MIP-841)
+
+Typing a folder's name finds the folder: one `note_folder` entity per
+`PersonalNoteFolder` (`entity_id = note_folder:<id>`), with `folder_id` and
+`folder_scope` ("personal" = My Notes, "team" = Team Notes) on the chunk. A
+result opens `/workspace/notes/folder/<id>`, which switches the sidebar to the
+folder's space, unfolds its ancestors and flashes the row.
+
+- **`acl_user_ids`** = who can read THIS folder: the owner for a My Notes
+  folder; for a Team Notes folder the grants along its chain plus the
+  `team:<id>` sentinel when it resolves public (the rule the notes inside
+  already use, `folder_ancestor_grant_user_ids`). Cross-team shared folders
+  carry their guests' grants, so a guest finds the share in their Team Notes.
+- **Parents are gated context**, on the same terms as a note's container
+  (above): `context_text` / `context_path` hold the parent names and
+  `context_acl` the people who can read every parent. Someone granted only a
+  subfolder finds the subfolder, not through the name of the folder above it.
+- **`title` and `search_text` are the folder's own name, and `snippet_text` is
+  empty.** Anything searched for every reader of the folder must not carry the
+  parents' names, or `context_acl` gates nothing. (My first version put the
+  path in `snippet_text`; querying a real index showed the subfolder-only user
+  matching the parent's name.)
+- **Typeahead only.** A folder has no body to ground an answer on, so the
+  default agent and eval searches exclude `note_folder` (like
+  `spotlight_answer`); `list_note_folders` is the agent's way to read the tree.
+  An explicit `entity_types` request still opts in. The Spotlight "Notes" chip
+  includes folders.
+- **Fresh:** re-emitted when the folder, or any folder above it, changes (a
+  rename or move changes everything beneath's path; an access change on a
+  parent changes who reads the children).
+- **Removal:** deleting a folder purges its subtree's folder chunks in the
+  delete view; narrowing a team folder's access purges them too (the next
+  reindex restores them with the new, smaller ACL); and the orphan sweep
+  knows the type, so a missed purge is retried.
+- **Reindex:** `opensearch_reindex --entity-types note_folder` (also in the
+  default set).
 
 ### Chunk-type re-weighting (v2)
 
@@ -594,6 +632,7 @@ search_engine/
 │   ├── chat_chunker.py            DM/GM/PM/MDM → chat_message, chat_thread_window
 │   ├── task_chunker.py            TaskMaster → task_title_content, task_content_chunk, task_comment
 │   ├── note_chunker.py            Personal/Task/ChatNote → note_section
+│   ├── note_folder_chunker.py     PersonalNoteFolder → note_folder
 │   ├── thread_summary_chunker.py  ThreadSummary → thread_summary
 │   └── note_summary_chunker.py    NoteSummary → note_summary
 ├── embeddings/

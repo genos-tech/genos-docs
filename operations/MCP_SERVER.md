@@ -115,7 +115,7 @@ questions something implementing a task has.
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
-| `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders |
+| `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
