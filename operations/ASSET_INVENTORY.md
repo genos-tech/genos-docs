@@ -71,7 +71,8 @@ Declared in the repo but **not** in `railway.ts`: `railway-retention-purge.toml`
 Railway is `TBD (operator)`; the closeout (§8) treats it as not yet created.
 
 `RAILWAY_DEPLOY.md` still lists the crons under `railway-*.toml` Config Paths
-and says "20 services" over 21 rows. That is stale since MIP-857; the
+and says "22 services" over 22 rows (MIP-861 added `reconcile-pr-deliveries`,
+defined in `railway.ts` only). The Config Path column is stale since MIP-857; the
 `.railway/README.md` in genos-api is current.
 
 ### 1.3 Volumes
