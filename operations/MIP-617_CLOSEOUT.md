@@ -131,9 +131,26 @@ In order:
    Python and never shown. Run on its own, `railway variable list --json` or
    `--kv` prints every raw value. Never paste a secret into a terminal that
    logs it.
-2. **One-time dashboard step per service:** Settings → Source → Root Directory
-   `/`, Config-as-code Path `railway-ops-alert-tick.toml` (and
-   `railway-security-event-prune.toml`). The schedule lives in those files.
+2. **Schedule and start command. This step is blocked (MIP-857).** The old
+   instruction was to set a Config-as-code Path to `railway-ops-alert-tick.toml`
+   (and `railway-security-event-prune.toml`). **Railway no longer lets a new
+   service opt in to Config as Code** (deprecated; existing files stop working
+   on 2026-12-01). Without a Config Path the service falls back to the repo's
+   root `railway.toml`, which is the web-server config, so it boots gunicorn and
+   crashes on `ALLOWED_HOSTS contains '*' on the web server`. That is what
+   happened to `ops-alert-tick` on 2026-11-01, and it is **not** a variable
+   problem: don't change `ALLOWED_HOSTS` or add OpenSearch credentials to quiet
+   it. What each service needs instead:
+
+   | Service | Cron schedule | Start command | Restart policy |
+   | --- | --- | --- | --- |
+   | `ops-alert-tick` | `*/5 * * * *` | `sh /app/railway-ops-alert-tick-entrypoint.sh --heartbeat ops-alert-tick` | never |
+   | `security-event-prune` | `30 3 * * *` | `python /app/manage.py prune_security_events --heartbeat security-event-prune` | never |
+
+   No web healthcheck on either. How to set these without the file, safely, is
+   MIP-857: Railway's IaC is omit-means-delete, so it needs a reviewed `plan`
+   before any apply. Until then these two services keep restarting, and each
+   restart runs `migrate` against the production database (a no-op today).
 3. **The outside probe:** set the same random `OPS_HEALTH_TOKEN` on
    backend-django and as a genos-frontend Actions secret (the command is in
    §4.20 → *The outside check*). Check GitHub → Settings → Notifications →
