@@ -26,7 +26,7 @@ offline, and no documented break-glass copy of the recovery codes.
 | Incident lead, engineer, communicator | Ken | Everything below |
 | Backup operator | **None** | Open decision. Even a trusted person who holds sealed recovery codes and this page would do |
 | Legal / privacy advisor | `TBD (operator)` | Needed for §7. Name one before you need one |
-| AI coding agents | Draft fixes, read code and logs, write the incident record | They have no standing access to production. Every production action is Ken's, by hand or on his explicit go-ahead |
+| AI coding agents | Draft fixes, read code and logs, write the incident record | They run on Ken's machine with whatever logins it holds (the `railway` and `gh` CLIs, a Genos MCP key), so they **can** reach production. Every production action still needs Ken's explicit go-ahead, and what an agent session touches ends up in a local transcript (see [`THREAT_MODEL.md`](THREAT_MODEL.md) §7) |
 
 When Ken is unreachable, nothing here happens. Until a backup operator
 exists, the realistic mitigations are the automatic ones: fail-closed boot,
@@ -253,11 +253,14 @@ Other levers on one user:
 ### 5.3 A tenant (team)
 
 **No tenant cut-off exists.** There is no team suspend flag, no team
-kill-switch and no admin console. `TeamMaster.is_deleted` exists, but nothing
-in the request path reads it: `scope_guards.is_team_member` checks
-ownership and live `TeamMembers` rows only, and the only code that sets
-`is_deleted` on a team is account deletion for a team whose last member left.
-Do not rely on soft-deleting a team row to cut it off.
+kill-switch, no operator command and no admin console. `TeamMaster.is_deleted`
+exists, and some guards read it (`require_team_member` and
+`require_team_member_or_response` in `scope_guards.py`, the API-key and
+webhook views refuse a soft-deleted team). But `is_team_member` does not read
+it, and nobody has checked that every endpoint goes through a guard that does.
+The only code found that sets it on a team is account deletion, for a team
+whose last member left. Do not treat soft-deleting a team row as a tested
+tenant cut-off.
 
 The composite that works with today's mechanisms (untested as a whole; do
 the steps one at a time and check each):
@@ -288,7 +291,7 @@ File a task for a real suspend switch (it would be one flag read by
 | `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 (use the Railway lines; the GCP ones are stale) |
 | Revoke the MCP/REST key | Cuts one outside agent | §5.1 |
 | Read-scope the keys | A read key cannot write | Mint a new read key; revoke the write key |
-| An MCP-wide off switch | **Does not exist.** `mcp_enabled` is a plan gate that fails open | Take backend-django offline (§6) |
+| An MCP-wide off switch | **No single switch.** `mcp_enabled` is a per-tier plan flag that fails open on a lookup error. The only env route is `TIER_QUOTAS_JSON`, which **fully replaces** the quota table (a key left out uncaps that tier, `apis/settings.py`), so do not use it under pressure | Revoke the keys (§5.1) or take backend-django offline (§6) |
 | `search_web` only | Stops the Tavily exfiltration path | `AGENT_DISABLED_TOOLS=search_web`, or revoke `TAVILY_API_KEY` |
 
 ---
@@ -469,7 +472,7 @@ number is given.
 | A published security contact, `SECURITY.md`, `security.txt`, `/security` page | MIP-729 (this task's open half) |
 | A maintenance page, status page and in-app banner | No |
 | A tenant suspend switch | No |
-| An MCP-wide off switch (not just per key) | No |
+| A single MCP off switch (today: the full-replace `TIER_QUOTAS_JSON`, or per key) | No |
 | A bulk "revoke every API key" command | No |
 | A broadcast email path with a vetted template | No |
 | Audit rows for operator shell actions | No |
