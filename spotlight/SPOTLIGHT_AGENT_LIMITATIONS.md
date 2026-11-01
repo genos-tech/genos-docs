@@ -111,7 +111,7 @@ in `search_engine/agent/tools/`):
 | Can do | Cannot do |
 |---|---|
 | create / update **task** | **delete** task |
-| create / update **note** (personal, task) | **delete** note; **chat-attached** notes |
+| create / update **note** (personal, team, task, chat; update also shared) | **delete** note; notes in a folder shared from **another team** |
 | create / update **todo** | **delete** todo |
 | add **comment** (plain text) | comment with **@mentions** or rich formatting |
 | assign task | — |
@@ -119,8 +119,13 @@ in `search_engine/agent/tools/`):
 | — | create **project / milestone / sprint** (the containers) |
 | — | **post a chat message** (no send-to-chat tool at all) |
 
-- `create_note` / `update_note` handle only `personal` and `task` notes;
-  chat notes are out of scope (`create_note.py`, `update_note.py`).
+- `create_note` / `update_note` write wherever the note UI lets the user
+  write (MIP-749): My Notes, Team Notes folders (Editor or stronger),
+  shared notes (update only, with an editor grant), task notes (project
+  members) and chat / thread notes (chat members). `team` and `shared` are
+  aliases of `personal`: they are personal-table notes. Not across teams:
+  the tools refuse a note whose team isn't the caller's, so a folder shared
+  from another team is read-only here (`create_note.py`, `update_note.py`).
 - `add_comment` parses markdown (headings, lists, code, tables, links) like
   `update_task`, but can't @-mention: it has no way to resolve a user id
   (`add_comment.py`, MIP-696).
