@@ -756,7 +756,7 @@ This section is a dated record of the 2026-07-25 refresh and is left as written.
 
 - Claude rungs are now `claude-haiku-5-5` ($0.10/$0.50, tiered to $0.50/$2.50 above 100K prompt tokens), `claude-sonnet-5-5` ($2/$10) and `claude-opus-5-5` ($4/$20). Same cost classes (light / middle / highend), so no cap moved.
 - The "$3/$15" middle rung above was never what Anthropic billed: the Sonnet 5 intro price of $2/$10 became permanent. The worst case at the middle cap is therefore lower than §12 and §13 assume, which only widens the margin.
-- The Gemini default moved `gemini-3.6-flash` -> `gemini-3.8-flash` at the same price ($1.50/$7.50); light caps are unchanged.
+- The Gemini default stays `gemini-3.6-flash`: `gemini-3.8-flash` is priced the same ($1.50/$7.50) but was unreliable on Vertex (504 timeouts) when tried, so it was not adopted (genos-api #487, left as a draft).
 
 Current prices: the model table in [`LLM_SPEND_MAP.md`](./LLM_SPEND_MAP.md) and `genos-api/apis/llm_models.yaml` (the source of truth). Switch procedure: [`MODEL_SWITCHING.md`](./MODEL_SWITCHING.md).
 

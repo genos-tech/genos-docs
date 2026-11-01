@@ -28,6 +28,7 @@ Vertex serves models **per region**, and the sets don't overlap for every model 
 - `gemini-embedding-001` → `us-central1`, `asia-northeast1` (regional; **not** on `global`).
 - `gemini-3.5-flash` → `asia-northeast1` and the **`global`** endpoint — but **NOT `us-central1`**.
 - `gemini-3.8-flash`, `gemini-3.6-flash` and `gemini-3.5-flash-lite` → **`global` only**. A real tool-calling request returned 404 in both `asia-northeast1` and `us-central1` and succeeded on `global` (verified 2026-11-02, same project). A deployment that pins a regional `GEMINI_LLM_LOCATION`/`GEMINI_LOCATION` for the LLM will 404 every call.
+  **`gemini-3.8-flash` also timed out on 6 of 14 trivial requests on `global`** (`504 DEADLINE_EXCEEDED`; `gemini-3.6-flash` 14/14 fine, ~1.5 s), and a billed bakeoff on it finished 7 of 81 cases in 66 minutes (genos-api #487). *Serving* an id is not the same as being usable: time 10+ sequential requests before promoting a Gemini model.
 - `*-preview` LLM models (e.g. `gemini-3.1-pro-preview`) → typically **`global`** only.
 
 `GEMINI_LOCATION` drives BOTH the embedder and the LLM. When no single region serves both, set **`GEMINI_LLM_LOCATION`** to override the LLM region only (it falls back to `GEMINI_LOCATION`), keeping embeddings on a region that serves `gemini-embedding-001`. A combo that works for everything: **`GEMINI_LOCATION=us-central1`** (embeddings) + **`GEMINI_LLM_LOCATION=global`** (flash + preview). Railway production sets `GEMINI_LOCATION=global` (the LLM client is what matters there). GCP prod used `asia-northeast1` + `global` the same way (`vertex_location` + `vertex_llm_location` in `infra/gcp`; that environment has since been torn down).
@@ -189,7 +190,7 @@ Note: the service account must have `roles/aiplatform.user`.
 This changes what users with **no saved preference** get. It does not add or remove anything from the picker — for that see B5.
 
 ```bash
-GEMINI_MODEL=gemini-3.8-flash           # the committed default
+GEMINI_MODEL=gemini-3.6-flash           # the committed default
 GEMINI_LLM_LOCATION=global              # the 3.x flash models and *-preview are global-only on Vertex
 # or
 CLAUDE_MODEL=claude-opus-5-5
@@ -214,9 +215,9 @@ Since genos-api #154 the catalog lives in **[`genos-api/apis/llm_models.yaml`](.
 **The edit is the whole job:**
 
 ```yaml
-- model: gemini-3.8-flash        # exact id sent to the provider API
+- model: gemini-3.6-flash        # exact id sent to the provider API
   class: light                   # light | middle | highend (a COST bucket, picks the daily cap)
-  label: Gemini 3.8 Flash        # shown in the Settings picker
+  label: Gemini 3.6 Flash        # shown in the Settings picker
   note: Balanced speed and quality — the default.
   price: { input: 1.50, output: 7.50, cached_input: 0.15, cache_write: 0 }   # USD / 1M, all four required
   supports_temperature: false    # optional; omit `temperature` for models that reject or ignore it
@@ -237,7 +238,7 @@ That last point is the reason the caps moved out of `settings.py`. **A model mis
 | `caps:` overrides name a real tier | A tier typo would be a silent no-op — the intended exception just never applies. |
 | No duplicate model ids, all fields present | — |
 
-**Before adding any model, prove it serves with ONE real tool-using request** — the only thing that actually shows an id works, and the catalog's standing rule. Claude and OpenAI are called directly (`api.anthropic.com`, `api.openai.com`; Model Garden is not involved and is not a constraint), so a Claude/GPT id is proven with its API key. A **Gemini** id must be proven on **Vertex in the location you run**: serving differs per region (see the region gotcha above), and the Gemini Developer API listing is not evidence. Test the request exactly as the client sends it, with and without `temperature`: some families return a 400 (Claude 5.x), others accept and ignore it (Gemini 3.x, measured) — record which in `supports_temperature`.
+**Before adding any model, prove it serves with ONE real tool-using request** — the only thing that actually shows an id works, and the catalog's standing rule. Claude and OpenAI are called directly (`api.anthropic.com`, `api.openai.com`; Model Garden is not involved and is not a constraint), so a Claude/GPT id is proven with its API key. A **Gemini** id must be proven on **Vertex in the location you run**: serving differs per region (see the region gotcha above), and the Gemini Developer API listing is not evidence. Test the request exactly as the client sends it, with and without `temperature`: some families return a 400 (Claude 5.x), others accept and ignore it (Gemini 3.x on Vertex: measured on 3.8-flash, where temperature 0.0 and 2.0 both returned the same answer 10/10) — record which in `supports_temperature`.
 
 **Existing users' saved preferences.** A user whose saved model you removed keeps their **provider** — they resolve to that provider's server default, not to the global one. Without that, every catalog refresh would silently move all Claude and GPT users onto Gemini while the picker still displayed their old choice. Pinned by `test_stale_model_KEEPS_a_non_default_provider`.
 
@@ -347,7 +348,7 @@ LLM_PROVIDER=gemini|claude|openai                 # default: gemini
 
 # Gemini path — Mode A (AI Studio)
 GEMINI_API_KEY=AIza...
-GEMINI_MODEL=gemini-3.8-flash                     # default (must be in apis/llm_models.yaml)
+GEMINI_MODEL=gemini-3.6-flash                     # default (must be in apis/llm_models.yaml)
 
 # Gemini path — Mode B (Vertex AI). Also used by EMBEDDING_PROVIDER=vertex.
 GEMINI_USE_VERTEX=true|false                      # default: false
