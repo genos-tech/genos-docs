@@ -40,7 +40,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | Tavily | The agent's web-search query | Yes, while the web tool ships | Exfiltration path, guarded by a tripwire |
 | Stripe | Account email, name, ids, plan | Yes | MIP-767 open: email at customer creation |
 | Resend | Recipient, subject, message excerpts | Yes | Excerpts, not only addresses |
-| PostHog | User id, team id and **team name**, role, page path | Questionable | On by default; no consent prompt found |
+| PostHog | User id, team id and **team name**, role, page path | Questionable | On by default, with an **opt-out** in Settings; no opt-in prompt |
 | GIPHY | Search term; users' browsers fetch the media | Optional feature | Browser contacts GIPHY's CDN directly |
 | GitHub | OAuth identity; with "connect": `repo` scope | Yes (feature) | Broad scope, read-only by app logic only |
 | Google OAuth and Calendar | Identity; calendar events | Yes (feature) | Read/write scope |
@@ -315,17 +315,20 @@ should be named in the privacy notes as a customer-directed transfer.
    content. Disclose it, or move to Vertex (§3.2).
 2. **Stripe gets the account email** and is never updated if the email
    changes (MIP-767). Record the decision.
-3. **PostHog is on by default and identifies users with a team name**, with no
-   consent prompt (§3.8). Decide: drop `teamName`, make it opt-in, or remove
-   it.
+3. **PostHog is on by default and identifies users with a team name.** There
+   is an opt-out toggle in Settings (`services/analytics.ts` honours it), but
+   no opt-in prompt, and the Settings text says "anonymous usage data" (§3.8).
+   Decide: drop `teamName`, make it opt-in, or keep it default-on with accurate
+   wording (MIP-864).
 4. **Cohere** is probably dead; delete the key if so (§3.4).
 5. **The privacy page is out of date** (`genos-frontend/src/lp/PrivacyPage.tsx`).
    It lists Stripe, Google Cloud / Railway, Gemini, Claude, Tavily, PostHog
    and Resend. It omits OpenAI, Cohere, GIPHY and Google Calendar/OAuth, and
    it says "Google Cloud / Railway hosting" though production is Railway only.
    Its deletion text says to email for account deletion, but the app has an
-   in-app **Delete account** (`AccountDeletionView`), and no contact address
-   is published. Not tracked in any MIP task.
+   in-app **Delete account** (`AccountDeletionView`). A support mailbox
+   (`genos.support@genosai.dev`) is published there. Tracked as MIP-863
+   (draft fix: genos-frontend #554).
 6. **GitHub `repo` scope** is broader than read-only PR linking needs (§3.10).
 7. **Email carries message excerpts** (§3.7); consider whether the
    notification default should be an excerpt-free subject plus link.
