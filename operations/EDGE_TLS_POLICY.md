@@ -16,8 +16,8 @@ checked 2026-08-13; re-check before relying on them):
 
 | Host | Serves | Record | Cloudflare proxy |
 | --- | --- | --- | --- |
-| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | Unknown. Not recorded |
-| `api.genosai.dev` | backend-django | CNAME `p2bwi2xb.up.railway.app` | Unknown. Not recorded |
+| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | **Off** on 2026-11-01: no `cf-ray`; `server: railway-hikari` |
+| `api.genosai.dev` | backend-django | CNAME `p2bwi2xb.up.railway.app` | **Off** on 2026-11-01: no `cf-ray` |
 | `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME `u5iq0vkh.up.railway.app` | **Off** (grey) on 2026-08-13: no `cf-ray` |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
 | `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | Unknown | Unknown |
@@ -50,14 +50,23 @@ proxy on is terminated by Cloudflare, so its **SSL/TLS → Edge Certificates →
 Minimum TLS Version** setting applies there. Set it to 1.2, and leave **TLS
 1.3** on.
 
-Check each host from a laptop (read-only):
+Check each host from a laptop (read-only). Parse the handshake summary
+line, `New, <protocol>, Cipher is <cipher>`, and check that `openssl` runs at
+all. Two earlier versions of this loop were wrong: grepping for a `Protocol :`
+line reports a **refused** handshake as accepted on OpenSSL 3, and an
+`openssl` that can't start (an Intel build on an Apple Silicon Mac fails with
+"Bad CPU type") reports every version as refused. macOS's own LibreSSL can't
+test TLS 1.3. Use OpenSSL 3 (`brew install openssl@3`, then
+`/opt/homebrew/opt/openssl@3/bin/openssl`).
 
 ```bash
+O=/opt/homebrew/opt/openssl@3/bin/openssl
+$O version >/dev/null || { echo "openssl does not run"; exit 1; }
 for h in genosai.dev api.genosai.dev app.genosai.dev; do
   for v in tls1_1 tls1_2 tls1_3; do
     printf '%-18s %-7s ' "$h" "$v"
-    openssl s_client -connect "$h:443" -servername "$h" "-$v" </dev/null 2>/dev/null \
-      | grep -q '^ *Protocol *:' && echo accepted || echo refused
+    out=$($O s_client -connect "$h:443" -servername "$h" "-$v" </dev/null 2>&1)
+    echo "$out" | grep -qE '^New, TLSv[0-9.]+, Cipher is [A-Za-z0-9_-]' && echo accepted || echo refused
   done
 done
 ```
