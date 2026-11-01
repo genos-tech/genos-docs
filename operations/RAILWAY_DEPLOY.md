@@ -6,6 +6,22 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 ## Topology
 
+> ⚠️ **Config as Code is deprecated (MIP-857).** Railway no longer lets a
+> service created after 2026-08-28 use a `railway-<name>.toml`, and existing
+> files **stop being read on 2026-12-01**. The cron services' schedule, start
+> command and restart policy now live in genos-api's
+> [`.railway/railway.ts`](https://github.com/genos-tech/genos-api/blob/main/.railway/railway.ts)
+> (Railway's Infrastructure as Code), applied on 2026-11-01. The *Config Path*
+> column and the *Config-as-code Path* lines below describe the old mechanism:
+> they stay accurate only until that date. **Do not set a Config Path on a new
+> service**: it falls back to the root `railway.toml` (a web server with a
+> healthcheck), boots gunicorn and crash-loops. To add or change a cron, edit
+> `railway.ts`, run `railway config plan`, review it, then `railway config apply`
+> (see `.railway/README.md` in genos-api). The file is a *named partial*, so an
+> apply can't delete the databases or web services. Every variable is
+> `preserve()`d, so secrets are still set and rotated in Railway as described
+> here.
+
 One Railway project, 20 services:
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
@@ -1997,12 +2013,16 @@ Tuning (optional; the defaults are what ALERTS.md describes):
 | `SECURITY_FORBIDDEN_BURST` | `20` | `backend-django` | 403s in one minute from one caller that make a burst. |
 | `OPS_RUNBOOK_URL` | genos-docs `operations/ALERTS.md` on `main` | `ops-alert-tick` | The page each alert links to. |
 
-**One-time dashboard step:** `railway open` → `ops-alert-tick` →
-**Settings → Source**: Root Directory `/` (the split `genos-api` repo),
-Config-as-code Path `railway-ops-alert-tick.toml`. The schedule
-(`*/5 * * * *`) and start command
-(`sh /app/railway-ops-alert-tick-entrypoint.sh --heartbeat ops-alert-tick`)
-live in that toml.
+**No dashboard step for the schedule.** The schedule (`*/5 * * * *`), start
+command (`sh /app/railway-ops-alert-tick-entrypoint.sh --heartbeat ops-alert-tick`)
+and restart policy (never) are defined in genos-api `.railway/railway.ts`
+(MIP-857; see the note under *Topology*). A new service cannot be given a
+Config Path, so do not try: without a schedule and start command it runs as a
+web server and dies on `ALLOWED_HOSTS contains '*' on the web server`. That
+error is not a variable problem, so don't change `ALLOWED_HOSTS` or add
+OpenSearch credentials to silence it. Create the service (`railway add` and the
+variables above), add its block to `railway.ts`, then `railway config plan` and
+`railway config apply`.
 
 **Every other cron must be redeployed once** with genos-api #406 or later,
 because that's what puts `--heartbeat <service>` into its start command.
@@ -2087,8 +2107,7 @@ Once a day at 03:30 UTC it deletes security events older than
 `SECURITY_EVENT_RETENTION_DAYS` (default 365, never under 90). Without it
 the audit log keeps everything forever, longer than the retention period it
 promises. Shipped with MIP-725 but never written up here. If the service
-already exists, check only its Config Path and that it has redeployed with
-`--heartbeat` (§4.20).
+already exists, check only that it has redeployed with `--heartbeat` (§4.20).
 
 ```bash
 railway add --service security-event-prune
@@ -2107,8 +2126,9 @@ railway variables --service security-event-prune \
 Also set `SECURITY_EVENT_RETENTION_DAYS` here if backend-django overrides it.
 Otherwise the cron prunes at 365 days whatever backend-django says.
 
-**One-time dashboard step:** Root Directory `/`, Config-as-code Path
-`railway-security-event-prune.toml` (schedule `30 3 * * *`).
+**No dashboard step for the schedule.** Its schedule (`30 3 * * *`), start
+command and restart policy (never) are in genos-api `.railway/railway.ts`
+(MIP-857). See *Topology* and §4.20 for why a Config Path can't be used.
 
 Verify:
 
