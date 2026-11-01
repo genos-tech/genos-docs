@@ -272,6 +272,19 @@ per process (`mapping_guard.py`). Otherwise the first chunk carrying a new
 field would dynamically map it as `text`, and its type could never be
 changed in place.
 
+**A new field reaches existing documents only when their chunks are
+re-synced.** The mapping guard adds the field; the documents already in the
+index get a value only when the ingestion pass sees their chunk's metadata
+change, and the incremental cron only re-sees entities changed in its window.
+After shipping a field that old documents need (MIP-739's `task_display_id`
+was missing on every untouched task until MIP-853), run
+`opensearch_reindex --entity-types <types> --dry-run`, check that the work is
+`chunks_metadata_only` (updates, no re-embedding), then run it for real. If
+the run logged bulk errors (for example OpenSearch redeployed mid-run), check
+the field's count in the index: a failed write is still recorded as indexed in
+`RagChunk` and a plain rerun will not retry it (MIP-855). The repair is to
+blank `RagChunk.meta_hash` for the chunk ids the index lacks, then rerun.
+
 ### Note containers (MIP-839)
 
 The notes sidebar files a note under a container: a folder chain (My, Team
