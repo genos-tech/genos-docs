@@ -22,7 +22,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 > `preserve()`d, so secrets are still set and rotated in Railway as described
 > here.
 
-One Railway project, 20 services:
+One Railway project, 22 services:
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
 | --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
@@ -45,6 +45,7 @@ One Railway project, 20 services:
 | `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
 | `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
 | `security-event-prune`      | `/`              | `railway-security-event-prune.toml`         | Dockerfile        |
+| `reconcile-pr-deliveries`   | `/`              | _none: `.railway/railway.ts` only (§4.22)_  | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
 
@@ -57,7 +58,7 @@ One Railway project, 20 services:
 > path-doubling error in Troubleshooting.
 
 > ⚠️ **Cron floor: five minutes, and asking for less gets you nothing.**
-> Fourteen of the services above are crons. Railway will not schedule a job
+> Sixteen of the services above are crons. Railway will not schedule a job
 > more often than every five minutes — *"the shortest time between
 > successive executions of a cron job cannot be less than 5 minutes"* — and
 > a `cronSchedule` below that floor does **not** degrade to five-minutely.
@@ -235,7 +236,8 @@ must not share a key.
 - the three `ai-cost-dashboard-*` services;
 - `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`,
   `reminder-tick`;
-- `ops-alert-tick` (§4.20) and `security-event-prune` (§4.21).
+- `ops-alert-tick` (§4.20), `security-event-prune` (§4.21) and
+  `reconcile-pr-deliveries` (§4.22).
 
 Every one of them reads user rows, and an encrypted email can't be read
 without the keyring. A cron missing a key fails its run (red in Railway).
@@ -248,7 +250,7 @@ for s in backend-django opensearch-reindexer demo-user-cleanup \
   agent-judge-sampler opensearch-maintenance ai-cost-dashboard-daily \
   ai-cost-dashboard-weekly ai-cost-dashboard-monthly agent-digest \
   email-notify email-digest webhook-deliver reminder-tick \
-  ops-alert-tick security-event-prune; do
+  ops-alert-tick security-event-prune reconcile-pr-deliveries; do
   railway variables --service "$s" \
     --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
     --set "BLIND_INDEX_KEYS=$INDEX_KEY"
@@ -2140,6 +2142,89 @@ railway ssh --service backend-django \
 Expected: `[dry-run] would delete N security events older than 365 days
 (before YYYY-MM-DD).` A real run prints `Deleted N security events older
 than 365 days.`
+
+### 4.22 reconcile-pr-deliveries (cron service) — recover PR events a deploy swallowed (MIP-861)
+
+GitHub sends a `pull_request` event once and does **not** retry a failed
+delivery. One that lands while `backend-django` is redeploying gets the
+platform's 500 and is gone. Merging two PRs in a row makes it likely: the
+first merge starts a deploy and the second merge's event lands in it. The
+task then never auto-closes, and because its delivery row stays `open` the
+rule that waits for every linked PR holds the task's *later* merges open too.
+(Seen 2026-11-01: 3 of 55 deliveries on genos-api's hook, 2 of 31 on
+genos-frontend, 1 of 19 on genos-docs, all answered 500.)
+
+Every 15 minutes this asks GitHub about each PR that Genos still holds as
+`open` and, for one that has closed, does what the webhook would have done:
+the delivery rows take the PR's state and a merge closes the tasks it
+finished. It goes through the same `apply_pull_request` as the webhook, so the
+tenant scope, the assignee's `auto_close_on_pr_merge` opt-in and the wait for
+every linked PR are the same. A missed close is therefore recovered within
+about 15 minutes.
+
+What it does **not** do, on purpose:
+
+- It reads `open` rows only, so it acts on a transition. A "close whatever is
+  merged" sweep would re-close, every run, a task somebody reopened.
+- `unknown` rows (backfilled, or linked by a user with no GitHub connection)
+  are left alone, or old tasks would be closed in bulk.
+- A PR closed *without* merging updates its delivery row but closes nothing. A
+  closed-unmerged PR doesn't mean the work is done, so that stays a human call.
+
+It calls GitHub with the **registrar's** token (the user who connected the
+repo's hook), the one `hook_admin_headers` uses; it needs no admin scope. A
+repo whose registrar has to reconnect GitHub is skipped with a `WARNING` (not
+an `ERROR`, or one revoked token would red the cron every run), and its tasks
+stay open until someone reconnects. A 401, 403 or 429 from GitHub, or GitHub
+being unreachable, stops that repo for the run and the next run tries again.
+
+```bash
+railway add --service reconcile-pr-deliveries
+
+railway variables --service reconcile-pr-deliveries \
+  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
+  --set "REDIS_URL=\${{Redis.REDIS_URL}}" \
+  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
+  --set "JWT_SECRET_KEY=$JWT_SECRET" \
+  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
+  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
+  --set "GITHUB_OAUTH_CLIENT_ID=<same value as backend-django>" \
+  --set "GITHUB_OAUTH_CLIENT_SECRET=<same value as backend-django>" \
+  --set "GOOGLE_OAUTH_CLIENT_ID=<same value as backend-django>" \
+  --set "GOOGLE_OAUTH_CLIENT_SECRET=<same value as backend-django>" \
+  --set "DJANGO_DEBUG=false" \
+  --set "ALLOWED_HOSTS=*" \
+  --set "LOG_FORMAT=json"
+```
+
+`FIELD_ENCRYPTION_KEYS` is required: the registrar's GitHub token is stored
+encrypted with it (§3.2). The GitHub OAuth pair is what refreshes an expired
+token. `Redis` is for dropping the cached PR lookups after a recovered close.
+
+**Create it from `railway.ts`, not by hand.** This is a new service, so it
+can't have a `railway-<name>.toml` (see *Topology*). Its schedule
+(`*/15 * * * *`), start command and restart policy (never) are in genos-api
+`.railway/railway.ts`. After the genos-api change that adds the command is
+merged and deployed (the cron would otherwise run a command that doesn't
+exist yet), run `railway config plan` and then `railway config apply`; the
+plan should say `1 to add, 0 to change, 0 to destroy`. Then set the variables
+above on the new service.
+
+It reports with `--heartbeat reconcile-pr-deliveries`; `CRON_SCHEDULES` in
+`origin/services/ops_alerts.py` allows 50 minutes without a success before
+`ops-alert-tick` counts it as missed (§4.20).
+
+Verify (reads GitHub, changes nothing):
+
+```bash
+railway ssh --service backend-django \
+  "python manage.py reconcile_pr_deliveries --dry-run"
+```
+
+Expected: one summary line, `[dry-run] reconcile_pr_deliveries: repos=N
+checked=N still_open=N closed_on_github=N tasks_closed=0`, plus a
+`[dry-run] owner/repo#N is merged on GitHub` line for each PR it would apply.
+A real run prints the same without the prefix, with `tasks_closed` filled in.
 
 ---
 
