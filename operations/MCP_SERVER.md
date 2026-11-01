@@ -115,7 +115,7 @@ questions something implementing a task has.
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
-| `list_note_folders` | How personal notes are filed — the only tool that sees folders |
+| `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders |
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
@@ -154,8 +154,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
-| `create_note` | A new personal or task note — markdown body, structure preserved |
-| `update_note` | Retitle, rewrite or refile a note (every edit is version-snapshotted) |
+| `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
+| `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
 | `create_todo_item` | A private to-do for the caller |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos |
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
@@ -609,8 +609,8 @@ bodies, so direct invocation cannot bypass them.
 - **Chat writes.** Still absent, and the one real gap against "anything a
   user can do in the UI": there is no send-message tool in the registry
   at all, so this is not a publishing decision — it is a tool that does
-  not exist yet. Chat notes are read-only for the same reason;
-  `create_note` and `update_note` cover personal and task notes only.
+  not exist yet. Chat *notes* are writable since MIP-749: `create_note`
+  and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
 - **Custom fields.** No registry tool reads or writes them.
