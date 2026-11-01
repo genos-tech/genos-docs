@@ -223,7 +223,7 @@ diff: "+5% citation precision, +1.2s p50 latency, +$0.003 per ask".
 
 **Diff surface**: `.github/workflows/` (or whatever CI lives at — confirm)
 
-**What**: Retrieval-only suite runs on every PR (no LLM calls, fast).
+**What**: Retrieval-only suite runs on every PR (fast; one small query-rewrite LLM call per case unless the case pins `rewrite: false`, see SPOTLIGHT_EVALS_CI.md).
 Agent-loop suite runs nightly (cheap-ish; ~30 cases × ~$0.005 = $0.15
 per run). Fail PR if any retrieval case regresses.
 

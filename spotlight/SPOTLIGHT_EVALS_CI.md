@@ -34,15 +34,30 @@ treats them differently:
 
 | Track | What runs | Deterministic? | In CI |
 |---|---|---|---|
-| **Hard gate** | The **retrieval** suite (`agent_eval --retrieval`) — pure BM25 + vector + RRF against the fixture, **no LLM** | Yes | **Blocks the deploy** on regression |
+| **Hard gate** | The **retrieval** suite (`agent_eval --retrieval`) — BM25 + vector + RRF against the fixture. **Not LLM-free**: each case's `search()` also runs the query rewriter (one small Gemini call, `RAG_USE_QUERY_REWRITE`, default on) unless the case pins `rewrite: false` | Mostly: the index, fixture and scoring are fixed, the rewrite is not | **Blocks the deploy** on regression |
 | **Report-only** | The **behavior** suite + **LLM judge** (real Gemini via Vertex — tool selection, generated answers, faith/cite/completeness scores) | No (model + tool choices vary run-to-run) | Surfaced/trended, **never blocks** |
 
 The reason for the split: a hard gate must be **stable**. Retrieval scoring is
-deterministic, so a drop is a real regression. Behavior/judge scores flap ±a few
+*mostly* deterministic (see the box below), so a large drop is a real
+regression. Behavior/judge scores flap ±a few
 points run-to-run (the model picks a different-but-valid tool, the judge grades
 slightly differently) — gating on them would turn CI red on noise. So behavior +
 judge are *observed*, not *enforced*, and the enforcement lives on the
-deterministic retrieval core.
+retrieval core.
+
+> **The retrieval gate is not LLM-free (MIP-860).** `run_retrieval_case` passes
+> `rewrite=RAG_USE_QUERY_REWRITE` to `search()`, the flag defaults to `true`
+> and no workflow sets it, so every case without `rewrite: false` asks the
+> rewrite model for query variants first. The variants differ run to run, and
+> that is why the gate's numbers move on identical code (`passed` 62-69, mrr
+> 0.79-0.85 across `main` runs on 2026-11-01). A case whose verdict must not
+> depend on an LLM sets `rewrite: false` in `retrieval_cases.yaml` (it can only
+> turn the rewrite off, never force it on). `mention_project_boost` (and its
+> `_control`) was the first: its query "analytics" never occurs in the target
+> task, so the target was reachable only through a variant, and the case flipped
+> with the LLM. Whether the whole gate should go rewrite-off is an open
+> decision: it would make the gate deterministic but needs a new baseline and
+> drops rewrite from what the gate covers.
 
 ---
 
@@ -80,7 +95,8 @@ numbers reflect prod behavior, not a stand-in.
    Below any floor → the step exits non-zero → the job fails → **no deploy**.
    The gate runs with `RAG_USE_RERANKER=false` on purpose: the LLM reranker adds
    a Gemini call per query (slow, non-deterministic, Vertex-quota-bound), so the
-   gate measures the **deterministic retrieval core**. The floors sit
+   gate measures the **retrieval core** (BM25 + vector + RRF, with the query
+   rewrite still on; see the box in section 2). The floors sit
    *conservatively below* the reranked prod numbers (which add ~+0.12 recall) —
    they're tuned to catch a real break without flapping, not to enforce the
    production ceiling.
@@ -221,7 +237,8 @@ not just faith/cite/completeness.
 - **`opensearch_setup` must precede any write** — otherwise the first reindex
   auto-creates the index without the `knn_vector` mapping and vector search
   silently 400s (keyword-only fallback → `mrr=0`, a confusing "regression").
-- **Reranker is off in the gate** by design — the gate is the deterministic core;
+- **Reranker is off in the gate** by design — the gate is the retrieval core
+  (the query rewrite is still on, so it is not fully deterministic);
   the reranked ceiling is measured separately (locally / in the A/B path).
 - **Required secrets**: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA` (from
   `terraform output` in `genos-platform/infra/gcp`).
