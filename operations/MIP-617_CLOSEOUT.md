@@ -19,8 +19,8 @@ needs GCP (paused as of 2026-11-01).
 | Cloudflare proxy | **Not in front of any host** (no `cf-ray`; the edge is Railway's) |
 | `COLLAB_INTERNAL_SECRET` | Set on backend-django and backend-collab |
 | `REDIS_URL` on backend-django | The private `railway.internal` reference |
-| `ops-alert-tick`, `security-event-prune` | **Do not exist** in the Railway project. Nothing is mailed |
-| `OPS_HEALTH_TOKEN` | Not set anywhere |
+| `ops-alert-tick`, `security-event-prune` | **Exist and run as crons** since 2026-11-01 (applied from genos-api `.railway/railway.ts`, MIP-857). A test tick sent 4 alerts |
+| `OPS_HEALTH_TOKEN` | Set on backend-django and as the genos-frontend Actions secret, 2026-11-01. The uptime probe says `All checks passed.` |
 | Secret rotation | **None recorded** since Railway's Oct 21 disclosure |
 
 ## The order
@@ -106,67 +106,39 @@ saying so. Then mark MIP-771 done.
 
 ## 2. Stand up alerting before you rotate (MIP-772)
 
-The code is **merged** (genos-api #406, genos-frontend #518, genos-docs #126).
-What's missing is the Railway half. `ops-alert-tick` and `security-event-prune`
-don't exist, so today a failing cron or a burst of refused requests tells
-nobody.
+**Mostly done 2026-11-01.** `ops-alert-tick` and `security-event-prune` now run
+as crons (`*/5 * * * *` and `30 3 * * *`). Railway no longer lets a new service
+use a config file, so their schedules come from genos-api
+`.railway/railway.ts` (MIP-857), not the `railway-*.toml` that
+[`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.20 and §4.21 used to describe.
 
-The full steps are [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.20 and §4.21.
-In order:
+Done and checked:
 
-1. **Create both services** with the `railway add` and `railway variables`
-   blocks in §4.20 and §4.21. The values marked *same as backend-django*
-   (`FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`, `RESEND_API_KEY`,
-   `DEFAULT_FROM_EMAIL`) are read off backend-django. Copy them without
-   printing them, for example:
+- Both services exist with every variable §4.20 lists.
+- Every cron was redeployed once by the apply, so each reports `--heartbeat`.
+- `OPS_HEALTH_TOKEN` is set on backend-django and as a genos-frontend Actions
+  secret. The *uptime* workflow ran and said `All checks passed.`
+- Drills 3, 4 and 5 in [`ALERTS.md`](ALERTS.md) were run. One tick logged
+  `Sent 4 alert(s).` for the failed cron, the 5xx burst and both OpenSearch
+  certificates, and Resend accepted them.
 
-   ```bash
-   railway variables --service backend-django --environment production --json \
-     | python3 -c 'import json,sys; sys.stdout.write(json.load(sys.stdin)[sys.argv[1]])' RESEND_API_KEY \
-     | railway variable set RESEND_API_KEY --stdin --service ops-alert-tick --skip-deploys
-   ```
+Left for you:
 
-   `--skip-deploys` lets you set several variables and deploy once at the end.
-   The `--json` read above is safe only because it's piped straight into
-   Python and never shown. Run on its own, `railway variable list --json` or
-   `--kv` prints every raw value. Never paste a secret into a terminal that
-   logs it.
-2. **Schedule and start command. This step is blocked (MIP-857).** The old
-   instruction was to set a Config-as-code Path to `railway-ops-alert-tick.toml`
-   (and `railway-security-event-prune.toml`). **Railway no longer lets a new
-   service opt in to Config as Code** (deprecated; existing files stop working
-   on 2026-12-01). Without a Config Path the service falls back to the repo's
-   root `railway.toml`, which is the web-server config, so it boots gunicorn and
-   crashes on `ALLOWED_HOSTS contains '*' on the web server`. That is what
-   happened to `ops-alert-tick` on 2026-11-01, and it is **not** a variable
-   problem: don't change `ALLOWED_HOSTS` or add OpenSearch credentials to quiet
-   it. What each service needs instead:
+1. **Confirm those emails arrived** (subject `[Genos alert] Cron drill failed (+3
+   more)`). The pipeline is proven up to Resend; only your inbox can prove the
+   last hop. The two certificate alerts follow as `Resolved:` on a later tick.
+2. **Drill 1** (Settings → *Export your data* while signed in) and **drill 2**
+   (a Read-scope API key, then 20 refused POSTs). Both need your session.
+3. **Drill 6** (the uptime failure email): set the genos-frontend secret
+   `OPS_HEALTH_TOKEN` to a wrong value, run *uptime*, then put it back. This one
+   needs the value you restore, so generate a new token and set it on both sides
+   (setting it on backend-django redeploys it: about 30 seconds of 502s).
+4. Check GitHub → Settings → Notifications → **Actions** has email on.
 
-   | Service | Cron schedule | Start command | Restart policy |
-   | --- | --- | --- | --- |
-   | `ops-alert-tick` | `*/5 * * * *` | `sh /app/railway-ops-alert-tick-entrypoint.sh --heartbeat ops-alert-tick` | never |
-   | `security-event-prune` | `30 3 * * *` | `python /app/manage.py prune_security_events --heartbeat security-event-prune` | never |
+> A new cron: add its block to `.railway/railway.ts` and `railway config apply`.
+> Don't set a Config Path.
 
-   No web healthcheck on either. How to set these without the file, safely, is
-   MIP-857: Railway's IaC is omit-means-delete, so it needs a reviewed `plan`
-   before any apply. Until then these two services keep restarting, and each
-   restart runs `migrate` against the production database (a no-op today).
-3. **The outside probe:** set the same random `OPS_HEALTH_TOKEN` on
-   backend-django and as a genos-frontend Actions secret (the command is in
-   §4.20 → *The outside check*). Check GitHub → Settings → Notifications →
-   Actions has email on.
-4. **Redeploy every cron once**, so each picks up `--heartbeat`. A cron not
-   redeployed isn't watched.
-5. **Verify:** the three commands under *Verify* in §4.20, then genos-frontend →
-   Actions → *uptime* → Run workflow, which should say `All checks passed.`
-6. **Drills:** [`ALERTS.md`](ALERTS.md) → *Triggering each alert once in
-   production*. This is the last acceptance criterion of MIP-772.
-
-> The first tick mails the **whole backlog** in one email. Expect a long first
-> message.
-
-**Done when:** the drills each ended in one email. Then change MIP-772 from
-Blocked (the Railway incident it was waiting on resolved Oct 26).
+**Done when:** you have seen the drill emails. Then change MIP-772 to Closed.
 
 ---
 
