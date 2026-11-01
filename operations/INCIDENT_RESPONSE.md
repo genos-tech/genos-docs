@@ -1,0 +1,481 @@
+# Incident response
+
+What to do when Genos is breached, abused or down, in the order to do it.
+Written for MIP-729 on 2026-11-01. It points at the docs that hold the
+detail (secrets, alerts, backups, rollback) instead of repeating them.
+
+**Rehearsal status.** Nothing here has been run as an incident exercise. The
+Postgres and media restore was rehearsed on 2026-10-19 on a copy of the dev
+database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)), and alert drills 3 to 6
+were run on 2026-11-01 ([`ALERTS.md`](ALERTS.md)). Everything else below is
+reasoned from the code and docs. Where a step is untested it says so. A
+yearly exercise is part of MIP-775.
+
+---
+
+## 1. Who does what
+
+**The team is effectively one operator: Ken.** Ken is the incident lead, the
+engineer, the person who holds every console login, the person who decides
+whether to tell customers, and the person who talks to a lawyer. There is no
+second person who can rotate a secret, restore the database or take Genos
+offline, and no documented break-glass copy of the recovery codes.
+
+| Role | Who | Notes |
+| --- | --- | --- |
+| Incident lead, engineer, communicator | Ken | Everything below |
+| Backup operator | **None** | Open decision. Even a trusted person who holds sealed recovery codes and this page would do |
+| Legal / privacy advisor | `TBD (operator)` | Needed for §7. Name one before you need one |
+| AI coding agents | Draft fixes, read code and logs, write the incident record | They run on Ken's machine with whatever logins it holds (the `railway` and `gh` CLIs, a Genos MCP key), so they **can** reach production. Every production action still needs Ken's explicit go-ahead, and what an agent session touches ends up in a local transcript (see [`THREAT_MODEL.md`](THREAT_MODEL.md) §7) |
+
+When Ken is unreachable, nothing here happens. Until a backup operator
+exists, the realistic mitigations are the automatic ones: fail-closed boot,
+throttles, key expiry, and the alert emails ([`ALERTS.md`](ALERTS.md)).
+
+**Security contact.** There is no published address, no `SECURITY.md` and no
+`/.well-known/security.txt`. The address is the operator's decision (open
+item in MIP-729). Until it exists, outside reporters have no route in.
+
+---
+
+## 2. How you find out
+
+| Signal | Source | Section |
+| --- | --- | --- |
+| Email `[Genos alert] …` | `ops-alert-tick` through Resend, every 5 min, to `OPS_ALERT_EMAIL` | [`ALERTS.md`](ALERTS.md) |
+| A failed `uptime` run emailed by GitHub | genos-frontend's `uptime` workflow, every 10 min, from outside Railway | [`ALERTS.md`](ALERTS.md), *Uptime* |
+| A vendor's mail (Railway, Stripe, a model vendor revoking a key) | The vendor | Read it the same day |
+| A user, customer or researcher writes in | No inbox is published | §7 |
+| You notice it | Logs, a bill, a strange `SecurityEvent` | §3 |
+
+The alert pipeline covers security alerts (`Account data exported`, `Burst of
+refused requests`), failed or missed crons, 5xx bursts, OpenSearch
+certificates, host health and TLS, and the domain registration. It does **not**
+alert on a successful sign-in from a new place, a Railway or GitHub login, a
+vendor-side key use, or an operator shell command. If Railway or Resend is
+the thing that is down, the only signal is GitHub's failed-run email.
+
+---
+
+## 3. The first hour
+
+Time-box it. Containment before diagnosis; evidence before anything that
+destroys evidence.
+
+**0 to 10 minutes: decide what kind of incident it is.**
+
+1. Write the time and what you saw in a new Genos task (or a note). No
+   secrets, no customer data in the text.
+2. Pick the row in the table below. If two apply, do both.
+
+| What happened | Contain with |
+| --- | --- |
+| A **secret** is, or may be, exposed (committed, pasted, a vendor or Railway disclosure) | §4 *Rotate*. Order matters |
+| One **API key** is misused | §5.1 |
+| One **user account** is misused or compromised | §5.2 |
+| A **tenant** is the source of abuse | §5.3 (no single switch exists) |
+| The **AI agent** is leaking or doing something it should not | §5.4 |
+| A **console** (Railway, GitHub, Stripe, Cloudflare, email) is taken over | §4.3, then §4 |
+| The data stores, code or a deploy are suspected tampered | §6 (take offline), then §8 |
+| Genos is simply **down** | [`ALERTS.md`](ALERTS.md) *Uptime*, then [`ROLLBACK.md`](ROLLBACK.md) §3 |
+
+**10 to 30 minutes: preserve, then contain.**
+
+3. **Preserve first.** Rolling or deleting something can destroy the trail.
+   Export before you change:
+   - the alert and heartbeat state, and the `SecurityEvent` rows around the
+     event (the two queries in [`ALERTS.md`](ALERTS.md), *Looking at the
+     state* and *Security alerts* step 1). A team owner also sees their own
+     team's events in Settings, **Security log**.
+   - Railway logs for the affected services (`railway logs --service <name>`).
+     Railway's log retention is `TBD (operator)`, so assume it is short.
+   - For a Stripe or vendor concern: the request logs, events and charges for
+     the window, **before** rolling that vendor's key (closeout §1.3).
+   - GitHub: the org audit log and installed apps, tokens and deploy keys
+     (closeout §1.4).
+4. **Contain** with the matching section below. Prefer the narrowest cut that
+   works: revoke one key before deactivating a user, deactivate a user before
+   taking Genos offline.
+5. **If you cannot tell how far it goes, take Genos offline** (§6). A short
+   outage is cheaper than a guess.
+
+**30 to 60 minutes: scope and decide.**
+
+6. Work out what the actor could reach. A key reaches what its owner can see
+   in the key's team; a leaked `JWT_SECRET_KEY` reaches every account; a
+   leaked database URL reaches everything (see the headline in
+   [`THREAT_MODEL.md`](THREAT_MODEL.md)).
+7. Decide whether personal data may have been exposed. If yes, start §7 now:
+   the clock for the notification regimes usually starts at awareness.
+8. Rotate whatever the actor could have read (§4), then restore service
+   (§8). Tell the people who need to know (§7).
+9. Record in the task: what happened, what you did, when, and what is still
+   open. This is the document a regulator or a customer asks for.
+
+---
+
+## 4. Rotate a secret
+
+**Every secret, with what a rotation breaks, is in
+[`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).** The generic procedure is
+its *When a secret leaks* section. The ordered path for rotating
+**everything**, in four tiers (A: no user impact; B: the two keyrings; C:
+disruptive, signs everyone out; D: Railway-managed and OpenSearch), is
+`MIP-617_CLOSEOUT.md` §4 (that file arrives with docs #137; until it merges
+it is on the `MIP-617-closeout` branch). The Postgres and Redis two-login
+recipes are [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §7.1 and §7.2, and the
+keyring loop is [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §3.2.
+
+The rules that matter in a hurry, from those docs:
+
+- Revoke at the **issuer** first for a leaked third-party key; deleting it
+  from a file does not unpublish it.
+- The new value must be live **before** the old one is revoked. Setting a
+  Railway variable **replaces** it: for a keyring pass the whole
+  comma-separated string.
+- Do **not** drop the old key from `FIELD_ENCRYPTION_KEYS` or
+  `BLIND_INDEX_KEYS` before `rotate_field_keys` reports nothing left; dropping
+  early makes data unreadable and makes every account unfindable.
+- Rotate **after** alerting works, so a broken keyring tells someone
+  (`ops-alert-tick` exists and runs since 2026-11-01).
+- Fill in **Last rotated** in `SECRETS_INVENTORY.md`.
+
+### 4.1 Route by what leaked
+
+| If this leaked… | Deactivating users helps? | What cuts it off |
+| --- | --- | --- |
+| `JWT_SECRET_KEY` (or collab's `JWT_SECRET`) | **No.** The attacker can forge a valid token for any user | Tier C: rotate on backend-django, every cron and collab **together**. Signs everyone out |
+| `FIELD_ENCRYPTION_KEYS` / `BLIND_INDEX_KEYS` | No | Tier B, in order. A leaked key plus a leaked dump decrypts PII; rotating protects **future** dumps only, so also treat past dumps as exposed |
+| `DATABASE_URL` / `PG_PASSWORD` | No | Tier D, two-login recipe. Check for pasted copies of the URL first |
+| `OPENSEARCH_APP_PASSWORD` / TLS material | No | Tier D |
+| A user's `gnos_…` API key | Revoking it (§5.1) | §5.1 |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | n/a | Tier A. Export Stripe logs **first** |
+| An LLM, search or email vendor key | n/a | Tier A. Revoke at the vendor, check its usage log for the window |
+| `COLLAB_INTERNAL_SECRET`, `OPS_HEALTH_TOKEN`, `FLASK_SECRET_KEY` | n/a | Tier A |
+| A Railway member's login, or Railway itself | n/a | §4.3, then rotate everything the console could read |
+| The `genos-tech` GitHub org | n/a | §4.3 and treat the build pipeline as untrusted (§8.3) |
+
+### 4.2 A user's OAuth tokens
+
+Users' stored GitHub and Google tokens are Fernet-encrypted. GitHub's
+"connect" asks for the `repo` scope, so a leaked token reaches the user's
+private repositories (`origin/services/oauth/github.py`). If those tokens may
+be exposed, the fix is on the issuer's side too: revoke the OAuth App's
+grants in GitHub, and rotate `GITHUB_OAUTH_CLIENT_SECRET` /
+`GOOGLE_OAUTH_CLIENT_SECRET` (Tier C). A user disconnecting an account deletes
+the row (`oauth_views.py`, `ConnectedAccount`).
+
+### 4.3 A console is taken over
+
+Do this before any rotation, because anything you rotate into a console the
+attacker still reaches is read again (closeout §1, MIP-791 step 0):
+
+1. Email account first (it resets everything else), then Railway, GitHub,
+   Stripe, Cloudflare, the registrar, Resend, vendors.
+2. For each: change the password, turn on MFA (passkey or hardware key if
+   offered), sign out all sessions, revoke API tokens, review members.
+3. Railway: remove members who do not need access; every member reads every
+   variable. Revoke tokens and CLI sessions.
+4. GitHub: audit log, installed apps, authorized OAuth apps, deploy keys,
+   personal access tokens, Actions secrets.
+5. Then rotate (§4).
+
+---
+
+## 5. Cut off a key, a user, a tenant, the agent
+
+Django's admin is **disabled** (`apis/urls.py`), so every command below runs
+from a shell inside the container:
+`railway ssh --service backend-django "python manage.py shell -c \"…\""`
+(the pattern [`ALERTS.md`](ALERTS.md) uses).
+
+### 5.1 An API key (`gnos_…`)
+
+Mechanism: `ApiKey.revoke()` in `origin/models/common/api_key_models.py`. A
+revoked key is refused on its **next request**; revocation is read from the
+database on every request, never cached
+(`origin/views/common/api_key_auth.py`, [`PUBLIC_API.md`](PUBLIC_API.md) §2).
+A key authenticates only under `/api/public/` (including MCP), never on the
+app's own endpoints (MIP-718).
+
+- **Its owner:** Settings, **API keys**, or `DELETE /api/v2/api-keys/<id>/`
+  with a session JWT.
+- **A team owner, for any team key:** `DELETE /api/v2/team/api-keys/<id>/?team_id=<uuid>`.
+- **Operator, one key** (verbatim from [`ALERTS.md`](ALERTS.md)):
+  `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`
+- **All of one person's keys:** deactivate the person (§5.2). The
+  authenticator refuses every key of an inactive or deleted user. This does
+  not stamp the keys as revoked, so the key list still shows them live; the
+  account-deletion code does both (`origin/services/account_deletion.py`).
+- **All keys on the install:** there is no bulk command. The cut is §6:
+  keys work only through backend-django.
+- **Finding the key:** the alert gives `key:<id>`. `SecurityEvent` rows with
+  `api_key_id` show its use (`api_key.used`, `api_key.rejected`).
+- A key made before MIP-718 may have no expiry; Settings, **Developer**
+  labels those "Never expires — replace it".
+
+### 5.2 A user
+
+Mechanism: `CustomUser.is_active = False`. It is re-checked on every
+authenticated request, so all sessions on all devices die at once, the user's
+API keys are refused (logged as `account_inactive`), and Google/GitHub
+sign-in is refused (`origin/views/common/oauth_views.py`). Existing refresh
+tokens stop working too ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)
+§2.3). Command, verbatim from [`ALERTS.md`](ALERTS.md):
+
+```
+from origin.models.common.user_models import CustomUser; CustomUser.objects.filter(id="<id>").update(is_active=False)
+```
+
+Restore with `is_active=True`, **after** the person has reset their password
+(a password reset evicts every other session, api #207). Consequences to
+check before you deactivate:
+
+- The person is cut off from **all** their teams, not just the affected one.
+- Collab: an open editor is re-asked every 60 s with the user's token and is
+  closed on refusal (`genos-collab/access.js`).
+- Sockets: every event forwards the token to the api, so the next event is
+  refused. Whether an already-open Socket.IO connection keeps receiving room
+  broadcasts until it drops is `TBD` (not verified; test it on the local
+  stack).
+- This writes no `SecurityEvent` row. Note the time in the incident record.
+
+Other levers on one user:
+
+- **Force a sign-out without deactivating:** a password reset (tokens are
+  bound to the password hash, `CHECK_REVOKE_TOKEN`). The user, or you through
+  the reset flow, can do it.
+- **Delete the account:** `origin/services/account_deletion.py` (soft-delete
+  and anonymise; `AccountDeletionView`). Irreversible; for erasure requests,
+  **not** for containment.
+- **Sign everyone out:** rotate `JWT_SECRET_KEY` (§4.1).
+
+### 5.3 A tenant (team)
+
+**No tenant cut-off exists.** There is no team suspend flag, no team
+kill-switch, no operator command and no admin console. `TeamMaster.is_deleted`
+exists, and some guards read it (`require_team_member` and
+`require_team_member_or_response` in `scope_guards.py`, the API-key and
+webhook views refuse a soft-deleted team). But `is_team_member` does not read
+it, and nobody has checked that every endpoint goes through a guard that does.
+The only code found that sets it on a team is account deletion, for a team
+whose last member left. Do not treat soft-deleting a team row as a tested
+tenant cut-off.
+
+The composite that works with today's mechanisms (untested as a whole; do
+the steps one at a time and check each):
+
+1. **Members:** deactivate each member (§5.2). A member who also belongs to
+   another team loses that one too. List members from the `TeamMembers`
+   rows (`attendee`, `is_deleted=False`) or the team roster in the app.
+2. **Team API keys:** revoke every live key bound to the team (§5.1; the team
+   owner's endpoint lists them). `revoke_team_api_keys(team_id, user_id)` in
+   `origin/services/team_membership.py` revokes one member's keys for one
+   team.
+3. **Outbound webhooks:** set `WebhookEndpoint.is_active = False` for the
+   team's endpoints (`origin/models/common/webhook_models.py`), so
+   `webhook-deliver` stops sending its content out.
+4. **Connected accounts and GitHub hooks:** the team's members' OAuth
+   connections and registered GitHub webhooks stay until removed; see §4.2.
+5. **Invites:** pending invites to the team remain valid (`TBD`: no revoke
+   command found).
+
+File a task for a real suspend switch (it would be one flag read by
+`scope_guards`, the API-key authenticator and the sockets and collab checks).
+
+### 5.4 The AI agent and MCP
+
+| Lever | Effect | How |
+| --- | --- | --- |
+| `AI_AGENT_KILL_SWITCH=true` | New agent asks are refused (503); in-flight runs finish | Set on backend-django, redeploy (`apis/settings.py`) |
+| `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 (use the Railway lines; the GCP ones are stale) |
+| Revoke the MCP/REST key | Cuts one outside agent | §5.1 |
+| Read-scope the keys | A read key cannot write | Mint a new read key; revoke the write key |
+| An MCP-wide off switch | **No single switch.** `mcp_enabled` is a per-tier plan flag that fails open on a lookup error. The only env route is `TIER_QUOTAS_JSON`, which **fully replaces** the quota table (a key left out uncaps that tier, `apis/settings.py`), so do not use it under pressure | Revoke the keys (§5.1) or take backend-django offline (§6) |
+| `search_web` only | Stops the Tavily exfiltration path | `AGENT_DISABLED_TOOLS=search_web`, or revoke `TAVILY_API_KEY` |
+
+---
+
+## 6. Take Genos offline, fast
+
+**There is no maintenance page.** Stopping a service shows Railway's own
+error to users; the frontend cannot show a notice because it is the thing you
+may need to stop. There is also no status page and no in-app banner. All
+three are gaps ([`THREAT_MODEL.md`](THREAT_MODEL.md) §10).
+
+**Keep running** so the data stays intact and restore is quick: `Postgres`,
+`Redis`, `opensearch`, and `ops-alert-tick` (it is how you hear about the
+rest). Do **not** run `railway config apply` during an incident; it
+redeploys the cron services from `.railway/railway.ts`.
+
+Export the logs you need first (§3 step 3); stopping a service may take its
+logs with it.
+
+**Order**, and why (commands from [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md),
+*Stopping and restarting services*):
+
+| # | Service | Why this position |
+| --- | --- | --- |
+| 1 | `backend-django` | Everything goes through it: the app API, the public API and **MCP**, media, billing webhooks. Collab fails closed and sockets forward to it, so both stop being useful the moment it is down |
+| 2 | The cron services that **send content out or spend money**: `webhook-deliver`, `email-notify`, `email-digest`, `agent-digest`, `reminder-tick`, `opensearch-reindexer`, `agent-judge-sampler` | They hold their own database access and variables and keep running without the web service. If the leak is by webhook, email or push, these are the leak |
+| 3 | `backend-collab` | Holds `PG_PASSWORD` and writes `yjs_documents` directly |
+| 4 | `backend-flask` | Real-time chat; has no data store but receives live connections |
+| 5 | `frontend` | Static. Stop last, or leave it up if a broken-looking app is better than a Railway error |
+
+```bash
+railway down --service backend-django --yes
+# then each service in the table
+```
+
+`railway down` removes the service's latest deployment. Pausing the whole
+project is the documented way to keep variables, domains and data; for `down`
+alone, `TBD`: check in the dashboard that the variables are still there.
+**Untested on the cron services**: after stopping one, confirm in the
+dashboard that it shows no active deployment and that no run starts at its
+next schedule.
+
+**The nuclear option:** Dashboard, **Project Settings, Danger Zone, Pause
+Project** stops everything, including `ops-alert-tick` and the databases. Only the GitHub `uptime` probe will then tell you anything, and
+it will report every host down. Resume from the same screen.
+
+**Bring it back** (§8): databases first, then `opensearch`, `backend-django`,
+the crons, `backend-collab`, `backend-flask`, `frontend`
+(`railway redeploy --service <name> --yes`). Confirm
+`https://api.genosai.dev/api/v2/health/` answers 200 and the `uptime` probe
+passes.
+
+To stop **new sign-ups or logins without** an outage there is no flag. The
+throttles are the only brake.
+
+---
+
+## 7. Breach notification and telling customers
+
+**Status: not decided. Legal review is `TBD (operator)`.** This section is a
+sequence of questions, not legal advice, and it states **no deadline** because
+none was verified.
+
+### 7.1 Decide whether personal data was involved
+
+Personal data in Genos: users' email, phone, country, location and bio
+(encrypted columns), names, and everything people write in chats, tasks,
+notes and files (plaintext). Billing identity sits with Stripe. If the actor
+could read any of it, assume yes until the scope work in §3 says otherwise.
+A leaked key *plus* a dump matters more than a key alone, because the keys
+decrypt the PII columns.
+
+### 7.2 Regimes that may apply
+
+Listed so a lawyer can confirm; not a determination. Applicability depends
+on where the affected people are and what Genos is to each customer.
+
+- **GDPR / UK GDPR** if any affected person is in the EU or UK.
+- **Japan's APPI** (Genos has a Japanese UI and Japanese-language marketing).
+- **US state breach-notification laws** if any affected person is in a US state.
+- **Contract terms** with customers or vendors (`TBD`: no customer contract
+  or DPA is stored in this repo).
+- **Card-brand / processor rules**: Genos does not store card numbers
+  (Stripe does).
+
+For each: whether Genos is a controller or a processor for the affected data
+(for a team's content it is plausibly a processor), who must be told, how
+fast, and what the notice must contain are all **`TBD (legal review)`**.
+
+### 7.3 Telling people
+
+What exists: Resend for transactional mail. The recipients' emails are
+encrypted in Postgres; the cron and send code reads them through the model.
+What does **not** exist: a broadcast command (the management commands list
+has none), a status page, an in-app banner, a published security contact,
+a customer list outside the database.
+
+So today telling users means writing a one-off script that uses
+`origin/services/email.py`, reviewed by a second pair of eyes (an AI agent
+can draft it; Ken runs it), after the wording is agreed. Draft the template
+**now**, not during an incident:
+
+1. What happened, in plain words, and when it was found.
+2. What data was involved, and what was not.
+3. What Genos has done (keys rotated, access cut off).
+4. What the person should do (reset password, check connected apps).
+5. A contact address: **open decision** (MIP-729). Do not invent one.
+
+Tell users only what is verified. If scope is unknown, say that, and say
+when the next update comes.
+
+### 7.4 Who else
+
+| Who | When | How |
+| --- | --- | --- |
+| Railway | The platform is the cause or may be | Support through the dashboard; status at status.railway.com |
+| Stripe, Resend, an LLM vendor | Their key or account is involved | Their dashboard / support; revoke the key first |
+| GitHub | Org or token compromise | Org security settings, audit log |
+| Affected teams' owners | Their tenant's data is involved | Email, once wording is agreed |
+| Regulators | Per §7.2 | `TBD (legal review)` |
+
+---
+
+## 8. Restore service
+
+### 8.1 Roll back a bad deploy
+
+Dashboard, `backend-django`, **Deployments**, the previous good one,
+**Redeploy** ([`ROLLBACK.md`](ROLLBACK.md) §3). A rollback does not undo a
+migration. Durable fix: revert the PR (§4 there). The GCP/Cloud Run sections
+of `ROLLBACK.md` describe an environment that is paused; ignore them.
+
+### 8.2 Restore data
+
+[`BACKUP_RESTORE.md`](BACKUP_RESTORE.md): take a dump §2.2, restore §2.3,
+verify §2.4, replace production's data §2.5, media §3, then `media_check` §4.
+Rules that bite:
+
+- Restore into the **same Postgres major version or newer** (§2.1).
+- A restored dump is unreadable without both keyrings
+  (`FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`) and nobody can sign in without
+  the blind-index key. **They are not yet escrowed offline** (MIP-773).
+- OpenSearch is derived; rebuild with `opensearch_reindex`
+  ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7).
+- **There is no backup outside Railway** (MIP-773, Blocked on a location
+  decision). Railway's own backup state is `TBD` (MIP-756). If Railway is the
+  incident, there may be nothing to restore from. This is the largest
+  recovery gap.
+- After restoring, no sessions need re-issuing unless `JWT_SECRET_KEY` was
+  rotated. After a **compromise**, restore does not undo the leak: rotate
+  (§4) before reopening.
+
+### 8.3 After a pipeline or source compromise
+
+If the GitHub org or a deploy credential was involved, do not redeploy
+`main` as is: review the diff since the last known-good commit, rotate the
+secrets the build could read, then redeploy.
+
+### 8.4 Reopen
+
+1. Containment done and rotation complete for what the actor could read.
+2. Health green, `uptime` passes, the next `ops-alert-tick` is clean.
+3. Sign in with an existing account, send a message, open a note.
+4. Write the closing record (§3 step 9) and file a follow-up task for every
+   gap you hit. Update [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md) and
+   [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
+
+---
+
+## 9. Gaps this runbook exposes
+
+Each is a missing mechanism, not missing prose. None is tracked unless a MIP
+number is given.
+
+| Gap | Tracked |
+| --- | --- |
+| A second operator and a break-glass copy of recovery codes | No |
+| A published security contact, `SECURITY.md`, `security.txt`, `/security` page | MIP-729 (this task's open half) |
+| A maintenance page, status page and in-app banner | No |
+| A tenant suspend switch | No |
+| A single MCP off switch (today: the full-replace `TIER_QUOTAS_JSON`, or per key) | No |
+| A bulk "revoke every API key" command | No |
+| A broadcast email path with a vetted template | No |
+| Audit rows for operator shell actions | No |
+| An off-Railway backup and escrowed keys | MIP-773 |
+| MFA recorded per console | MIP-771 |
+| An incident exercise | MIP-775 (yearly) |
