@@ -208,6 +208,33 @@ Set via the `mode=` kwarg. Picks a hyperparameter set from `_MODE_CONFIG`:
 | `ai_search` | `search_knowledge_base` tool (default when `for_agent=True`) | 60 | 128 | on | **Recall-favoured** — `thread_summary` / `note_summary` ranked higher (LLM reads abstracts better) |
 | `eval` | `agent_eval --retrieval` harness | 100 | 256 | off | **Flat** — retrieval-quality numbers reflect raw BM25 + vector + RRF |
 
+### Agent-search latency (MIP-843)
+
+`ai_search` (the in-app agent's `search_knowledge_base`, MCP `search_workspace`)
+used to take 10-17 s. The time was not OpenSearch (about a second for all
+variants): it was the rewrite LLM call, the reranker LLM call (both on a
+thinking model, hundreds of thought tokens each), and one query embedding per
+variant run one after another. Now:
+
+- **Thinking is off for the rewrite and rerank sub-calls**:
+  `RAG_SUBPROCESS_THINKING_BUDGET` (default `0`; `default` or empty = the
+  model's own behaviour; a number caps it). It is the rollback lever if the
+  evals regress. Gemini only.
+- **The variants' lanes run side by side**, and the merge still sums scores in
+  variant order, so the ranking cannot depend on which lane finished first.
+- **The original query's lanes start while the rewrite runs** (they don't
+  depend on it); only the rewrites run after it.
+- The OpenSearch client keeps 10 connections per host (`pool_maxsize`); its
+  default of 1 made concurrent requests open and discard connections.
+- Every non-typeahead search logs one line:
+  `search timing mode=… total_ms rewrite_ms retrieve_ms rerank_ms graph_ms results`.
+  Grep it for the production breakdown. (Typeahead logs it at DEBUG.)
+
+Measured locally with the LLM reranker: p50 9-10 s to about 3.1 s, p95 13-14 s
+to under 4.5 s. `RAG_REWRITE_MODEL` / `RAG_RERANKER_MODEL` pointed at the
+light model take p50 to about 2.7 s, at a quality cost nobody has measured on a
+real corpus.
+
 ### Reciprocal Rank Fusion (RRF)
 
 Score for chunk `c` is `Σ 1 / (RRF_K + rank_c)` across all lanes that
