@@ -273,8 +273,8 @@ confirms each one and fills in the answer and the date.
 | Media volume backups: on? schedule? retention? | backend-django → Volume → Backups | | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
 | Encryption at rest for databases and volumes | Railway's security docs, or their support | | |
-| Postgres TCP proxy | §5 | Should be off | |
-| Redis TCP proxy | §5 | Should be off | |
+| Postgres TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756); `railway tcp-proxy list` is empty |
+| Redis TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756) |
 | Who can open the dashboard (every member can read every variable) | Project → Members | | |
 | Leftover GCS bucket `<project>-media` from the destroyed GCP stack | §8 | Should be deleted | |
 
