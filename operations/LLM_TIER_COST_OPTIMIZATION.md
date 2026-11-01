@@ -750,6 +750,16 @@ Free's composition shifts slightly (`gemini-3.1-pro-preview` at 10/day is now
 its top rung rather than one of two mid rungs) but its worst case is
 unchanged at ~¥280/day.
 
+### 13.3a Update, 2026-11 (MIP-859): the Claude rungs and the Gemini default moved again
+
+This section is a dated record of the 2026-07-25 refresh and is left as written. What changed since:
+
+- Claude rungs are now `claude-haiku-5-5` ($0.10/$0.50, tiered to $0.50/$2.50 above 100K prompt tokens), `claude-sonnet-5-5` ($2/$10) and `claude-opus-5-5` ($4/$20). Same cost classes (light / middle / highend), so no cap moved.
+- The "$3/$15" middle rung above was never what Anthropic billed: the Sonnet 5 intro price of $2/$10 became permanent. The worst case at the middle cap is therefore lower than §12 and §13 assume, which only widens the margin.
+- The Gemini default moved `gemini-3.6-flash` -> `gemini-3.8-flash` at the same price ($1.50/$7.50); light caps are unchanged.
+
+Current prices: the model table in [`LLM_SPEND_MAP.md`](./LLM_SPEND_MAP.md) and `genos-api/apis/llm_models.yaml` (the source of truth). Switch procedure: [`MODEL_SWITCHING.md`](./MODEL_SWITCHING.md).
+
 ### 13.4 Gemini has no premium rung — on purpose
 
 Google's priciest model here is `gemini-3.1-pro-preview` at $2/$12, which is
