@@ -32,9 +32,13 @@ When Ken is unreachable, nothing here happens. Until a backup operator
 exists, the realistic mitigations are the automatic ones: fail-closed boot,
 throttles, key expiry, and the alert emails ([`ALERTS.md`](ALERTS.md)).
 
-**Security contact.** There is no published address, no `SECURITY.md` and no
-`/.well-known/security.txt`. The address is the operator's decision (open
-item in MIP-729). Until it exists, outside reporters have no route in.
+**Security contact.** There is no `SECURITY.md` and no
+`/.well-known/security.txt`, and no address is published *as a security
+contact*. A general support mailbox, `genos.support@genosai.dev`, is already
+published on the privacy page and on /legal; whether to reuse it for security
+reports, or publish a separate `security@` address, is the operator's decision
+(open item in MIP-729). Either way, confirm the mailbox is monitored. Until a
+security route is published, outside reporters have only the support mailbox.
 
 ---
 
@@ -45,7 +49,7 @@ item in MIP-729). Until it exists, outside reporters have no route in.
 | Email `[Genos alert] …` | `ops-alert-tick` through Resend, every 5 min, to `OPS_ALERT_EMAIL` | [`ALERTS.md`](ALERTS.md) |
 | A failed `uptime` run emailed by GitHub | genos-frontend's `uptime` workflow, every 10 min, from outside Railway | [`ALERTS.md`](ALERTS.md), *Uptime* |
 | A vendor's mail (Railway, Stripe, a model vendor revoking a key) | The vendor | Read it the same day |
-| A user, customer or researcher writes in | No inbox is published | §7 |
+| A user, customer or researcher writes in | The support mailbox (`genos.support@genosai.dev`); no security-specific inbox | §7 |
 | You notice it | Logs, a bill, a strange `SecurityEvent` | §3 |
 
 The alert pipeline covers security alerts (`Account data exported`, `Burst of
