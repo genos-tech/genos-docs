@@ -710,7 +710,7 @@ The SA needs `roles/aiplatform.user`. The Dockerfile CMD decodes `GEMINI_SA_BASE
 ```bash
 railway variables --service backend-django \
   --set "CLAUDE_API_KEY=sk-ant-..." \
-  --set "CLAUDE_MODEL=claude-sonnet-4-6"
+  --set "CLAUDE_MODEL=claude-sonnet-5-5"
 ```
 
 Leave `LLM_PROVIDER` unset to default to Gemini; set `LLM_PROVIDER=claude` to switch.
