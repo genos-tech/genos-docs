@@ -178,11 +178,14 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
     there is nothing to sync today. Any feature that lets a user change their
     email must also update the Stripe customer. (A search is not proof; recheck
     when adding such a feature.)
-  - **Account deletion leaves the Stripe customer.**
-    `services/account_deletion.py` anonymizes the Genos row and never mentions
-    Stripe, so the customer's email and username remain at Stripe after
-    erasure (Stripe may need to keep billing records, which is a legal
-    question). Tracked as its own task.
+  - **Account deletion leaves the Stripe customer (decided 2026-11-02: for
+    now, nothing is deleted in Stripe).** `services/account_deletion.py`
+    anonymizes the Genos row and never mentions Stripe, so the customer's
+    email and username remain at Stripe after erasure, with the billing
+    history. The privacy page says so (genos-frontend #575). If deletion at
+    Stripe is ever added (delete vs. anonymize is a legal question, since
+    Stripe may need to keep billing records), that sentence changes with it.
+    Tracked as MIP-874, which stays as the record of the decision.
   - The team email goes in as well; for a team that email is also PII.
   - Stripe is exposed to the 2026-10-21 Railway disclosure through the key:
     export logs before rolling it (closeout §1.3).
@@ -328,8 +331,8 @@ should be named in the privacy notes as a customer-directed transfer.
 1. **OpenAI embeddings are not disclosed publicly** and carry all indexed
    content. Disclose it, or move to Vertex (§3.2).
 2. ~~**Stripe gets the account email** (MIP-767).~~ Decided 2026-11-02: it
-   stays, Stripe requires it. Open follow-up: account deletion leaves the
-   Stripe customer (§3.6).
+   stays, Stripe requires it. Account deletion leaves the Stripe customer;
+   decided to keep it for now and say so on the privacy page (§3.6, MIP-874).
 3. ~~**PostHog is on by default and identifies users with a team name**
    (MIP-864).~~ Decided 2026-11-02: default-on with the opt-out stays; the
    team name is no longer sent (the team id is); the Settings and privacy-page
