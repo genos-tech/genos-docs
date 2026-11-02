@@ -146,10 +146,10 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date; `milestone_id` moves the task into a milestone (`''` detaches it) |
+| `update_task` | Status, title, markdown description, priority, effort, due date; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
-| `create_task` | Split discovered work into its own task — markdown body, and `milestone_id` files it under a milestone |
+| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, and `parent_task_id` files it as a sub-task |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
@@ -169,6 +169,22 @@ rewrite. A milestone move links the task exactly like dragging it there
 in the UI does — parent, root and sprint follow, and its sub-tasks move
 with it. A milestone row itself can't be moved, and the target must be in
 the task's own project.
+
+`parent_task_id` and `project_id` place a task the same way, with the UI's own
+rules (MIP-899). Name the parent by display id, URL or number; it has to be
+a task you can read, in the same team and project, and not the task itself or
+one of its sub-tasks. Filing a task under another one moves it into that
+task's milestone and sprint, `''` makes it top-level and takes it out of its
+milestone, and its sub-tasks follow either way. A project move takes the task
+and its sub-tasks to a project of the same team that you belong to. They are
+renumbered there, so **the display id changes** (the result gives the new
+one), and tags, milestone and sprint are cleared, as the project picker does.
+A task under another task follows that task's project, so move the parent, or
+send `parent_task_id: ''` together with `project_id` to take it out as it
+moves. Send only one of `milestone_id`, `parent_task_id` and `project_id` per
+call, since each one decides where the task sits. A milestone row can't be
+moved by either; that is the milestone's own menu in the app. `create_task`
+takes `parent_task_id` too, but not together with `milestone_id`.
 
 Prefer the batched ones. `create_task_plan` wires dependencies between
 tasks as it creates them; `update_task_dependencies` wires them between
