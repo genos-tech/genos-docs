@@ -131,9 +131,9 @@ Japanese) at 18.1k tokens. Most Japanese misses are the model checking
 After 12 more reads were published (63 tools): 89.7% (96.8% English, 82.6%
 Japanese) at 19.8k tokens, on 94 of 97 intents where 83 had a direct tool
 before. The 11 newly served intents got the right first tool in 62 of 66 calls
-(93.9%). The catalog grew by about 1.7k tokens, 9%. The overall rate moved 1.3
-points, inside the roughly 2% that §2 calls perturbation, so it is flat: the
-change is coverage. See §6 for the intents it can't serve, and
+(93.9%). The catalog grew by about 1.7k tokens, 9%. The overall rate moved by
+less than the roughly 2% that §2 calls perturbation, so it is flat: the change
+is coverage. See §6 for the intents it can't serve, and
 [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7 for what is still withheld.
 
 ## 4. Why subsetting is retired
@@ -218,13 +218,13 @@ they are.
   MIP-880 (edit or delete a comment, restore a body), MIP-882 (sprints and
   projects) and MIP-883 (notes).
 - **Over MCP:** 94 of the 97 intents have a direct tool, up from 83. The 12
-  reads published with genos-api #528 served the 11 that needed publishing: the
-  inbox, "what's blocking me", my milestones, my throughput, project ranking,
+  reads published with genos-api #528 cover ten of the 11 that needed
+  publishing: the inbox, "what's blocking me", my throughput, project ranking,
   stale tasks, team throughput, top closers, workload, workspace state and
-  milestone owners. "My milestones" is `list_milestones` with your own id from
-  `get_current_user` as `assignee_id`, not a tool of its own. Three intents
-  still have no direct tool. Two of them, past conversations and web search,
-  stay that way, since a client has its own. Four registry tools stay
+  milestone owners. The eleventh, my milestones, is `list_milestones` with your
+  own id from `get_current_user` as `assignee_id`, not a tool of its own. Three
+  intents still have no direct tool. Two of them, past conversations and web
+  search, stay that way, since a client has its own. Four registry tools stay
   unpublished: `list_my_milestones`, `get_my_schedule`, `search_web` and
   `search_past_conversations`
   ([`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7).

@@ -752,11 +752,15 @@ bodies, so direct invocation cannot bypass them.
 
   The 11 newly served intents got the right first tool in 62 of 66 calls
   (93.9%). The catalog itself grew by about 1.7k tokens, 9%, on every
-  request. The overall rate moved 1.3 points, inside the roughly 2% that
+  request. The overall rate moved by less than the roughly 2% that
   `AGENT_TOOL_SURFACE.md` §2 treats as run-to-run perturbation, so read it
   as flat: what changed is that 11 more intents have a tool. It is a
   first-tool measurement on one model, and real clients are mostly other
   models with their own system prompts (`AGENT_TOOL_SURFACE.md` §8).
+
+  Measured at an earlier size (chars/4 over `tools/list`): the 36 tools
+  before `get_task_history` were ~8.4k tokens of every request, of which
+  the five PR reads are ~690; all 57 would have been ~13k.
 - **An API key is broader than this endpoint.** `ApiKeyAuthentication` is
   a global authentication default, so a key also authenticates the
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,
