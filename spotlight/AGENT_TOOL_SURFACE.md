@@ -111,9 +111,12 @@ on 2026-11-01 failed once in the 77/83 run:
   passing run, so the failure is in its answer or citations.
 
 `agent-evals` on a PR doesn't show any of this. It is the retrieval gate plus
-one behavior case, report-only. `agent-trajectory-diff` takes about 11 minutes
-and can be dispatched on a branch; `agent-eval-bakeoff` takes about 55 minutes
-for its two runs. The nightlies are disabled.
+one behavior case, report-only. `agent-eval-bakeoff` takes about 55 minutes for
+its two runs. `agent-trajectory-diff` takes about 11 minutes, but it and the
+nightlies are disabled by hand, so nothing runs the full suite automatically,
+and a disabled workflow has to be enabled before it can be dispatched. It was
+turned off on 2026-11-02 for cost and noise: each run is 289 model calls, it
+fired on about half of API PRs, and half its runs were being cancelled by hand.
 
 Tool sets are noisy: 18 of 81 cases differed between the two runs on 2026-11-01.
 Read a trajectory diff by what moved, not by how many cases moved.
