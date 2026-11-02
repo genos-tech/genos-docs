@@ -694,9 +694,6 @@ Recorded so they don't get re-proposed — the convention borrowed from
 - **More first-party integrations.** `PRODUCT_READINESS_PLAN` §7 has already
   moved on this: the public API shipped, so the argument is no longer "do the
   API first" but **"the API is there, let people use it."**
-- **Voice input.** Plausible for a mobile, general audience — listed as a
-  candidate, not a recommendation. It competes with §6.1 for the same
-  "make Genos approachable" budget and loses on cost.
 - **Making the model picker and effort levels more prominent.** They are
   developer-shaped controls. Decision 1 argues for burying them further, not
   surfacing them.
