@@ -2663,12 +2663,14 @@ railway variables --service backend-django \
 
 ### Frontend build fails: `EBUSY: resource busy or locked` on `node_modules/.vite`
 
-Railpack caches `node_modules` as a build-kit mount. Use `npm install` instead of `npm ci` in the frontend build command:
+This happened when the frontend was built with **Railpack**, which caches `node_modules` as a build-kit mount while `npm ci` deletes that directory. The frontend is pinned to **Nixpacks** (`builder = "NIXPACKS"`), and there the install phase already runs `npm ci` (cached on `~/.npm`) and the cache mount for the build phase is `node_modules/.cache`, so there is no EBUSY. The build command is therefore just:
 
 ```toml
 [build]
-buildCommand = "npm install --no-audit --no-fund && npm run build"
+buildCommand = "npm run build"
 ```
+
+Do **not** add `npm install` back to it (MIP-752): it can resolve versions the lock does not name, so production could ship a dependency tree CI never tested. Rehearsed 2026-11-02 in a clean `linux/amd64` Node 22 + npm 9 container: after `npm ci`, `npm install` reports "up to date" and changes neither `package-lock.json` nor `node_modules`. If the builder is ever switched to Railpack and EBUSY returns, that is a builder problem to fix there (cache only `~/.npm`), not a reason to drop the lock. The same value lives in `genos-platform/.railway/railway.ts` (the one that matters after 2026-12-01).
 
 ### Django responses are slow but no errors (Redis unreachable)
 
