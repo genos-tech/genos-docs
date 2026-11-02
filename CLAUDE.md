@@ -33,6 +33,8 @@ root.
   suite is refined. `GENOS_CAPABILITY_ROADMAP.md` is the **product**
   counterpart to the (technical) future-architecture doc: what Genos should be
   able to _do_ next, and the decisions behind that ranking.
+  `AGENT_TOOL_SURFACE.md` is what was measured about tool routing and the rules
+  for adding a tool.
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine

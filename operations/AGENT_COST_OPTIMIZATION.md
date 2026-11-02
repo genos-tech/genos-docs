@@ -235,9 +235,10 @@ abstention number alone.
 rewrite + rerank + embeds total **0.4%** of request cost. There is nothing
 there.
 
-**Not being done, still:** re-enabling tool subsetting (regressed
-`fetch_pm_chat`; varying declarations breaks the cacheable prefix — now a
-*stronger* reason, since lever #1 makes the prefix the asset);
+**Not being done, still:** tool subsetting, now retired: varying declarations
+breaks the cacheable prefix, and lever #1 makes the prefix the asset. See
+[`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) §4, which also
+explains why the `fetch_pm_chat` regression was not a dropped tool;
 hand-trimming tool descriptions; downgrading any effort's synthesis rung.
 
 ## Cost-meter changes this work added

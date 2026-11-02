@@ -581,6 +581,11 @@ settings"** in a product branded Genos everywhere else the user looks.
 
 ## 7. The constraint nobody sees: the tool-count ceiling
 
+> **Superseded by measurement, 2026-11-02:** see
+> [`AGENT_TOOL_SURFACE.md`](./AGENT_TOOL_SURFACE.md). Tool count wasn't hurting
+> routing, per-query subsetting is retired, and merging is held behind a prefix
+> budget. This section is kept as the reasoning of the time.
+
 **The most important architectural point in this document, and the least
 obvious. Read it before scheduling §4.**
 
