@@ -53,7 +53,7 @@ root.
 ## Conventions
 
 - **Delivery**: one branch + GitHub PR per change, off `main`; the maintainer
-  merges. Commit trailer: `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+  merges.
 - **Stale code links**: docs reference source with old-monorepo relative paths
   (`../backend_django/...` etc.). Map prefixes to the split repos:
   `backend_django`→api, `backend`→sockets, `backend_collab`→collab,
