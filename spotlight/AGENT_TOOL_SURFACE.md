@@ -92,8 +92,9 @@ full run before this work, on 2026-11-01, was 75/81. All four cases failing now
 failed then too, so there are no regressions, and two of the old six now pass.
 
 `agent-evals` on a PR doesn't show this. It is the retrieval gate plus one
-behavior case, report-only. With `agent-trajectory-diff` and the nightlies
-disabled, `agent-eval-bakeoff` is the only way to run the suite on a branch. It
+behavior case, report-only. `agent-trajectory-diff` shows which tools each case
+reached for, but asserts nothing, and the nightlies are disabled. So
+`agent-eval-bakeoff` is the only way to get the suite's pass/fail on a branch. It
 takes about 55 minutes for its two runs.
 
 ### Published MCP catalog
