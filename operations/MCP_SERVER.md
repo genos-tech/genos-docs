@@ -5,7 +5,8 @@ bodies), #283 (`ts_updated_at` on tool writes) and #284 (comment
 notification parity); #347 (modern-era cache hints); #356 (every built
 write published — §3.2, §3.3); #496–#500 (task start date, collaborators
 and custom fields, milestone management, to-do reminders and deletes, chat
-reads — §3.1, §3.2, §3.6). Roadmap item **G4** in
+reads — §3.1, §3.2, §3.6); #528 (twelve more reads, 63 tools in all — §3.1,
+§7). Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
 Genos speaks [MCP](https://modelcontextprotocol.io) at
@@ -94,12 +95,12 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-51 of the 67 in the agent registry — **every write tool the registry
-has**, plus the reads worth their context. The cut is still deliberate on
-the read side: every tool costs the connected agent context on **every**
-request it makes, and the 16 left out, all reads, mostly answer questions Genos's own
-assistant gets asked ("who closed the most tasks last sprint"), not
-questions something implementing a task has.
+63 of the 67 in the agent registry: 44 reads and 19 writes — **every write
+tool the registry has**, plus 44 of its 48 reads. The cut is still
+deliberate on the read side: every tool costs the connected agent context
+on **every** request it makes, so a read is published when a question
+people put to a connected agent otherwise has no direct tool. The 4 left
+out are all reads; §7 says why.
 
 ### 3.1 Reading
 
@@ -109,7 +110,7 @@ questions something implementing a task has.
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
-| `list_milestones` | Milestones in a project, with progress, each one's folder, sprint and assignees, and the project's milestone `folders` |
+| `list_milestones` | Milestones in a project, with progress, each one's folder, sprint and assignees, and the project's milestone `folders`. For the milestones you are on, pass your own id from `get_current_user` as `assignee_id` |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
 | `get_task_blockers` | What one task is waiting on |
 | `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7) |
@@ -132,6 +133,22 @@ questions something implementing a task has.
 | `list_today_todos` | Your to-dos for today, each with any pending reminder |
 | `list_calendars` | Your Google Calendars |
 | `list_calendar_events` | Your Google Calendar events in a date range |
+| `get_my_blockers` | What blocks you, and who you are holding up |
+| `list_my_inbox` | Your inbox: notifications, and the requests waiting on you |
+| `get_my_throughput` | How many tasks you created and closed lately |
+| `get_workload_distribution` | Open work per assignee, with what is overdue |
+| `get_top_task_closers` | Who closed the most tasks in a period |
+| `get_task_throughput_stats` | Tasks created and closed over a period, optionally by day or week |
+| `get_stale_tasks` | Open tasks nobody has touched for a while |
+| `get_team_task_summary` | A task rollup across every project you are in |
+| `get_project_activity_ranking` | Your projects ranked by tasks, open tasks or task notes |
+| `get_milestone_assignee_counts` | How many milestones each person is assigned to |
+| `get_project_summary` | Task counts for one project |
+| `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
+
+The last twelve (`get_my_blockers` to `get_my_task_summary`) answer
+questions that don't name a task, so none of them takes a task reference
+(§3.4).
 
 **GitHub pull requests** (MIP-689). Each one takes a PR URL, usually the
 one already in a task comment, so an agent can see what became of the PR
@@ -705,11 +722,45 @@ bodies, so direct invocation cannot bypass them.
   and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
-- **The other 16 registry tools.** All reads, and the cost of a tool is
-  paid on every request, so they earn their way in. Measured at an earlier size (chars/4 over
-  `tools/list`): the 36 tools before `get_task_history` were ~8.4k tokens
-  of every request, of which the five PR reads are ~690; all 57 would
-  have been ~13k.
+- **The other 4 registry tools.** All reads, and the cost of a tool is
+  paid on every request, so each has to earn its way in. These four haven't,
+  because something already answers the question:
+  - `list_my_milestones`: call `list_milestones` with your own id from
+    `get_current_user` as `assignee_id`.
+  - `get_my_schedule`: `list_tasks` over a due-date range, plus
+    `list_calendar_events`.
+  - `search_web` and `search_past_conversations`: a connected client has its
+    own.
+
+  Until genos-api #528 this bullet covered 16 tools, left out as a judgment
+  that they mostly answered questions Genos's own assistant gets asked, not
+  questions something implementing a task has. The routing eval
+  ([`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) §2) put a
+  number on what that cost: with the 51 tools then published, 83 intents had
+  a direct tool, and a connected agent could only approximate the others with
+  list calls. So 12 of the 16 were published (§3.1). Measured against the
+  published catalog and the server's instructions (first tool chosen, 3
+  repetitions, `gemini-3.5-flash-lite`, prompts written by us):
+
+  | | 51 tools | 63 tools |
+  | --- | --- | --- |
+  | Intents with a direct tool | 83 of 97 | 94 of 97 |
+  | Right first tool | 88.4% | 89.7% |
+  | English | 96.4% | 96.8% |
+  | Japanese | 80.3% | 82.6% |
+  | Input tokens | 18.1k | 19.8k |
+
+  The 11 newly served intents got the right first tool in 62 of 66 calls
+  (93.9%). The catalog itself grew by about 1.7k tokens, 9%, on every
+  request. The overall rate moved by less than the roughly 2% that
+  `AGENT_TOOL_SURFACE.md` §2 treats as run-to-run perturbation, so read it
+  as flat: what changed is that 11 more intents have a tool. It is a
+  first-tool measurement on one model, and real clients are mostly other
+  models with their own system prompts (`AGENT_TOOL_SURFACE.md` §8).
+
+  Measured at an earlier size (chars/4 over `tools/list`): the 36 tools
+  before `get_task_history` were ~8.4k tokens of every request, of which
+  the five PR reads are ~690; all 57 would have been ~13k.
 - **An API key is broader than this endpoint.** `ApiKeyAuthentication` is
   a global authentication default, so a key also authenticates the
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,
