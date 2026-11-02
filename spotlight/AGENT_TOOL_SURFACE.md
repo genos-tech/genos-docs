@@ -87,15 +87,36 @@ set is not in the repo: once it's used for tuning, it stops being held out.
 
 ### The full agent loop
 
-The whole behavior suite ran twice on the final code: 80/83 and 79/83. The last
-full run before this work, on 2026-11-01, was 75/81. All four cases failing now
-failed then too, so there are no regressions, and two of the old six now pass.
+Two workflows run the whole behavior suite, on different models, so their
+numbers can't be compared with each other. `agent-eval-bakeoff` uses the server
+default, `gemini-3.6-flash`. `agent-trajectory-diff` pins
+`gemini-3.5-flash-lite`, and its log prints a pass or fail per case, though the
+job itself never fails.
 
-`agent-evals` on a PR doesn't show this. It is the retrieval gate plus one
-behavior case, report-only. `agent-trajectory-diff` shows which tools each case
-reached for, but asserts nothing, and the nightlies are disabled. So
-`agent-eval-bakeoff` is the only way to get the suite's pass/fail on a branch. It
-takes about 55 minutes for its two runs.
+| Model | Before this work (2026-11-01) | With this work |
+| --- | --- | --- |
+| `gemini-3.5-flash-lite` | 75/81, 77/81 | 77/83 |
+| `gemini-3.6-flash` | not run | 80/83, 79/83 |
+
+The like-for-like row is flat, so the full loop shows no gain. The routing gain
+is in the first step, which this suite barely tests (§2). Two cases that passed
+on 2026-11-01 failed once in the 77/83 run:
+
+- `read_level_task_ask_drafts_content` forbids the text "I cannot", and the
+  model sometimes opens a full draft with "On this plan I cannot create tasks
+  directly, but here is…". Repeated directly 50 times each, the old code tripped
+  that 24 times and the final code never did. The run's log gives no reason, so
+  this is the likely cause, not a confirmed one.
+- `compound_blockers_overview` is not explained. It used the same tool as a
+  passing run, so the failure is in its answer or citations.
+
+`agent-evals` on a PR doesn't show any of this. It is the retrieval gate plus
+one behavior case, report-only. `agent-trajectory-diff` takes about 11 minutes
+and can be dispatched on a branch; `agent-eval-bakeoff` takes about 55 minutes
+for its two runs. The nightlies are disabled.
+
+Tool sets are noisy: 18 of 81 cases differed between the two runs on 2026-11-01.
+Read a trajectory diff by what moved, not by how many cases moved.
 
 ### Published MCP catalog
 
@@ -217,7 +238,8 @@ MIP-928.
 ## 8. Not measured
 
 - First step only, on the planning model. It says nothing about arguments or
-  about whether the tool then did the right thing. `agent-evals` covers that.
+  about whether the tool then did the right thing. The behavior suite covers
+  that.
 - MCP was measured with `gemini-3.5-flash-lite`, but real clients are mostly
   other models with their own system prompts.
 - Latency here is a side reading, not an experiment. Two runs in one window, at
