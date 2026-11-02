@@ -1,0 +1,227 @@
+# Agent tool surface — what we measured and what it decided
+
+**Status:** measured 2026-11-02 for MIP-881. Replaces the plan in
+[`GENOS_CAPABILITY_ROADMAP.md`](./GENOS_CAPABILITY_ROADMAP.md) §7, which was
+written in August, before there was any way to measure tool choice.
+
+Read this before adding a tool, merging tools, or touching
+`RAG_TOOL_SUBSETTING`'s history.
+
+## 1. The short version
+
+The roadmap said tool count was the constraint: more tools would mean slower,
+costlier calls and worse routing, so consolidate and turn subsetting on. We
+built an eval that measures routing directly, and found otherwise.
+
+- **Routing was 83.5%, and tool count wasn't why.** There were no misses among
+  the near-duplicate tools. Three-quarters of the misses were one defect: the
+  in-app tools took only a numeric task id, so the model ran a full search to
+  look up `WRD-5`.
+- **Fixing that took routing to 97.6%** with a smaller prefix than before, and
+  to 96.7% on 60 held-out prompts the fixes were never tuned on (§3).
+- **Per-query subsetting is retired.** It scored 77.4%, and it can't be made safe.
+- **Merging tools is held.** It left routing unchanged, saved about 5% of an
+  ask's cost, and needs a translation layer over 20 tool names. The map is in
+  §5, with the trigger for using it.
+- **Prefix size didn't move latency.** Between 23k and 27k tokens the median
+  stayed between 0.9 and 1.2 s, and it moved with the time of the run, not the
+  size of the prefix. Time goes elsewhere (§7).
+
+## 2. The instrument
+
+`manage.py agent_eval_routing` sends 96 intents, each in English and Japanese,
+to the planning model with the real prompt and declarations, and scores the
+first tool it reaches for. Nothing executes, so it needs no database or fixture,
+costs about $0.50 for a three-repetition run, and can compare a surface before
+it's built.
+
+The behavior suite can't do this: no case in `cases.yaml` needs a calendar,
+to-do, PR or "me" tool, so it stays green whatever happens to them.
+
+**Reading it.** The model is close to deterministic for a given prefix: most
+cases are 3/3 or 0/3. Any change to the prompt moves a few borderline cases
+either way, so **about 2% between runs is perturbation, not signal.** Compare
+by what moved, not by the headline.
+
+**Gold rule.** A read that the tool's own description or the prompt tells the
+model to do first counts as right. A read nothing asked for doesn't.
+
+## 3. Results
+
+All on `gemini-3.5-flash-lite`, 576 calls per row (192 prompts × 3). Input is
+Gemini's own token count; the prefix was fully cached in every row.
+
+| Surface | Right first step | English | Japanese | Input tokens | Needless searches |
+| --- | --- | --- | --- | --- | --- |
+| `main` | 83.5% | 83.7% | 83.3% | 26.7k | 74 |
+| Keyword subsetting on | 77.4% | 80.2% | 74.7% | 21.8k | 96 |
+| + display ids | 94.8% | 96.9% | 92.7% | 27.2k | 3 |
+| + cheat-sheet | 93.6% | 95.8% | 91.3% | 27.4k | 3 |
+| + chip text said once | 95.7% | 96.9% | 94.4% | 26.1k | 0 |
+| + "a display id is an id" | 98.3% | 100% | 96.5% | 26.2k | 0 |
+| The same + merges (51 tools) | 97.6% | 99.0% | 96.2% | 23.7k | 0 |
+| **Shipped, real code** | **97.6%** | **99.3%** | **95.8%** | **26.5k** | **0** |
+
+Rows from "+ display ids" down build on each other, and all but the last were
+prototypes measured as data. The last is the real code, plus a sentence on
+`create_todo_item` that the prototypes didn't have. The display-id change alone,
+as real code, scored 93.8% (95.8% English, 91.7% Japanese) with 2 needless
+searches, against 94.8% as a prototype. That gap is within the noise.
+
+### Held-out check
+
+The last few points above were tuned on those same prompts: the cheat-sheet
+lines and the `create_todo_item` sentence came from reading their misses. The
+structural gain came first, before any tuning. To check it wasn't flattered, 30
+new intents with different ids and phrasing, in both languages, were run once on
+`main` and once on the final code, and never used for tuning:
+
+| | Right first step | English | Japanese |
+| --- | --- | --- | --- |
+| `main` | 68.3% | 73.3% | 63.3% |
+| Final code | 96.7% | 100% | 93.3% |
+
+That set leans on tasks named by id, so its 68% is not a better estimate of the
+baseline than 83.5%. It shows the gain holds on prompts nobody tuned for. The
+set is not in the repo: once it's used for tuning, it stops being held out.
+
+### The full agent loop
+
+The whole behavior suite ran twice on the final code: 80/83 and 79/83. The last
+full run before this work, on 2026-11-01, was 75/81. All four cases failing now
+failed then too, so there are no regressions, and two of the old six now pass.
+
+`agent-evals` on a PR doesn't show this. It is the retrieval gate plus one
+behavior case, report-only. With `agent-trajectory-diff` and the nightlies
+disabled, `agent-eval-bakeoff` is the only way to run the suite on a branch. It
+takes about 55 minutes for its two runs.
+
+### Published MCP catalog
+
+The same eval against the 51 published tools and the server's instructions,
+with no in-app prompt: 88.4% on the intents it can serve (96.4% English, 80.3%
+Japanese) at 18.1k tokens. Most Japanese misses are the model checking
+`プロジェクト3` through `list_projects`, which is defensible. See §6 for the
+intents it can't serve.
+
+## 4. Why subsetting is retired
+
+`RAG_TOOL_SUBSETTING` dropped peripheral tool families when the query had no
+keyword for them. It was never on in production.
+
+**The recorded bug was the wrong diagnosis.** The docs say it regressed
+`fetch_pm_chat` by dropping a needed tool. That tool, `fetch_chat_thread`, was
+never droppable, and "Show me" even matches the `me` keywords. That A/B looks
+like noise.
+
+**The real bugs are structural.**
+
+| Prompt | What it lost |
+| --- | --- |
+| `今日の予定を教えて` | All 24 peripheral tools, including the calendar |
+| `remind me Friday to follow up with Sam` | `create_todo_item`, the only tool that can do it |
+| `find the chat with Alice` | `list_my_chats`, the only tool that can do it |
+| `prep for next week` | The calendar |
+
+The keywords are English and the decision is made once, from the raw query.
+Replayed against production, it would have removed a tool the run really used
+in **4 of 52 runs**. Better keywords wouldn't fix that: about 20% of production
+queries are Japanese, and there are seven locales.
+
+**Its reasons no longer hold either.** It promised better routing, and there was
+no confusion to remove. And each distinct tool list is its own entry in the
+Gemini explicit cache (`gemini_cache._digest` covers the tools), so varying the
+list per query spends the 10x cached discount
+([`AGENT_COST_OPTIMIZATION.md`](../operations/AGENT_COST_OPTIMIZATION.md)).
+
+**What to do instead:** a stable list per surface. Digest already has one
+(`_digest_disabled_tools`). One cached prefix per surface can't drop a tool by
+mistake.
+
+MIP-881 originally required subsetting to be on in production. That came from
+the roadmap, which predates this data.
+
+## 5. Merging is held, and this is the map
+
+Tool count isn't a problem in itself. The cost is the characters, so merging is
+worth doing only when the prefix needs it.
+
+| Would become | Replaces | Tools saved |
+| --- | --- | --- |
+| `get_task_stats(metric)` | `get_my_task_summary`, `get_my_throughput`, `get_team_task_summary`, `get_task_throughput_stats`, `get_top_task_closers`, `get_workload_distribution`, `get_stale_tasks`, `get_project_activity_ranking`, `get_milestone_assignee_counts` | 8 |
+| `fetch_pr(view)` | `fetch_pr`, `list_pr_comments`, `list_pr_files`, `list_pr_reviews`, `list_pr_commits` | 4 |
+| `get_blockers(task_id?)` | `get_my_blockers`, `get_task_blockers` | 1 |
+| `list_todos(scope)` | `list_today_todos`, `list_uncompleted_todos` | 1 |
+| `list_milestones(mine)` | `list_milestones`, `list_my_milestones` | 1 |
+| `manage_task_delivery(action)` | `add_task_delivery`, `remove_task_delivery` | 1 |
+
+That is 67 → 51 declared tools, with no capability lost, and it saved 2.5k tokens.
+
+If it's ever done, do it at the declaration: translate the merged call back to
+the existing tool as it arrives, the way display ids are resolved. Registry
+names, approval cards, telemetry and the 51 published MCP names then stay as
+they are.
+
+**Trigger:** the prefix budget (§6) is reached, and no cheaper trim is left.
+
+## 6. Rules for adding a tool
+
+1. **Prefer a parameter on an existing tool** where one fits naturally. This
+   still saves characters, and matches how people ask.
+2. **A new tool is fine when it's a distinct job.** The model tells similar
+   tools apart well. Don't merge just to lower a count.
+3. **`test_agent_prefix_budget` holds the prompt and declarations to 115,000
+   characters** (about 27k tokens). Going over is a decision: show with the
+   routing eval that the addition earns its place, and raise the number in the
+   same PR. One day's new tools added about 3.6k tokens before anything noticed.
+4. **Add a prompt to `routing_cases.yaml` in both languages.** A test fails
+   until every registered tool is reachable from a case.
+5. **Guidance that must hold goes in the tool's own description.** A cheat-sheet
+   line can be flipped by unrelated prompt edits; the description is read at the
+   moment of choosing.
+
+### What is still not reachable
+
+- **In the app:** all 96 intents have a tool. Known action gaps are tracked as
+  MIP-880 (edit or delete a comment, restore a body), MIP-882 (sprints and
+  projects) and MIP-883 (notes).
+- **Over MCP:** 13 of the 96 intents have no direct tool: the inbox, "what's
+  blocking me", my milestones, my throughput, past conversations, project
+  ranking, stale tasks, team throughput, top closers, workload, workspace state,
+  milestone owners and web search. A connected agent can only approximate these
+  with list calls. Past conversations and web search are fine as they are,
+  since a client has its own. The other 11 need publishing.
+
+## 7. Where the time really goes
+
+Production medians, last 30 to 90 days. The samples are small: 59 asks in 90
+days.
+
+| Step | Median |
+| --- | --- |
+| Planning call (flash-lite) | 1.5 s |
+| `search_knowledge_base` | **5.4 s** |
+| Synthesis call (3.6-flash) | **5.5 s** |
+| Most other tools | under 50 ms |
+
+So a typical searched answer takes about 12 s, and the prefix isn't why. Removing
+the needless search saves about 7 s on a request that names a task. Beyond that,
+the levers are search itself and synthesis, not the tool list.
+
+**Cost:** the biggest agent spend is digest, not asks: $4.20 against about $0.18
+over 30 days. Each digest makes 7.3 calls, all on the expensive model, because a
+cron binds no effort profile and the two-tier loop never fires. Tracked as
+MIP-928.
+
+## 8. Not measured
+
+- First step only, on the planning model. It says nothing about arguments or
+  about whether the tool then did the right thing. `agent-evals` covers that.
+- MCP was measured with `gemini-3.5-flash-lite`, but real clients are mostly
+  other models with their own system prompts.
+- Latency here is a side reading, not an experiment. Two runs in one window, at
+  23.7k and 26.5k tokens, both had a p90 near 7.6 s, while earlier runs at
+  every size had about 1.1 s. So Vertex's own variation outweighs anything the
+  prefix does across this 4k-token range. It says nothing about a much larger
+  prefix.
+- The prompts were written by us. Real questions may be phrased differently.

@@ -121,11 +121,12 @@ construction, so no cross-provider adapter hazard.
 
 ## 6. Known non-goals / deferred
 
-- **Dynamic per-query tool subsetting stays OFF.** Already built
-  (`RAG_TOOL_SUBSETTING`), already A/B'd, regressed `fetch_pm_chat` on
-  the pro model (SPOTLIGHT_Q0_Q2_PROGRESS.md:151) — and varying the
-  declarations breaks the cached prompt prefix. Tool grouping ships as
-  registry metadata + generated prompt sections instead (api PR-A5).
+- **Dynamic per-query tool subsetting is retired** (MIP-881): varying the
+  declarations breaks the cached prompt prefix, and its keywords dropped
+  tools people needed. See
+  [`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) §4. Tool
+  grouping ships as registry metadata + generated prompt sections instead
+  (api PR-A5).
 - Claude prompt caching (`cache_control` on the tools block) is a
   separate PR (A6); implements LLM_TIER_COST_OPTIMIZATION.md §8.2.
 - Per-effort thinking budgets / temperature: the `GenerationParams`
