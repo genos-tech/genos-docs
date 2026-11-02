@@ -2,7 +2,9 @@
 
 **Status:** measured 2026-11-02 for MIP-881. Replaces the plan in
 [`GENOS_CAPABILITY_ROADMAP.md`](./GENOS_CAPABILITY_ROADMAP.md) §7, which was
-written in August, before there was any way to measure tool choice.
+written in August, before there was any way to measure tool choice. Extended
+for the comment, restore and sprint tools (MIP-880 and the sprint half of
+MIP-882, genos-api #532 and #536): see the last subsection of §3 and §6.
 
 Read this before adding a tool, merging tools, or touching
 `RAG_TOOL_SUBSETTING`'s history.
@@ -29,11 +31,11 @@ built an eval that measures routing directly, and found otherwise.
 
 ## 2. The instrument
 
-`manage.py agent_eval_routing` sends 96 intents, each in English and Japanese,
-to the planning model with the real prompt and declarations, and scores the
-first tool it reaches for. Nothing executes, so it needs no database or fixture,
-costs about $0.50 for a three-repetition run, and can compare a surface before
-it's built.
+`manage.py agent_eval_routing` sends 103 intents (96 when §3 was measured), each
+in English and Japanese, to the planning model with the real prompt and
+declarations, and scores the first tool it reaches for. Nothing executes, so it
+needs no database or fixture, costs about $0.50 for a three-repetition run, and
+can compare a surface before it's built.
 
 The behavior suite can't do this: no case in `cases.yaml` needs a calendar,
 to-do, PR or "me" tool, so it stays green whatever happens to them.
@@ -136,6 +138,27 @@ less than the roughly 2% that §2 calls perturbation, so it is flat: the change
 is coverage. See §6 for the intents it can't serve, and
 [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7 for what is still withheld.
 
+### Comment, restore and sprint tools
+
+Five tools joined the registry after the rows above: `update_comment`,
+`delete_comment` and `restore_task_body` (MIP-880, genos-api #532, 67 tools to
+70) and `manage_sprint` and `delete_sprint` (the sprint half of MIP-882,
+genos-api #536, 70 to 72). Same instrument, `gemini-3.5-flash-lite`, first tool
+chosen, prompts written by us:
+
+| | Right first tool |
+| --- | --- |
+| The 3 comment and restore intents, both languages, 8 repetitions each | 48 of 48 |
+| The 3 sprint intents, both languages, 8 repetitions each | 48 of 48 |
+| The full eval on #536's branch (103 intents, 618 calls) | 98.2% (English 99.7%, Japanese 96.8%) |
+
+The full eval was 97.8% one PR earlier and 97.6% before that. Going from 97.6%
+to 98.2% is inside the roughly 2% that §2 calls perturbation, so read it as
+flat: adding the tools didn't cost routing, and what changed is that these 6
+intents now have a tool. The comment tools only got there on a later wording of
+their descriptions (§6, rule 6). The prompt and declarations measured 116,940
+characters on #536, under the 118,000 cap (§6, rule 3).
+
 ## 4. Why subsetting is retired
 
 `RAG_TOOL_SUBSETTING` dropped peripheral tool families when the query had no
@@ -187,11 +210,12 @@ worth doing only when the prefix needs it.
 | `list_milestones(mine)` | `list_milestones`, `list_my_milestones` | 1 |
 | `manage_task_delivery(action)` | `add_task_delivery`, `remove_task_delivery` | 1 |
 
-That is 67 → 51 declared tools, with no capability lost, and it saved 2.5k tokens.
+That is 67 → 51 declared tools (the registry as measured, before the comment
+and sprint tools), with no capability lost, and it saved 2.5k tokens.
 
 If it's ever done, do it at the declaration: translate the merged call back to
 the existing tool as it arrives, the way display ids are resolved. Registry
-names, approval cards, telemetry and the 51 published MCP names then stay as
+names, approval cards, telemetry and the 68 published MCP names then stay as
 they are.
 
 **Trigger:** the prefix budget (§6) is reached, and no cheaper trim is left.
@@ -202,8 +226,9 @@ they are.
    still saves characters, and matches how people ask.
 2. **A new tool is fine when it's a distinct job.** The model tells similar
    tools apart well. Don't merge just to lower a count.
-3. **`test_agent_prefix_budget` holds the prompt and declarations to 115,000
-   characters** (about 27k tokens). Going over is a decision: show with the
+3. **`test_agent_prefix_budget` holds the prompt and declarations to 118,000
+   characters** (115,000, about 27k tokens, when this was first written). They
+   measured 116,940 on genos-api #536. Going over is a decision: show with the
    routing eval that the addition earns its place, and raise the number in the
    same PR. One day's new tools added about 3.6k tokens before anything noticed.
 4. **Add a prompt to `routing_cases.yaml` in both languages.** A test fails
@@ -211,13 +236,25 @@ they are.
 5. **Guidance that must hold goes in the tool's own description.** A cheat-sheet
    line can be flipped by unrelated prompt edits; the description is read at the
    moment of choosing.
+6. **Lead a description with the read it needs first, and re-run the routing
+   eval for the intents near it after any edit.** The model is close to
+   deterministic for a given prefix, so any edit to a description can flip a
+   borderline intent. The first wording of the comment tools' descriptions
+   scored well on edit and restore but 3 of 5 on the Japanese delete intent.
+   Adding a `get_current_user` hint then flipped English edit from 10/10 to 0/8.
+   Leading each description with the read it needs first (`fetch_task`,
+   `get_task_history`) fixed all three intents.
 
 ### What is still not reachable
 
-- **In the app:** all 97 intents have a tool. Known action gaps are tracked as
-  MIP-880 (edit or delete a comment, restore a body), MIP-882 (sprints and
-  projects) and MIP-883 (notes).
-- **Over MCP:** 94 of the 97 intents have a direct tool, up from 83. The 12
+- **In the app:** all 103 intents have a tool: the 97 the eval had before, and
+  the 6 added for the comment, restore and sprint tools. Those tools closed
+  MIP-880 (edit or delete a comment, restore a body) and the sprint half of
+  MIP-882 (genos-api #532, #536). Still open: MIP-882's projects, members, tags
+  and labels, and join requests, and all of MIP-883 (notes).
+- **Over MCP:** at 63 tools, 94 of the 97 intents had a direct tool, up from 83.
+  The five tools added since are published too, so the 6 intents added for them
+  have a direct tool as well; that was not re-measured over MCP (§8). The 12
   reads published with genos-api #528 cover ten of the 11 that needed
   publishing: the inbox, "what's blocking me", my throughput, project ranking,
   stale tasks, team throughput, top closers, workload, workspace state and
@@ -259,6 +296,8 @@ MIP-928.
   that.
 - MCP was measured with `gemini-3.5-flash-lite`, but real clients are mostly
   other models with their own system prompts.
+- The published MCP catalog was measured at 51 and 63 tools. No measurement of
+  the 68-tool catalog is recorded here.
 - Latency here is a side reading, not an experiment. Two runs in one window, at
   23.7k and 26.5k tokens, both had a p90 near 7.6 s, while earlier runs at
   every size had about 1.1 s. So Vertex's own variation outweighs anything the

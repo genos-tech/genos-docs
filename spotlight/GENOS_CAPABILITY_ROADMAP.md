@@ -382,7 +382,7 @@ The asymmetry is stark: **Genos can create work but barely curate it.**
 | --- | --- |
 | "Make a project for the website rebuild" | ✗ no project tool at all |
 | "Create a milestone for Q4" | ✗ only inside `create_task_plan` |
-| "Set up a sprint" | ✗ read-only |
+| "Set up a sprint" | ✓ `manage_sprint` (genos-api #536); was ✗ read-only |
 | "Delete that duplicate task" | ✗ no delete tool |
 | "Put this note in my Recipes folder" | ✓ (move) / ✗ (create the folder) |
 | "Share this note with the design team" | ✗ |

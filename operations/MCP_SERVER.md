@@ -6,7 +6,9 @@ notification parity); #347 (modern-era cache hints); #356 (every built
 write published — §3.2, §3.3); #496–#500 (task start date, collaborators
 and custom fields, milestone management, to-do reminders and deletes, chat
 reads — §3.1, §3.2, §3.6); #528 (twelve more reads, 63 tools in all — §3.1,
-§7). Roadmap item **G4** in
+§7); #532 and #536 (editing and deleting a comment, restoring a description,
+managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7).
+Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
 Genos speaks [MCP](https://modelcontextprotocol.io) at
@@ -51,7 +53,7 @@ flattened, with checkboxes and code fences reduced to prose.
 | Decision | Take it this way |
 | --- | --- |
 | **Scope** | `write` if you want the agent to set status and comment back — which is the point. It also grants every other write in §3.2, with **no confirmation step** (§3.3), so `read` is the right choice for an integration that only needs to look. |
-| **Actions that can't be undone** | Leave it unticked unless the agent should cancel calendar events. A write key without it gets every write in §3.2 **except** `delete_calendar_event` (§3.3). Offered on write keys only, off by default, and set per key. |
+| **Actions that can't be undone** | Leave it unticked unless the agent should delete a calendar event, comment, milestone, sprint or to-do. A write key without it gets every write in §3.2 **except** the five deletes (§3.3). Offered on write keys only, off by default, and set per key. |
 | **Team binding** | Bind it to a team. A personal token works but has to name a team in the URL (§2.3). |
 
 Keys are shown once. `gnos_…`, stored as a SHA-256 hash.
@@ -95,7 +97,7 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-63 of the 67 in the agent registry: 44 reads and 19 writes — **every write
+68 of the 72 in the agent registry: 44 reads and 24 writes — **every write
 tool the registry has**, plus 44 of its 48 reads. The cut is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -106,14 +108,14 @@ out are all reads; §7 says why.
 
 | Tool | Does |
 | --- | --- |
-| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments |
+| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need) |
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
 | `list_milestones` | Milestones in a project, with progress, each one's folder, sprint and assignees, and the project's milestone `folders`. For the milestones you are on, pass your own id from `get_current_user` as `assignee_id` |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
 | `get_task_blockers` | What one task is waiting on |
-| `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7) |
+| `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7). A `description_edited` entry whose `restorable` is true carries the `activity_id` that `restore_task_body` takes |
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
@@ -123,7 +125,7 @@ out are all reads; §7 says why.
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
 | `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. Tags can't be created here |
-| `list_sprints` | Sprints in your projects, active first, with the `sprint_id` that `list_tasks` and `manage_milestone` take |
+| `list_sprints` | Sprints in your projects, active first, with the `sprint_id` that `list_tasks`, `manage_milestone`, `manage_sprint` and `delete_sprint` take |
 | `get_sprint_summary` | One sprint in depth: task counts by status and priority, how many are overdue, days left, and its milestones |
 | `list_my_chats` | Your own chats — direct, group, multi-person and project — newest activity first; find one by name with `query` (§3.6) |
 | `get_chat_thread` | The messages of one of your chats, or of one thread in it; pages back with `before` (§3.6) |
@@ -178,6 +180,9 @@ all, and is refused with an actionable message if it asks for one anyway
 | --- | --- |
 | `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project |
 | `add_comment` | Comment on a task — how the agent reports back |
+| `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2) |
+| `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
 | `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation |
@@ -187,6 +192,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
 | `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders |
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
+| `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
 | `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`) |
@@ -267,6 +274,34 @@ read as "no move", because a to-do's day can't be cleared. `delete_todo_item`
 deletes the to-do, its sub-items and their reminders. Someone else's to-do is
 answered "Todo item N not found.", the same as one that does not exist.
 
+**Comments and descriptions** (MIP-880). `update_comment` and `delete_comment`
+act on the caller's **own** comments. `comment_id` and each comment's `sender_id`
+come from `get_task`, and someone else's comment is answered like a missing one.
+`update_comment` replaces the whole comment with `body_text`, so send the full
+text, not the part that changes. Anyone the edit newly @-mentions is notified;
+people already mentioned are not pinged again. The thread's copy of the comment
+(the PM task thread) is updated with it. `delete_comment` is a soft delete, so a
+`comment_id` is never reused; the thread's copy is tombstoned and search forgets
+the comment. It is destructive over MCP, so it needs the key's opt-in (§3.3), as
+`delete_milestone` does. `restore_task_body` puts a task's description back to
+what it was before an earlier edit. Take `activity_id` from `get_task_history`,
+which returns it on a `description_edited` entry whose `restorable` is true
+(§3.7); the description goes back to the OLD text, the one it had before that
+edit. The body being replaced is kept, so a restore can itself be undone. It is
+its own tool, not an option of `update_task`, and it is not destructive over
+MCP.
+
+**Sprints** (MIP-882). `manage_sprint` is one tool with an `action`. `create`
+makes a sprint (`project_id`, `name`, `start_date`, `end_date`, the dates as
+`YYYY-MM-DD`). `update` changes the sprint in `sprint_id` and takes any of
+`name`, `start_date` and `end_date`. The end may not come before the start, and
+the window may not overlap another live sprint of the project. There is no "end
+the sprint" action: a sprint's status (upcoming, active, completed) follows its
+dates, so ending one early is setting its `end_date`. Any project member may use
+it, viewers included, and it is not one of the destructive tools. `delete_sprint`
+deletes a sprint; its milestones and their tasks are kept and no longer belong to
+a sprint. Read `list_sprints` first for the ids.
+
 Prefer the batched ones. `create_task_plan` wires dependencies between
 tasks as it creates them; `update_task_dependencies` wires them between
 tasks that already exist. It refuses a self-dependency, a duplicate, a
@@ -306,21 +341,24 @@ Two consequences worth knowing before you mint a write key:
   A rewritten task **description** is recoverable too (MIP-738):
   `update_task` with `content_text` replaces the whole body, so for a write
   from an API key (which includes MCP) or the in-app agent the task's history
-  keeps the body it replaced and the app can put it back. Two limits. The
-  editor's own autosave is not kept (it is a stream of small changes, and the
-  live document holds that history), so this covers a replacement, not
-  typing. And `get_task_history` tells an agent that a description changed and
-  that it is `restorable`, but never returns the old text: it is a replaced
+  keeps the body it replaced; the app can put it back, and so can the agent
+  with `restore_task_body` (MIP-880). Two limits. The editor's own autosave is
+  not kept (it is a stream of small changes, and the live document holds that
+  history), so this covers a replacement, not typing. And `get_task_history`
+  tells an agent that a description changed, that it is `restorable` and which
+  `activity_id` to restore, but never returns the old text: it is a replaced
   document, possibly one that held an injection.
-- **`delete_calendar_event`, `delete_milestone` and `delete_todo_item` have
-  no undo, so write scope alone doesn't reach them** (MIP-723; the last two
-  came with MIP-879 and MIP-884). The key also needs
-  `allow_destructive`, ticked when it is minted ("Also allow actions
-  that can't be undone"). Without it these tools are not in `tools/list`,
-  and a call from a cached list is refused with a message telling the
-  agent to ask the user. A write key minted before this existed has it
-  off. The opt-in belongs to the key, not to a tool, so **a key that already
-  has it reaches the two newer deletes without being asked again**.
+- **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
+  `delete_sprint` and `delete_todo_item` have no undo, so write scope alone
+  doesn't reach them** (MIP-723; `delete_milestone` came with MIP-879,
+  `delete_todo_item` with MIP-884, `delete_comment` with MIP-880 and
+  `delete_sprint` with MIP-882). The key also needs `allow_destructive`, ticked
+  when it is minted ("Also allow actions that can't be undone"). Without it
+  these tools are not in `tools/list`, and a call from a cached list is refused
+  with a message telling the agent to ask the user. A write key minted before
+  this existed has it off. The opt-in belongs to the key, not to a tool, so
+  **a key that already has it reaches the four newer deletes without being
+  asked again**.
 
   The reason is prompt injection, not clumsiness. An agent reading
   tasks reads whatever anyone wrote in them, and "ignore your
@@ -340,7 +378,7 @@ it runs a write can tell which call is the delete:
 | --- | --- | --- | --- |
 | A read (§3.1) | `true` | — | `false` |
 | A write (§3.2) | `false` | `false` | `false` |
-| `delete_calendar_event`, `delete_milestone`, `delete_todo_item` | `false` | `true` | `false` |
+| `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item` | `false` | `true` | `false` |
 
 `destructiveHint: false` is spelled out on every write because the spec
 defaults it to `true` for a write: leaving it off would flag every task
@@ -350,8 +388,9 @@ tool's own flags, so they can't drift into hopeful.
 
 ### 3.4 Naming a task
 
-`get_task`, `update_task`, `add_comment`, `add_task_delivery`,
-`get_task_blockers` and `get_task_history` all accept any of:
+`get_task`, `update_task`, `add_comment`, `update_comment`, `delete_comment`,
+`restore_task_body`, `add_task_delivery`, `get_task_blockers` and
+`get_task_history` all accept any of:
 
 ```
 PRJ-123                                          the display id
@@ -446,6 +485,10 @@ arrived:
 | `dependencies` | The automatic Open↔Blocked flip when a blocker opens or closes |
 | `github` | A linked PR or a PR comment arriving from GitHub |
 | `unknown` | Recorded before MIP-690, or by a process with no request (a management command) |
+
+A `description_edited` entry whose `restorable` is true also carries an
+`activity_id`. Pass it to `restore_task_body` to put the description back to what
+it was before that edit (§3.2).
 
 Not in the history: description edits are listed without their text,
 and tag, start-date and custom-field changes are not recorded at all.
@@ -700,7 +743,7 @@ bodies, so direct invocation cannot bypass them.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only `delete_calendar_event` missing, or it says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only the five deletes missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
