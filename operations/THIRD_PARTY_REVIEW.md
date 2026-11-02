@@ -38,9 +38,9 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | LLM: Anthropic | Same as Gemini, if selected | Optional | `TBD` if used |
 | Cohere | Query + snippets, only if selected | **Probably not** | Dead secret if `RAG_RERANKER_PROVIDER` is not `cohere` |
 | Tavily | The agent's web-search query | Yes, while the web tool ships | Exfiltration path, guarded by a tripwire |
-| Stripe | Account email, name, ids, plan | Yes | MIP-767 open: email at customer creation |
+| Stripe | Account email, name, ids, plan | Yes | MIP-767 decided: the email stays (Stripe requires it). Account deletion does not touch the Stripe customer (§3.6) |
 | Resend | Recipient, subject, message excerpts | Yes | Excerpts, not only addresses |
-| PostHog | User id, team id and **team name**, role, page path | Questionable | On by default, with an **opt-out** in Settings; no opt-in prompt |
+| PostHog | User id, team id, role, page path (the team name is no longer sent, MIP-864) | Questionable | On by default, with an **opt-out** in Settings; no opt-in prompt. Decided: keep default-on |
 | GIPHY | Search term; users' browsers fetch the media | Optional feature | Browser contacts GIPHY's CDN directly |
 | GitHub | OAuth identity; with "connect": `repo` scope | Yes (feature) | Broad scope, read-only by app logic only |
 | Google OAuth and Calendar | Identity; calendar events | Yes (feature) | Read/write scope |
@@ -169,12 +169,20 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   - Inbound: signed webhooks (`STRIPE_WEBHOOK_SECRET`).
 - **Needed:** yes.
 - **Flags:**
-  - **MIP-767 (open):** does Stripe need the customer email at creation? The
-    closeout (§8) recommends keeping it, because Stripe uses it for receipts
-    and Checkout prefill, and asks the operator to record Stripe as a
-    processor and decide whether an email change in Genos updates the Stripe
-    customer. **That decision is the operator's.** Until it syncs, a user who
-    changes email leaves the old address at Stripe.
+  - **MIP-767 (decided, 2026-11-02): the customer email stays.** Stripe
+    requires it for the customer (receipts, Checkout prefill), so dropping it
+    is not an option. Stripe is recorded as a processor on the privacy page.
+  - **Email changes:** `stripe_billing.py` never calls `Customer.modify`, so a
+    changed email would not reach Stripe. As of 2026-11-02 a search of
+    `genos-api` found no code that assigns a new email to an existing user, so
+    there is nothing to sync today. Any feature that lets a user change their
+    email must also update the Stripe customer. (A search is not proof; recheck
+    when adding such a feature.)
+  - **Account deletion leaves the Stripe customer.**
+    `services/account_deletion.py` anonymizes the Genos row and never mentions
+    Stripe, so the customer's email and username remain at Stripe after
+    erasure (Stripe may need to keep billing records, which is a legal
+    question). Tracked as its own task.
   - The team email goes in as well; for a team that email is also PII.
   - Stripe is exposed to the 2026-10-21 Railway disclosure through the key:
     export logs before rolling it (closeout §1.3).
@@ -203,8 +211,11 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 
 - **Receives** (`genos-frontend/src/services/analytics.ts`,
   `useAnalyticsIdentity.ts`, `useAnalyticsPageviews.ts`, `demoFunnel.ts`):
-  - `identify(userId, { teamId, teamName, role })`. **`teamName` is a
-    customer-chosen name** and the user id is stable.
+  - `identify(userId, { teamId, role })`. The user id is stable. The team
+    **name** is a customer-chosen name and is **no longer sent** (MIP-864,
+    genos-frontend #573; before that it was in the payload). **Already-stored
+    `teamName` person properties stay in PostHog until removed in its
+    dashboard** (operator).
   - `$pageview` with `path` only (no query string or hash). Whether route
     paths themselves embed ids is `TBD`.
   - Demo-funnel events: `demo_started` (language), `demo_completed` (origin
@@ -224,8 +235,11 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
     `genos-frontend/src` (a search for cookie or consent banners returned
     nothing). Whether that is acceptable for EU/UK visitors is `TBD (legal
     review)`.
-  - The payload is small, but it links an identified user to a team name.
-    Dropping `teamName` from `identify` is a one-line change.
+  - **Decided (2026-11-02): keep default-on with the opt-out**, and be
+    truthful about it. The Settings text no longer says "anonymous" (the data
+    is tied to a user id) and says it is on by default; the privacy page
+    describes the same. An opt-in prompt for regimes that require one is still
+    `TBD (legal review)`.
 - **DPA:** the page at <https://posthog.com/dpa> exists and is titled "DPA";
   its full text could not be read through the fetch tool, so treat it as
   `TBD` until you open it. Accepted: `TBD`.
@@ -313,13 +327,14 @@ should be named in the privacy notes as a customer-directed transfer.
 
 1. **OpenAI embeddings are not disclosed publicly** and carry all indexed
    content. Disclose it, or move to Vertex (§3.2).
-2. **Stripe gets the account email** and is never updated if the email
-   changes (MIP-767). Record the decision.
-3. **PostHog is on by default and identifies users with a team name.** There
-   is an opt-out toggle in Settings (`services/analytics.ts` honours it), but
-   no opt-in prompt, and the Settings text says "anonymous usage data" (§3.8).
-   Decide: drop `teamName`, make it opt-in, or keep it default-on with accurate
-   wording (MIP-864).
+2. ~~**Stripe gets the account email** (MIP-767).~~ Decided 2026-11-02: it
+   stays, Stripe requires it. Open follow-up: account deletion leaves the
+   Stripe customer (§3.6).
+3. ~~**PostHog is on by default and identifies users with a team name**
+   (MIP-864).~~ Decided 2026-11-02: default-on with the opt-out stays; the
+   team name is no longer sent (the team id is); the Settings and privacy-page
+   wording is corrected. Open: remove stored `teamName` properties in PostHog,
+   and the EU/UK opt-in question (§3.8).
 4. **Cohere** is probably dead; delete the key if so (§3.4).
 5. **The privacy page is out of date** (`genos-frontend/src/lp/PrivacyPage.tsx`).
    It lists Stripe, Google Cloud / Railway, Gemini, Claude, Tavily, PostHog
