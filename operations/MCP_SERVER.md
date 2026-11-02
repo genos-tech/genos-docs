@@ -3,7 +3,9 @@
 **Status:** genos-api #285 (endpoint), on top of #282 (markdown task
 bodies), #283 (`ts_updated_at` on tool writes) and #284 (comment
 notification parity); #347 (modern-era cache hints); #356 (every built
-write published — §3.2, §3.3). Roadmap item **G4** in
+write published — §3.2, §3.3); #496–#500 (task start date, collaborators
+and custom fields, milestone management, to-do reminders and deletes, chat
+reads — §3.1, §3.2, §3.6). Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
 Genos speaks [MCP](https://modelcontextprotocol.io) at
@@ -92,10 +94,10 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-41 of the 62 in the agent registry — **every write tool the registry
+51 of the 67 in the agent registry — **every write tool the registry
 has**, plus the reads worth their context. The cut is still deliberate on
 the read side: every tool costs the connected agent context on **every**
-request it makes, and the 21 left out mostly answer questions Genos's own
+request it makes, and the 16 left out, all reads, mostly answer questions Genos's own
 assistant gets asked ("who closed the most tasks last sprint"), not
 questions something implementing a task has.
 
@@ -103,11 +105,11 @@ questions something implementing a task has.
 
 | Tool | Does |
 | --- | --- |
-| `get_task` | One task in full — description, status, assignee, comments |
+| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments |
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
-| `list_tasks` | Filter by project, milestone, status, priority, assignee, overdue |
+| `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
-| `list_milestones` | Milestones in a project, with progress |
+| `list_milestones` | Milestones in a project, with progress, each one's folder, sprint and assignees, and the project's milestone `folders` |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
 | `get_task_blockers` | What one task is waiting on |
 | `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7) |
@@ -119,6 +121,17 @@ questions something implementing a task has.
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
+| `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. Tags can't be created here |
+| `list_sprints` | Sprints in your projects, active first, with the `sprint_id` that `list_tasks` and `manage_milestone` take |
+| `get_sprint_summary` | One sprint in depth: task counts by status and priority, how many are overdue, days left, and its milestones |
+| `list_my_chats` | Your own chats — direct, group, multi-person and project — newest activity first; find one by name with `query` (§3.6) |
+| `get_chat_thread` | The messages of one of your chats, or of one thread in it; pages back with `before` (§3.6) |
+| `list_my_mentions` | Chat messages that @mention you |
+| `list_channel_members` | Who is in one chat |
+| `list_uncompleted_todos` | Your open to-dos, each with any pending reminder |
+| `list_today_todos` | Your to-dos for today, each with any pending reminder |
+| `list_calendars` | Your Google Calendars |
+| `list_calendar_events` | Your Google Calendar events in a date range |
 
 **GitHub pull requests** (MIP-689). Each one takes a PR URL, usually the
 one already in a task comment, so an agent can see what became of the PR
@@ -146,18 +159,22 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
-| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, and `parent_task_id` files it as a sub-task |
+| `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
+| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation |
 | `assign_task` | Assign or unassign a task |
-| `update_tasks_bulk` | Priority / due date / status / effort / `milestone_id` across many tasks at once |
+| `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
+| `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders |
+| `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
-| `create_todo_item` | A private to-do for the caller |
-| `update_todo_item` | Tick off or edit one of the caller's to-dos |
+| `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`) |
+| `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
+| `delete_todo_item` | Delete one of the caller's to-dos with its sub-items and their reminders — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
 | `update_calendar_event` | Change an existing event |
 | `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -185,6 +202,53 @@ moves. Send only one of `milestone_id`, `parent_task_id` and `project_id` per
 call, since each one decides where the task sits. A milestone row can't be
 moved by either; that is the milestone's own menu in the app. `create_task`
 takes `parent_task_id` too, but not together with `milestone_id`.
+
+**Start date, collaborators, tags and custom fields** (MIP-878) change what the
+task's side panel changes, with the same rules. `start_date` is `YYYY-MM-DD` and
+`''` clears it; nothing checks it against the due date. `collaborators` and
+`tags` **replace** the whole set, so send the ones you are keeping too
+(`get_task` lists them), and `[]` clears. Anyone new has to be on the team or the
+project, and a tag has to be one the project already has (`list_project_tags`).
+`custom_fields` is a list of `{name, value}`, or `{name, values}` for a tag field,
+naming the project's own fields: only the fields named change, `value: ''` clears
+one, and a value has to fit its field — a tag field takes one of its options, a
+date field `YYYY-MM-DD`, a member field someone on the team or the project.
+`update_task` refuses `collaborators` or `custom_fields` together with
+`project_id` and changes nothing: move the task first, then set them in a second
+call. A task has no sprint of its own; it is in its milestone's, so a sprint
+changes through `manage_milestone`. `update_tasks_bulk` takes `start_date` and
+`tags` per entry, all-or-nothing like the rest of it.
+
+**Milestones** (MIP-879). `manage_milestone` is one tool with an `action`.
+`create` makes a milestone with no tasks (`project_id`, `title`); for a milestone
+together with its tasks use `create_task_plan`. `update` changes the milestone in
+`milestone_id` and takes only what changes: `title`, `description_markdown`
+(replaces the whole description), `start_date` and `due_date` (`''` clears),
+`priority`, `effort_level`, `status`, `tags`, `assignee_ids` (the **full** set,
+each on the team or the project; `[]` clears), and `milestone_folder_id` and
+`sprint_id` (`''` takes it out of its folder or sprint). `create_folder`
+(`project_id`, `folder_name`), `rename_folder` and `delete_folder`
+(`milestone_folder_id`) manage the project's folders. Deleting a folder deletes no
+milestone: they become unfiled, and are not put back if a folder of that name is
+created again. Read `list_milestones` first — it returns the ids, each
+milestone's folder, sprint and assignees, and the project's `folders`. A
+milestone can't be moved to another project, and its status can't be set to
+`Deleted` (`update_task` refuses that too): use `delete_milestone`, which keeps
+the milestone's tasks in the project, outside any milestone. Every action checks
+everything before it writes, so a refused call changes nothing.
+
+**To-do reminders and deletes** (MIP-884). `create_todo_item` and
+`update_todo_item` take `remind_at` — a date-time in the caller's own time zone
+(`2026-11-06T09:00`; a bare date means 09:00) or an ISO time that carries its own
+offset — or `remind_in_minutes`, counted from now; one of them, not both. The
+reminder arrives in the caller's Genos Inbox with a web push. A time in the past is
+refused, and so is one more than a year out. A to-do has one reminder, so a new one
+replaces the old; `cancel_reminder: true` removes it. Ticking a to-do off cancels
+its reminder, and a completed to-do can't be given one. `target_date` moves a to-do
+to another day with its sub-items (a sub-item can't be moved on its own); `''` is
+read as "no move", because a to-do's day can't be cleared. `delete_todo_item`
+deletes the to-do, its sub-items and their reminders. Someone else's to-do is
+answered "Todo item N not found.", the same as one that does not exist.
 
 Prefer the batched ones. `create_task_plan` wires dependencies between
 tasks as it creates them; `update_task_dependencies` wires them between
@@ -231,13 +295,15 @@ Two consequences worth knowing before you mint a write key:
   typing. And `get_task_history` tells an agent that a description changed and
   that it is `restorable`, but never returns the old text: it is a replaced
   document, possibly one that held an injection.
-- **`delete_calendar_event` is the one with no undo, so write scope
-  alone doesn't reach it** (MIP-723). The key also needs
+- **`delete_calendar_event`, `delete_milestone` and `delete_todo_item` have
+  no undo, so write scope alone doesn't reach them** (MIP-723; the last two
+  came with MIP-879 and MIP-884). The key also needs
   `allow_destructive`, ticked when it is minted ("Also allow actions
-  that can't be undone"). Without it the tool is not in `tools/list`,
+  that can't be undone"). Without it these tools are not in `tools/list`,
   and a call from a cached list is refused with a message telling the
   agent to ask the user. A write key minted before this existed has it
-  off.
+  off. The opt-in belongs to the key, not to a tool, so **a key that already
+  has it reaches the two newer deletes without being asked again**.
 
   The reason is prompt injection, not clumsiness. An agent reading
   tasks reads whatever anyone wrote in them, and "ignore your
@@ -257,7 +323,7 @@ it runs a write can tell which call is the delete:
 | --- | --- | --- | --- |
 | A read (§3.1) | `true` | — | `false` |
 | A write (§3.2) | `false` | `false` | `false` |
-| `delete_calendar_event` | `false` | `true` | `false` |
+| `delete_calendar_event`, `delete_milestone`, `delete_todo_item` | `false` | `true` | `false` |
 
 `destructiveHint: false` is spelled out on every write because the spec
 defaults it to `true` for a write: leaving it off would flag every task
@@ -333,6 +399,17 @@ the same in one sentence.
 That is a label, not a filter. The agent on the other end is the one
 that has to decline a planted "delete X", and the "can't be undone"
 opt-in (§3.3) is what limits the damage when it doesn't.
+
+**A read-scoped API key can read its owner's chats, direct messages included,
+so a key handed to an outside agent exposes all of them.** `list_my_chats` and
+`get_chat_thread` (MIP-885) are the two tools. Chat messages were already
+reachable in pieces through `search_workspace` and `list_my_mentions`; these read
+a conversation in full. They reach the owner's chats and no one else's: a chat the
+key's user is not in is answered like one that does not exist. The list is the
+team's chat list, which includes chats another team shared with it. A thread read
+returns the first message and up to 100 replies; the main chat pages back 50 at a
+time (100 at most) with `before`. Give an outside agent a key only if you are
+content for it to read those conversations. Chat is read-only on this surface (§7).
 
 ### 3.7 Checking what happened: `get_task_history`
 
@@ -622,16 +699,14 @@ bodies, so direct invocation cannot bypass them.
 
 - **OAuth.** API keys are right for v1. OAuth matters when a third party
   connects on a user's behalf rather than you connecting your own agent.
-- **Chat writes.** Still absent, and the one real gap against "anything a
-  user can do in the UI": there is no send-message tool in the registry
-  at all, so this is not a publishing decision — it is a tool that does
-  not exist yet. Chat *notes* are writable since MIP-749: `create_note`
+- **Chat writes.** Absent on purpose. The agent and MCP read chats and
+  threads (§3.6) and send nothing: there is no send-message tool in the
+  registry, and none is planned for now (decided with MIP-885). Chat *notes* are writable since MIP-749: `create_note`
   and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
-- **Custom fields.** No registry tool reads or writes them.
-- **The other 21 registry tools.** All reads, and the cost of a tool is
-  paid on every request, so they earn their way in. Measured (chars/4 over
+- **The other 16 registry tools.** All reads, and the cost of a tool is
+  paid on every request, so they earn their way in. Measured at an earlier size (chars/4 over
   `tools/list`): the 36 tools before `get_task_history` were ~8.4k tokens
   of every request, of which the five PR reads are ~690; all 57 would
   have been ~13k.
