@@ -744,7 +744,7 @@ bodies, so direct invocation cannot bypass them.
 
   | | 51 tools | 63 tools |
   | --- | --- | --- |
-  | Intents with a direct tool | 83 | 94 of 97 |
+  | Intents with a direct tool | 83 of 97 | 94 of 97 |
   | Right first tool | 88.4% | 89.7% |
   | English | 96.4% | 96.8% |
   | Japanese | 80.3% | 82.6% |

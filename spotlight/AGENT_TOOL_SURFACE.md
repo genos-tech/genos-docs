@@ -214,7 +214,7 @@ they are.
 
 ### What is still not reachable
 
-- **In the app:** all 96 intents have a tool. Known action gaps are tracked as
+- **In the app:** all 97 intents have a tool. Known action gaps are tracked as
   MIP-880 (edit or delete a comment, restore a body), MIP-882 (sprints and
   projects) and MIP-883 (notes).
 - **Over MCP:** 94 of the 97 intents have a direct tool, up from 83. The 12
@@ -222,9 +222,11 @@ they are.
   publishing: the inbox, "what's blocking me", my throughput, project ranking,
   stale tasks, team throughput, top closers, workload, workspace state and
   milestone owners. The eleventh, my milestones, is `list_milestones` with your
-  own id from `get_current_user` as `assignee_id`, not a tool of its own. Three
-  intents still have no direct tool. Two of them, past conversations and web
-  search, stay that way, since a client has its own. Four registry tools stay
+  own id from `get_current_user` as `assignee_id`, not a tool of its own. That
+  leaves three intents with no tool of their own: past conversations and web
+  search, which stay that way since a client has its own, and my milestones,
+  which `list_milestones` answers (all 6 calls in the eval start with
+  `get_current_user`, as intended). Four registry tools stay
   unpublished: `list_my_milestones`, `get_my_schedule`, `search_web` and
   `search_past_conversations`
   ([`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7).
