@@ -388,8 +388,9 @@ tool's own flags, so they can't drift into hopeful.
 
 ### 3.4 Naming a task
 
-`get_task`, `update_task`, `add_comment`, `add_task_delivery`,
-`get_task_blockers` and `get_task_history` all accept any of:
+`get_task`, `update_task`, `add_comment`, `update_comment`, `delete_comment`,
+`restore_task_body`, `add_task_delivery`, `get_task_blockers` and
+`get_task_history` all accept any of:
 
 ```
 PRJ-123                                          the display id
