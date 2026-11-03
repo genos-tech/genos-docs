@@ -343,6 +343,8 @@ sub-notes. `delete_note_folder` refuses a folder that holds notes or folders unl
 `include_contents` is true, refuses a My Notes folder while a note in it is shared
 with other people (the app removes those for everyone), and keeps the app's rule for
 Team Notes folders: only the owner, and never while anyone else's work is inside.
+Deleting a My Notes folder now also removes its notes from search, from the page as
+well as from the tool: before MIP-883 the page left their search entries behind.
 
 `list_note_access` shows a note's explicit shares and whether you may change them.
 `manage_note_sharing` shares it (`editor` or `viewer`, never a second owner) or
@@ -350,11 +352,20 @@ takes a share back; only the note's owner may, as in the app, the person must be
 the team, and they are not notified. Taking a share back also removes the note from
 search for that person: the app did not do this before MIP-883. `get_note_history`
 lists a note's saved versions and `restore_note_version` puts one back. A restore
-keeps what it replaces as a version first. It pushes the restored text to the live
+keeps what it replaces as a version first, so it can itself be undone. That, and
+that it changes nobody's access, is why it is not one of the tools behind the key's
+opt-in (§3.3). The History page's Restore button runs the same code and so does the
+same: before MIP-883 it wrote the old version over the note and recorded only the
+result, so the text it replaced was gone unless an autosave had caught it. The
+tool pushes the restored text to the live
 editor itself and says so in the result if that fails: an editor that is open may
 then still show the old text and overwrite the restore. An agent edit through
 `update_note` now keeps its own version row too, and a copy of the text it replaced,
 so there is always a version to restore.
+
+The in-app agent has these tools too. They grew its fixed prompt from 116,940 to
+127,860 characters, under a cap of 130,000; what that number is and what it costs
+is in [`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) §3 and §6.
 
 Prefer the batched ones. `create_task_plan` wires dependencies between
 tasks as it creates them; `update_task_dependencies` wires them between
@@ -415,7 +426,9 @@ Two consequences worth knowing before you mint a write key:
   with a message telling the agent to ask the user. A write key minted before
   this existed has it off. The opt-in belongs to the key, not to a tool, so
   **a key that already has it reaches the newer ones without being asked
-  again**.
+  again**. `restore_note_version` is deliberately not in this set: it keeps what
+  it replaces as a version, so it can be undone, and it changes nobody's access
+  (§3.2).
 
   The reason is prompt injection, not clumsiness. An agent reading
   tasks reads whatever anyone wrote in them, and "ignore your
@@ -826,6 +839,22 @@ bodies, so direct invocation cannot bypass them.
   and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
+- **The note and project tools are stricter than the app, on purpose** (MIP-883,
+  MIP-882). Each of these is a choice and can be reversed on its own:
+  - A new top-level Team Notes folder is private to its creator, and the tool has
+    no visibility or sharing argument. A public folder gives every teammate Editor
+    on what is filed in it, and over MCP nobody is asked.
+  - `delete_note` is for the note's author or its Owner role only; the app lets
+    any Editor delete, a colleague's note included. `delete_note_folder` needs
+    `include_contents` for a folder that is not empty, and refuses a My Notes
+    folder while a note in it is shared with other people.
+  - `manage_project_members` and `manage_note_sharing` need the key's "can't be
+    undone" opt-in (§3.3) although nothing is lost, because they change who has
+    access. The checkbox text in §2.1 names them.
+  - `restore_note_version` does not need it: it is undoable and widens no access.
+  - Three page behaviours changed as a side effect of sharing code with the tools:
+    deleting a My Notes folder and taking a share back both remove the note from
+    search, and the History page's Restore keeps the text it replaces as a version.
 - **The other 4 registry tools.** All reads, and the cost of a tool is
   paid on every request, so each has to earn its way in. These four haven't,
   because something already answers the question:
