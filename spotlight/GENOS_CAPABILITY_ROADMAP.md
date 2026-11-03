@@ -3,6 +3,13 @@
 **Status:** written 2026-08-02. **Verified against code the same day.**
 **Updated 2026-08-13: all five Tier-0 items (§3) shipped** — api #335/#336/#337,
 frontend #464/#465/#466.
+**Updated 2026-11-03 (MIP-578, MIP-892): the tables now describe `main`; the
+analysis around them is still August's.** The agent has **87 tools (50 read, 37
+write), 82 of them over MCP**, and can change tasks, milestones, sprints,
+projects, comments, notes, to-dos and the calendar. Still open: initiative (§5),
+files (§4.3), meeting prep (§4.2), undo and edit-before-approve (§6.5), entry
+points (§6.2) and the memory UI (§6.6). Chat stays read-only by decision (§4.4).
+Each open item has a task under MIP-578 on the Genos board.
 **Question this answers:** _"Genos can already answer almost anything about
 your workspace. What can't it **do** — and which of those actually matter?"_
 
@@ -47,20 +54,37 @@ before anything else.
 images_. **"Act in chat" was offered and not selected** — it is kept in §4.4
 with the disagreement stated, because it is objectively the largest single gap.
 
+## Decisions recorded since (2026-11-02, MIP-578)
+
+1. **Genos must be able to do anything a user asks, in the app and over MCP, and
+   managing tasks and milestones comes first.** That goes further than this
+   roadmap, which stays the source for everything else. MIP-578 holds the plan.
+2. **Chat is read-only for now** (MIP-885). The agent and MCP read chats and
+   threads and there are no chat-write tools; none are planned. §4.4 keeps the
+   disagreement above on record.
+3. **Voice input is dropped** (MIP-570, closed as not needed).
+4. **Starter prompts stay demo-only** (MIP-837), with no replacement for real
+   users (§6.1).
+5. **Skills** (MIP-762) are part of the plan: a way for users to define how Genos
+   manages their work, with templates. There is no design yet.
+
 ---
 
 ## 0. The thesis, in one paragraph
 
-**Genos is an excellent analyst and a weak doer.** Fifty-seven tools, and
-forty-four of them only read. All thirteen write tools live in four domains —
-tasks, notes, todos, calendar — against roughly 214 REST endpoints the product
-already exposes to its own UI. The distance between "ask anything" and "do
-anything" is therefore not intelligence, retrieval quality, or model choice,
-all of which have had real investment. It is three much more ordinary things:
-**reach** (how much of the product the agent can touch), **memory of intent**
-(it cannot hold onto something you asked for and come back to it later), and
-**discoverability** (users cannot find the powers it already has). Everything
-below is one of those three.
+**In August, Genos was an excellent analyst and a weak doer.** Fifty-seven tools,
+and forty-four of them only read. All thirteen write tools lived in four domains
+— tasks, notes, todos, calendar — against roughly 214 REST endpoints the product
+already exposes to its own UI. (By November: 87 tools and 37 writes, across
+projects, sprints, milestones, comments and more; §2.) The distance between "ask
+anything" and "do anything" was therefore not intelligence, retrieval quality, or
+model choice, all of which have had real investment. It was three much more
+ordinary things: **reach** (how much of the product the agent can touch),
+**memory of intent** (it cannot hold onto something you asked for and come back
+to it later), and **discoverability** (users cannot find the powers it already
+has). Everything below is one of those three. November's work closed most of the
+**reach** gap; **memory of intent** (§5) and **discoverability** (§6) are still
+open.
 
 ---
 
@@ -71,7 +95,10 @@ days, **M** = one to two weeks, **L** = three weeks or more.
 
 **Items 1–5 shipped 2026-08-13** (§3) — struck below, kept in place rather than
 renumbered because later sections cite these numbers. The live queue starts at
-**#6**.
+**#6**. Since then (MIP-578, 2026-11): **#8 shipped**, the reminder half of
+**#10** shipped, **#11** is mostly done, **#15** was decided read-only, **#7** was
+built and then made demo-only, and **#19** was measured and its plan changed
+(§7). Each row that is still open names its task.
 
 | # | Item | Tier | Size | Why a user cares |
 | --- | --- | --- | --- | --- |
@@ -80,20 +107,20 @@ renumbered because later sections cite these numbers. The live queue starts at
 | 3 | ~~[Answer in the user's language](#34-seven-localized-locales-zero-language-signal)~~ **✅ SHIPPED (api #336, frontend #465)** | 0 | **S** | A fully-Japanese UI could return an English answer |
 | 4 | ~~[Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing)~~ **✅ SHIPPED (api #337)** | 0 | **S** | "Who mentioned me?" routed to a stub that always returned empty |
 | 5 | ~~[Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product)~~ **✅ SHIPPED (frontend #466 — reworded, not removed)** | 0 | **S** | The pricing row implied a manageable memory store; the capability is real (recall scope) but still has no UI — see §3.5. (Upload limits were on this row too — wrongly; see §3.5) |
-| 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
-| 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) | 3 | **S** | Today a new user gets a blank box and no idea Genos can build a whole project plan |
-| 8 | [Organize, not just create](#41-organize-my-stuff) | 1 | **M** | Genos can make a task but cannot make a project, a folder, or delete anything |
-| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) | 3 | **M** | Tasks and calendar — the richest write targets — have no entry point at all |
-| 10 | [Reminders and time](#42-meetings--time) | 1 | **M** | "Remind me Friday" is the single most-expected assistant behaviour, and it's absent |
-| 11 | [Show what was just done](#64-close-the-loop-after-a-write) | 3 | **S** | After building 8 tasks the user gets prose and a ✓ — no link to the tasks |
-| 12 | [Attach a file to an ask](#43-files--images) | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
-| 13 | [Meeting prep and follow-up](#42-meetings--time) | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
-| 14 | [Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy) | 3 | **M** | Approve is one-way; the only options are yes and no |
-| 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) | 1 | **L** | Genos cannot send, reply, react, or catch you up — in a chat product |
-| 16 | [Event triggers](#52-event-triggers) | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
-| 17 | [Custom digests](#53-digests-people-actually-want) | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
-| 18 | [Memory UI](#66-let-people-see-and-forget) | 3 | **M** | Memory is sold per-tier and cannot be viewed, edited, or cleared |
-| 19 | [Consolidate the tool surface](#7-the-constraint-nobody-sees-the-tool-count-ceiling) | — | **M** | Not a feature. Without it, everything above makes every ask slower and dumber |
+| 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
+| 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
+| 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **(open: MIP-890)** | 3 | **M** | Tasks and calendar — the richest write targets — have no entry point at all |
+| 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
+| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **MOSTLY SHIPPED**: chips on agent writes, none for calendar events (MIP-890) | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
+| 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
+| 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
+| 14 | [Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy) **(open: MIP-889)** | 3 | **M** | Approve is one-way; the only options are yes and no |
+| 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) **DECIDED: read-only for now (MIP-885)** | 1 | **L** | Genos cannot send, reply or react — in a chat product. It can now read chats and threads |
+| 16 | [Event triggers](#52-event-triggers) **(open: MIP-886)** | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
+| 17 | [Custom digests](#53-digests-people-actually-want) **(open: MIP-598, MIP-628)** | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
+| 18 | [Memory UI](#66-let-people-see-and-forget) **(open: MIP-891)** | 3 | **M** | Memory is sold per-tier and cannot be viewed, edited, or cleared |
+| 19 | [Consolidate the tool surface](#7-the-constraint-nobody-sees-the-tool-count-ceiling) **MEASURED, PLAN CHANGED (MIP-881): subsetting retired, merging held** | — | **M** | Not a feature. The fear was that everything above would make every ask slower and dumber; measured, tool count did not (see [`AGENT_TOOL_SURFACE.md`](./AGENT_TOOL_SURFACE.md)) |
 | 20 | [The bigger bets](#8-tier-4--bigger-bets) | 4 | **L** | Multimodal, generative UI, MCP, semantic layer, time-travel |
 
 **Two structural items are not features and are easy to skip. Don't.** #19 (the
@@ -109,24 +136,31 @@ Read this before §3, or the gap list reads as "we're nowhere", which is wrong.
 Source of truth: `origin/search_engine/agent/tools/__init__.py` and
 `categories.py`, whose two-way completeness test fails CI if they disagree.
 
-**57 tools: 44 read, 13 write.**
+**87 tools: 50 read, 37 write** (2026-11-03; it was 57, 44 and 13 on 2026-08-02).
+82 are published over MCP. The five that are not: `delete_project` (app only, by
+decision), `search_web` and `search_past_conversations` (a connected client has
+its own), and `list_my_milestones` and `get_my_schedule` (answered by
+`list_milestones` and by `list_tasks` with the calendar).
 
 | Domain | Read | Write |
 | --- | --- | --- |
 | Search & memory | `search_knowledge_base`, `search_past_conversations`, `search_web` | — |
 | Fetch one thing | `fetch_task`, `fetch_note`, `fetch_chat_thread` | — |
-| Tasks | `list_tasks`, `list_task_dependencies`, `get_task_blockers`, `get_stale_tasks`, `get_task_throughput_stats` | `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk`, `assign_task`, `add_comment`, `update_task_dependencies` |
-| Projects | `list_projects`, `get_project_summary`, `get_project_activity_ranking` | — |
-| Milestones & sprints | `list_milestones`, `get_milestone_summary`, `get_milestone_assignee_counts`, `list_sprints`, `get_sprint_summary` | — |
+| Tasks | `list_tasks`, `list_task_dependencies`, `get_task_blockers`, `get_stale_tasks`, `get_task_throughput_stats`, `get_task_history`, `find_task_by_delivery` | `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk`, `assign_task`, `add_comment`, `update_comment`, `delete_comment`, `restore_task_body`, `update_task_dependencies`, `add_task_delivery`, `remove_task_delivery` |
+| Projects | `list_projects`, `list_project_tags`, `get_project_summary`, `get_project_activity_ranking` | `manage_project`, `manage_project_members`, `add_project_tag`, `manage_project_labels`, `approve_join_request`, `decline_join_request`, `delete_project` (app only) |
+| Milestones & sprints | `list_milestones`, `get_milestone_summary`, `get_milestone_assignee_counts`, `list_sprints`, `get_sprint_summary` | `manage_milestone`, `delete_milestone`, `manage_sprint`, `delete_sprint` |
 | People & team | `get_team_members`, `list_project_members`, `list_channel_members`, `get_workload_distribution`, `get_top_task_closers`, `get_team_task_summary` | — |
-| "Me" | `get_current_user`, `get_my_task_summary`, `get_my_focus_tasks`, `get_my_schedule`, `get_my_throughput`, `get_my_blockers`, `list_my_milestones`, `list_my_inbox`, `list_my_mentions`† | — |
-| Notes | `list_note_folders` | `create_note`, `update_note` |
-| Todos | `list_today_todos`, `list_uncompleted_todos` | `create_todo_item`, `update_todo_item` |
+| "Me" | `get_current_user`, `get_my_task_summary`, `get_my_focus_tasks`, `get_my_schedule`, `get_my_throughput`, `get_my_blockers`, `list_my_milestones`, `list_my_inbox`, `list_my_mentions`†, `list_my_chats` | — |
+| Notes | `list_note_folders`, `list_note_access`, `fetch_note_history` | `create_note`, `update_note`, `manage_note_folder`, `favorite_note`, `delete_note`, `delete_note_folder`, `manage_note_sharing`, `restore_note_version` |
+| Todos | `list_today_todos`, `list_uncompleted_todos` | `create_todo_item`, `update_todo_item`, `delete_todo_item` |
 | Calendar | `list_calendars`, `list_calendar_events` | `create_calendar_event`, `update_calendar_event`, `delete_calendar_event` |
 | GitHub | `fetch_pr`, `list_pr_comments`, `list_pr_files`, `list_pr_reviews`, `list_pr_commits` | — |
-| **Chat** | `fetch_chat_thread`, `list_channel_members` | **none** |
+| **Chat** | `fetch_chat_thread`, `list_channel_members`, `list_my_chats`, `list_my_mentions` | **none, by decision (§4.4)** |
 
 † `list_my_mentions` was a stub; wired to `MessageMention` (api #337) — see §3.2.
+
+The table is generated from the registry (`agent/tools/__init__.py` and
+`categories.py`), not typed, so re-run that rather than editing it by hand.
 
 **Three facts worth stating plainly, because they shape everything below:**
 
@@ -136,9 +170,14 @@ Source of truth: `origin/search_engine/agent/tools/__init__.py` and
   the **controller**, not in the tools — so the MCP surface, which does not go
   through it, has no card and uses the API key's `write` scope as the standing
   authorization (§9, [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md)
-  §3.3). All thirteen writes are published there.
-- **`delete_calendar_event` is the only delete tool in the registry.** Genos
-  cannot delete a task, a note, or a todo.
+  §3.3). 36 of the 37 writes are published there, all but `delete_project`; the
+  ones that cannot be undone, and the ones that change who can see something,
+  need an opt-in on the key.
+- **Deletes exist, each as a tool of its own** because the MCP opt-in is per
+  tool: `delete_calendar_event`, `delete_comment`, `delete_milestone`,
+  `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
+  `delete_project`. (In August `delete_calendar_event` was the only one.) A task
+  is deleted by setting its status to `Deleted`.
 - **The free tier has `agent_tool_level: read`** — no write tools are declared
   at all (`apis/settings.py`, tier table). So write-capability work does nothing
   for free users by design; it is a paid-tier investment. See
@@ -376,34 +415,40 @@ Ordered by the weighting given on 2026-08-02.
 
 ### 4.1 Organize my stuff
 
-The asymmetry is stark: **Genos can create work but barely curate it.**
+The August asymmetry was stark: **Genos could create work but barely curate
+it.** The table is each row against `main` on 2026-11-03.
 
 | A user asks… | Today |
 | --- | --- |
-| "Make a project for the website rebuild" | ✓ `manage_project` (genos-api #540); was ✗ no project tool at all |
-| "Create a milestone for Q4" | ✗ only inside `create_task_plan` |
+| "Make a project for the website rebuild" | ✓ `manage_project` (genos-api #540), with `add_project_tag`, `manage_project_labels`, `manage_project_members` and the join-request answers; `delete_project` in the app only; was ✗ no project tool at all |
+| "Create a milestone for Q4" | ✓ `manage_milestone` (MIP-879); was ✗ only inside `create_task_plan` |
 | "Set up a sprint" | ✓ `manage_sprint` (genos-api #536); was ✗ read-only |
-| "Delete that duplicate task" | ✗ no delete tool |
+| "Delete that duplicate task" | ✓ `update_task` with status `Deleted` (it always worked; this table said otherwise); milestones have `delete_milestone` |
 | "Put this note in my Recipes folder" | ✓ `manage_note_folder` creates the folder (genos-api #541); moving was already ✓ |
 | "Share this note with the design team" | ✓ per person with `manage_note_sharing` (genos-api #543); a team or group is not |
-| "Make task A block task B" | ✗ unless both are being created right now |
-| "Set the Customer field to Acme" | ✗ custom fields are invisible to the agent |
+| "Make task A block task B" | ✓ `update_task_dependencies`; was ✗ unless both are being created right now |
+| "Set the Customer field to Acme" | ✓ `update_task` takes custom fields and `list_project_tags` lists them (MIP-877, MIP-878); was ✗ invisible to the agent |
 
-All of these exist in the REST API. The tool layer simply never covered them.
-**Custom fields deserve a special mention**: teams that configure them have told
-the product what matters to them, and the agent cannot read or set a single one.
+All of these exist in the REST API; the tool layer simply never covered them,
+and now it does, as a few parameterized `manage_*` tools and not one per row.
+**Custom fields were the one that mattered most**: teams that configure them
+have told the product what matters to them, and in August the agent could not
+read or set a single one.
 
 ⚠️ Do not build this as one tool per row — see §7.
 
 ### 4.2 Meetings & time
 
 Calendar read _and_ write tools already exist. What is missing is anything that
-**connects a meeting to the work around it**, plus the most-expected assistant
-behaviour of all:
+**connects a meeting to the work around it**, plus, until November, the
+most-expected assistant behaviour of all:
 
-- **"Remind me on Friday to follow up with Sam."** There is no reminder model,
-  no deferred action, no scheduling primitive anywhere in the codebase. This is
-  the single most common thing people expect an assistant to do.
+- **"Remind me on Friday to follow up with Sam."** Shipped as a to-do with a
+  reminder (MIP-884): `create_todo_item` and `update_todo_item` take `remind_at`
+  or `remind_in_minutes`, and the reminder reaches the Inbox with a web push.
+  (The August text said no reminder model existed; one did, for people.) What
+  still does not exist is a **deferred action**: the agent cannot come back later
+  and _do_ something (§5.1).
 - **Meeting prep**: "what should I know before the 2pm?" — attendees, the tasks
   and threads that mention them, what changed since last time.
 - **Meeting follow-up**: "turn my notes from that call into tasks" — half of
@@ -411,8 +456,9 @@ behaviour of all:
   (§6.1).
 - **Deadline nudges**: "tell me when something I own goes overdue."
 
-Everything except meeting prep depends on **§5**, which is why §5 outranks this
-section in §1 despite being a lower tier in this document's ordering.
+Everything except meeting prep and plain reminders depends on **§5**, which is
+why §5 outranks this section in §1 despite being a lower tier in this document's
+ordering.
 
 ### 4.3 Files & images
 
@@ -436,13 +482,20 @@ read a file you hand it, and cannot yet find one you didn't.
 
 ### 4.4 Act in chat — the gap we chose not to close yet
 
+**Decided 2026-11-02 (MIP-885): read only, for now.** The agent and MCP read
+chats and threads (`list_my_chats`, `fetch_chat_thread`, `list_channel_members`,
+`list_my_mentions`) and there are no chat-write tools; none are planned. The
+disagreement below stays on record. This is the answer to it at the moment, and
+it can be reopened.
+
 **Recorded disagreement.** This was offered as a theme and not selected. On the
 evidence it is the largest single capability gap in the product, and the one
 most aligned with decision 1 ("everyone who uses chat apps"):
 
 Against roughly fifteen v3 chat endpoints, **Genos has zero chat-write tools.**
 It cannot send a message, reply in a thread, react, pin, flag, mark a channel
-read, or @mention anyone. It can _read_ a thread and _list_ members. In a
+read, or @mention anyone. It can _read_ chats and threads and _list_ members,
+which is as far as the decision goes. In a
 product whose first noun is chat, the assistant is a spectator.
 
 The things users would ask for, in rough order of obviousness:
@@ -528,6 +581,9 @@ Starter chips on the Genos page hero, ideally drawn from what the user actually
 has (their projects, their overdue work). Small, and probably the highest
 ratio of user-visible value to effort in the entire roadmap.
 
+**Status (2026-11-03): shipped, then made demo-only (MIP-837), which stands.**
+There is no replacement for real users (decision of 2026-11-02).
+
 ### 6.2 Entry points where the work already is
 
 Verified absent: **tasks have no Genos entry point at all** — no "ask about this
@@ -548,11 +604,11 @@ worth generalizing.
 
 ### 6.4 Close the loop after a write
 
-After approving a plan that created eight tasks, the user gets a ✓ in the
-progress strip and some prose. **No link to the tasks.** This is nearly free:
-`ToolResultNoteRef` already arrives on the wire with note writes and is
-consumed only to fire a cache-invalidation event; the same shape for task
-writes gives you "→ open what I just created".
+**Mostly shipped.** Agent writes now arrive with clickable chips for what they
+created or changed, plans and bulk updates included, capped at 10 per answer.
+Calendar events have none; that remainder belongs to MIP-890. (August's text:
+after approving a plan that created eight tasks, the user got a ✓ in the
+progress strip and some prose, with no link to the tasks.)
 
 ### 6.5 Make approval feel safe, not heavy
 
@@ -762,28 +818,30 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
 1. ~~**Tier 0, all five** (§3)~~ **✅ SHIPPED 2026-08-13** — api #335/#336/#337,
    frontend #464/#465/#466. #3.3 alone changed how the product reads to a
    non-technical user.
-2. **Example prompts on the empty state** (§6.1) — smallest change with the
-   largest change in perceived capability.
-3. **The deferred-action primitive** (§5.1) — the keystone. Reminders and
-   recurring briefs are the most-expected assistant behaviours and nothing
-   in §4.2, §5.2 or §5.3 exists without it.
+2. ~~**Example prompts on the empty state** (§6.1)~~ **Built, then made
+   demo-only (MIP-837); no replacement for now.**
+3. **The deferred-action primitive** (§5.1) — **still the keystone, still not
+   built (MIP-598).** Reminders for people shipped without it (MIP-884);
+   recurring briefs, triggers and deadline nudges still wait on it.
 4. **Converge the two renderers** (§6 prerequisite), then **entry points**
-   (§6.2) and **close the loop after a write** (§6.4).
-5. **Organize my stuff** (§4.1) — built as ~8 consolidated tools, not ~25
-   endpoint-shaped ones (§7), with the subsetting flag fixed alongside.
-6. **Attach a file to an ask** (§4.3a).
-7. **Re-decide "act in chat"** (§4.4) on purpose, with whatever usage evidence
-   exists by then.
+   (§6.2, MIP-890). **Close the loop after a write** (§6.4) is mostly done.
+5. ~~**Organize my stuff** (§4.1)~~ **✅ Shipped (MIP-877–883, 899)** as
+   consolidated `manage_*` tools. The subsetting flag was not fixed but retired
+   (MIP-881, §7).
+6. **Attach a file to an ask** (§4.3a, MIP-888).
+7. ~~**Re-decide "act in chat"** (§4.4)~~ **Re-decided 2026-11-02 (MIP-885):
+   read-only for now.**
+8. **Skills** (MIP-762), and the rest of the open queue in §1.
 
-Item 1 shipped 2026-08-13; item 2 is worth doing regardless of what happens to
-the rest of this document.
+Items 1 and 5 shipped. The order of the rest is MIP-578's to keep.
 
 ---
 
 ## Further reading
 
 - [`SPOTLIGHT_ARCHITECTURE.md`](./SPOTLIGHT_ARCHITECTURE.md) — current state
-  (known stale in places: it says "~25 tools"; the number is **57**).
+  (known stale in places: it says "~25 tools"; the number is **87** on
+  2026-11-03).
 - [`SPOTLIGHT_FUTURE_ARCHITECTURE.md`](./SPOTLIGHT_FUTURE_ARCHITECTURE.md) —
   the technical roadmap (A1–G8) this doc links to for Tier 4.
 - [`SPOTLIGHT_AGENT_LIMITATIONS.md`](./SPOTLIGHT_AGENT_LIMITATIONS.md) — the
@@ -797,6 +855,6 @@ the rest of this document.
   — the tier ladder behind "free is read-only".
 
 **A note on numbers.** Tool counts and step caps drift across docs (25 / 50 /
-57; `AGENT_MAX_STEPS` 5 / 8 / 10). Verified against code on 2026-08-02:
-**57 tools (44 read, 13 write)** and **`AGENT_MAX_STEPS = 10`**
-(`apis/settings.py`; the `5` in `controller.py` is an unreachable fallback).
+57 / 87; `AGENT_MAX_STEPS` 5 / 8 / 10). Verified against code on 2026-11-03:
+**87 tools (50 read, 37 write; 82 on MCP)** and **`AGENT_MAX_STEPS = 10`**
+(`apis/settings.py`).
