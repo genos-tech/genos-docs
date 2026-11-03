@@ -192,10 +192,21 @@ flip a borderline intent):
   way out and the app's agent has no tool by it. A routing case that names a tool
   that is not registered fails `test_gold_names_only_registered_tools`.
 
-The prompt and declarations measured 127,860 characters at the top of the stack,
-against 116,940 on `main`, so the cap (§6, rule 3) went from 118,000 to 130,000 in
-four steps, each with its routing cases. About 2,600 tokens more on every in-app
-request, cached.
+The prompt and declarations measured 127,860 characters at the top of the stack
+(about 30.4k tokens), against 116,940 on `main` (about 27.8k), so the cap (§6,
+rule 3) went from 118,000 to 130,000 in four steps, each with its routing cases.
+
+What that means. The figure is the fixed part of an in-app agent request: the
+system prompt plus every tool's name, description and parameters. It goes out on
+every model call, whatever the user asks, so a longer tool description is paid
+for on every request, not only when that tool is used. The 10,920 characters this
+stack added are about 2,600 tokens per call, billed at the cached rate (the test's
+own estimate is about a tenth of normal input) once the cache is warm. The cap is
+a ceiling that `test_agent_prefix_budget` enforces, not an amount that gets used
+up: nothing happens at 130,000 except that the test fails, so the next addition
+has to be argued for with the routing eval and the number raised in the same PR.
+MCP clients get the tool descriptions but not this system prompt, and the size of
+the published catalog has not been measured since 63 tools (§8).
 
 ## 4. Why subsetting is retired
 
