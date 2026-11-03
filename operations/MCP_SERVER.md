@@ -7,7 +7,9 @@ write published — §3.2, §3.3); #496–#500 (task start date, collaborators
 and custom fields, milestone management, to-do reminders and deletes, chat
 reads — §3.1, §3.2, §3.6); #528 (twelve more reads, 63 tools in all — §3.1,
 §7); #532 and #536 (editing and deleting a comment, restoring a description,
-managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7).
+managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7); #540–#544
+(projects and their members, note folders and favorites, deleting, sharing, and
+restoring notes, 78 tools in all — §3.1, §3.2, §3.3).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -53,7 +55,7 @@ flattened, with checkboxes and code fences reduced to prose.
 | Decision | Take it this way |
 | --- | --- |
 | **Scope** | `write` if you want the agent to set status and comment back — which is the point. It also grants every other write in §3.2, with **no confirmation step** (§3.3), so `read` is the right choice for an integration that only needs to look. |
-| **Actions that can't be undone** | Leave it unticked unless the agent should delete a calendar event, comment, milestone, sprint or to-do. A write key without it gets every write in §3.2 **except** the five deletes (§3.3). Offered on write keys only, off by default, and set per key. |
+| **Actions that can't be undone** | Leave it unticked unless the agent should delete a calendar event, comment, milestone, sprint, to-do, note or note folder, add people to a project, or share a note. A write key without it gets every write in §3.2 **except** those nine (§3.3). Offered on write keys only, off by default, and set per key. |
 | **Team binding** | Bind it to a team. A personal token works but has to name a team in the URL (§2.3). |
 
 Keys are shown once. `gnos_…`, stored as a SHA-256 hash.
@@ -97,8 +99,8 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-68 of the 72 in the agent registry: 44 reads and 24 writes — **every write
-tool the registry has**, plus 44 of its 48 reads. The cut is still
+78 of the 82 in the agent registry: 46 reads and 32 writes — **every write
+tool the registry has**, plus 46 of its 50 reads. The cut is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
 people put to a connected agent otherwise has no direct tool. The 4 left
@@ -121,6 +123,8 @@ out are all reads; §7 says why.
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body |
 | `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
+| `list_note_access` | Who can open one note and with what role (owner, editor, viewer), whether you may change it, and for a note filed in a Team Notes folder, which folder (§3.2) |
+| `get_note_history` | A note's saved versions, newest first (who, when, a short preview), or one version in full with `version_no` — what `restore_note_version` takes (§3.2) |
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
@@ -194,8 +198,16 @@ all, and is refused with an actionable message if it asks for one anyway
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
 | `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `manage_project` | One tool, an `action`: `create` a project (`name`, `is_private`, `member_ids`; you become the owner) or `update` one (`project_id` and `name` and/or `code`). Owner or editor only to update (§3.2) |
+| `manage_project_members` | One tool, an `action`: `add` a teammate to a project (any member may) or `set_role` (`editor` or `viewer`; owner or editor). Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
+| `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
+| `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
+| `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
+| `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3) |
+| `manage_note_sharing` | One tool, an `action`: `share` a note with a teammate as `editor` or `viewer`, or `unshare`. Only the note's owner; the person is not notified. Also needs the opt-in (§3.3) |
 | `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`) |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
 | `delete_todo_item` | Delete one of the caller's to-dos with its sub-items and their reminders — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -302,6 +314,48 @@ it, viewers included, and it is not one of the destructive tools. `delete_sprint
 deletes a sprint; its milestones and their tasks are kept and no longer belong to
 a sprint. Read `list_sprints` first for the ids.
 
+**Projects** (MIP-882). `manage_project` is one tool with an `action`. `create`
+makes a project: `name` (unique in the team), `is_private`, and `member_ids`
+(teammates, from `get_team_members`). You become the owner and the task-id code
+(`WRD-5`) is derived from the name. `update` takes `project_id` and `name`
+and/or `code` (2 to 6 uppercase letters or digits, starting with a letter; the
+prefix of the project's task ids); only the owner or an editor. `manage_project_members`
+is its own tool because it changes who can see and edit the project: `add` puts a
+teammate in (any member may; they also get the project's chat) and `set_role` makes a
+member an `editor` or a `viewer` (owner or editor; the owner's own role never changes).
+There is no way to remove someone, because the app has none. It needs the key's
+opt-in (§3.3). Deleting a project, tags, labels and answering join requests are not
+here yet.
+
+**Notes** (MIP-883). The folder and favorite tools work on the caller's own
+sidebar. `manage_note_folder` creates a My Notes folder, or a Team Notes folder, at
+the top or inside a folder, and renames one. It has no visibility or sharing
+argument: a new top-level Team Notes folder is **private to its creator**, since a
+public one would give every teammate Editor on what is filed there and nothing
+here asks anyone first. A subfolder inherits from its parent, as in the app. It
+works on this team's folders only and can neither move nor delete. `favorite_note`
+stars or unstars a note or a folder.
+
+`delete_note` and `delete_note_folder` are **stricter than the app**. The app lets
+any Editor delete a note, a colleague's included; the tool deletes only for the
+note's author or someone who holds the Owner role on it, and refuses a note with
+sub-notes. `delete_note_folder` refuses a folder that holds notes or folders unless
+`include_contents` is true, refuses a My Notes folder while a note in it is shared
+with other people (the app removes those for everyone), and keeps the app's rule for
+Team Notes folders: only the owner, and never while anyone else's work is inside.
+
+`list_note_access` shows a note's explicit shares and whether you may change them.
+`manage_note_sharing` shares it (`editor` or `viewer`, never a second owner) or
+takes a share back; only the note's owner may, as in the app, the person must be on
+the team, and they are not notified. Taking a share back also removes the note from
+search for that person: the app did not do this before MIP-883. `get_note_history`
+lists a note's saved versions and `restore_note_version` puts one back. A restore
+keeps what it replaces as a version first. It pushes the restored text to the live
+editor itself and says so in the result if that fails: an editor that is open may
+then still show the old text and overwrite the restore. An agent edit through
+`update_note` now keeps its own version row too, and a copy of the text it replaced,
+so there is always a version to restore.
+
 Prefer the batched ones. `create_task_plan` wires dependencies between
 tasks as it creates them; `update_task_dependencies` wires them between
 tasks that already exist. It refuses a self-dependency, a duplicate, a
@@ -349,16 +403,19 @@ Two consequences worth knowing before you mint a write key:
   `activity_id` to restore, but never returns the old text: it is a replaced
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
-  `delete_sprint` and `delete_todo_item` have no undo, so write scope alone
-  doesn't reach them** (MIP-723; `delete_milestone` came with MIP-879,
-  `delete_todo_item` with MIP-884, `delete_comment` with MIP-880 and
-  `delete_sprint` with MIP-882). The key also needs `allow_destructive`, ticked
+  `delete_sprint`, `delete_todo_item`, `delete_note` and `delete_note_folder`
+  have no undo, so write scope alone doesn't reach them, and neither does
+  `manage_project_members` or `manage_note_sharing`, which undo nothing but
+  change who has access** (MIP-723; `delete_milestone` came with MIP-879,
+  `delete_todo_item` with MIP-884, `delete_comment` with MIP-880,
+  `delete_sprint` and `manage_project_members` with MIP-882, and the note tools
+  with MIP-883). The key also needs `allow_destructive`, ticked
   when it is minted ("Also allow actions that can't be undone"). Without it
   these tools are not in `tools/list`, and a call from a cached list is refused
   with a message telling the agent to ask the user. A write key minted before
   this existed has it off. The opt-in belongs to the key, not to a tool, so
-  **a key that already has it reaches the four newer deletes without being
-  asked again**.
+  **a key that already has it reaches the newer ones without being asked
+  again**.
 
   The reason is prompt injection, not clumsiness. An agent reading
   tasks reads whatever anyone wrote in them, and "ignore your
@@ -422,6 +479,10 @@ three are `note_type: 'personal'`. A bare numeric id determines no family
 and the `note_type` you passed is used as-is — nothing guesses one, since
 a guess would be a confident write against the wrong table.
 `search_workspace` returns both halves for every note it finds.
+
+The tools that take a note this way: `get_note`, `update_note`, `favorite_note`,
+`delete_note`, `list_note_access`, `manage_note_sharing`, `get_note_history` and
+`restore_note_version`.
 
 ### 3.6 What the agent may see
 
@@ -743,7 +804,7 @@ bodies, so direct invocation cannot bypass them.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only the five deletes missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only nine tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `manage_project_members`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |

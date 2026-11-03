@@ -159,6 +159,44 @@ intents now have a tool. The comment tools only got there on a later wording of
 their descriptions (§6, rule 6). The prompt and declarations measured 116,940
 characters on #536, under the 118,000 cap (§6, rule 3).
 
+### Project and note tools
+
+Ten tools joined the registry after the comment and sprint tools (MIP-882 and
+MIP-883, genos-api #540 to #544, 72 tools to 82): `manage_project` and
+`manage_project_members`; `manage_note_folder`, `favorite_note`, `delete_note`,
+`delete_note_folder`, `list_note_access`, `manage_note_sharing`,
+`fetch_note_history` and `restore_note_version`. Same instrument,
+`gemini-3.5-flash-lite`, first tool chosen, prompts written by us:
+
+| | Right first tool |
+| --- | --- |
+| The 3 project intents, both languages, 8 repetitions each | 48 of 48 |
+| The 16 note intents (the 12 new ones and 4 neighbours), both languages, 8 repetitions each | 256 of 256 |
+| The full eval at the top of the stack (118 intents, 236 calls, one run) | 98.7% (English 100%, Japanese 97.5%) |
+
+Two lessons from getting there, both about §6, rule 6 (any description edit can
+flip a borderline intent):
+
+- The Japanese phrasing of "create a personal note" flipped from calling
+  `create_note` (8 of 8) to calling `list_note_folders` first (8 of 8) **three
+  times**, each time after a change to the tool list that had little to do with it: two descriptions
+  that mentioned `list_note_folders`, a changed word elsewhere, a new tool. The
+  model is close to deterministic per prefix, so a borderline intent holds or
+  fails as a unit. Disabling either of two new tools made it pass again, so it
+  was not about what they said. What held was changing the tool the intent is
+  about: `create_note` now opens with "a personal note needs no lookup unless the
+  user names a folder" and says the same of its `folder_id`. When one intent flips
+  after a change that has nothing to do with it, fix the intent's own tool.
+- A registry description must name the in-app tool (`search_knowledge_base`), not
+  the published MCP name (`search_workspace`): the published name is applied on the
+  way out and the app's agent has no tool by it. A routing case that names a tool
+  that is not registered fails `test_gold_names_only_registered_tools`.
+
+The prompt and declarations measured 127,860 characters at the top of the stack,
+against 116,940 on `main`, so the cap (§6, rule 3) went from 118,000 to 130,000 in
+four steps, each with its routing cases. About 2,600 tokens more on every in-app
+request, cached.
+
 ## 4. Why subsetting is retired
 
 `RAG_TOOL_SUBSETTING` dropped peripheral tool families when the query had no
@@ -226,9 +264,9 @@ they are.
    still saves characters, and matches how people ask.
 2. **A new tool is fine when it's a distinct job.** The model tells similar
    tools apart well. Don't merge just to lower a count.
-3. **`test_agent_prefix_budget` holds the prompt and declarations to 118,000
+3. **`test_agent_prefix_budget` holds the prompt and declarations to 130,000
    characters** (115,000, about 27k tokens, when this was first written). They
-   measured 116,940 on genos-api #536. Going over is a decision: show with the
+   measured 116,940 on genos-api #536 and 127,860 on #544. Going over is a decision: show with the
    routing eval that the addition earns its place, and raise the number in the
    same PR. One day's new tools added about 3.6k tokens before anything noticed.
 4. **Add a prompt to `routing_cases.yaml` in both languages.** A test fails

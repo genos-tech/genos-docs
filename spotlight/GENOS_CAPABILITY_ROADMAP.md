@@ -380,12 +380,12 @@ The asymmetry is stark: **Genos can create work but barely curate it.**
 
 | A user asks… | Today |
 | --- | --- |
-| "Make a project for the website rebuild" | ✗ no project tool at all |
+| "Make a project for the website rebuild" | ✓ `manage_project` (genos-api #540); was ✗ no project tool at all |
 | "Create a milestone for Q4" | ✗ only inside `create_task_plan` |
 | "Set up a sprint" | ✓ `manage_sprint` (genos-api #536); was ✗ read-only |
 | "Delete that duplicate task" | ✗ no delete tool |
-| "Put this note in my Recipes folder" | ✓ (move) / ✗ (create the folder) |
-| "Share this note with the design team" | ✗ |
+| "Put this note in my Recipes folder" | ✓ `manage_note_folder` creates the folder (genos-api #541); moving was already ✓ |
+| "Share this note with the design team" | ✓ per person with `manage_note_sharing` (genos-api #543); a team or group is not |
 | "Make task A block task B" | ✗ unless both are being created right now |
 | "Set the Customer field to Acme" | ✗ custom fields are invisible to the agent |
 
