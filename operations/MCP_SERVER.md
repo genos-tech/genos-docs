@@ -9,7 +9,9 @@ reads — §3.1, §3.2, §3.6); #528 (twelve more reads, 63 tools in all — §3
 §7); #532 and #536 (editing and deleting a comment, restoring a description,
 managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7); #540–#544
 (projects and their members, note folders and favorites, deleting, sharing, and
-restoring notes, 78 tools in all — §3.1, §3.2, §3.3).
+restoring notes, 78 tools in all — §3.1, §3.2, §3.3); #547–#549 (project tags
+and labels, answering a project join request, and a project delete that is in the
+app only, 82 tools in all — §3.1, §3.2, §3.3, §7).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -55,7 +57,7 @@ flattened, with checkboxes and code fences reduced to prose.
 | Decision | Take it this way |
 | --- | --- |
 | **Scope** | `write` if you want the agent to set status and comment back — which is the point. It also grants every other write in §3.2, with **no confirmation step** (§3.3), so `read` is the right choice for an integration that only needs to look. |
-| **Actions that can't be undone** | Leave it unticked unless the agent should delete a calendar event, comment, milestone, sprint, to-do, note or note folder, add people to a project, or share a note. A write key without it gets every write in §3.2 **except** those nine (§3.3). Offered on write keys only, off by default, and set per key. |
+| **Actions that can't be undone** | Leave it unticked unless the agent should delete a calendar event, comment, milestone, sprint, to-do, note or note folder, add people to a project, approve a request to join one, or share a note. A write key without it gets every write in §3.2 **except** those ten (§3.3). Offered on write keys only, off by default, and set per key. |
 | **Team binding** | Bind it to a team. A personal token works but has to name a team in the URL (§2.3). |
 
 Keys are shown once. `gnos_…`, stored as a SHA-256 hash.
@@ -99,12 +101,13 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-78 of the 82 in the agent registry: 46 reads and 32 writes — **every write
-tool the registry has**, plus 46 of its 50 reads. The cut is still
+82 of the 87 in the agent registry: 46 reads and 36 writes — **every write
+tool the registry has except one**, plus 46 of its 50 reads. The cut is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
-people put to a connected agent otherwise has no direct tool. The 4 left
-out are all reads; §7 says why.
+people put to a connected agent otherwise has no direct tool. The 5 left
+out are 4 reads and `delete_project`, a write that is in the app only; §7
+says why.
 
 ### 3.1 Reading
 
@@ -128,7 +131,7 @@ out are all reads; §7 says why.
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
-| `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. Tags can't be created here |
+| `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. It also lists the **team's project labels** with their `label_id` and whether this project carries each. To add a tag use `add_project_tag` |
 | `list_sprints` | Sprints in your projects, active first, with the `sprint_id` that `list_tasks`, `manage_milestone`, `manage_sprint` and `delete_sprint` take |
 | `get_sprint_summary` | One sprint in depth: task counts by status and priority, how many are overdue, days left, and its milestones |
 | `list_my_chats` | Your own chats — direct, group, multi-person and project — newest activity first; find one by name with `query` (§3.6) |
@@ -200,6 +203,10 @@ all, and is refused with an actionable message if it asks for one anyway
 | `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_project` | One tool, an `action`: `create` a project (`name`, `is_private`, `member_ids`; you become the owner) or `update` one (`project_id` and `name` and/or `code`). Owner or editor only to update (§3.2) |
 | `manage_project_members` | One tool, an `action`: `add` a teammate to a project (any member may) or `set_role` (`editor` or `viewer`; owner or editor). Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
+| `add_project_tag` | Add a tag to a project's tag list so its tasks can carry it: `project_id`, `tag_name` (up to 20 characters) and an optional hex `color` (grey if left out). Any member of the project may, as in the app. A name that differs from an existing tag only in case is refused. No rename or delete here (§3.2) |
+| `manage_project_labels` | One tool, an `action`: `create` a team label (`name` up to 30 characters, optional hex `color`), or `assign` / `unassign` labels (`label_ids`, from `list_project_tags`) on a project. Owner or editor of the project only; labels are team-wide, so a new one is visible to everyone (§3.2) |
+| `approve_join_request` | Approve someone's request to join a project: they are added and told. Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
+| `decline_join_request` | Decline a project join request: it closes and the person is told. Refuses a request that was already answered (§3.2) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
@@ -244,7 +251,7 @@ task's side panel changes, with the same rules. `start_date` is `YYYY-MM-DD` and
 `''` clears it; nothing checks it against the due date. `collaborators` and
 `tags` **replace** the whole set, so send the ones you are keeping too
 (`get_task` lists them), and `[]` clears. Anyone new has to be on the team or the
-project, and a tag has to be one the project already has (`list_project_tags`).
+project, and a tag has to be one the project already has (`list_project_tags`; `add_project_tag` adds one).
 `custom_fields` is a list of `{name, value}`, or `{name, values}` for a tag field,
 naming the project's own fields: only the fields named change, `value: ''` clears
 one, and a value has to fit its field — a tag field takes one of its options, a
@@ -324,8 +331,42 @@ is its own tool because it changes who can see and edit the project: `add` puts 
 teammate in (any member may; they also get the project's chat) and `set_role` makes a
 member an `editor` or a `viewer` (owner or editor; the owner's own role never changes).
 There is no way to remove someone, because the app has none. It needs the key's
-opt-in (§3.3). Deleting a project, tags, labels and answering join requests are not
-here yet.
+opt-in (§3.3).
+
+`add_project_tag` adds to a project's tag list. A task keeps a copy of its tags, so
+a tag is addressed by name, and the task tools still refuse a name the list does not
+have: add it first. Any member of the project may, as in the app. The tool is stricter
+in one way: a name that differs from an existing tag only in case is refused, because
+`Backend` next to `backend` would make a lookup by either ambiguous. The text colour
+(black or white) is picked from the colour the way the tag picker picks it. It cannot
+rename or delete a tag; that rewrites every task that carries it and stays in the
+project's tag manager. `manage_project_labels` is a different catalog: labels group
+**projects** and belong to the whole team, so `create` makes one everybody sees. It
+acts from a project, as the app does, and every action needs the owner or an editor
+of that project. `assign` and `unassign` add to and remove from the project's labels
+(the app replaces the whole set); an id that is not one of the team's labels is
+refused with nothing changed. Read the label ids from `list_project_tags`.
+
+`approve_join_request` and `decline_join_request` answer a request to join a
+**project** (an item in `list_my_inbox` with `item_type_label`
+`join_project_request`; its `item_id` is the `inbox_item_id` they take). A request to
+join a team can add a paid seat and one to join a group chat is a different space, so
+both stay in the app. In the app this is three steps over two services: the Django
+view adds the person, then genos-sockets tells them and marks the request. A tool has
+no browser to drive sockets, so these do all three on the server in one transaction.
+The request has to be real, as the app's approval requires (MIP-940): addressed to the
+caller, of the join-project type, in the team the call is made from, naming a project
+of that team the caller may add people to, and still pending. Approving needs the
+key's opt-in because it changes who can see and edit the project; declining lets
+nobody in and needs a write key only. A decline is stricter than the app's: it refuses
+a request that was already answered, and one from a person who has since been let in.
+The app's decline never looks at the status, so it can turn an approved request into a
+rejected one.
+
+`delete_project` is **not published**. It destroys a project's tasks (with their
+comments, attachments and notes), milestones, sprints, members and tags with no undo, and
+this surface has no approval step to put in front of that (Ken's decision 3). The
+in-app agent has one, and asks for the project's exact name as well as its id.
 
 **Notes** (MIP-883). The folder and favorite tools work on the caller's own
 sidebar. `manage_note_folder` creates a My Notes folder, or a Team Notes folder, at
@@ -416,11 +457,11 @@ Two consequences worth knowing before you mint a write key:
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note` and `delete_note_folder`
   have no undo, so write scope alone doesn't reach them, and neither does
-  `manage_project_members` or `manage_note_sharing`, which undo nothing but
-  change who has access** (MIP-723; `delete_milestone` came with MIP-879,
-  `delete_todo_item` with MIP-884, `delete_comment` with MIP-880,
-  `delete_sprint` and `manage_project_members` with MIP-882, and the note tools
-  with MIP-883). The key also needs `allow_destructive`, ticked
+  `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
+  which undo nothing but change who has access** (MIP-723; `delete_milestone`
+  came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
+  MIP-880, `delete_sprint`, `manage_project_members` and `approve_join_request`
+  with MIP-882, and the note tools with MIP-883). The key also needs `allow_destructive`, ticked
   when it is minted ("Also allow actions that can't be undone"). Without it
   these tools are not in `tools/list`, and a call from a cached list is refused
   with a message telling the agent to ask the user. A write key minted before
@@ -817,7 +858,7 @@ bodies, so direct invocation cannot bypass them.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only nine tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `manage_project_members`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only ten tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
@@ -848,16 +889,23 @@ bodies, so direct invocation cannot bypass them.
     any Editor delete, a colleague's note included. `delete_note_folder` needs
     `include_contents` for a folder that is not empty, and refuses a My Notes
     folder while a note in it is shared with other people.
-  - `manage_project_members` and `manage_note_sharing` need the key's "can't be
-    undone" opt-in (§3.3) although nothing is lost, because they change who has
-    access. The checkbox text in §2.1 names them.
+  - `manage_project_members`, `approve_join_request` and `manage_note_sharing` need
+    the key's "can't be undone" opt-in (§3.3) although nothing is lost, because they
+    change who has access. The checkbox text in §2.1 names them.
+  - `decline_join_request` does not need it (it lets nobody in), and it is stricter
+    than the app's decline: it refuses a request already answered.
   - `restore_note_version` does not need it: it is undoable and widens no access.
+  - `add_project_tag` is for any member of the project, as in the app (a viewer
+    included), and refuses a name that differs from an existing tag only in case.
+    `manage_project_labels` is for the owner or an editor, and a label it creates is
+    visible to the whole team.
+  - `delete_project` is in the app only, owner only, and asks for the project's name.
   - Three page behaviours changed as a side effect of sharing code with the tools:
     deleting a My Notes folder and taking a share back both remove the note from
     search, and the History page's Restore keeps the text it replaces as a version.
-- **The other 4 registry tools.** All reads, and the cost of a tool is
-  paid on every request, so each has to earn its way in. These four haven't,
-  because something already answers the question:
+- **The 4 reads that are not published.** The cost of a tool is paid on every
+  request, so each has to earn its way in. These four haven't, because something
+  already answers the question:
   - `list_my_milestones`: call `list_milestones` with your own id from
     `get_current_user` as `assignee_id`.
   - `get_my_schedule`: `list_tasks` over a due-date range, plus
