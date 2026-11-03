@@ -29,7 +29,7 @@ User sees Approve / Reject card in Spotlight.
 
 /api/v2/agent/decide/  {run_id, approval_token, decision}
   ↓
-  validate token (one-shot: cleared before resume)
+  validate token (one-shot: consumed atomically before resume)
   ↓
   resume_agent(run, decision, ctx, emit)
     ↓
@@ -153,7 +153,7 @@ Stop once the pending step is found — nothing after it belongs in the pre-deci
 1. Controller generates a fresh UUID and emits it with `tool_call_pending_approval`.
 2. View stores it on `AgentRun.pending_approval_token` and sets `status = "awaiting_approval"`.
 3. `/decide/` validates: `str(run.pending_approval_token) == approval_token`.
-4. **Before calling `resume_agent`**: clear the token and set `status = "running"`. This ensures concurrent decide requests get a 409 (`run is not awaiting approval`) rather than a double-execute.
+4. **Before calling `resume_agent`**: consume the token with ONE conditional `UPDATE` (matches only while the run is still `awaiting_approval` on this token, and must change exactly one row), setting `status = "running"`. A request that loses the race gets a 409 (`run is not awaiting approval`) and runs nothing; if the consume itself fails, the answer is a 503 and the run stays awaiting approval. (Before genos-api #568 the token was cleared by an unconditional save, which only gave a 409 to requests arriving one after the other; two requests that overlapped could both run the write.)
 
 ---
 
@@ -162,7 +162,7 @@ Stop once the pending step is found — nothing after it belongs in the pre-deci
 | Decision | Rationale |
 |---|---|
 | Stateless reconstruction | Works with multiple workers; survives restarts; simpler than distributed state. |
-| One-shot token | Prevents replay attacks and double-executes. Token is consumed before resume, not after. |
+| One-shot token | Prevents replay attacks and double-executes. Token is consumed atomically (a compare-and-swap `UPDATE`) before resume, not after. |
 | `run_id` in the pause event | Frontend needs it to call `/decide/`. Including it in the NDJSON event keeps the protocol self-contained — the frontend doesn't need a separate channel to learn the run_id. |
 | Resume stream reuses same handlers | `decideAgent` uses the same `buildStreamHandlers(askedQuery)` as `askAgentStream`. The resumed `tool_call_start` is deduped at the `useSpotlight` level so the UI shows one unified row transitioning from pending → done/error. |
 | `create_task` writes directly on approve | The approval IS the gate. Once the user approves, there's no separate "draft" step. The task is created in the DB by the tool's `_run`. |
@@ -268,7 +268,7 @@ No new eval cases were added for the approval flow in Phase 7. Testing was done 
 | Conversation memory | Deferred (Phase 8) | Each run is still one-shot. The approval round-trip doesn't change this; the resumed loop still runs in the same context window. |
 | More write tools | Future | `create_task` is the only write tool so far. The protocol is designed to support any number: register with `requires_approval=True` and the rest is automatic. |
 | Abandoned runs | Open | If the user closes Spotlight after a pause, the run stays in `awaiting_approval` forever. A TTL cleanup command (e.g. `manage.py expire_approvals --older-than-minutes 30`) should be added. |
-| Double-click protection on Approve | Open | The server's one-shot token consumption handles concurrent requests correctly (second request gets 409); the frontend could additionally disable buttons after first click for a cleaner UX. |
+| Double-click protection on Approve | Open | The server consumes the one-shot token atomically (genos-api #568), so overlapping requests cannot both run the write and the loser gets 409; the frontend could additionally disable buttons after first click for a cleaner UX. |
 | Per-tool approval policies | Deferred | Currently a binary flag. Future: finer-grained policies (e.g. "approve once per session", "auto-approve in dev mode", "require a second factor"). |
 | Streaming approval args preview | Deferred | The approval card appears only after the stream pauses — args are already complete at that point. If the model ever streams a long `content_text` incrementally, consider rendering the card as soon as the `tool_call_pending_approval` event arrives rather than buffering. |
 | Provider abstraction for write tools | N/A | Write tools are pure ORM — they don't call the LLM. The provider abstraction from Phase 5 is irrelevant here. |
