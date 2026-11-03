@@ -34,7 +34,9 @@ root.
   counterpart to the (technical) future-architecture doc: what Genos should be
   able to _do_ next, and the decisions behind that ranking.
   `AGENT_TOOL_SURFACE.md` is what was measured about tool routing and the rules
-  for adding a tool.
+  for adding a tool. `GENOS_MEMORY.md` is what Genos remembers about a person
+  (conversations, the recall lane, the team-shared answer lane), how they stop
+  sharing or erase it, and the API contract for that.
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine

@@ -40,13 +40,19 @@ code-level default only. Check `settings.py` before promising a rollback.
 
 | Limit | Default | Knob | Where |
 |---|---|---|---|
-| Prior turns carried **verbatim** | **3** | `SESSION_MAX_PRIOR_TURNS` | `apis/settings.py` |
+| Prior turns carried **verbatim** | **10** (was 3; raised for the Genos page) | `SESSION_MAX_PRIOR_TURNS` | `apis/settings.py` |
 | Per-answer size kept in history | **12000 chars** | `SESSION_PRIOR_ANSWER_MAX_CHARS` | `agent_views.py` |
 | Session lifetime | **30 min** | `SESSION_TTL_MINUTES` | `apis/settings.py` |
-| Rolling summary of older turns | **off** | `RAG_SESSION_ROLLING_SUMMARY` | `apis/settings.py` |
+| Rolling summary of older turns | **on** (was off) | `RAG_SESSION_ROLLING_SUMMARY` | `apis/settings.py` |
 
-- A follow-up that refers to something **4+ turns back** won't see it unless
-  the rolling-summary path is enabled (off by default).
+- A follow-up that refers to something **more than 10 turns back** sees it only
+  through the rolling summary, which is on by default: a short summary, not the
+  original answer. The summary is stored on the session and is never shown to the
+  user.
+- Across sessions, the agent can recall earlier conversations only through the
+  `search_past_conversations` tool, which is declared on the `own` and `team` plans
+  and not on Free. A person can erase a conversation, and with it this memory. See
+  [`GENOS_MEMORY.md`](./GENOS_MEMORY.md).
 - The per-answer cap was **400 chars** until it broke "save that answer to my
   note" — the model only had the first paragraph in context. Raised to 12000
   so a whole answer survives (still a cap; a ~20k-char answer would clip).
@@ -159,9 +165,10 @@ in `search_engine/agent/tools/`):
 
 ## Most likely next raises
 
-1. **`SESSION_MAX_PRIOR_TURNS` (3)** — the single biggest driver of "it forgot
-   what we were talking about." Raising it (or enabling
-   `RAG_SESSION_ROLLING_SUMMARY`) is the highest-leverage memory improvement.
+1. ~~**`SESSION_MAX_PRIOR_TURNS` (3)**~~ — **done**: it is 10 and the rolling
+   summary is on. It was the biggest driver of "it forgot what we were talking
+   about"; what is left is cross-session recall, which is plan-gated
+   ([`GENOS_MEMORY.md`](./GENOS_MEMORY.md) §3).
 2. **Missing write tools** — `delete_task` / `delete_note`, `create_project` /
    `create_milestone`, and a **send-chat-message** tool are the notable holes.
    Each is a self-contained tool addition; see

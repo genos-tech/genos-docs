@@ -22,6 +22,28 @@ the original label; `SUBSCRIPTION_TIERS.md` §1.1 carries the current one, with 
 footnote on what the entitlement actually widens. Rationale:
 [`GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §3.5.
 
+**Update 2026-11-03 — MIP-891 added view / opt-out / erase around the Memory
+pillar, and corrected how §6 reads.** What shipped: genos-api #553 (delete one
+conversation, or all of a person's conversations in a team, with the index purged
+right after the commit), genos-api #554 (a `share_answers_with_team` preference,
+per-answer withdrawal and a list of what is shared) and a genos-frontend "What Genos
+remembers" page. Two as-built facts differ from §6 and are left as written below:
+
+1. **`search_knowledge_base` does not take its `exclude_lanes` "from the tier".**
+   §6.2 says the tier sets it at both entry points. As built, only `SearchView`
+   does; the agent's `search_knowledge_base` pins **both** lanes out for every
+   plan (the grounding guard). So `agent_memory` never changes grounding. What
+   `none` against `own` changes is whether `search_past_conversations` is
+   declared, and that **does** change the agent's answers.
+2. **The tier gates reading, never writing.** Every plan's completed runs are
+   indexed (into the team lane under its sharing rule), and the asker's plan is
+   never checked when an answer is collected for the team lane. That is why the opt-out and the erase exist on
+   every plan.
+
+The history window (§6.3) still only hides. User delete, operator retention and
+account deletion are separate mechanisms. Behaviour, API contract and gaps:
+[`GENOS_MEMORY.md`](../spotlight/GENOS_MEMORY.md).
+
 **What shipped, by PR:**
 
 | Pillar | PRs |

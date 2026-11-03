@@ -50,23 +50,36 @@ per the conversational-only standing rule):
 
 The effort ceiling **clamps, never 403s** (a saved preference outlives
 a downgrade); agent-history windows **hide, never delete** (§5's rule,
-applied to agent sessions); safety surfaces (approval previews,
-citations, undo) are identical on every tier by rule.
+applied to agent sessions; erasing is the owner's own action since
+MIP-891, see [`GENOS_MEMORY.md`](../spotlight/GENOS_MEMORY.md) §4);
+safety surfaces (approval previews, citations, undo) are identical on
+every tier by rule.
 
 † **Row label reworded 2026-08-13** (frontend #466, JA 「何を参照するか」).
 The row shipped as *"What it remembers"*, which implied a memory store
-the user could inspect or curate — there is no such UI. The
-entitlement itself is real and unchanged. Be precise about what it
-buys, because it is a billing claim: `agent_memory` widens recall
-scope on **Spotlight search results**, not on the agent's answers. The
-agent's own grounding pins both memory lanes out for *every* tier
-(`origin/search_engine/agent/tools/search_kb.py` — "grounding guard,
-tier-independent"), and the one non-test caller of
-`memory_exclude_lanes()` is the `/search/` typeahead entry point in
-`origin/search_engine/views.py`; `memory_disabled_tools()`
-(`agent/tool_tiers.py`) additionally undeclares
-`search_past_conversations` at `none`. Pinned by
-`origin/tests/test_memory_lanes.py`. Background:
+the user could inspect or curate. `agent_memory` is not a store: it is
+a **read gate**, and every plan writes the same conversation data.
+(MIP-891 later added a page where people see what is shared and erase
+conversations; it does not change the entitlement.) Be precise about what the row buys, because it is a billing claim.
+It changes two things, at two seams:
+
+- **`none` → `own` changes the agent's answers.**
+  `memory_disabled_tools()` (`agent/tool_tiers.py`) undeclares
+  `search_past_conversations` at `none`, so from `own` up the model can
+  recall the user's earlier conversations and ground a reply in them.
+  An earlier version of this footnote said the setting widened only
+  Spotlight search results and not the agent's answers. That was wrong
+  for this step.
+- **`own` → `team` changes only Spotlight typeahead**: "Previous
+  answer" cards. The agent's own grounding pins both memory lanes out
+  for *every* tier (`origin/search_engine/agent/tools/search_kb.py` —
+  "grounding guard, tier-independent"), and the one non-test caller of
+  `memory_exclude_lanes()` is the `/search/` typeahead entry point in
+  `origin/search_engine/views.py`.
+
+Pinned by `origin/tests/test_memory_lanes.py`. What the lanes hold, who
+can erase them and how team sharing is switched off:
+[`GENOS_MEMORY.md`](../spotlight/GENOS_MEMORY.md). Background:
 [`GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §3.5.
 
 ### 1.2 Fair use (the footer — no longer the product)
@@ -194,7 +207,7 @@ blocks a write and never hides data.
 | Agency ladder + memory tool + integrations | `agent/tool_tiers.disabled_tools_for_user` → the `disabled_tools` union in `AgentAskView` **and** the `/decide/` resume leg (incl. a veto on the pending call itself) | none — the tool is simply not declared; at `read` level a system-prompt branch drafts the content for pasting |
 | Effort ceiling (`max_effort`) | `resolve_user_effort(..., max_effort=)` — **clamps, never 403s**; `/agent/models/` marks locked rungs | none — the request runs at the ceiling |
 | Memory lanes | `search.py::_build_filter(exclude_lanes=)` — unconditional, set per entry point only (never blanket: `search_past_conversations` opts into its lane) | lane absent from results |
-| Agent history window | sessions list filter + detail 404 + the `conversation`-lane cutoff in `_build_filter` | hidden sessions (404 = not-found, never "locked") |
+| Agent history window | sessions list filter + detail 404 + the `conversation`-lane cutoff in `_build_filter` | hidden sessions (404 = not-found, never "locked"). Hides only; the owner's delete is separate and not gated by it ([`GENOS_MEMORY.md`](../spotlight/GENOS_MEMORY.md) §4) |
 | Daily AI asks / per-model | `agent_views.AgentAskView` pre-flight | 429 `{error, limit_reached, used, limit, category}` |
 | Web searches | `search_web` tool pre-flight (+ a reach-gate `ToolError` defence) | `ToolError` in the transcript |
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |

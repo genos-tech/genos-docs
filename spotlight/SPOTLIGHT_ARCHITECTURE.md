@@ -36,6 +36,10 @@ The overlay lives in [SpotlightOverlay.tsx](../genos-frontend/src/features/spotl
 │   GET  /api/v2/agent/usage/        AgentUsageView      (daily limit)         │
 │   GET  /api/v2/agent/sessions/     AgentSessionsListView  (history list)     │
 │   GET  /api/v2/agent/sessions/<id>/ AgentSessionDetailView (history detail)  │
+│   DELETE /api/v2/agent/sessions/?team_id=   (erase all in a team)            │
+│   DELETE /api/v2/agent/sessions/<id>/       (erase one conversation)         │
+│   GET  /api/v2/agent/shared-answers/     SharedAnswersView  (shared answers) │
+│   DELETE /api/v2/agent/shared-answers/<run_id>/   (withdraw one)             │
 │                                                                              │
 │   Routed in [search_engine/urls.py]                                          │
 │                                                                              │
@@ -506,7 +510,9 @@ Completed AI answers are collected back into the index so a teammate who later a
 
 - **What's collected** — each clean `AgentRun` (`status="done"`, non-empty answer) becomes one `entity_type="spotlight_answer"` chunk. `search_text` is `"Q: …\nA: …"` so a recall query matches either side; `title` is the original question. v1 collects **single-turn runs only** (a follow-up turn can lean on a prior turn's private source its own steps don't record).
 
-- **ACL — leak-proof, fail-closed** — the answer *body* can quote private content (not just the chips), so the chunk's `acl_user_ids` is set to the **intersection of every source's ACL** — the answer is visible only to users who could have seen *all* of its evidence. Computed in [agent/source_visibility.py](../backend_django/origin/search_engine/agent/source_visibility.py) `shareable_acl_for_sources`, reusing the `agent/acl.py` membership helpers. Any source we can't classify, a single-person/DM/personal-note source (intersection `< 2`), or a run with no internal source → the answer is **dropped**; a previously-collected answer whose source later turned private is purged on the next full reindex via an empty-`EntityChunks` tombstone.
+- **ACL — leak-proof, fail-closed** — the answer *body* can quote private content (not just the chips), so the chunk's `acl_user_ids` is set to the **intersection of every source's ACL** — the answer is visible only to users who could have seen *all* of its evidence. Computed in [agent/source_visibility.py](../backend_django/origin/search_engine/agent/source_visibility.py) `shareable_acl_for_sources`, reusing the `agent/acl.py` membership helpers. Any source we can't classify, or a run with no internal source → the answer is **dropped**. An audience of **one** (the asker alone: a todo, a single-member project) *is* collected since 2026-07-18 (`_MIN_SHARE_AUDIENCE = 1`) and resurfaces only in the asker's own typeahead; a previously-collected answer whose source later turned private is purged on the next full reindex via an empty-`EntityChunks` tombstone.
+
+- **The asker's controls (MIP-891)** — a per-user preference (`CustomUser.share_answers_with_team`, default on) and a per-answer withdrawal (`AgentRun.withheld_from_team_answers`, one-way) keep a run out of the lane; either one turns the run into a tombstone here, and the API purges the existing chunk when the choice is made. Which runs are collected is decided in one function, `shared_answers.judge_run`, shared by the chunker, the "answers shared with your team" list and the orphan sweep. Deleting a conversation purges both lanes' chunks of its runs. Behaviour, contract and gaps: [GENOS_MEMORY.md](./GENOS_MEMORY.md).
 
 - **Provenance** — the chunk stores stored-only `answer_text` (full answer with inline `[type:id]` citation tokens) and `answer_sources` (the SpotlightResult-shaped source dicts), plus `related_entity_ids`. Sources are rebuilt from `AgentStep.result_json` via `reconstruct_sources_for_run(run)` in [controller.py](../backend_django/origin/search_engine/agent/controller.py) — the same builder the History detail view uses. The frontend renders these as the clickable "Previous answer" card (§4).
 
@@ -569,6 +575,7 @@ Used for:
 - **Daily usage limit** — `AgentRun.objects.filter(user_id, started_at__gte=today)`.
 - **Pause / resume** — `pending_approval_token` is the one-shot UUID required (with `run_id`) on `/decide/`.
 - **History list** — `AgentSession.objects.filter(team_id, user_id).order_by("-last_active_at")[:20]`.
+- **History delete** — `DELETE` on a session, or on the list with `team_id`, deletes the runs first and then the sessions in one transaction (runs first because `AgentRun.session` is `SET_NULL`), refuses with 409 while a run is `running`, and purges both index lanes after the commit. See [GENOS_MEMORY.md](./GENOS_MEMORY.md) §4.
 - **History detail** — joins `session.runs` (filtered to ones with `final_answer_text` OR `error_message`), plus `run.steps` prefetched, with sources reconstructed via `reconstruct_sources_for_run(run)` (in [agent/controller.py](../backend_django/origin/search_engine/agent/controller.py), shared with the `spotlight_answer` chunker) for clickable archived citations.
 - **Eval traces** — when `--judge` is on, every case writes its `tool_results` and judge scores to `agent/evals/runs/<ts>.jsonl`.
 

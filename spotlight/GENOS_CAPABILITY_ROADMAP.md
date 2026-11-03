@@ -3,12 +3,13 @@
 **Status:** written 2026-08-02. **Verified against code the same day.**
 **Updated 2026-08-13: all five Tier-0 items (§3) shipped** — api #335/#336/#337,
 frontend #464/#465/#466.
-**Updated 2026-11-03 (MIP-578, MIP-892): the tables now describe `main`; the
+**Updated 2026-11-03 (MIP-578, MIP-891, MIP-892): the tables now describe `main`; the
 analysis around them is still August's.** The agent has **87 tools (50 read, 37
 write), 82 of them over MCP**, and can change tasks, milestones, sprints,
 projects, comments, notes, to-dos and the calendar. Still open: initiative (§5),
-files (§4.3), meeting prep (§4.2), undo and edit-before-approve (§6.5), entry
-points (§6.2) and the memory UI (§6.6). Chat stays read-only by decision (§4.4).
+files (§4.3), meeting prep (§4.2), undo and edit-before-approve (§6.5) and entry
+points (§6.2). The memory UI shipped (MIP-891, §6.6). Chat stays read-only by
+decision (§4.4).
 Each open item has a task under MIP-578 on the Genos board.
 **Question this answers:** _"Genos can already answer almost anything about
 your workspace. What can't it **do** — and which of those actually matter?"_
@@ -97,8 +98,8 @@ days, **M** = one to two weeks, **L** = three weeks or more.
 renumbered because later sections cite these numbers. The live queue starts at
 **#6**. Since then (MIP-578, 2026-11): **#8 shipped**, the reminder half of
 **#10** shipped, **#11** is mostly done, **#15** was decided read-only, **#7** was
-built and then made demo-only, and **#19** was measured and its plan changed
-(§7). Each row that is still open names its task.
+built and then made demo-only, **#18** shipped (MIP-891), and **#19** was measured
+and its plan changed (§7). Each row that is still open names its task.
 
 | # | Item | Tier | Size | Why a user cares |
 | --- | --- | --- | --- | --- |
@@ -106,7 +107,7 @@ built and then made demo-only, and **#19** was measured and its plan changed
 | 2 | ~~[Friendly names in the UI](#33-users-are-reading-function-signatures)~~ **✅ SHIPPED (frontend #464)** | 0 | **S** | People saw `Approval required: update_tasks_bulk` and `create_task(title="…")` |
 | 3 | ~~[Answer in the user's language](#34-seven-localized-locales-zero-language-signal)~~ **✅ SHIPPED (api #336, frontend #465)** | 0 | **S** | A fully-Japanese UI could return an English answer |
 | 4 | ~~[Fix or remove `list_my_mentions`](#32-a-tool-that-is-advertised-and-returns-nothing)~~ **✅ SHIPPED (api #337)** | 0 | **S** | "Who mentioned me?" routed to a stub that always returned empty |
-| 5 | ~~[Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product)~~ **✅ SHIPPED (frontend #466 — reworded, not removed)** | 0 | **S** | The pricing row implied a manageable memory store; the capability is real (recall scope) but still has no UI — see §3.5. (Upload limits were on this row too — wrongly; see §3.5) |
+| 5 | ~~[Stop selling what doesn't exist](#35-a-capability-on-the-pricing-page-with-no-product)~~ **✅ SHIPPED (frontend #466 — reworded, not removed)** | 0 | **S** | The pricing row implied a manageable memory store; the capability is real (recall scope) and had no UI then (MIP-891 added one) — see §3.5. (Upload limits were on this row too — wrongly; see §3.5) |
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
@@ -119,7 +120,7 @@ built and then made demo-only, and **#19** was measured and its plan changed
 | 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) **DECIDED: read-only for now (MIP-885)** | 1 | **L** | Genos cannot send, reply or react — in a chat product. It can now read chats and threads |
 | 16 | [Event triggers](#52-event-triggers) **(open: MIP-886)** | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
 | 17 | [Custom digests](#53-digests-people-actually-want) **(open: MIP-598, MIP-628)** | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
-| 18 | [Memory UI](#66-let-people-see-and-forget) **(open: MIP-891)** | 3 | **M** | Memory is sold per-tier and cannot be viewed, edited, or cleared |
+| 18 | ~~[Memory UI](#66-let-people-see-and-forget)~~ **✅ SHIPPED (MIP-891: api #553/#554, frontend PR)** — see what is shared, stop sharing, erase conversations; no editing | 3 | **M** | Memory was sold per-tier and could not be viewed or cleared |
 | 19 | [Consolidate the tool surface](#7-the-constraint-nobody-sees-the-tool-count-ceiling) **MEASURED, PLAN CHANGED (MIP-881): subsetting retired, merging held** | — | **M** | Not a feature. The fear was that everything above would make every ask slower and dumber; measured, tool count did not (see [`AGENT_TOOL_SURFACE.md`](./AGENT_TOOL_SURFACE.md)) |
 | 20 | [The bigger bets](#8-tier-4--bigger-bets) | 4 | **L** | Multimodal, generative UI, MCP, semantic layer, time-travel |
 
@@ -364,7 +365,12 @@ model to answer in it.
 > scope, because it is a billing claim:** the agent's own grounding pins
 > both memory lanes out for _every_ tier (`agent/tools/search_kb.py` —
 > "grounding guard, tier-independent"), so `own`-vs-`team` differentiates
-> **Spotlight search results, not the agent's answers**. Either way it is
+> **Spotlight search results, not the agent's answers**. (`none`-vs-`own`
+> is a different step and **does** change the agent's answers:
+> `search_past_conversations` is only declared from `own` up, so the model
+> can recall earlier conversations. The 2026-08-13 wording of
+> `SUBSCRIPTION_TIERS.md` §1.1 blurred the two; it was corrected on
+> 2026-11-03.) Either way it is
 > a real, tested entitlement (`test_memory_lanes.py`), so "stop listing
 > it" would have hidden a _working_ differentiator, and "build §6.6" is a
 > separate M-sized item. The zero-cost honest fix was to **reword**: the
@@ -406,6 +412,10 @@ or clear what Genos remembers (§6.6).
 This is a trust problem, not a feature gap, and it has a zero-cost resolution:
 either build it or stop listing it. Note the ordering implication — if §6.6 is
 scheduled, this resolves itself and no billing change is needed.
+
+**Update 2026-11-03 (MIP-891).** §6.6 was built: the view-and-clear UI the two
+paragraphs above say is missing now exists (see §6.6 for what it does and does not
+do). `agent_memory` itself is unchanged and is still a read gate, not a store.
 
 ---
 
@@ -620,6 +630,23 @@ near-miss proposal from a rejection into a success.
 
 ### 6.6 Let people see and forget
 
+**Shipped (MIP-891): genos-api #553 and #554 and a genos-frontend "What Genos
+remembers" page in Genos settings.** People can now:
+
+- **see** which of their answers are shared with their team (anonymous "Previous
+  answer" cards in typeahead; the list carries each answer's audience size);
+- **stop sharing**: everything (a preference, on by default), or one answer at a time;
+- **erase** a conversation, or all of their conversations in one team, including the
+  rows their plan's history window hides. The index documents go with them.
+
+What did **not** ship, on purpose or by consequence: **editing** (a memory here is a
+conversation or a derived index document, so deleting the conversation is the edit);
+"share this one again" for a single withdrawn answer; an erase across all teams
+(account deletion is the whole-account erase); and any view of the rolling summary
+(no endpoint returns it). Behaviour, the API contract and the known gaps are in
+[`GENOS_MEMORY.md`](./GENOS_MEMORY.md). The text below is August's problem
+statement, kept as written.
+
 `agent_memory` is a per-tier capability (`none` / `own` / `team`) sold on the
 pricing page with **no UI to view, edit, or clear what Genos remembers**. For a
 general audience, "what does it know about me and how do I make it forget" is a
@@ -631,7 +658,10 @@ truthfulness one. The entitlement is real; the way to inspect it is what's
 missing.)
 
 Also worth fixing while in there: the settings dialog is titled **"Spotlight
-settings"** in a product branded Genos everywhere else the user looks.
+settings"** in a product branded Genos everywhere else the user looks. (Still so
+on `main` on 2026-11-03: `src/i18n/locales/en/spotlight.ts`, `title`. The frontend
+branch for MIP-891 renames the dialog title and the Settings tab to "Genos"; confirm
+that after it merges.)
 
 ---
 
