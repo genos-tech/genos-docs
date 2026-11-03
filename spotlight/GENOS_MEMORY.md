@@ -4,7 +4,9 @@
 #554 (answers shared with your team) are merged, and §2 to §7 and §9 were checked
 against `main` after the merge. The genos-frontend "What Genos remembers" page (§8) was
 described from its branch before its PR was opened, so check §8 against the merged
-code.
+code. What happens when sharing is turned back on (§5, §9, §10) was written from
+genos-api #556 at `90f5219` before it merged, so check it against `main` if review
+changed that PR.
 
 **Read with:** [`../operations/SUBSCRIPTION_TIERS.md`](../operations/SUBSCRIPTION_TIERS.md)
 §1.1 (what each plan sells), [`../operations/UX_TIER_MODEL_PLAN.md`](../operations/UX_TIER_MODEL_PLAN.md)
@@ -150,11 +152,43 @@ team-lane documents are purged at once, after commit. The purge also removes the
 preference is saved even if the index is unreachable, and every repeat of "off" retries a
 failed purge. Their private recall lane is untouched.
 
-**Turning it back on re-indexes nothing by itself.** The next reindex that visits a run
-collects it again. The cron pass is incremental (`--since-minutes 11`) and the chunker
-windows on the run's start time, so only answers from the last few minutes return on
-their own. Older answers come back on a full `opensearch_reindex`, which no cron runs; an
-operator has to.
+**Turning it back on re-collects the newest answers at once, in the background**
+(genos-api #556). Only a real change from off to on does it: a `PATCH` that keeps it on
+does nothing extra, and off to off is still just the purge retry above. After the commit,
+a daemon thread in the web worker (`shared_answers.reshare_team_lane_for_user`) takes the
+user's newest `RESHARE_SCAN_LIMIT` (500) completed runs, newest first and across all
+their teams, and feeds them through the same per-run builder as the batch reindex (so
+`judge_run` decides) and the ordinary ingestion path: hash-diff against `RagChunk`, embed
+what is new, bulk write. A withdrawn run, a follow-up turn, a run built from private
+sources and every other user's runs stay out exactly as in the reindex, and a full
+reindex afterwards finds everything unchanged. The `PATCH` never waits for the job and
+returns the new value whatever happens to it.
+
+What the job does not promise:
+
+- **The bound is 500 runs audited, not 500 answers.** It counts every `done` run with an
+  answer, so follow-ups, withdrawn runs and runs with private sources use up part of the
+  500 and index nothing. Older runs are not visited (the log says when the bound was
+  hit). The cron pass is incremental (`--since-minutes 11 --catch-up`: the last 11
+  minutes, or since the last successful pass if that is earlier) and the chunker windows
+  on the run's start time, so they come back only on a full `opensearch_reindex`, which no
+  cron runs; an operator has to.
+- **An unreachable index or embedder is not retried.** A chunk that failed is not
+  recorded as indexed, and the pass stops after 3 failed runs in a row instead of
+  embedding all 500 for nothing. What it did not reach returns on the next incremental
+  pass if it is from the last few minutes, otherwise on a full reindex or when the user
+  turns sharing off and on again.
+- **A restart loses the job.** It lives on one thread of one web worker. A deploy, or a
+  gunicorn recycle from `--max-requests`, kills it, and nothing records that this user
+  "still needs re-collecting". The newest runs go first, so what is lost is the oldest;
+  it waits for a full reindex or the next off to on.
+- **Off wins.** The job checks the preference when it starts, again before each write
+  and once more at the end, where it purges anything that landed after the off purge. The
+  orphan sweep (§4) is the backstop.
+- **Rapid toggles can run two jobs for one user.** Ingestion is idempotent (the same
+  chunk ids and text), so at worst the same work, embeddings included, is done twice.
+
+Nothing here has been run against a real OpenSearch or embedder (§9).
 
 **Withdraw one answer.** `DELETE` on the run sets the flag and purges that run's team
 document. The conversation, the run and the asker's recall chunk stay. It is
@@ -168,8 +202,9 @@ queries); `has_more` says when either cap cut it short. It is not limited by the
 window, includes audience-of-one answers, and is empty when the preference is off.
 `audience_size` counts the people the sources allow, the caller included. It is **not**
 the number who will see a card: viewers below a `team` plan never get cards, and an
-answer is only in the index once a reindex has visited it. Deleting the conversation
-removes its answer from the list.
+answer is only in the index once a reindex pass has visited it or, after sharing is turned
+back on, the background re-collection above has (the list is ahead of the index until
+that job finishes). Deleting the conversation removes its answer from the list.
 
 ## 6. API contract
 
@@ -252,9 +287,14 @@ branch renames the Settings tab and the dialog title from "Spotlight" to "Genos"
 
 ## 9. Known gaps
 
-- **Never run against a real OpenSearch.** Both API PRs test the purge, the sweep and
-  the chunkers against an in-memory index that honours deletes. Until someone deletes a
-  real conversation on a real index, the purge path is untested end to end.
+- **Never run against a real OpenSearch.** The API PRs test the purge, the sweep, the
+  chunkers and the re-collection (#556) against an in-memory index that honours deletes
+  (and, since #556, index and update writes), with a stubbed embedder and, for the
+  re-collection, the thread stubbed and the job run inline. Until someone deletes a real
+  conversation on a real index, the purge path is untested end to end. Turning sharing
+  back on is in the same state: the real thread, the real embedder and the real index
+  write have not run together. (#556's author drove a real daemon thread after a real
+  commit once, by hand, on the test database; that run is not committed.)
 - **A stuck run blocks deletion until someone reaps it.** A worker that dies leaves its
   run in `running`, and the 409 lasts until `reap_stale_agent_runs` closes it (default
   threshold 2 hours). That command has **no cron in `.railway/railway.ts`**: its
@@ -264,8 +304,16 @@ branch renames the Settings tab and the dialog title from "Spotlight" to "Genos"
   the command, not "2 to 3 hours".
 - **Withdrawing is one-way.** There is no per-answer "share again"; the only way back is
   a database edit that clears `withheld_from_team_answers`.
-- **Re-enabling sharing is not immediate** (§5): older answers need a full reindex that
-  nothing schedules.
+- **Re-enabling sharing starts at once but is not durable** (§5): the newest 500 runs
+  are re-collected in the background, and nothing records that the job is unfinished. A
+  restart (a deploy, a gunicorn recycle) loses it, and runs past the 500 need a full
+  reindex that nothing schedules.
+- **The page can list an answer the re-collection never visited.** The job's 500 are the
+  user's newest runs across all their teams. The list the page shows (`?team_id=`)
+  audits up to 500 candidates inside that one team. For someone with more than 500 runs
+  across teams, the page can list an answer that teammates cannot find. The list without
+  `team_id` audits the same newest 500 as the job. (Read from `collectable_runs_for_user`
+  and `reshare_team_lane_for_user`, not exercised.)
 - **A document with no tracking row is invisible to the sweep.** If OpenSearch is down at
   delete time and `RagChunk` never tracked the document, nothing retries it. (Read from
   the code, not exercised.)
@@ -284,10 +332,10 @@ branch renames the Settings tab and the dialog title from "Spotlight" to "Genos"
 | Piece                        | File                                                                                                                                                     |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Delete verbs, list, withdraw | `origin/search_engine/agent_views.py` (`_delete_agent_conversations`, `SharedAnswersView`, `SharedAnswerDetailView`)                                     |
-| The collection rule          | `origin/search_engine/shared_answers.py` (`judge_run`, `still_shareable`, `collectable_runs_for_user`)                                                   |
-| Team-lane chunker            | `origin/search_engine/chunkers/spotlight_answer_chunker.py`                                                                                              |
+| The collection rule          | `origin/search_engine/shared_answers.py` (`judge_run`, `still_shareable`, `collectable_runs_for_user`, `reshare_team_lane_for_user`)                     |
+| Team-lane chunker            | `origin/search_engine/chunkers/spotlight_answer_chunker.py` (`spotlight_answer_chunks_for_run`)                                                          |
 | Recall-lane chunker and hook | `origin/search_engine/chunkers/conversation_chunker.py`, `ingestion.ingest_conversation_run`                                                             |
 | Purge and sweep              | `origin/search_engine/purge.py` (`purge_agent_runs`, `sweep_orphans`, `_RESOLVERS`)                                                                      |
 | Plan gates                   | `origin/search_engine/search.py` (`memory_exclude_lanes`), `agent/tool_tiers.py` (`memory_disabled_tools`), `agent/tools/search_kb.py` (grounding guard) |
-| Preference                   | `origin/views/common/user_views.py` (`ShareAnswersPreferenceView`); migrations `origin/0215`, `search_engine/0029`                                       |
-| Tests                        | `origin/tests/test_agent_conversation_delete.py`, `test_shared_answers.py`, `test_memory_lanes.py`                                                       |
+| Preference                   | `origin/views/common/user_views.py` (`ShareAnswersPreferenceView`, which starts the re-collection); migrations `origin/0215`, `search_engine/0029`       |
+| Tests                        | `origin/tests/test_agent_conversation_delete.py`, `test_shared_answers.py`, `test_shared_answers_reshare.py`, `test_memory_lanes.py`                     |
