@@ -406,7 +406,6 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [x] Delete task note (`ModalDeleteTaskNote`)
 - [x] `TaskNoteHeader` renders with task info
 - [x] `TaskPreviewPanel` in notes — opens task details side panel
-- [x] Task meta loads (`loadTaskMeta`)
 
 ### 9-5. Favorite Notes
 - [x] `FavoriteNoteSection` shows favorite notes
