@@ -192,14 +192,15 @@ flip a borderline intent):
   way out and the app's agent has no tool by it. A routing case that names a tool
   that is not registered fails `test_gold_names_only_registered_tools`.
 
-The prompt and declarations measured 127,860 characters at the top of the stack
+The prompt and declarations measured 127,860 characters at the top of that stack
 (about 30.4k tokens), against 116,940 on `main` (about 27.8k), so the cap (§6,
 rule 3) went from 118,000 to 130,000 in four steps, each with its routing cases.
+The next section took it to 133,000.
 
 What that means. The figure is the fixed part of an in-app agent request: the
 system prompt plus every tool's name, description and parameters. It goes out on
 every model call, whatever the user asks, so a longer tool description is paid
-for on every request, not only when that tool is used. The 10,920 characters this
+for on every request, not only when that tool is used. The 10,920 characters that
 stack added are about 2,600 tokens per call, billed at the cached rate (the test's
 own estimate is about a tenth of normal input) once the cache is warm. The cap is
 a ceiling that `test_agent_prefix_budget` enforces, not an amount that gets used
@@ -207,6 +208,53 @@ up: nothing happens at 130,000 except that the test fails, so the next addition
 has to be argued for with the routing eval and the number raised in the same PR.
 MCP clients get the tool descriptions but not this system prompt, and the size of
 the published catalog has not been measured since 63 tools (§8).
+
+### Tags, labels, join requests and the project delete
+
+Five more tools joined the registry to finish MIP-882 (genos-api #547 to #549, 82
+tools to 87): `add_project_tag`, `manage_project_labels`, `approve_join_request`,
+`decline_join_request` and `delete_project`. The last is in the app only, so the
+MCP catalog went from 78 to 82. Same instrument, `gemini-3.5-flash-lite`, first tool
+chosen, prompts written by us:
+
+| | Right first tool |
+| --- | --- |
+| The 5 new intents (tag, label create and assign, approve and decline a join request, delete a project) and their neighbours, both languages, 8 repetitions, before any description edit (224 calls) | 96.4%: only the Japanese "create a personal note" missed |
+| The same set after `create_note`'s wording changed (288 calls) | 99.3%: one Japanese miss that is an accepted first read |
+| The 4 Japanese intents still missing after that, after `list_sprints` and `list_milestones` said a number the user gives is the id, 8 repetitions | 93.8%: only `milestone_delete_by_name` missed, 2 of 8 |
+| The full eval at the top of the stack (124 intents, 248 calls, one run) | 248 of 248, English and Japanese 100% |
+
+The prompt and declarations measured 131,894 characters at the top of the stack
+(about 31.4k tokens), against 116,940 on `main` before the MIP-882 and MIP-883 work
+(about 27.8k), so the cap went to 133,000. Across both stacks that is 14,954
+characters, about 3,600 tokens per call, at the cached rate.
+
+Three lessons. The first is about the prefix, the other two about names:
+
+- **A larger prefix flips intents that no edit touched, in either direction.**
+  Growing the prompt by about 3.8k characters left five Japanese intents missing on
+  one full pass, two of them new against the previous stack's top (`sprints_list` and
+  `milestone_delete_by_name`, both "look up the project first"), and the Japanese
+  "create a personal note" going to `list_note_folders` 8 of 8, as it had three times
+  before. Disabling any one of the new tools changed the note intent's result, and two
+  of them restored it, so it was not what any tool said. Two small edits to the
+  intents' own tools (`create_note` now says "Do NOT call list_note_folders first
+  unless the user names a folder"; the `project_id` of `list_sprints` and
+  `list_milestones` says a number the user gives is the id) and the full pass was 248
+  of 248, including three misses that no edit touched. One pass is one sample. Compare
+  by what moved, fix the intent's own tool, and don't tune further than that.
+- **An argument is named for what resolves it, not only for what it is.** The
+  approval card swaps ids for names by argument name, and `item_id` already means a
+  to-do there. A join request's id, as `list_my_inbox` returns it, is an `item_id`
+  too, so `approve_join_request` takes `inbox_item_id`. With the old name the card
+  would have labelled a request that happened to share a number with one of the
+  caller's to-dos with that to-do's title, on the screen where the user decides.
+- **A result key that holds user text needs a fence key of its own when the same key
+  holds an identifier elsewhere.** `list_project_tags` returns a tag's `name`, which
+  the model passes back as an identifier and so stays bare (`EXEMPT_TOOL_KEYS`), and
+  now the team's project labels, which are display text addressed by id. The labels
+  use `label_name`, which the result fence wraps. The requester's name in the
+  join-request results is `username`, wrapped for the same reason.
 
 ## 4. Why subsetting is retired
 
@@ -275,9 +323,9 @@ they are.
    still saves characters, and matches how people ask.
 2. **A new tool is fine when it's a distinct job.** The model tells similar
    tools apart well. Don't merge just to lower a count.
-3. **`test_agent_prefix_budget` holds the prompt and declarations to 130,000
+3. **`test_agent_prefix_budget` holds the prompt and declarations to 133,000
    characters** (115,000, about 27k tokens, when this was first written). They
-   measured 116,940 on genos-api #536 and 127,860 on #544. Going over is a decision: show with the
+   measured 116,940 on genos-api #536, 127,860 on #544 and 131,894 on #549. Going over is a decision: show with the
    routing eval that the addition earns its place, and raise the number in the
    same PR. One day's new tools added about 3.6k tokens before anything noticed.
 4. **Add a prompt to `routing_cases.yaml` in both languages.** A test fails
