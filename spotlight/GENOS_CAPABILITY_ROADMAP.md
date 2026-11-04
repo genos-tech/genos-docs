@@ -7,9 +7,14 @@ frontend #464/#465/#466.
 analysis around them is still August's.** The agent has **87 tools (50 read, 37
 write), 82 of them over MCP**, and can change tasks, milestones, sprints,
 projects, comments, notes, to-dos and the calendar. Still open: initiative (§5),
-files (§4.3), meeting prep (§4.2), undo and edit-before-approve (§6.5) and entry
+files (§4.3), meeting prep (§4.2), the reason on reject (§6.5) and entry
 points (§6.2). The memory UI shipped (MIP-891, §6.6). Chat stays read-only by
 decision (§4.4).
+**Updated 2026-11-04 (MIP-889): edit-before-approve and undo shipped** (genos-api
+#570–#572, genos-frontend #652–#653; §6.5, and
+[`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) for the contracts and the
+limits). Undo covers 7 of the 37 write tools. A **reason on reject** and telling the
+model about an edit or an undo are not built.
 Each open item has a task under MIP-578 on the Genos board.
 **Question this answers:** _"Genos can already answer almost anything about
 your workspace. What can't it **do** — and which of those actually matter?"_
@@ -98,7 +103,8 @@ days, **M** = one to two weeks, **L** = three weeks or more.
 renumbered because later sections cite these numbers. The live queue starts at
 **#6**. Since then (MIP-578, 2026-11): **#8 shipped**, the reminder half of
 **#10** shipped, **#11** is mostly done, **#15** was decided read-only, **#7** was
-built and then made demo-only, **#18** shipped (MIP-891), and **#19** was measured
+built and then made demo-only, **#14** shipped (MIP-889; the reject reason is not built),
+**#18** shipped (MIP-891), and **#19** was measured
 and its plan changed (§7). Each row that is still open names its task.
 
 | # | Item | Tier | Size | Why a user cares |
@@ -116,7 +122,7 @@ and its plan changed (§7). Each row that is still open names its task.
 | 11 | [Show what was just done](#64-close-the-loop-after-a-write) **MOSTLY SHIPPED**: chips on agent writes, none for calendar events (MIP-890) | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
 | 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
-| 14 | [Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy) **(open: MIP-889)** | 3 | **M** | Approve is one-way; the only options are yes and no |
+| 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject is not built | 3 | **M** | Approve was one-way; the only options were yes and no |
 | 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) **DECIDED: read-only for now (MIP-885)** | 1 | **L** | Genos cannot send, reply or react — in a chat product. It can now read chats and threads |
 | 16 | [Event triggers](#52-event-triggers) **(open: MIP-886)** | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
 | 17 | [Custom digests](#53-digests-people-actually-want) **(open: MIP-598, MIP-628)** | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
@@ -622,6 +628,26 @@ progress strip and some prose, with no link to the tasks.)
 
 ### 6.5 Make approval feel safe, not heavy
 
+**Mostly shipped (MIP-889): genos-api #570, #571 and #572, genos-frontend #652 and
+#653.** Contracts, the per-tool table, how to add a tool and the limits are in
+[`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md). In short:
+
+- **Edit before approving** shipped for 9 of the 37 write tools: plain values only (text,
+  a choice, a date, a reminder, tag names), never an id or a person. The server checks
+  the edit before the approval is spent, so a typo is a 422 on a card that still works.
+- **Undo** shipped for 5 tools fully and 2 partly (`create_task`, `update_task`,
+  `restore_task_body`, `add_comment`, `create_note`, `update_note`,
+  `restore_note_version`), for 7 days and only while nothing has changed since. The other
+  30 say "Can't be undone" on the card before the person approves. **App only:** a write
+  over MCP keeps no pre-image.
+- **Not built:** a **reason on reject**, so the model still cannot self-correct from a
+  rejection; **telling the model** that a write was edited or undone (after either, its
+  context still describes the write as proposed or as done); and undo for bulk updates,
+  plans and everything marked `not_yet` in that doc's table. The first two change what
+  the model sees and wait for an eval.
+
+The text below is August's problem statement, kept as written.
+
 Approve is one-way. There is **no undo, no edit-before-approve, and no reason
 field on reject** (so the model can't self-correct). For write-heavy workflows —
 exactly the ones decision 1's audience wants — this is the friction that
@@ -762,7 +788,9 @@ Recorded so they don't get re-proposed — the convention borrowed from
 - **Autonomous writes without approval — _in the app_.** Offered on 2026-08-02
   and explicitly declined. The approval rule is identical on every tier, by
   rule; a "trust this tool" preference would be the first exception. Revisit
-  only with a real reason and a real undo (§6.5) already shipped.
+  only with a real reason and a real undo (§6.5) already shipped. Undo has since
+  shipped for 7 of the 37 write tools (§6.5); deletes and writes that notify people
+  have none.
 
   **The MCP surface is the one exception, and it is deliberate** (genos-api
   #356, [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.3).
@@ -776,9 +804,11 @@ Recorded so they don't get re-proposed — the convention borrowed from
   This is not the declined proposal wearing a different hat. What was declined
   was dropping the card **where there is a user to show it to**; this is a
   surface that has no card to drop. Keep the two apart when either is revisited:
-  shipping §6.5's undo would change the in-app answer, and would make
-  `delete_calendar_event` — currently the one published write with no undo —
-  recoverable here too.
+  §6.5's undo (shipped 2026-11-04) changed the in-app answer only. It is **not
+  there over MCP**: a tool captures a pre-image only on the in-app approve path
+  (`capture_undo`), so an MCP write keeps none. And it does not make
+  `delete_calendar_event` recoverable anywhere: that tool is `none` in the undo map,
+  as `irreversible_delete` (the calendar deletes the event for good).
 - **Multi-agent orchestration.** The docs argue repeatedly for a well-tuned
   single agent over a swarm, citing Anthropic and Cognition. Nothing here needs
   it.

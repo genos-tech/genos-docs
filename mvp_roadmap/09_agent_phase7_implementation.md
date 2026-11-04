@@ -126,6 +126,14 @@ The `/decide/` stream emits:
 2. `tool_call_result` or `tool_call_error` — depending on execution outcome or rejection
 3. `answer_delta` × N → `done` — the model's final answer
 
+> **Added 2026-11-04 (MIP-889), nothing above changed.** The pending event also carries
+> `editable` (the argument paths the card may let the person change), `undoable` and, when
+> that is false, `undo_reason`. `/decide/` takes an optional `edited_args` on an approve; a
+> refused edit is a 422 `{error, field_errors}` that does not consume the token. The
+> approved `tool_call_result` can carry `edited`, `edited_arguments` and `undo`. The undo
+> itself is a separate endpoint. Contracts and limits:
+> [`../spotlight/AGENT_APPROVAL_EDIT_UNDO.md`](../spotlight/AGENT_APPROVAL_EDIT_UNDO.md).
+
 ---
 
 ## 4. The state model
@@ -152,7 +160,7 @@ Stop once the pending step is found — nothing after it belongs in the pre-deci
 
 1. Controller generates a fresh UUID and emits it with `tool_call_pending_approval`.
 2. View stores it on `AgentRun.pending_approval_token` and sets `status = "awaiting_approval"`.
-3. `/decide/` validates: `str(run.pending_approval_token) == approval_token`.
+3. `/decide/` validates: `str(run.pending_approval_token) == approval_token`. Since MIP-889 an approve's `edited_args` are also checked here, against the paused step and before step 4: a refused edit is a 422 and leaves the token unspent.
 4. **Before calling `resume_agent`**: consume the token with ONE conditional `UPDATE` (matches only while the run is still `awaiting_approval` on this token, and must change exactly one row), setting `status = "running"`. A request that loses the race gets a 409 (`run is not awaiting approval`) and runs nothing; if the consume itself fails, the answer is a 503 and the run stays awaiting approval. (Before genos-api #568 the token was cleared by an unconditional save, which only gave a 409 to requests arriving one after the other; two requests that overlapped could both run the write.)
 
 ---

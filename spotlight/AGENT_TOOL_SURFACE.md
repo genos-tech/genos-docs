@@ -341,6 +341,10 @@ they are.
    Adding a `get_current_user` hint then flipped English edit from 10/10 to 0/8.
    Leading each description with the read it needs first (`fetch_task`,
    `get_task_history`) fixed all three intents.
+7. **A tool that requires approval also decides whether a person can edit it
+   and whether it can be undone.** Add it to `EDITABLE_FIELDS` and to
+   `UNDO_SUPPORT`; a test fails until you do. See
+   [`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) §4.
 
 ### What is still not reachable
 

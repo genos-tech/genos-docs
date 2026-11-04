@@ -115,9 +115,26 @@ A checklist in the tools README / PR template. Every new tool ships with:
   fetched), it goes through the `agent/egress.py` check the way `search_web`
   does. Retrieved text can steer the model into putting private data in
   that argument, so the check has to run before the call goes out.
-- [ ] **Undo** — if it destroys something that can't be recovered, mark it
+- [ ] **Can't be undone (MCP)** — if it destroys something that can't be recovered, mark it
   `destructive=True` in `views/public/mcp/tools.py`. On MCP, a key must then be
-  opted in with `allow_destructive` to call it (MIP-723).
+  opted in with `allow_destructive` to call it (MIP-723). This is the MCP opt-in
+  only: whether the in-app card offers **Undo** is a separate map, in the item
+  after next.
+- [ ] **Edit before approving** — a tool that requires approval gets an entry in
+  `EDITABLE_FIELDS` (`origin/search_engine/agent/approval_edits.py`): the plain
+  values a person may fix on the card (a title, a date, a body), or an explicit
+  `_NONE`. Never a target id, a person or a pick from a list. A listed field's
+  rule must be at least as strict as the tool's own. `test_agent_approval_edits`
+  fails until the decision is made, and runs one value through the allow-list and
+  through the real tool (MIP-889).
+- [ ] **Undo (in the app)** — a tool that requires approval gets an entry in
+  `UNDO_SUPPORT` (`origin/search_engine/agent/undo.py`): `full`, `partial` or
+  `none`, with a reason code in `UNDO_REASONS` unless it is `full` (the card shows
+  it before the person approves). A tool that can be undone returns its pre-image
+  under `__undo__` only when `ctx.capture_undo`, and needs a handler in
+  `undo_apply.HANDLERS`. `test_agent_undo_map` fails until the decision is made
+  (MIP-889). The web client has three copies no test binds:
+  [`AGENT_APPROVAL_EDIT_UNDO.md`](AGENT_APPROVAL_EDIT_UNDO.md) §4.
 - [ ] **`requires_approval=True` for any write** (enforced generically by §4.1,
   but call it out so the author sets it deliberately).
 - [ ] **Quota/tier wiring** — external or expensive tools (web, LLM-heavy) are
@@ -151,7 +168,10 @@ invariant in `runNdjsonStream` depends on knowing every terminal event).
 
 > **Known limit:** a name-level check catches new/removed/renamed *events* — the
 > highest-value case. It does **not** catch a field rename *within* an event
-> (`dispatchLine` reads `evt.step`, `evt.approval_token`, …). Treat it as a
+> (`dispatchLine` reads `evt.step`, `evt.approval_token`, …). The fields MIP-889
+> added (`editable`, `undoable`, `undo_reason` on the pending approval; `edited`,
+> `edited_arguments`, `undo` on the result) are exactly that kind, and so is the
+> undo route, so nothing cross-checks them. Treat it as a
 > tripwire for the event vocabulary, not a full schema contract. A shared typed
 > schema (JSON Schema / codegen) is the LATER version (§7).
 
@@ -278,6 +298,8 @@ deferral a decision, not an oversight.
   `Tool`, `ToolContext`, `ToolError`, `requires_approval`,
   `wrap_workspace_content`.
 - Controller (event emission, subsetting, approval): `origin/search_engine/agent/controller.py`.
+- Editing a write before approving it, and undoing an approved one:
+  [`AGENT_APPROVAL_EDIT_UNDO.md`](AGENT_APPROVAL_EDIT_UNDO.md).
 - Wire protocol (frontend): `genos-frontend/src/services/agentApi.ts` —
   `AgentEvent`, `runNdjsonStream`, `dispatchLine`.
 - Deploy + per-service env pitfalls:

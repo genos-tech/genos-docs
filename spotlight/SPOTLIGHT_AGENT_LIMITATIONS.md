@@ -155,6 +155,13 @@ in `search_engine/agent/tools/`):
 - **All write tools require explicit user approval.** The model *proposes*
   args; the user sees them and confirms (`requires_approval=True`). The agent
   never writes autonomously.
+- **A person can fix a proposal before approving it, and undo some writes
+  afterwards.** Edit before approving covers plain values on 9 of the 37 write
+  tools; Undo covers 7 of them (5 fully, 2 partly), for 7 days and only while
+  nothing has changed since. Every other write says "Can't be undone" on the
+  card before it is approved. There is **no reason field on reject**, and the model
+  is **not told** about an edit or an undo
+  ([`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) §6).
 - **Everything is ACL-filtered to the requesting user.** The agent can only
   read or write what that user can access — a task in a project they're not a
   member of is invisible to it, even when another entity references it. Graph
