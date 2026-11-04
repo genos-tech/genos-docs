@@ -37,6 +37,10 @@ root.
   for adding a tool. `GENOS_MEMORY.md` is what Genos remembers about a person
   (conversations, the recall lane, the team-shared answer lane), how they stop
   sharing or erase it, and the API contract for that.
+  `AGENT_APPROVAL_EDIT_UNDO.md` is how a person edits a proposed write before
+  approving it and undoes an approved one: the `/decide/` and undo contracts, a
+  per-tool table of what is editable and undoable, how to add a write tool, and
+  what is not built (a reason on reject).
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine

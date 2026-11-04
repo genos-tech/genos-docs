@@ -33,6 +33,7 @@ The overlay lives in [SpotlightOverlay.tsx](../genos-frontend/src/features/spotl
 │   GET  /api/v2/search/             SearchView          (typeahead)           │
 │   POST /api/v2/agent/ask/          AgentAskView        (streaming NDJSON)    │
 │   POST /api/v2/agent/decide/       AgentDecideView     (resume after pause)  │
+│   POST /api/v2/agent/runs/<run>/steps/<step>/undo/  AgentStepUndoView (undo) │
 │   GET  /api/v2/agent/usage/        AgentUsageView      (daily limit)         │
 │   GET  /api/v2/agent/sessions/     AgentSessionsListView  (history list)     │
 │   GET  /api/v2/agent/sessions/<id>/ AgentSessionDetailView (history detail)  │
@@ -408,14 +409,16 @@ All tools live in [agent/tools/](../backend_django/origin/search_engine/agent/to
 
 ### Write tools (require approval)
 
-Flagged `requires_approval=True` on the Tool instance: `create_task`, `update_task`, `assign_task`, `add_comment`, `create_note`, `update_note`, `create_calendar_event`, `update_calendar_event`, `delete_calendar_event`.
+Every tool flagged `requires_approval=True` on its Tool instance: 37 today, among them `create_task`, `update_task`, `add_comment`, `create_note`, `update_note`, the calendar writes and the milestone, sprint, project and note-folder writes. The authoritative list is the key set of `EDITABLE_FIELDS` ([approval_edits.py](../backend_django/origin/search_engine/agent/approval_edits.py)) and of `UNDO_SUPPORT` ([undo.py](../backend_django/origin/search_engine/agent/undo.py)); a test holds each to the registry, so a new write tool cannot merge without deciding both.
 
 When the LLM emits one of these, the controller:
-1. Persists the call as `pending` on AgentRun + mints a one-shot `pending_approval_token`.
-2. Emits `tool_call_pending_approval` with `{tool_name, arguments, approval_token, run_id}`.
+1. Persists the call as `pending` on AgentRun + mints a one-shot `pending_approval_token`. The step's `arguments_json` is the model's own call and is never changed afterwards (it is replayed to the model).
+2. Emits `tool_call_pending_approval` with `{tool_name, arguments, approval_token, run_id, editable, undoable}` (+ `undo_reason` when `undoable` is false). `editable` is the list of argument paths the card may let the person change; `undoable` is a prediction of whether the write could be undone after approval.
 3. Stops the stream (StreamingHttpResponse ends).
 
-Frontend renders an ApprovalCard. User clicks Approve or Reject → POST `/api/v2/agent/decide/` with `{run_id, approval_token, decision}`. The view validates ownership + token, calls `resume_agent` which rebuilds messages from the persisted AgentRun + steps and re-enters the loop (running or skipping the tool depending on decision).
+Frontend renders an ApprovalCard. User clicks Approve or Reject → POST `/api/v2/agent/decide/` with `{run_id, approval_token, decision}`, plus on an approve an optional `edited_args` (`{path: new value}` for the paths in `editable`). The view validates ownership + token, **checks the edit against the paused step before the token is spent** (a refused edit is a 422 `{error, field_errors}` and the run stays awaiting approval), consumes the token, then calls `resume_agent` which rebuilds messages from the persisted AgentRun + steps and re-enters the loop (running or skipping the tool depending on decision). On an approve it runs the tool with the model's arguments plus the patch, and with `ctx.capture_undo` set, so the write keeps a pre-image on `AgentStep.undo_json`.
+
+The approved `tool_call_result` then carries `edited: true` + `edited_arguments` (when the person changed anything) and `undo: {step_id, available_until}` (when a pre-image was stored). The Undo click is its own endpoint, `POST /api/v2/agent/runs/<run_id>/steps/<step_id>/undo/`: no model, no second approval, through the service layer. The contracts, the per-tool table and the limits are in [AGENT_APPROVAL_EDIT_UNDO.md](./AGENT_APPROVAL_EDIT_UNDO.md).
 
 ### Source emission per tool
 
@@ -566,14 +569,17 @@ last_active_at                     status                       arguments_json
                                    error_message                result_json
                                    pending_approval_token       answer_text
                                    session_id (FK, SET_NULL)    error
-                                   started_at                   created_at
-                                   finished_at
+                                   started_at                   edited_arguments_json
+                                   finished_at                  decision, decided_at
+                                                                undo_json, undone_at
+                                                                created_at
 ```
 
 Used for:
 - **Multi-turn memory** — `_load_prior_turns(session, max_turns)` returns the last N (query, final_answer) pairs.
 - **Daily usage limit** — `AgentRun.objects.filter(user_id, started_at__gte=today)`.
 - **Pause / resume** — `pending_approval_token` is the one-shot UUID required (with `run_id`) on `/decide/`.
+- **Edit and undo** — `edited_arguments_json` is the person's `{path: value}` patch kept beside the model's own `arguments_json`; `decision` and `decided_at` record the answer to the card; `undo_json` is the pre-image of an approved write (never in `result_json`, which is replayed to the model) and `undone_at` is set once, by the undo. See [AGENT_APPROVAL_EDIT_UNDO.md](./AGENT_APPROVAL_EDIT_UNDO.md).
 - **History list** — `AgentSession.objects.filter(team_id, user_id).order_by("-last_active_at")[:20]`.
 - **History delete** — `DELETE` on a session, or on the list with `team_id`, deletes the runs first and then the sessions in one transaction (runs first because `AgentRun.session` is `SET_NULL`), refuses with 409 while a run is `running`, and purges both index lanes after the commit. See [GENOS_MEMORY.md](./GENOS_MEMORY.md) §4.
 - **History detail** — joins `session.runs` (filtered to ones with `final_answer_text` OR `error_message`), plus `run.steps` prefetched, with sources reconstructed via `reconstruct_sources_for_run(run)` (in [agent/controller.py](../backend_django/origin/search_engine/agent/controller.py), shared with the `spotlight_answer` chunker) for clickable archived citations.

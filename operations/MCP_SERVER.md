@@ -436,7 +436,11 @@ burn its turn waiting for a card that will never be clicked. The
 [capability roadmap](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §9 records
 "autonomous writes without approval" as declined; that decision is about
 **Genos's own in-app agent**, which does have a user present, and this
-surface is the documented exception to it.
+surface is the documented exception to it. The in-app card's two newer
+safeguards stop at the same line: **edit before approving** and **Undo**
+(MIP-889, [`AGENT_APPROVAL_EDIT_UNDO.md`](../spotlight/AGENT_APPROVAL_EDIT_UNDO.md))
+exist only on the approve path. A write made over MCP keeps no pre-image and
+cannot be undone from the app.
 
 Two consequences worth knowing before you mint a write key:
 
@@ -593,7 +597,7 @@ arrived:
 
 | `via.kind` | Meaning |
 | --- | --- |
-| `app` | Someone signed in to the Genos UI |
+| `app` | Someone signed in to the Genos UI. When the person clicked Undo on an agent's write it also carries `undo_of: {run_id, step}` (`step` is the step index in that run) |
 | `agent` | Genos's own assistant, after the user approved the write |
 | `api_key` | A public-API or MCP call. Also carries `key_id`, `key_name` and `key_prefix`, so a connected agent can tell its own writes from a UI edit by the same person |
 | `pr_merge` | Closed by a merged GitHub PR (`pr_url` says which). No actor — the webhook is unauthenticated |

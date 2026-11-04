@@ -34,9 +34,9 @@ resume protocol this extends), [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_
   **before** the person approves ("Can't be undone", with a reason).
 - **Undo is state-based.** It is offered for a window, and then only while nothing has
   changed since. A field someone else changed is left alone and reported.
-- **Neither feature touches what the model sees.** An edit does not rewrite the model's own
-  call, and an undo does not tell the model anything. That is a deliberate boundary and
-  also the main known limitation (§6).
+- **Neither feature tells the model anything.** An edit does not rewrite the model's own
+  call, and an undo is not reported to it. That is a deliberate boundary (it would change
+  the prompt, which needs an eval) and also the main known limitation (§6).
 - **Both are app-only.** MCP has no approval card and keeps no pre-image: `capture_undo`
   is set on the approve path alone.
 
@@ -98,7 +98,7 @@ arguments and not "send the new arguments".
 
 | Event | New field | Meaning |
 | --- | --- | --- |
-| `tool_call_pending_approval` | `editable` | The paths of this call the card may render as editable, and the **only** paths `/decide/` accepts. `[]` when none. At those paths `arguments` holds the value as the tool will receive it (§2.3, last rule) |
+| `tool_call_pending_approval` | `editable` | The paths of this call the card may render as editable, and the **only** paths `/decide/` accepts. `[]` when none. At those paths `arguments` holds the value as the tool will receive it (§2.3, "Typed text is not a copy of a fence") |
 | `tool_call_start` (on resume) | | After an edit, `arguments` is the **effective** arguments, so the strip shows what is running |
 | `tool_call_result` | `edited: true`, `edited_arguments` | Only when the approve carried at least one real edit. `edited_arguments` is `{path: value}` as typed. It is on the event only: never in `result_json` |
 
@@ -120,7 +120,7 @@ no `create_task_plan` rows, no calendar tool.
 | `remind_at` | a to-do's reminder | A local date-time in the person's zone, in the future, within a year. `''` is accepted on create (no reminder) and refused on update (there it means "leave the reminder alone") |
 | `tags` | `update_task.tags` | A list of text. Whether each tag exists in the task's project is left to the tool |
 
-The nine editable tools and their paths are in the merged table in §4. Four of them
+The nine editable tools and their paths are in the merged table in §3.3. Four of them
 (`update_comment`, `update_tasks_bulk`, `create_todo_item`, `update_todo_item`) are
 editable but **not undoable**; two (`restore_task_body`, `restore_note_version`) are
 undoable but **not editable**.
@@ -160,9 +160,10 @@ undoable but **not editable**.
   function is callable on its own, and the clock moves: a reminder can pass between the
   two). If that second check fails, **the approval is already spent**: the step ends in a
   `tool_call_error` ("Your edits could not be applied, so nothing was changed") and nothing
-  is written. The same is true of the two things only the database knows: a tag that does
-  not exist, and an edit to a task the person may not change. The 422 promise is "a typo
-  never burns an approval", not "an approval is never burnt".
+  is written. The same holds for the two things only the database can say, which the tool
+  answers when it runs: a tag that does not exist in the task's project, and a task the
+  person may not change. The 422 promise is "a typo never burns an approval", not "an
+  approval is never burnt".
 
 ### 2.4 The UI (genos-frontend, `src/features/agentQA/`)
 
