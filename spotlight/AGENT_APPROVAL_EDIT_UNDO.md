@@ -87,9 +87,9 @@ arguments and not "send the new arguments".
 
 | Status | When |
 | --- | --- |
-| 400 | `run_id` or `approval_token` missing; `decision` not `approve` / `reject`; `edited_args` on a **reject**; `edited_args` not an object. None of these spends anything. |
+| 400 | `run_id` or `approval_token` missing, or any of `run_id` / `approval_token` / `decision` not text; `decision` not `approve` / `reject`; `edited_args` on a **reject**; `edited_args` not an object. None of these spends anything. |
 | 403 | The caller did not start the run; the token does not match |
-| 404 | No such run. (A `run_id` that is not a UUID answers **500** today: MIP-986.) |
+| 404 | No such run, or a `run_id` that is not a UUID (the same answer; it was a 500 until MIP-986) |
 | 409 | The run is not awaiting approval; there is no pending step to edit; or another request spent the token first |
 | **422** | `{error, field_errors}`: some edits cannot be applied. `field_errors` maps each offending path to a sentence for a person. **The token is not consumed and the run stays awaiting approval**: fix and approve again |
 | 503 | The pending step could not be checked, or the consume failed. Nothing ran; the same click can be retried |
@@ -302,7 +302,7 @@ means each call is judged from its arguments, `none` means never.
 | `delete_comment` | nothing | none | `not_yet`: a soft delete, so recoverable in principle; the restore is not built |
 | `update_tasks_bulk` | `updates[*].status`, `updates[*].priority`, `updates[*].effort_level`, `updates[*].due_date`, `updates[*].start_date` | none | `not_yet`: per-row undo of a bulk update is a follow-up |
 | `create_task_plan` | nothing | none | `not_yet`: undoing a milestone with its tasks as one step is a follow-up |
-| `assign_task` | nothing | none | `notified_people`: the new assignee is told, and the old one is not told back |
+| `assign_task` | nothing | none | `not_yet`: the assignee changes and nobody is told; putting the old assignee back is not built |
 | `add_task_delivery` | nothing | none | `not_yet`: unlinking what it linked is not built |
 | `remove_task_delivery` | nothing | none | `not_yet`: relinking what it removed is not built |
 | `update_task_dependencies` | nothing | none | `not_yet`: putting the old dependencies back is not built |
@@ -313,7 +313,7 @@ means each call is judged from its arguments, `none` means never.
 | `delete_note_folder` | nothing | none | `irreversible_delete`: a hard delete of the folder and every note in it |
 | `manage_note_folder` | nothing | none | `no_snapshot`: the folder's old name and place are not kept |
 | `favorite_note` | nothing | none | `not_yet`: a toggle; putting it back is not built |
-| `manage_note_sharing` | nothing | none | `notified_people`: people are given or lose access, and are told |
+| `manage_note_sharing` | nothing | none | `not_yet`: access is given or taken away and nobody is told; putting it back is not built |
 | `create_todo_item` | `title`, `notes_text`, `target_date`, `remind_at` | none | `not_yet`: a to-do has no history; deleting it again is not built |
 | `update_todo_item` | `title`, `notes_text`, `target_date`, `remind_at` | none | `no_snapshot`: a to-do keeps no history of its old values |
 | `delete_todo_item` | nothing | none | `irreversible_delete`: a hard delete: a to-do keeps no history |
@@ -325,7 +325,7 @@ means each call is judged from its arguments, `none` means never.
 | `manage_sprint` | nothing | none | `no_snapshot`: the sprint's old values are not kept |
 | `delete_sprint` | nothing | none | `irreversible_delete`: it removes the sprint and detaches its tasks |
 | `manage_project` | nothing | none | `no_snapshot`: the project's old values are not kept |
-| `manage_project_members` | nothing | none | `notified_people`: people are added or removed, and are told |
+| `manage_project_members` | nothing | none | `not_yet`: a member is added or a role changes and nobody is told; putting it back is not built |
 | `add_project_tag` | nothing | none | `not_yet`: removing the tag it added is not built |
 | `manage_project_labels` | nothing | none | `no_snapshot`: the labels' old values are not kept |
 | `approve_join_request` | nothing | none | `notified_people`: the person is let in and told |
@@ -333,9 +333,9 @@ means each call is judged from its arguments, `none` means never.
 | `delete_project` | nothing | none | `irreversible_delete`: it removes the project and everything in it |
 
 Reading the table: 37 tools, **9 editable, 7 undoable (5 full, 2 partial), 30 not**. The 30
-split by reason: `not_yet` 9 (restorable in principle, not built), `no_snapshot` 8 (the old
-values are not kept anywhere), `irreversible_delete` 7, `notified_people` 6. The two partial
-tools carry `unsupported_fields` for the calls they cannot cover. Only the `not_yet` and
+split by reason: `not_yet` 12 (restorable in principle, not built), `no_snapshot` 8 (the old
+values are not kept anywhere), `irreversible_delete` 7, `notified_people` 3 (the two
+join-request answers and a calendar invite). The two partial tools carry `unsupported_fields` for the calls they cannot cover. Only the `not_yet` and
 `no_snapshot` rows are gaps a later PR can close. A hard delete, or a write that tells
 another person, is not something undo should pretend to take back.
 
@@ -472,8 +472,6 @@ the registry **in both directions** by a test, in the style of `tools/categories
   with no date). Deletes are `irreversible_delete` by design.
 - **`undoable` is a prediction.** Treat the result's `undo` as the truth.
 - **A refused edit after the consume** (§2.3, last rule) burns the approval.
-- **MIP-986.** A `run_id` that is not a UUID answers 500 on `/decide/`; the undo endpoint
-  answers it as a 404.
 - **Nothing binds the web client's copies** (§4, step 3). The new fields are fields on
   existing events, so the cross-repo event-name list
   ([`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_AGENT_CHANGE_SAFETY.md) §4.3) does not
