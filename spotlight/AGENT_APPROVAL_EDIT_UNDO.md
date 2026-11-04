@@ -9,9 +9,10 @@ in a browser for this doc.
 
 **Not built, and this doc does not imply otherwise:** a **reason on reject** (no code path
 exists: `/decide/` takes none, nothing stores one, the model is not told one); **telling
-the model** that a write was edited or undone; **undo for bulk updates**, plans, to-dos,
-the calendar and every delete (§3.3 says, tool by tool, why). The first two change what
-the model sees, so they wait for an eval, and the eval budget is December 2026 (§6).
+the model** that a write was edited or undone; **undo for 30 of the 37 write tools**, among
+them bulk updates, plans, to-dos, the calendar and every delete (§3.3 says, tool by tool,
+why). The first two change what the model sees, so they wait for an eval, and the eval
+budget is December 2026 (§6).
 
 **Read with:** [`SPOTLIGHT_ARCHITECTURE.md`](./SPOTLIGHT_ARCHITECTURE.md) §6 (the pause and
 resume protocol this extends), [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_AGENT_CHANGE_SAFETY.md)
@@ -114,7 +115,7 @@ no `create_task_plan` rows, no calendar tool.
 | Kind | Fields | Rule the new value must meet |
 | --- | --- | --- |
 | `text` | titles | Not blank; at most the column length after stripping: **255** (task), **255** (note: the smallest of the three note tables), **512** (to-do) |
-| `body` | descriptions, note content, comments, to-do notes, text to add | At most `AGENT_MAX_BODY_BYTES` of UTF-8 (default **262144**, 256 KB). A comment, `body_append` and `body_prepend` may not be blank. A description, a note's content and a to-do's notes may (blank clears) |
+| `body` | descriptions, note content, comments, to-do notes, text to add | At most `AGENT_MAX_BODY_BYTES` of UTF-8 (default **262144**, 256 KB). A comment, `body_append` and `body_prepend` may not be blank. A description, a note's content and a to-do's notes may be blank (on an update a blank clears it) |
 | `enum` | priority, effort, status | One of the tool's own schema enum. `update_task` also takes `Deleted`; an edit does not offer it |
 | `date` | due date, start date, a to-do's day | `YYYY-MM-DD` and a real date. `''` is accepted only where the tool reads `''` as "none": task due and start dates yes, a to-do's `target_date` no |
 | `remind_at` | a to-do's reminder | A local date-time in the person's zone, in the future, within a year. `''` is accepted on create (no reminder) and refused on update (there it means "leave the reminder alone") |

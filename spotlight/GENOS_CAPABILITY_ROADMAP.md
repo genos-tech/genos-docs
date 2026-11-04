@@ -788,9 +788,9 @@ Recorded so they don't get re-proposed — the convention borrowed from
 - **Autonomous writes without approval — _in the app_.** Offered on 2026-08-02
   and explicitly declined. The approval rule is identical on every tier, by
   rule; a "trust this tool" preference would be the first exception. Revisit
-  only with a real reason and a real undo (§6.5) already shipped. Undo has shipped
-  for 7 of the 37 write tools, and the reason on reject has not, so the condition is
-  not yet met.
+  only with a real reason and a real undo (§6.5) already shipped. Undo has since
+  shipped for 7 of the 37 write tools (§6.5); deletes and writes that notify people
+  have none.
 
   **The MCP surface is the one exception, and it is deliberate** (genos-api
   #356, [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.3).
