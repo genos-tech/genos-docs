@@ -117,9 +117,9 @@ and its plan changed (§7). Each row that is still open names its task.
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
-| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **(open: MIP-890)** | 3 | **M** | Tasks and calendar — the richest write targets — have no entry point at all |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); calendar, chat message and selected text wait for the December eval (steps 7–9)** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
 | 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
-| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **MOSTLY SHIPPED**: chips on agent writes, none for calendar events (MIP-890) | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
+| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; none for calendar events yet | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
 | 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
 | 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject is not built | 3 | **M** | Approve was one-way; the only options were yes and no |
@@ -602,29 +602,59 @@ There is no replacement for real users (decision of 2026-11-02).
 
 ### 6.2 Entry points where the work already is
 
-Verified absent: **tasks have no Genos entry point at all** — no "ask about this
-task", no "break this into subtasks", nothing on the task preview or the
-milestone view. Same for **calendar**. Same for an **individual chat message**
-(only the thread _header_ has one) and for **selected text** anywhere.
+**Tasks and milestones: shipped (MIP-890 step 5).** The task preview's and the
+milestone preview's "…" menus have "Ask Genos about this task / milestone". It opens
+the Genos ask (the Cmd-K overlay, or the Genos page's input when that page is on
+screen) with the task as a `#` mention already in the draft; the person types the
+question and presses Ask, and nothing is sent before that. The task rides the
+ordinary structured-mention path, ACL-checked on the server, so **nothing the model
+sees changed**. A milestone is its backing task. The item is offered on pages only,
+not inside the link-preview modal (a Joy Modal traps focus, so the overlay opening
+above it would not get the keyboard), and not for a task still being created;
+offering it inside the modal needs a way to close the host modal first.
 
-Tasks are the richest write-tool target in the product and have zero invocation
-point. That is the clearest single consequence of the old conversational-only
-rule, and decision 2 removes the objection.
+Still absent: **calendar events**, an **individual chat message** (only the thread
+_header_ has one) and **selected text**. Those three change what the model sees (a
+new `message` reference the server reads with the chat ACL, client-supplied text,
+and calendar tools that reach only the first connected Google account), so they
+wait for the December eval: MIP-890 steps 7 to 9.
+
+Tasks were the richest write-tool target in the product and had zero invocation
+point. That was the clearest single consequence of the old conversational-only
+rule, and decision 2 removed the objection.
 
 ### 6.3 Let people do something with an answer
 
-Today the entire export story on the Genos page is copy-to-clipboard. No "save
-as note", no "turn this into a task", no share link. Thread-ask has a
-save-as-note that saves the whole conversation — the pattern exists and is
-worth generalizing.
+**Save as note and Save as task: shipped (MIP-890 step 6).** Every finished answer,
+on all four hosts (the overlay, the Genos page, the thread and note Ask modals),
+has "Save as note" and "Save as task" in its action bar. Both are written by the
+app from the full stored answer: no model call and no approval card, because the
+click is the authorization, so the model sees nothing different. A note goes to
+My Notes (top level) with the question as its title; a task goes through the same
+dialog as "create a task from a to-do", with the answer as its body. The result
+(saved, with an Open link; or what went wrong, with Try again) stays on screen
+under the answer. Answers larger than the API accepts from Genos itself (262,144
+UTF-8 bytes) are refused with a sentence rather than sent.
+
+Still absent: a **share link**, and saving **part** of an answer. Thread-ask's
+"Save as chat note" (the whole conversation) remains a separate action.
 
 ### 6.4 Close the loop after a write
 
-**Mostly shipped.** Agent writes now arrive with clickable chips for what they
-created or changed, plans and bulk updates included, capped at 10 per answer.
-Calendar events have none; that remainder belongs to MIP-890. (August's text:
-after approving a plan that created eight tasks, the user got a ✓ in the
-progress strip and some prose, with no link to the tasks.)
+**Shipped, except calendar events.** Every approval-gated write tool either
+hands back a clickable chip for what it created or changed, or is listed with
+the reason it has none (`NO_CHIP_WRITE_TOOLS`, held to the registry by a test).
+The chip is the task, note, milestone, to-do or project the write touched; a
+delete chips the container that is still there, never the thing that is gone.
+Plans, bulk updates and dependency edits chip every row the tool applied (20, 30
+and 30 edges at most) and the row folds the rest into "+N more". What has no chip
+and why: gone objects (`delete_note`, `delete_todo_item`, `delete_project`),
+folders and **calendar events** (not source types: the calendar needs an
+account parameter and a get-event tool first, MIP-890 step 9), and
+`favorite_note` / `delete_sprint`, whose results lack the id a chip needs
+(adding it changes what the model sees, so it waits for the December eval).
+(August's text: after approving a plan that created eight tasks, the user got a
+✓ in the progress strip and some prose, with no link to the tasks.)
 
 ### 6.5 Make approval feel safe, not heavy
 
@@ -884,7 +914,7 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
    built (MIP-598).** Reminders for people shipped without it (MIP-884);
    recurring briefs, triggers and deadline nudges still wait on it.
 4. **Converge the two renderers** (§6 prerequisite), then **entry points**
-   (§6.2, MIP-890). **Close the loop after a write** (§6.4) is mostly done.
+   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 7–9) wait for the December eval. **Close the loop after a write** (§6.4) is done except for calendar events.
 5. ~~**Organize my stuff** (§4.1)~~ **✅ Shipped (MIP-877–883, 899)** as
    consolidated `manage_*` tools. The subsetting flag was not fixed but retired
    (MIP-881, §7).
