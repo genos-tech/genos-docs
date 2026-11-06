@@ -1,0 +1,240 @@
+# Turning on MCP OAuth (runbook)
+
+How to ship, switch on, check, watch, cut off and roll back the OAuth server that
+lets claude.ai, Claude Desktop and ChatGPT connect to a member's Genos. How it
+works and why: [`MCP_OAUTH.md`](MCP_OAUTH.md). Per-client steps:
+[`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md). Incident cut-offs in general:
+[`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md).
+
+Everything below is **dark until the flag is on**: merging and deploying the code
+changes nothing a user can see (every OAuth route is a 404, the MCP 401 is
+unchanged). So the order matters only at the moment you flip the flag.
+
+## 1. Settings
+
+All on the API service (`backend-django` on Railway). Names and defaults are the
+code's (`apis/settings.py`).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MCP_OAUTH_ENABLED` | `false` | The switch. **Only the exact text `true` (any case) turns it on**; `1`, `yes` and `on` leave it off (`MCP_DISABLED` and `PUBLIC_API_DISABLED` are read by their own helper in `settings.py`, so check what it accepts before assuming the same spelling works). |
+| `API_PUBLIC_BASE_URL` | empty | The API's **public origin**, no path, e.g. `https://api.genosai.dev`. It is the issuer and the base of every URL in the metadata and of the token's audience. **Empty means OAuth stays dark even with the flag on.** It must be exactly what clients reach (scheme and host), because the audience check compares strings. |
+| `FRONTEND_BASE_URL` | `http://localhost:3000` | The Genos app's origin: the consent page is `<FRONTEND_BASE_URL>/oauth/consent`. Already set in production for other features; confirm it is the app's real origin. |
+| `THROTTLE_MCP_OAUTH_REGISTER` | `20/hour` | `POST /oauth/register/`, per address. |
+| `THROTTLE_MCP_OAUTH_TOKEN` | `120/min` | `/oauth/token/` and `/oauth/revoke_token/`, one shared budget per address. |
+| `THROTTLE_MCP_OAUTH_AUTHORIZE` | `60/min` | `GET /oauth/authorize/`, per address. |
+| `THROTTLE_MCP_OAUTH_CONSENT` | `30/min` | The two consent endpoints, per signed-in member. |
+| `THROTTLE_MCP_CONNECTIONS` | `60/min` | Connected apps list/change/disconnect, per signed-in member. |
+| `PUBLIC_API_RATE` | `120/min` | The MCP endpoint itself, **per connection** (an API key keeps its own bucket). |
+
+The per-address limits fail **closed**: with the throttle cache (Redis) down they
+refuse rather than allow, because they guard sign-in-like endpoints. The address is
+read behind the one proxy hop the app already trusts.
+
+Two existing switches also cover this surface, checked **before** authentication,
+for every kind of credential: `MCP_DISABLED` (the MCP endpoint only) and
+`PUBLIC_API_DISABLED` (all public API and MCP). Both answer 503.
+
+## 2. Order of events
+
+1. **Merge, in order**, genos-api #630 → #631 → #632 → the MCP token authenticator
+   (piece 3 of MIP-1077; PR on that task). The branches are stacked. Migrations
+   **0223** (connections), **0224**, **0225**, **0226** (security-event choices)
+   run on deploy with the rest, as does the library's own set of tables (empty).
+   Nothing is switched on. Cancel the push-to-main `agent-evals` run for any of
+   these that touches `apis/settings.py` (it is billed).
+2. **Merge genos-frontend #707** (the consent page and Connected apps) and let it
+   deploy. **Confirm `<app>/oauth/consent` exists on the deployed frontend before the
+   flag flips** (open it signed out: it should send you to sign-in, not a 404).
+   Connected apps shows a load-failed message until the API side is on; harmless.
+3. **Set `API_PUBLIC_BASE_URL`** (and check `FRONTEND_BASE_URL`) and redeploy. Still
+   dark.
+4. **Run the checks in §3 with the flag still off** (they must all 404), then set
+   `MCP_OAUTH_ENABLED=true` and redeploy, then run §3 again.
+5. Add the connector from a real client ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md))
+   and tell Ken what it sent.
+
+Anyone on Free or Core can complete the consent page and is told their plan does not
+include MCP (Pro and above), the same as for an API key.
+
+## 3. Checking it (curl)
+
+`API=https://api.genosai.dev` throughout.
+
+**Flag off: everything is dark.**
+
+```
+curl -s -o /dev/null -w '%{http_code}\n' $API/.well-known/oauth-authorization-server   # 404
+curl -s -o /dev/null -w '%{http_code}\n' "$API/oauth/authorize/"                        # 404
+curl -si -X POST $API/api/public/v1/mcp -H 'content-type: application/json' -d '{}' | grep -i www-authenticate
+#   Bearer realm="api"    (the header MCP has always sent)
+```
+
+**Flag on: the two metadata documents.**
+
+```
+curl -s $API/.well-known/oauth-authorization-server | jq .
+curl -s $API/.well-known/oauth-protected-resource/api/public/v1/mcp | jq .
+```
+
+Expect from the first: `issuer` equal to `$API`; `authorization_endpoint`
+`$API/oauth/authorize/`, `token_endpoint` `$API/oauth/token/`, `revocation_endpoint`
+`$API/oauth/revoke_token/`, `registration_endpoint` `$API/oauth/register/`;
+`code_challenge_methods_supported` `["S256"]`; `token_endpoint_auth_methods_supported`
+`["none"]`; `grant_types_supported` `["authorization_code","refresh_token"]`;
+`client_id_metadata_document_supported` and `authorization_response_iss_parameter_supported`
+both `true`; **no** `introspection_endpoint`, `jwks_uri` or `userinfo_endpoint`.
+From the second: `resource` `$API/api/public/v1/mcp`, `authorization_servers` `["$API"]`.
+**If any URL names another host, `API_PUBLIC_BASE_URL` is wrong.**
+
+**The 401 now points at the metadata.**
+
+```
+curl -si -X POST $API/api/public/v1/mcp -H 'content-type: application/json' -d '{}' | grep -i www-authenticate
+#   Bearer resource_metadata="https://api.genosai.dev/.well-known/oauth-protected-resource/api/public/v1/mcp"
+```
+
+**Register a throwaway client** (public, loopback redirect so you can read the code
+from the browser's address bar):
+
+```
+curl -s -X POST $API/oauth/register/ -H 'content-type: application/json' -d '{
+  "client_name": "manual check",
+  "redirect_uris": ["http://localhost:8765/cb"],
+  "grant_types": ["authorization_code","refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"}' | jq .
+```
+
+Expect `201` with a `client_id` and **no** `registration_access_token` or
+`registration_client_uri`. A non-https redirect to anything but a loopback host, a
+secret-using auth method, or a grant other than the two above is a `400` with an
+RFC 7591 error.
+
+**A manual PKCE exchange.**
+
+```
+CLIENT_ID=<from above>
+VERIFIER=$(openssl rand -base64 48 | tr -d '=+/\n' | cut -c1-64)
+CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+echo "$API/oauth/authorize/?response_type=code&client_id=$CLIENT_ID&redirect_uri=http%3A%2F%2Flocalhost%3A8765%2Fcb&state=abc&scope=mcp%3Aread%20mcp%3Awrite&code_challenge=$CHALLENGE&code_challenge_method=S256&resource=$API/api/public/v1/mcp"
+```
+
+Open the printed URL in a browser. You land on the Genos consent page (sign in if
+asked), choose a team, and approve. The browser then goes to
+`http://localhost:8765/cb?code=…&state=abc&iss=https://api.genosai.dev` (the page will not load; copy the
+`code`). Within 60 seconds:
+
+```
+curl -s -X POST $API/oauth/token/ \
+  -d grant_type=authorization_code -d client_id=$CLIENT_ID -d code=<code> \
+  -d redirect_uri=http://localhost:8765/cb -d code_verifier=$VERIFIER | jq .
+curl -s -X POST $API/api/public/v1/mcp \
+  -H "Authorization: Bearer <access_token>" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq '.result.tools | length'
+```
+
+Expect `access_token`, `refresh_token`, `expires_in: 3600`, `token_type: Bearer`; then a
+tool list sized by the scope you granted. Refresh:
+`-d grant_type=refresh_token -d client_id=$CLIENT_ID -d refresh_token=<refresh_token>`
+returns a **new** access and refresh token; repeating the old refresh token is
+`invalid_grant` and kills the new one too. Then open Settings → Developer →
+Connected apps: "manual check" is listed; disconnect it and repeat the `tools/list`
+call: `401`.
+
+## 4. Kill switch
+
+Set `MCP_OAUTH_ENABLED` to anything but `true` (or unset `API_PUBLIC_BASE_URL`) and
+redeploy. **Every issued access token is refused on its next call** (the
+authenticator goes silent; the 401 returns to `Bearer realm="api"`), every OAuth
+route is a 404 again, and the consent and Connected apps endpoints are 404 after
+sign-in. Nothing is deleted: connections, tokens and clients stay, and come back
+when the flag does. API keys are unaffected.
+
+For a total stop of the MCP endpoint, whichever credential: `MCP_DISABLED=true`
+(503). For all public access including keys: `PUBLIC_API_DISABLED=true`.
+
+## 5. Cutting off one person's app
+
+- **The person:** Settings → Developer → Connected apps → disconnect. Takes effect
+  on the app's next call and also deletes its tokens, refresh token and pending
+  codes.
+- **An operator** (there is no `operator_cutoff` subcommand for connections yet;
+  this writes the `mcp.disconnected` event but not an operator-sourced one, so note
+  the time and the reason):
+
+  ```
+  railway ssh --service backend-django "python manage.py shell -c \"
+  from origin.models.common.mcp_connection_models import McpConnection
+  from origin.services.mcp_connections import revoke_connection
+  for c in McpConnection.objects.filter(user_id='<user id>', revoked_at__isnull=True): print(c.id, c.application); revoke_connection(c)
+  \""
+  ```
+
+  Find the connection id first from the security log (`target_id` of `mcp.connected`
+  / `mcp.used`), or list a person's: `McpConnection.objects.filter(user_id='<id>')`.
+  `revoke_connection` is the same function the Settings button uses.
+- **All of one person's connections:** deactivate the person
+  ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.2): the authenticator refuses
+  every token of an inactive or deleted person (`account_inactive`). That does not
+  stamp the connections as revoked.
+- **One client everywhere** (a client turned out to be malicious): delete its
+  `Application` row (`oauth2_provider.models.Application`); its connections, tokens
+  and codes go with it. For a client you only want to stop *registering*, lower
+  `THROTTLE_MCP_OAUTH_REGISTER` or set the flag off.
+
+## 6. What the security log shows
+
+Rows in `SecurityEvent` (`source` is `mcp` for calls; see
+[`ALERTS.md`](ALERTS.md) and `INCIDENT_RESPONSE.md` for reading the table):
+
+| Action | When | Notes |
+| --- | --- | --- |
+| `mcp.connected` | the member approves (first time or again) | metadata: `scope`, `allow_destructive`, `teams`, `reconsent` |
+| `mcp.updated` | the member changes permissions or teams in Settings | metadata as above |
+| `mcp.disconnected` | disconnect, in Settings or by the operator snippet | |
+| `mcp.used` | a call by a connected app | **once per connection, address and hour**, not per call |
+| `mcp.rejected` | a token Genos **recognises** is refused | once per connection (or address), reason and hour |
+
+`mcp.rejected` carries `metadata.reason`. These are the only values the code writes:
+
+| `reason` | Meaning | What to do |
+| --- | --- | --- |
+| `expired` | access token past its hour | Normal: the client should refresh. Many from one connection means it is not refreshing. |
+| `scope` | token lacks `mcp:read` | A token issued with a narrower scope; not a real client's. Look at the client. |
+| `audience` | token's resource is not exactly `<API>/api/public/v1/mcp` | A token meant for another service, or one minted unbound. **Investigate**: should not happen with our own consent flow. |
+| `connection_revoked` | the app's connection was disconnected (or never existed for this person and app) | Expected right after a disconnect. Repeating over days is an app still trying. |
+| `account_inactive` | person deactivated or deleted | Expected after an offboarding or cut-off. |
+
+**Not logged:** a token Genos does not recognise (junk, a session JWT, a token that
+was deleted when the member disconnected). Those get a plain `401`. Ask the
+member's `mcp.used` and `mcp.disconnected` rows instead. The `api_key_id` column on
+`mcp.used` rows holds the **connection id** (the column predates OAuth).
+
+## 7. Monitoring and abuse
+
+- **Registration flood:** `20/hour` per address. Open registration means anyone
+  can create client rows; they are inert (no access without a member's approval) and
+  tiny. Watch `oauth2_provider_application` growth; lower
+  `THROTTLE_MCP_OAUTH_REGISTER` if it climbs.
+- **Token endpoint brute force:** public clients have nothing to guess without the
+  PKCE verifier, and codes live 60 s; the per-address `120/min` bounds the noise.
+- **A client with a deceptive name:** the consent page shows the host the browser
+  returns to and warns that names are self-chosen. There is no allow-list: a CIMD
+  client can be any https document. To restrict, the library's `CIMD_ALLOWED_HOSTS`
+  setting would have to be added to `provider_settings()` (a code change; Ken's
+  decision, open by default today).
+- **Rate-limit spikes** show as `429` with `error: temporarily_unavailable` and a
+  `Retry-After` header on the OAuth routes; DRF `429`s on the consent endpoints.
+- The cache (Redis) being down makes the per-address limits **refuse**; that shows
+  as every OAuth request failing `429`, which is the cache, not abuse.
+
+## 8. Rollback
+
+- **Soft (preferred):** flip the flag off (§4). Reversible, deletes nothing.
+- **Code:** revert the PRs in reverse order. The migrations only add tables and
+  widen choices; leave them in place (the code that wrote to them is gone, the tables
+  are empty or inert). Do not drop `oauth2_provider_*` tables by hand while any
+  environment still runs the new code.
+- **Frontend:** reverting #707 leaves `/oauth/consent` a 404, which is only a
+  problem if the flag is still on, so turn it off first.
