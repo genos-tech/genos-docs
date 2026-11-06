@@ -8,7 +8,10 @@ works and why: [`MCP_OAUTH.md`](MCP_OAUTH.md). Per-client steps:
 
 Everything below is **dark until the flag is on**: merging and deploying the code
 changes nothing a user can see (every OAuth route is a 404, the MCP 401 is
-unchanged). So the order matters only at the moment you flip the flag.
+unchanged). The one exception is deliberate: Settings → Connected apps
+(`/api/v2/mcp/connections/`) works even with OAuth off, so a member can always see
+and end what they connected (the list is empty until something was). So the order
+matters only at the moment you flip the flag.
 
 ## 1. Settings
 
@@ -17,7 +20,8 @@ code's (`apis/settings.py`).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MCP_OAUTH_ENABLED` | `false` | The switch. **Only the exact text `true` (any case) turns it on**; `1`, `yes` and `on` leave it off (`MCP_DISABLED` and `PUBLIC_API_DISABLED` are read by their own helper in `settings.py`, so check what it accepts before assuming the same spelling works). |
+| `MCP_OAUTH_ENABLED` | off | The switch. **`1`, `true`, `yes` or `on` (any case) turns it on; anything else, a typo included, leaves it OFF** (it fails closed: the opposite of the incident switches, for the same reason). |
+| `MCP_OAUTH_CIMD_ENABLED` | off | Client **metadata-document** clients (a `client_id` that is an https address). Same parsing. **Off, the metadata does not advertise them and an address as `client_id` is just an unknown client.** Why it is off: the server would fetch an address a stranger names; dynamic registration alone satisfies the MCP spec; the probe (MIP-1076) says which real clients need it. Turn it on only when MIP-1080 shows one does. When on, fetches go through a bounded fetcher (a real deadline; at most 4 fetches in flight, abandoned ones included; a fifth is refused at once) because the library's own timeout is per socket read, so a slow-dripping server could otherwise pin request threads. |
 | `API_PUBLIC_BASE_URL` | empty | The API's **public origin**, no path, e.g. `https://api.genosai.dev`. It is the issuer and the base of every URL in the metadata and of the token's audience. **Empty means OAuth stays dark even with the flag on.** It must be exactly what clients reach (scheme and host), because the audience check compares strings. |
 | `FRONTEND_BASE_URL` | `http://localhost:3000` | The Genos app's origin: the consent page is `<FRONTEND_BASE_URL>/oauth/consent`. Already set in production for other features; confirm it is the app's real origin. |
 | `THROTTLE_MCP_OAUTH_REGISTER` | `20/hour` | `POST /oauth/register/`, per address. |
@@ -48,7 +52,11 @@ for every kind of credential: `MCP_DISABLED` (the MCP endpoint only) and
    flag flips** (open it signed out: it should send you to sign-in, not a 404).
    Connected apps shows a load-failed message until the API side is on; harmless.
 3. **Set `API_PUBLIC_BASE_URL`** (and check `FRONTEND_BASE_URL`) and redeploy. Still
-   dark.
+   dark. Leave `MCP_OAUTH_CIMD_ENABLED` off for the first run; claude.ai and ChatGPT
+   both document dynamic registration as supported.
+   **Verify the consent page cannot be framed:** `curl -sI <app>/oauth/consent` should
+   carry a `Content-Security-Policy` with `frame-ancestors` (the frontend's
+   `serve.json`); the consent page is a click-jacking target if it can be embedded.
 4. **Run the checks in §3 with the flag still off** (they must all 404), then set
    `MCP_OAUTH_ENABLED=true` and redeploy, then run §3 again.
 5. Add the connector from a real client ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md))
@@ -82,8 +90,9 @@ Expect from the first: `issuer` equal to `$API`; `authorization_endpoint`
 `$API/oauth/revoke_token/`, `registration_endpoint` `$API/oauth/register/`;
 `code_challenge_methods_supported` `["S256"]`; `token_endpoint_auth_methods_supported`
 `["none"]`; `grant_types_supported` `["authorization_code","refresh_token"]`;
-`client_id_metadata_document_supported` and `authorization_response_iss_parameter_supported`
-both `true`; **no** `introspection_endpoint`, `jwks_uri` or `userinfo_endpoint`.
+`authorization_response_iss_parameter_supported` `true`;
+`client_id_metadata_document_supported` **`false`** while `MCP_OAUTH_CIMD_ENABLED` is
+off (`true` once it is on); **no** `introspection_endpoint`, `jwks_uri` or `userinfo_endpoint`.
 From the second: `resource` `$API/api/public/v1/mcp`, `authorization_servers` `["$API"]`.
 **If any URL names another host, `API_PUBLIC_BASE_URL` is wrong.**
 
@@ -107,7 +116,7 @@ curl -s -X POST $API/oauth/register/ -H 'content-type: application/json' -d '{
 ```
 
 Expect `201` with a `client_id` and **no** `registration_access_token` or
-`registration_client_uri`. A non-https redirect to anything but a loopback host, a
+`registration_client_uri`. A nested-bracket body is a `400`. A non-https redirect to anything but a loopback host, a
 secret-using auth method, or a grant other than the two above is a `400` with an
 RFC 7591 error.
 
@@ -144,12 +153,16 @@ call: `401`.
 
 ## 4. Kill switch
 
-Set `MCP_OAUTH_ENABLED` to anything but `true` (or unset `API_PUBLIC_BASE_URL`) and
-redeploy. **Every issued access token is refused on its next call** (the
+Set `MCP_OAUTH_ENABLED` to anything but an on value (or unset `API_PUBLIC_BASE_URL`)
+and redeploy. **Every issued access token is refused on its next call** (the
 authenticator goes silent; the 401 returns to `Bearer realm="api"`), every OAuth
-route is a 404 again, and the consent and Connected apps endpoints are 404 after
-sign-in. Nothing is deleted: connections, tokens and clients stay, and come back
-when the flag does. API keys are unaffected.
+route is a 404 again, and the two consent endpoints are 404 after sign-in (a stranger
+sees 401). Settings → Connected apps keeps working so people can still disconnect.
+API keys are unaffected.
+
+**This is a pause, not a purge.** Nothing is deleted: connections, tokens and clients
+stay, and **turning OAuth back on makes still-valid tokens work again**. To end an app
+for good, disconnect it (§5); do not rely on the switch.
 
 For a total stop of the MCP endpoint, whichever credential: `MCP_DISABLED=true`
 (503). For all public access including keys: `PUBLIC_API_DISABLED=true`.
@@ -158,7 +171,8 @@ For a total stop of the MCP endpoint, whichever credential: `MCP_DISABLED=true`
 
 - **The person:** Settings → Developer → Connected apps → disconnect. Takes effect
   on the app's next call and also deletes its tokens, refresh token and pending
-  codes.
+  codes. This works even while OAuth is switched off. If they approve the same app
+  again later, the old tokens are deleted first, so nothing comes back.
 - **An operator** (there is no `operator_cutoff` subcommand for connections yet;
   this writes the `mcp.disconnected` event but not an operator-sourced one, so note
   the time and the reason):
@@ -191,7 +205,7 @@ Rows in `SecurityEvent` (`source` is `mcp` for calls; see
 | Action | When | Notes |
 | --- | --- | --- |
 | `mcp.connected` | the member approves (first time or again) | metadata: `scope`, `allow_destructive`, `teams`, `reconsent` |
-| `mcp.updated` | the member changes permissions or teams in Settings | metadata as above |
+| `mcp.updated` | the member changes permissions or teams in Settings; **or** Genos drops a team the person left (`metadata.reason: left_team`, checked about once an hour on use) | metadata as above. Rejoining that team does not give the app it back: it needs a fresh consent. |
 | `mcp.disconnected` | disconnect, in Settings or by the operator snippet | |
 | `mcp.used` | a call by a connected app | **once per connection, address and hour**, not per call |
 | `mcp.rejected` | a token Genos **recognises** is refused | once per connection (or address), reason and hour |
@@ -220,10 +234,22 @@ member's `mcp.used` and `mcp.disconnected` rows instead. The `api_key_id` column
 - **Token endpoint brute force:** public clients have nothing to guess without the
   PKCE verifier, and codes live 60 s; the per-address `120/min` bounds the noise.
 - **A client with a deceptive name:** the consent page shows the host the browser
-  returns to and warns that names are self-chosen. There is no allow-list: a CIMD
-  client can be any https document. To restrict, the library's `CIMD_ALLOWED_HOSTS`
-  setting would have to be added to `provider_settings()` (a code change; Ken's
-  decision, open by default today).
+  returns to and warns that names are self-chosen; names are flattened, capped at 100
+  characters and stripped of invisible formatting characters. For a metadata-document
+  client it shows the **whole address** (`client.url`), because a shared host such as
+  `*.vercel.app` proves little. There is no allow-list: when CIMD is on, any https
+  document is a client. To restrict, the library's `CIMD_ALLOWED_HOSTS` would have to be
+  added to `provider_settings()` (a code change; Ken's decision).
+- **A client that fails the registration policy** (not public, not authorization-code
+  only, a redirect that is not https or loopback http) is shown an error at authorize
+  and consent and nothing is redirected to it, however it registered.
+- **Registration is bounded only per address (`20/hour`).** MIP-1104 adds pruning of
+  client rows nobody used (registered and metadata-document) and a global daily
+  registration cap; until then watch `oauth2_provider_application` growth.
+- **Metadata-document fetches:** with CIMD on, a fifth concurrent fetch is refused at
+  once (a log line `too many client metadata fetches in flight`); a burst of those with
+  no real clients means someone is probing. It stops metadata-document clients from
+  signing in while it lasts and nothing else.
 - **Rate-limit spikes** show as `429` with `error: temporarily_unavailable` and a
   `Retry-After` header on the OAuth routes; DRF `429`s on the consent endpoints.
 - The cache (Redis) being down makes the per-address limits **refuse**; that shows
@@ -231,7 +257,8 @@ member's `mcp.used` and `mcp.disconnected` rows instead. The `api_key_id` column
 
 ## 8. Rollback
 
-- **Soft (preferred):** flip the flag off (§4). Reversible, deletes nothing.
+- **Soft (preferred):** flip the flag off (§4). Reversible, deletes nothing; issued tokens
+  work again when it is turned back on, so disconnect an app you want ended for good.
 - **Code:** revert the PRs in reverse order. The migrations only add tables and
   widen choices; leave them in place (the code that wrote to them is gone, the tables
   are empty or inert). Do not drop `oauth2_provider_*` tables by hand while any

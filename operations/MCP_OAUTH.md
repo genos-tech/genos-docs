@@ -1,7 +1,8 @@
 # MCP OAuth server: how an AI app connects to a member's Genos
 
-**Status:** built (MIP-1077, MIP-1078, MIP-1079), **dark**: nothing here answers
-until `MCP_OAUTH_ENABLED` is switched on (see
+**Status:** built (MIP-1077, MIP-1078, MIP-1079) and reviewed by an independent
+security review, **dark**: the OAuth server does not answer until `MCP_OAUTH_ENABLED`
+is switched on (see
 [`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)). genos-api #626 (the credential
 interface), #630 (foundation), #631 (consent API), #632 (Connected apps API), the
 MCP token authenticator (piece 3 of MIP-1077; its PR is linked on that task) and
@@ -64,19 +65,24 @@ answer 404.
    = `[<API>]`, scopes, `bearer_methods_supported: ["header"]`.
 3. `GET /.well-known/oauth-authorization-server`: `issuer`, the four endpoints,
    `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]`,
-   `client_id_metadata_document_supported: true`,
-   `authorization_response_iss_parameter_supported: true`.
+   `authorization_response_iss_parameter_supported: true`, and
+   `client_id_metadata_document_supported` **true only when
+   `MCP_OAUTH_CIMD_ENABLED` is on** (it is off by default, §5.6).
 4. **The client identifies itself**, one of two ways (the MCP spec's order is
    client-ID metadata document first, registration second):
-   - **Client-ID metadata document (CIMD):** the `client_id` is an https URL of a
-     JSON document the client hosts. The library fetches it, only from public https
-     addresses, with a 3 s timeout and an 8 KiB cap.
    - **Dynamic registration:** `POST /oauth/register/` (JSON). Through Genos's own
-     wrapper only, see §5.6.
+     wrapper only, see §5.7. This is the way that is always available.
+   - **Client-ID metadata document (CIMD), only if `MCP_OAUTH_CIMD_ENABLED`:** the
+     `client_id` is an https URL of a JSON document the client hosts. The library
+     fetches it, only from public https addresses, with an 8 KiB cap, through a
+     bounded fetcher (§5.6). With it off, an address given as `client_id` is simply an
+     unknown client.
 5. `GET /oauth/authorize/?response_type=code&client_id=…&redirect_uri=…&state=…&scope=…&code_challenge=…&code_challenge_method=S256&resource=<API>/api/public/v1/mcp`
    in the person's browser. The server validates it as the library would, requires
    S256, refuses another `resource` (`invalid_target`), then **redirects the browser
-   to the Genos app's `/oauth/consent`** with the same query. The consent page URL
+   to the Genos app's `/oauth/consent`** with the same query. The client itself is
+   held to the registration policy here too (§5.5): a client that fails it gets an
+   error and **nothing is redirected to its address**. The consent page URL
    is fixed by setting (`FRONTEND_BASE_URL`), never taken from the request, so this
    endpoint cannot be used as an open redirect.
 6. The page signs the person in (the app's normal sign-in, returning to the same
@@ -105,7 +111,10 @@ answer 404.
     (`DELETE /api/v2/mcp/connections/<id>/`); or the client, `POST /oauth/revoke_token/`.
 
 Member-facing management, all JWT-only, own connections only (someone else's, a
-revoked one and an unknown one are the same 404):
+revoked one and an unknown one are the same 404). **These are not dark**: a member
+can list, change and disconnect while OAuth is switched off (the list is simply empty
+if nothing was ever connected), because someone must always be able to end what they
+connected:
 `GET /api/v2/mcp/connections/` (the list, plus `availableTeams`),
 `PATCH /api/v2/mcp/connections/<id>/` (`scopes`, `team_ids`, `default_team_id`, any
 subset, checked as strictly as at consent), `DELETE` (disconnect).
@@ -117,7 +126,9 @@ One row per (member, app): **`McpConnection`**
 `application` (the library's `Application`, swappable model), `scope` (`read` or
 `write`), `allow_destructive`, `default_team`, `team_ids` (JSON list of team id
 strings), `last_used_at`, `revoked_at`. Unique on (user, application): consenting
-again updates the row and clears `revoked_at`.
+again updates the row and clears `revoked_at`, and **if the connection had been
+disconnected, the old tokens are deleted first**, so nothing the old connection left
+is woken up by the new one.
 
 The **tokens, codes and applications are the library's** (`Application`, `Grant`,
 `AccessToken`, `RefreshToken`). A token says only **which person and which app**.
@@ -129,7 +140,11 @@ app's very next call, with nothing to expire.
 Ken's decision (2026-11-06): **one connection per person**, covering the teams
 they pick at consent, with a default team. A call works in one team (the default,
 or one it names with `?team_id=`), only inside the granted list, and only while the
-person is still in that team (checked each call).
+person is still in that team (checked each call). A team the person **leaves is
+dropped from the connection for good**, about once an hour on use (`prune_left_teams`,
+audited as `mcp.updated` with reason `left_team`); the default moves to a team still
+granted. **Rejoining that team does not give the app it back**: consent was for the
+team as it was, so it needs a fresh consent.
 
 Scopes: `mcp:read` (always on), `mcp:write`, `mcp:destructive` (deleting; needs
 write; off unless the member ticks it). They map onto the two words an API key
@@ -197,24 +212,51 @@ JWT only, never an API key: a key that could grant or widen an app's access woul
 let one app mint another. They re-validate the whole authorization request, so a
 forged page gets the same refusal as a forged client; asking for a scope the
 client did not request is a 400 (not quietly trimmed); teams must be ones the
-member owns or belongs to. A refusal is only ever redirected to the client's own
+member owns or belongs to. **The client itself is held to the registration policy**
+at `/oauth/authorize/` and at both consent calls, whichever way it registered: a
+public client, the authorization-code grant only, and every redirect address `https`
+or loopback `http` (`client_problem`). Dynamic registration was already held to this
+when it registered; a metadata-document client is published by a stranger and was
+not, so the same limits are applied to the client as stored. A failing client is
+shown an error and nothing is redirected to its address. A refusal is only ever redirected to the client's own
 **registered** address; an unknown client or a mismatched redirect gets the
 person a page error and nothing is sent anywhere.
 
-### 5.6 Registration is open but narrow
+### 5.6 Client metadata documents are off until enabled, and bounded when on
+
+A CIMD client makes the **server fetch an address a stranger names**. Dynamic
+registration alone satisfies the MCP spec, so `MCP_OAUTH_CIMD_ENABLED` (default
+**off**, same parsing as the main flag) keeps that fetch switched off: the metadata
+does not advertise CIMD, and an address as `client_id` is an unknown client. The OAuth
+probe (MIP-1076) is what says which real clients need it; turn it on only for those.
+
+When on, the library's fetcher already refuses non-public addresses and caps the
+document at 8 KiB, but its "3 second timeout" applies **per socket read, not to the
+whole exchange**: a server that sends one byte every 2.9 s could keep a fetch alive
+for hours, inside the authorize request, and pin the API's request threads. So
+`origin/services/cimd_fetcher.py` (`BoundedFetcher`) runs each fetch in its own
+thread with a real deadline (the timeout plus one second), abandons an overrunning
+one, and allows **at most four fetches in flight, abandoned ones included**: a fifth is
+refused at once. The worst an attacker can then do is stop metadata-document clients
+from signing in for a while; registered clients are untouched.
+
+### 5.7 Registration is open but narrow
 
 The spec needs a stranger to be able to register, so `POST /oauth/register/` is
 open, rate limited (20 per hour per address), capped at 8 KiB, and passes the
 library **only a whitelisted document**: a public client (`token_endpoint_auth_method: none`,
 no secret), the authorization-code grant with optional refresh, `response_types: ["code"]`,
 at most five redirect URIs that are `https`, or `http` only to `localhost`, `127.0.0.1`
-or `::1` (no fragment, wildcard, credentials or custom scheme), a flattened
-name of at most 100 characters. Anything else is refused with the RFC 7591
+or `::1` (no fragment, wildcard, credentials or custom scheme), a name of at most 100
+characters, flattened to one line and **stripped of control characters and invisible
+formatting characters** (the right-to-left override that reorders what follows it).
+The same cleaning is applied to every name shown to a member. A body nested deeper
+than the parser allows (a few KB of `[`) is a 400, not a server error. Anything else is refused with the RFC 7591
 error. **The RFC 7592 management token is stripped and deleted**: the library hands
 every new client a token to edit its own registration later, which would let it
 swap in any redirect address after the checks; the management route is a 404.
 
-### 5.7 `iss` on every response
+### 5.8 `iss` on every response
 
 RFC 9207: every authorization response, errors included, carries `iss` equal to
 the metadata `issuer`, and the metadata says so. ChatGPT's stable redirect depends
@@ -224,21 +266,29 @@ it builds (`describe_error`). The issuer and every endpoint URL are anchored to
 the request, a hostile `Host` could be given metadata pointing at a token endpoint
 it controls.
 
-### 5.8 Account deletion purges it
+### 5.9 Account deletion purges it
 
 Deleting an account is a soft delete, so no foreign key cascades. The deletion
 service explicitly deletes the person's connections, grants, access tokens and
 refresh tokens (`_delete_personal_data`). A deactivated or deleted person is also
 refused at the authenticator.
 
-### 5.9 Dark, with a hard switch
+### 5.10 Dark, with a hard switch
 
-Until `MCP_OAUTH_ENABLED=true` **and** `API_PUBLIC_BASE_URL` is set, every OAuth
-route answers 404, the consent and Connected apps endpoints answer 404 after
-sign-in, the MCP 401 header is exactly what it was, and no issued token is
-accepted. Deploying the code changes nothing a user can see.
+`MCP_OAUTH_ENABLED` accepts `1`, `true`, `yes` or `on` (any case) and **nothing
+else**: a typo leaves it OFF (it fails closed, the reverse of the incident switches,
+for the same reason). Until it is on **and** `API_PUBLIC_BASE_URL` is set, every OAuth
+route answers 404, the two consent endpoints answer 404 after sign-in and the body
+checks (a stranger sees 401), the MCP 401 header is exactly what it was, and no issued
+token is accepted. Deploying the code changes nothing a user can see. **The
+Connected apps endpoints are the exception** (§3): they stay available so a member
+can always disconnect.
 
-### 5.10 Left in the library's hands
+Switching it off is a pause, not a purge: issued tokens and connections are kept, so
+**switching it back on makes still-valid tokens work again**. That is what a kill
+switch means. To end an app for good, **disconnect it** (§3, runbook §5).
+
+### 5.11 Left in the library's hands
 
 Codes are single use and expire in 60 s; redirect URIs match exactly; `plain`,
 implicit and password grants are off; a token never travels in a URL.
@@ -255,18 +305,32 @@ implicit and password grants are off; a token never travels in a URL.
   wrong one is refused. A missing verifier is never accepted.
 - **A registered client's name proves nothing.** Anyone can register as "Claude".
   The consent page therefore shows the host the browser will return to, with a plain
-  warning, and for a CIMD client the host that published its document (which does
-  prove who published it).
-- **CIMD fetches only public https addresses** (private, loopback and link-local
-  ranges are refused before any request is made), within a 3 s timeout and 8 KiB
-  cap, and the library backs off after a failure. The set of CIMD clients is
-  **open** (any https document); restricting it needs the library's
-  `CIMD_ALLOWED_HOSTS`, at the cost of a new client being unable to connect until it
-  is added. That choice is Ken's (open by default).
-- **Re-consenting revives old tokens.** Disconnecting in Settings deletes the
-  tokens, so there is nothing to revive. But a connection ended any other way (its
-  `revoked_at` set without deleting tokens) comes back with the **same** tokens when
-  the member approves the app again.
+  warning, and for a CIMD client the full address of its document (`client.url`).
+- **CIMD is off by default** (§5.6). When enabled it fetches only public https
+  addresses (private, loopback and link-local ranges are refused before any request),
+  8 KiB at most, through the bounded fetcher, and the library backs off after a
+  failure. The set of CIMD clients is then **open** (any https document); restricting it
+  needs the library's `CIMD_ALLOWED_HOSTS` (not wired into `provider_settings()` today),
+  at the cost of a new client being unable to connect until it is added. That choice
+  is Ken's.
+- **Two refreshes at once:** the loser gets `invalid_grant` (the library would
+  otherwise fail on the blank value it cannot hand back for a hashed token), as for any
+  replayed refresh token; a client should keep the newer token.
+- **Authorization codes are stored in plaintext** in the library's `Grant` table
+  (60 s, single use); **access and refresh tokens are hashed** (looked up by checksum).
+- **A password reset does not end connections** (the same as API keys): disconnect, or
+  deactivate the person.
+- **The consent page must not be framed.** Genos relies on the frontend's `serve.json`
+  (`frame-ancestors`) to stop the SPA being embedded; the runbook asks to verify it
+  after the deploy.
+- **A shared host proves little.** A metadata-document client on `*.vercel.app` or
+  `*.pages.dev` says almost nothing about who published it, so consent shows the whole
+  address (`client.url`), not only the host.
+- **Open follow-ups:** MIP-1104 (prune client rows nobody used, both registered and
+  metadata-document, plus a global daily registration cap; today only the per-address
+  `20/hour` limit bounds registration); scope names other than the three `mcp:*` ones are
+  refused (a client that adds `openid`, `email`, `profile` or `offline_access` on its
+  own would fail at authorize: watch for it in MIP-1080).
 - **A refresh after a bare revoke still issues a token**; the MCP endpoint refuses
   it (`connection_revoked`), so it is useless, not harmful.
 - **Not in the log:** an unknown token, junk and a session JWT presented to MCP.

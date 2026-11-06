@@ -27,7 +27,8 @@ checking it: [`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md). The tools they get:
 | A `401` to start sign-in, carrying `resource_metadata` | yes, once the flag is on | Runbook §3; **client behaviour to confirm** |
 | Protected-resource metadata at the well-known path | yes | Runbook §3 |
 | Authorization-server metadata with `S256`, `none` and the ISS flag | yes | Runbook §3 |
-| CIMD **and** DCR | both | tests; **which each client picks: to confirm** |
+| Dynamic registration | yes, always (once OAuth is on) | tests |
+| Client-ID metadata documents (CIMD) | **off by default** (`MCP_OAUTH_CIMD_ENABLED`); the metadata then does not advertise them and a client falls back to DCR | **which clients, if any, need it: to confirm; turn it on only for those** |
 | `resource` on the authorize and token requests | accepted and bound; another value is `invalid_target` | tests; **whether each client sends it, and its exact string (trailing slash): to confirm** |
 | Rotating refresh token, `invalid_grant` on a dead one | yes | tests |
 | `iss` on every authorization response, errors included | yes | tests |
@@ -44,7 +45,9 @@ isn't in the directory"):
 - Registration: Claude supports client-ID metadata documents and dynamic
   registration. It "normally" uses CIMD only when the server's metadata advertises
   `client_id_metadata_document_supported: true` **and** `"none"` in
-  `token_endpoint_auth_methods_supported`; Genos advertises both. The add-connector
+  `token_endpoint_auth_methods_supported`; **with CIMD off (the default) Genos does not
+  advertise it, so Claude should fall back to dynamic registration**, which it supports.
+  Whether Claude is satisfied with DCR alone is to confirm. The add-connector
   dialog lets the person choose between Claude's published identity (CIMD), automatic
   registration (DCR) and their own OAuth client.
 - One fixed callback for web, Desktop, mobile and Cowork:
@@ -78,7 +81,8 @@ isn't in the directory"):
 
 - Whether Claude sends `resource` on the authorize and token requests, and its exact
   string. The spec says it must; Anthropic's page only implies it.
-- Which of CIMD and DCR it actually uses against Genos when both are offered.
+- That Claude registers by DCR against Genos with CIMD off; and, if not, what it asks
+  for (then consider `MCP_OAUTH_CIMD_ENABLED`).
 - The `User-Agent`, `Origin` and `MCP-Protocol-Version` it sends, and whether
   **Claude Desktop** behaves like the web app.
 - That consent works end to end from each surface (the consent page returns to
@@ -106,7 +110,9 @@ guide):
   every authorization response, **errors included**, carries an `iss` exactly equal to
   the metadata `issuer`, with the same string in `authorization_servers`, and
   `authorization_response_iss_parameter_supported: true`. Genos does all three, which
-  is why error redirects carry `iss` (`MCP_OAUTH.md` §5.7).
+  is why error redirects carry `iss` (`MCP_OAUTH.md` §5.8). With CIMD off ChatGPT is
+  expected to use DCR (documented as supported, "registers once per connection"); to
+  confirm.
 - PKCE `S256`; unsupported if `S256` is missing from the metadata.
 - `resource` sent on both the authorize and token requests; the server should copy it
   into the token's audience (Genos binds it and checks it exactly).
@@ -137,15 +143,18 @@ advise requesting `offline_access` or people may have to sign in again.
 - Which plan can run a Genos **write** tool from ChatGPT, and that the plan message
   from Genos (Pro and above on the *Genos* side) is what someone sees if theirs is
   lower.
-- Which registration it uses against Genos, the redirect it sends, and whether the
-  stable redirect is granted (that is, whether our `iss` handling satisfies it).
+- Whether DCR alone works (CIMD is its documented preference; Genos has it off by
+  default), the redirect it sends, and whether the stable redirect is granted (that is,
+  whether our `iss` handling satisfies it). If ChatGPT needs CIMD, the fix is enabling
+  `MCP_OAUTH_CIMD_ENABLED` and accepting that the server fetches its document.
 - Whether `resource` arrives and with what exact string.
 - Whether it falls back to the well-known paths when the `401` has no
   `resource_metadata` (Genos always sends one once the flag is on).
 - Whether it requests `offline_access` or OIDC scopes and how Genos's refusal of an
   unknown scope (`invalid_scope`) affects that. **A scope list that includes a name
   Genos does not know is refused**, so a client that adds `openid` unprompted would
-  fail at authorize: this is a real risk until it is observed.
+  fail at authorize: this is a real risk until it is observed (the same applies to
+  Claude adding `offline_access`).
 - Whether it validates `iss`.
 - `User-Agent`, `Origin` and the MCP protocol version.
 
