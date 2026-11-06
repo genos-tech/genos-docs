@@ -56,6 +56,9 @@ root.
   (REST + webhooks) and `MCP_SERVER.md` (the Genos tools published over
   MCP, so an AI coding agent reads and works tasks directly; also how to add an
   MCP-only tool, and two deploy lessons).
+  `MCP_OAUTH.md` / `MCP_OAUTH_RUNBOOK.md` / `MCP_OAUTH_CLIENTS.md` are how
+  claude.ai, Claude Desktop and ChatGPT connect on a member's behalf (the OAuth
+  server: design, turning it on, per-client notes).
 - **Chat system** → `chat/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
