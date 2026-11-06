@@ -37,6 +37,11 @@ root.
   for adding a tool. `GENOS_MEMORY.md` is what Genos remembers about a person
   (conversations, the recall lane, the team-shared answer lane), how they stop
   sharing or erase it, and the API contract for that.
+  `GENOS_SECRETARY.md` is Genos as each member's secretary (used from Claude and
+  ChatGPT over MCP): the decisions and their reasons, what is built (the private
+  worklog, the briefing, the registry for MCP-only tools) against what is only
+  planned (OAuth, the activity ledger, learned importance, the in-app version),
+  and the privacy rules.
   `AGENT_APPROVAL_EDIT_UNDO.md` is how a person edits a proposed write before
   approving it and undoes an approved one: the `/decide/` and undo contracts, a
   per-tool table of what is editable and undoable, how to add a write tool, and
@@ -49,7 +54,8 @@ root.
   `GCP_MIGRATION.md`, `ENVIRONMENTS.md`, `MODEL_SWITCHING.md`,
   `HOW_TO_TEST.md`, … The integrator-facing surface is `PUBLIC_API.md`
   (REST + webhooks) and `MCP_SERVER.md` (the Genos tools published over
-  MCP, so an AI coding agent reads and works tasks directly).
+  MCP, so an AI coding agent reads and works tasks directly; also how to add an
+  MCP-only tool, and two deploy lessons).
 - **Chat system** → `chat/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).

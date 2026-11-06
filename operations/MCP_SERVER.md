@@ -11,7 +11,11 @@ managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7); 
 (projects and their members, note folders and favorites, deleting, sharing, and
 restoring notes, 78 tools in all — §3.1, §3.2, §3.3); #547–#549 (project tags
 and labels, answering a project join request, and a project delete that is in the
-app only, 82 tools in all — §3.1, §3.2, §3.3, §7).
+app only, 82 tools in all — §3.1, §3.2, §3.3, §7); #618 (the comment threads
+of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 and
+#622 (a registry for tools that exist on MCP only, the member's private worklog
+and the briefing, 87 tools in all — §3.1, §3.2, §3.9, §8); #624 (the prompts —
+§3.9, §5.4; open when this was written).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -101,8 +105,10 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-82 of the 87 in the agent registry: 46 reads and 36 writes — **every write
-tool the registry has except one**, plus 46 of its 50 reads. The cut is still
+87 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
+**every write tool the registry has except one**, plus 46 of its 50 reads —
+and 5 more that exist **on MCP only** (§3.9), 2 reads and 3 writes, so 48
+reads and 39 writes. The cut from the registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
 people put to a connected agent otherwise has no direct tool. The 5 left
@@ -124,7 +130,7 @@ says why.
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
-| `get_note` | A note's full body |
+| `get_note` | A note's full body, and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies, and whether it is resolved |
 | `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
 | `list_note_access` | Who can open one note and with what role (owner, editor, viewer), whether you may change it, and for a note filed in a Team Notes folder, which folder (§3.2) |
 | `get_note_history` | A note's saved versions, newest first (who, when, a short preview), or one version in full with `version_no` — what `restore_note_version` takes (§3.2) |
@@ -154,8 +160,10 @@ says why.
 | `get_milestone_assignee_counts` | How many milestones each person is assigned to |
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
+| `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, your worklog, and three suggestions with reasons |
+| `list_my_worklog` | **MCP only** (§3.9). Your own private worklog for a day, a week or a range |
 
-The last twelve (`get_my_blockers` to `get_my_task_summary`) answer
+The twelve from `get_my_blockers` to `get_my_task_summary` answer
 questions that don't name a task, so none of them takes a task reference
 (§3.4).
 
@@ -176,6 +184,28 @@ Genos), so they see exactly the repos that person can see. Without a
 connection they return "GitHub is not connected". A repo the person can't
 see returns not-found. A dead GitHub grant or an unreachable GitHub comes
 back as a tool error saying so, never as an empty list.
+
+**Note comments** (MIP-1064, genos-api #618, genos-collab #27 and #28).
+A BlockNote comment lives in the note's collaborative document (the
+`threads` map and a `comment` mark on the text), which genos-api can't read
+from Postgres, so `get_note` used to show a reviewer's comments to nobody
+connected over MCP. It now asks genos-collab's internal `read-threads`
+endpoint **after** the note's own access check has passed, so the threads
+are shown to exactly the people who can read the body. `comment_threads`
+lists open threads first, each with its `anchor_text`, its comments (author,
+time, markdown, and `edited` or `deleted` where that applies) and whether it
+is resolved; `include_resolved: true` adds the resolved ones and the answer
+says how many were left out. At most 50 threads and 4,000 characters a
+comment. If genos-collab can't be reached the body still comes back, with
+`comment_threads: null` and a note saying so, never an empty list, so "no
+comments" and "couldn't read them" never look alike.
+
+This is **MCP only**: the registry tool the in-app agent shares is unchanged,
+because adding output there changes what the in-app model sees and so waits
+for the December eval. The catalog entry carries the extra argument
+(`mcp_only_args`) and the extra output (`augment`) instead
+(`origin/views/public/mcp/tools.py`). Replying to or resolving a comment over
+MCP is not built.
 
 ### 3.2 Writing
 
@@ -221,6 +251,9 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
 | `update_calendar_event` | Change an existing event |
 | `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `capture_worklog` | **MCP only** (§3.9). Save what the caller says they did, will do, wait on or decided in their private worklog, split into items by the connected model |
+| `update_worklog_item` | **MCP only** (§3.9). Reword a worklog item, change its kind, accept or reject it, mark it resolved |
+| `delete_worklog_entry` | **MCP only** (§3.9). Delete one worklog entry and its items — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 
 A body written by `update_task` or `update_note` shows up in an editor
 that already has the task or note open: the server pushes it into the
@@ -459,8 +492,8 @@ Two consequences worth knowing before you mint a write key:
   `activity_id` to restore, but never returns the old text: it is a replaced
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
-  `delete_sprint`, `delete_todo_item`, `delete_note` and `delete_note_folder`
-  have no undo, so write scope alone doesn't reach them, and neither does
+  `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
+  `delete_worklog_entry` (MIP-1071, MCP only) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
   came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
@@ -493,7 +526,7 @@ it runs a write can tell which call is the delete:
 | --- | --- | --- | --- |
 | A read (§3.1) | `true` | — | `false` |
 | A write (§3.2) | `false` | `false` | `false` |
-| `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item` | `false` | `true` | `false` |
+| every tool in the §3.3 list: `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_worklog_entry`, … | `false` | `true` | `false` |
 
 `destructiveHint: false` is spelled out on every write because the spec
 defaults it to `true` for a write: leaving it off would flag every task
@@ -665,6 +698,110 @@ history entries, auto-linked PR URLs) were backfilled as `unknown`, apart
 from PRs that had auto-closed their task, which are recorded as merged.
 
 ---
+
+### 3.9 The secretary: the briefing, the worklog and the prompts
+
+**Status:** genos-api #619 (the registry for MCP-only tools), #620 (the
+worklog), #622 (the briefing), #624 (the prompts; open when this was
+written). The design and its reasons are in
+[`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md).
+
+Five tools exist **on MCP only**: the in-app agent never declares, lists or
+runs them (§8). Each is the caller's own view and nobody else's.
+
+| Tool | Key | Does |
+| --- | --- | --- |
+| `get_my_briefing` | read | The briefing, below |
+| `list_my_worklog` | read | The caller's entries for `today` (the default), `yesterday` or `week`, or a range (`from_date`, `to_date`, at most 93 days), newest first, each with its items. Filter by `kind`, `status` and `review_state`; rejected items are left out unless asked for. `limit` 1 to 100, default 30. Dates follow the caller's own time zone |
+| `capture_worklog` | write | Save a note and the items in it |
+| `update_worklog_item` | write | Reword (`summary`), change `kind`, set `review_state` (`accepted`, `rejected`, `suggested`) or `status` (`resolved` stamps `resolved_at`; `open` clears it) |
+| `delete_worklog_entry` | write + destructive opt-in | Delete one entry and its items |
+
+**`get_my_briefing`** answers "catch me up" and "plan my day" from what
+already exists, for the person asking. Arguments: `window` (`since_last`, the
+default, `today` or `week`), `since` (an ISO time to look back to instead, in the
+caller's time zone if it has no offset, at most 31 days back) and `project_id`
+(a project the caller is in; it limits the answer to that project's tasks and
+leaves chats and notes out, since they belong to no project). Sections:
+
+| Section | What it is |
+| --- | --- |
+| `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments, PR events), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out |
+| `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
+| `waiting_on_others` | The caller's tasks blocked by other people's, and what they noted as "waiting" in their worklog |
+| `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
+| `stale_mine` | Their open tasks untouched for a week; "Pending" and "Blocked" are left alone |
+| `worklog` | What they noted today and yesterday, and their open next steps |
+| `suggested_next` | The top three to look at, each with `reasons` |
+
+Where an existing tool already answers a part (mentions, the inbox, blockers,
+to-dos, the calendar) the briefing calls that tool, so access is the one rule.
+What others changed is read only on items the caller may open, and people are
+named only if the caller may see them (`GENOS_SECRETARY.md` §6 has the rules and the
+weights behind the ranking). The answer is shaped to about 8k tokens, and a test
+holds a deliberately heavy workspace under 32,000 characters. Comment and reply
+text is its own `text` field, because the fence this server strips is only
+removed from a value that is wholly one fence.
+
+**The "since last" stamp.** One time per member and team (`MemberBriefingState`):
+when they last asked with `window: since_last`. The first call looks back 24
+hours. A call within **2 hours** of the last repeats its window and moves
+nothing, so a retry, or a second ask in the same conversation, never comes back
+empty. Otherwise the window starts at the last briefing and the stamp moves,
+**after** the briefing is built, so a failed call doesn't use up the window.
+`today`, `week` and `since` never move it. It is bookkeeping, like an API key's
+`last_used_at`; nothing in the workspace changes, and it is erased with the
+account.
+
+**The worklog is private to its author.** `capture_worklog` takes `text` (the
+member's words, kept exactly as written, up to 4,000 characters) and optional
+`items`, at most 20, each with a `kind` (`done`, `next`, `waiting`, `decision`,
+`note`), a `summary` (up to 280), the exact `evidence` from `text`
+(`evidence_matched` says whether it really is there), `due_hint` and
+`person_hint` (the member's words, not parsed) and `refs` (at most 5, each
+`{type: task|milestone|note|project, ref}` where `ref` is a display id, a URL or
+an id). The connected model does the splitting, so it costs Genos nothing. Rules
+worth knowing:
+
+- Items are `suggested` unless `reviewed` is literally `true`, meaning the member
+  confirmed them in the conversation.
+- A link is made only to something the member can open. One that isn't made is
+  listed in `unresolved_refs` with the **same** reason whether the thing is
+  missing or just not theirs, so the worklog can't be used to learn that something
+  exists. The note and the item are still saved.
+- A refused call saves nothing (everything is checked before the first write);
+  the same text twice within 2 minutes returns the first entry (`duplicate:
+  true`); 200 entries in 24 hours per member and team is the cap, against a
+  looping model.
+- `occurred_at` can be back-dated up to a year, never into the future, and in the
+  member's own time zone if it has no offset.
+- Every read and write is by author **and** team. An id that isn't yours answers
+  "not found", word for word the same as one that doesn't exist.
+- It is erased with the account and included in the data export.
+
+**The prompts** (#624) are two commands the client shows the member. Claude Code
+shows them as slash commands named `/mcp__<server name>__<prompt>`, so
+`/mcp__genos__catch_me_up` and `/mcp__genos__plan_my_day` when the server was added
+as `genos`. The member types one, the client fetches the prompt,
+and the model it runs gets our text as its first message and calls
+`get_my_briefing`, so Genos pays nothing for the thinking.
+
+| Prompt | Argument | Asks the model to |
+| --- | --- | --- |
+| `catch_me_up` | `window`: `since_last` (default), `today`, `week` | Tell each changed item as one story, answer short in a fixed order (what needs you first, what changed, what you wait on), then offer two or three next steps |
+| `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos, change tasks in one `update_tasks_bulk` call, or save the plan with `capture_worklog` |
+
+Both ask for a **short** answer that ends on a question one word can answer, and
+for nothing to be changed until the member says yes: over MCP there is no approval
+card (§3.3), so the model is told to ask. The text is **built for the key that
+asked**: a read-only key is told to describe a change instead of making it, and a
+tool the key was not offered, or an operator switched off, is never named. The
+member's `focus` is flattened to one line and quoted, so it can't become an
+instruction. Building a prompt reads nothing from the workspace. ChatGPT may not
+show prompts at all, so the same behaviour is also in one paragraph of the
+server's `instructions`: start with `get_my_briefing` when asked to catch up or
+plan, offer `capture_worklog` if you have that tool, keep answers short, change
+something only once the member agrees.
 
 ## 4. Using it
 
@@ -843,6 +980,25 @@ include this" will otherwise assume their key is dead.
 Quotas still apply on top of both: they are checked **inside** the tool
 bodies, so direct invocation cannot bypass them.
 
+### 5.4 Prompts
+
+**Status:** genos-api #624 (open when this was written).
+
+`initialize` and `server/discover` advertise `prompts: {}` beside `tools`, in
+both eras, with no `listChanged` for the same reason as the tools: the set is
+fixed at deploy time. `prompts/list` returns each prompt's name, title,
+description and arguments (none required). `prompts/get` takes `name` and
+`arguments` and returns a description and one `user` message of text. Both sit
+behind the **same sign-in and plan gate as `tools/list`** (§5.3), inside
+`McpView._context`: a prompt for a plan the member doesn't have would only lead to
+a refusal on its first tool.
+
+On the modern era `prompts/list` carries the same cache hints as `tools/list`
+(§5.1), `ttlMs: 0` and `cacheScope: private`, because a client validates a list
+result for them. An unknown prompt, an unknown argument, a value that isn't one of
+a prompt's choices or an over-long one is a JSON-RPC `-32602`; the unknown-prompt
+message lists the ones that exist.
+
 ---
 
 ## 6. Operations
@@ -850,7 +1006,7 @@ bodies, so direct invocation cannot bypass them.
 | Concern | Where |
 | --- | --- |
 | **Rate limit** | `PublicApiThrottle`, 120/min per key, shared with the rest of the public API. Fails **open** on a Redis outage. |
-| **Kill switch** | `AGENT_DISABLED_TOOLS` hides and refuses a tool here too — it names registry tools, so switching one off means everywhere, not just in the Genos UI. |
+| **Kill switch** | `AGENT_DISABLED_TOOLS` hides and refuses a tool here too — it names registry tools, so switching one off means everywhere, not just in the Genos UI. An MCP-only tool (§8) can be named in it too; the in-app typo check counts it as a real name. |
 | **Cost attribution** | Calls run inside `metered_request(surface="mcp")`, so `search_workspace`'s embedding spend lands on the team's ledger instead of `unattributed`. Filter `AiRequestCost` on `surface="mcp"` to see what an integration costs. |
 | **Spec** | `GET /api/public/v1/openapi.json` documents the route; a test fails if it is added without documenting it. |
 
@@ -862,7 +1018,7 @@ bodies, so direct invocation cannot bypass them.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only ten tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only eleven tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_worklog_entry`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
@@ -872,15 +1028,83 @@ bodies, so direct invocation cannot bypass them.
 | A note tool says it needs `note_type` | A bare numeric note id names no family, and nothing guesses one (§3.5). Pass `note_type`, or paste the note's URL. |
 | A write happened with no confirmation | Expected — there is no approval step on this connection (§3.3). A read-scoped key is the gate. |
 
+### 6.2 The billed `agent-evals` run
+
+`.github/workflows/agent-evals.yml` in genos-api calls Vertex, so it costs money.
+It runs on a **pull request** that touches `origin/search_engine/**`,
+`apis/settings.py`, `Pipfile`, `Pipfile.lock` or the workflow itself (not
+`trajectory_baseline.json`), and on a **push to `main`**, where the billed steps
+are skipped when the merge changed nothing in the eval's dependency surface. Its
+retrieval suite is the hard gate on a deploy.
+
+The practice (Ken's standing rule): run it when a change can move what the model
+does, and **cancel** it (`gh run cancel <id>`) when it can't. A change to the
+`origin/search_engine/` tree that adds no model-visible output (the MCP-only
+registry, MIP-1070, is the example: it touched `agent/tools/base.py`, the
+tools `__init__` and the controller's kill-switch check) is shown to be
+non-visible by tests that compare the in-app declarations, prompt, tool directory
+and tiers with and without the change, and its run is cancelled on the PR and
+again on the merge to `main`. A cancelled run shows as cancelled, not green; the
+branch ruleset was still in `evaluate` mode on 2026-11-06 (MIP-898), so it does not
+block the merge. **Keep MCP-only tools outside `origin/search_engine/`** (§8) and
+the run is never started at all.
+
+### 6.3 Two migrations with the same number break the deploy
+
+On 2026-11-06 genos-api #621 (`0220_task_recent`) and #620 (`0220_worklog`) were
+both written on `0219_milestone_favorite`. Each passed CI alone, because CI runs a
+branch against `main` as it was then. Merged one after the other they left two
+leaf nodes in the migration graph, and `manage.py migrate` refuses to run on that:
+the deploy log said `Conflicting migrations detected; multiple leaf nodes in the
+migration graph: (0220_task_recent, 0220_worklog in origin)`. Railway never
+promoted the two failed deployments, so production kept the last good build, but
+nothing merged afterwards could deploy until a merge migration
+(`0221_merge_0220_task_recent_0220_worklog`, #623) joined them. The briefing's
+migration, written meanwhile on `0220_worklog`, had to be renumbered `0222`.
+
+- Before opening a PR that adds a migration, `git fetch`, and check `origin/main`
+  **and** the open PRs that touch `origin/migrations/` for the number.
+- If it happens anyway, **merge, don't rename**: a merge migration
+  (`makemigrations --merge`) works on a database that applied either migration,
+  both or neither, where renaming breaks one that recorded the old name. Check it
+  with the real `migrate` on a fresh database, on one at production's state (only
+  one of the two applied) and on one with only the other applied.
+- CI's `makemigrations --check` flags the conflict only on the run after the
+  second merge: the run on that merge commit failed at its "Migration drift check"
+  step, but a failed CI run on `main` is not what stops a deploy. Two settings would
+  catch it earlier and are Ken's to decide: requiring branches to be up to date
+  before merging, and holding a deploy until CI passes on `main`.
+- A rebase needs a force-push, which the tooling guards; merging `main` into the
+  branch and adding a commit that renumbers the migration is an ordinary push.
+
+### 6.4 The genos-collab image copies an explicit list of files
+
+genos-collab's `Dockerfile` copies named source files, not the folder. The
+read-comments endpoint of MIP-1064 added `threadsRead.js` and imported it from
+`server.js`, but it was not in that list: the image built, the server crashed at
+start with `ERR_MODULE_NOT_FOUND`, the health check failed and Railway kept the old
+deployment (genos-collab #28 added the file). Unit tests and `npm ci` can't see
+this. A new top-level module needs adding to the `COPY` line, and
+`dockerfile.test.js` now fails when a file the server imports isn't there. After
+merging anything to a service, check `railway deployment list --service <name>`
+reaches SUCCESS, and read a failed one with
+`railway logs --service <name> --deployment <id>`.
+
 ---
 
 ## 7. What is deliberately not here yet
 
 - **OAuth.** API keys are right for v1. OAuth matters when a third party
-  connects on a user's behalf rather than you connecting your own agent.
+  connects on a user's behalf rather than you connecting your own agent. It is
+  now **planned** for claude.ai and ChatGPT connectors, which can't be handed a
+  key: MIP-1075, an authorization server built in Django with one connection per
+  person ([`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md) §2
+  and §3). None of it exists yet: the endpoint takes an API key and nothing
+  else.
 - **Chat writes.** Absent on purpose. The agent and MCP read chats and
   threads (§3.6) and send nothing: there is no send-message tool in the
-  registry, and none is planned for now (decided with MIP-885). Chat *notes* are writable since MIP-749: `create_note`
+  registry, and none is planned for now (decided with MIP-885; an opt-in *draft* that the member
+  sends is planned, MIP-1092). Chat *notes* are writable since MIP-749: `create_note`
   and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
   so an attachment has nowhere to travel. Structural, not a cut.
@@ -951,3 +1175,64 @@ bodies, so direct invocation cannot bypass them.
   internal `/api/v2/` surface, not only `/api/public/`. Pre-existing,
   unrelated to MCP, and worth its own security PR — but it means an MCP
   key grants more than this page describes.
+
+---
+
+## 8. Adding a tool to the MCP surface
+
+Two kinds. A tool **both surfaces share** is defined in
+`origin/search_engine/agent/tools/` and added to the registration loop in its
+`__init__.py`; the in-app agent then declares it, which changes what its model
+sees, so it is eval territory
+([`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) has the rules and
+the prompt-size cap). A tool that exists **on MCP only** is the secretary's
+(§3.9). The rest of this section is that kind.
+
+**Why a separate registry.** The in-app agent reads `REGISTRY` both to build what
+its model sees (declarations, the generated cheatsheet and tool directory with
+their tool count, the agency and reach tiers) and to run what the model asks for:
+the controller finds a tool with `REGISTRY.get(call.name)`, by the name the model
+*sent*. A tool that is merely undeclared but still in `REGISTRY` would run if a
+model named it. So an MCP-only tool is filed in `MCP_ONLY_REGISTRY` instead, and
+the in-app agent can do neither.
+
+**Checklist**
+
+1. **One tool per module**, in `origin/views/public/mcp/secretary/`, outside
+   `origin/search_engine/` so the billed run (§6.2) isn't started. A contract
+   test (`test_no_published_tool_reads_a_key_its_schema_does_not_publish`) reads
+   each tool's own module for `args.get("x")`, so two tools in one module fail
+   each other.
+2. **The `Tool`**: `Tool(name, description, parameters_schema, run,
+   mcp_only=True)`. For a write also `requires_approval=True`: nothing asks for
+   approval over MCP (§3.3), but the catalog's `write` flag is checked against it
+   (`test_write_flags_match_the_registry`).
+3. **Register it**: import it in `secretary/__init__.py` and add it to the tuple
+   that `register_tool` loops over. `register_tool` refuses a name already taken in
+   either registry, and wraps the tool's arguments in the fence stripper.
+4. **Publish it**: a `McpTool` entry in `CATALOG` in
+   `origin/views/public/mcp/tools.py` (`name`, `registry_name`, `description`,
+   `write`, `destructive`). The description is what the client reads; a write's
+   must contain "write-scoped" (a test checks). A tool in `MCP_ONLY_REGISTRY` that
+   isn't on the catalog is dead code, and a test fails on it.
+5. **A destructive tool** (`destructive=True`, behind the key's opt-in, §3.3) also
+   goes on the deliberate list in `test_the_deletes_are_the_only_destructive_tools`
+   and in §3.3 and §6.1 here. Adding one is a decision, not a side effect.
+6. **Look tools up with `get_mcp_tool`**, never `REGISTRY[name]`: it checks both
+   registries. The contract tests that iterate the catalog already do. Adding the
+   first MCP-only tool broke ten that didn't, which is why they were changed rather
+   than exempted. A required id argument also needs a producer in
+   `test_every_published_write_can_be_driven`.
+7. **Access**: if the data is the member's own, every query is by author and team
+   and a stranger's id is "not found". If it links to workspace objects, link only
+   to what the member can open. Write the tests that prove it, then break the code
+   on purpose (drop the author filter, drop the access check) and watch them fail.
+8. **Run the wide suite**, not only your tests: every `test_(agent_|mcp_|reach_gate|
+   account_|…)` module, about 3,000 tests, in a container with its **own test
+   database** (`DJANGO_TEST_DB_NAME=test_origin_<task>`, which `apis/settings_test.py`
+   honors) and `--keepdb --parallel 1`. Never run two test runs against the same
+   test database: each drops it. It takes a few minutes; run it in the background.
+9. **After the merge**: cancel the push-to-main `agent-evals` run if one started
+   (§6.2), and check the API deploy reaches SUCCESS (§6.3, §6.4).
+
+`AGENT_DISABLED_TOOLS` switches an MCP-only tool off like any other (§6).
