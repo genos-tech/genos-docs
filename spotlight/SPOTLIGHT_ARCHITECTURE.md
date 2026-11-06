@@ -214,15 +214,17 @@ All paths below are under `genos-frontend/src/features/spotlight/`.
   - `"list"`   → recent past sessions
   - `"detail"` → one past session's Q&A (read-only archive)
 
-- **`TurnView` / `HistoryArchiveTurn`** — one Q&A unit. Both share `_markdownAnswerSx(isDark)` for typography and the `CitationLink` markdown anchor override so live and archived answers render identically.
+- **[AgentTurn.tsx](../genos-frontend/src/features/agentQA/AgentTurn.tsx)** — one Q&A unit (question, steps, answer, source chips, action bar), for a finished and for the in-flight turn, on all four surfaces that show an answer: the Cmd-K overlay, the Genos page (both through `SpotlightContent`), and the thread and note Ask modals (through `AgentQAConversation`). It is props-only and memoised: it reads no context, so it renders the same above the providers (Spotlight lives at the App root) and inside them, and a finished turn costs nothing when nothing about it changed. Every word arrives in `labels` (`AgentTurnLabels`, every key required, built in one place), and the action bar has a `renderExtraActions` slot. `HistoryArchiveTurn` (the read-only archive) shares the markdown typography and the `CitationLink` anchor override so live and archived answers render identically.
+
+- **One state machine, one turn component, two containers.** The ask state machine (`ask`, `turns`, approve / reject / edit-and-approve through one `decide`, retry, cancel, feedback; the Undo control keeps its own small store, so one write is never undone twice from two surfaces) is [useAgentQA.ts](../genos-frontend/src/features/agentQA/useAgentQA.ts); `useSpotlight` wraps it and keeps only what Spotlight alone needs (search, the draft, the overlay, persistence, History, the Genos page). The two *containers* stay two on purpose: Spotlight sits above the Avatar / project / UrlLinkModal providers (a fixed backdrop on desktop, a full-width layout on mobile, or the page), while the thread and note asks are Joy modals inside them, so their scrolling, focus and what a click on a source does differ for real reasons. What a person reads inside one answer has no such reason to differ, and is written once. (MIP-890 steps 1, 3 and 4: genos-frontend #643, #645, #650.)
 
 - **[SpotlightResultItem.tsx](../genos-frontend/src/features/spotlight/SpotlightResultItem.tsx)** — one row in the typeahead results. A `spotlight_answer` row (a collected past answer) gets a distinct icon/label.
 
-- **Previous-answer reuse** — a `spotlight_answer` result has no entity page to navigate to; clicking it calls `useSpotlight.showStoredAnswer`, which injects the stored `answer_text` + `answer_sources` into `ask` so the existing `TurnView` renders the past Q&A — with clickable inline citations and source chips — without a network call. See §7 *Answer reuse*.
+- **Previous-answer reuse** — a `spotlight_answer` result has no entity page to navigate to; clicking it calls `useSpotlight.showStoredAnswer`, which injects the stored `answer_text` + `answer_sources` into `ask` so the existing `AgentTurn` renders the past Q&A — with clickable inline citations and source chips — without a network call. See §7 *Answer reuse*.
 
 ### State (the hook)
 
-**[useSpotlight.ts](../genos-frontend/src/features/spotlight/useSpotlight.ts)** owns:
+**[useSpotlight.ts](../genos-frontend/src/features/spotlight/useSpotlight.ts)** is a thin wrapper over `useAgentQA` (the shared ask state machine: see *One state machine* above). The `ask` and `turns` entries below are `useAgentQA`'s, exposed unchanged; the rest is Spotlight's own. It owns:
 
 ```
 ask        — in-flight turn: { isStreaming, answer, answerSources, toolEvents,
@@ -244,6 +246,14 @@ Key behaviors:
 - **Stream gating** — each ask gets a fresh monotonic `turnId`; stream handlers gate `setAsk` on `prev.turnId === askedTurnId` so a late event from a superseded turn can't corrupt the current one.
 - **Idempotent promotion** — `promoteCurrentTurn(turnId)` snapshots `ask` into `turns`; deduped via `promotedTurnIdsRef` so both `onDone` and `onError` are safe (whichever arrives second is a no-op).
 - **Conversation restore** — on mount, `{sessionId, turns}` is loaded from `localStorage` (4h TTL, versioned) so a page reload doesn't lose the conversation context.
+
+### Ask Genos about a task or milestone
+
+The "…" menus of the task preview and the milestone preview have an *Ask Genos about this task / milestone* item (`askGenosMenuItem`, menu kind `askGenos`). The menus sit deep in the task views and the ask lives at the App root, so they meet through [askGenosAbout.ts](../genos-frontend/src/features/spotlight/askGenosAbout.ts): the item raises a `genos:ask-about` window event; `useSpotlight` listens, writes `#PRJ-12 ` into the draft (after what was already typed) and opens the overlay, or hands focus to the Genos page's input when that page is on screen. The structured ref waits in a small queue, because the overlay is not mounted while closed; the input that mounts takes it and locks it as a picked mention (`useAgentMentionDraft.adopt`), so the ask carries it whether or not the task is in the input's candidate pool, and sends nothing if the person deleted the token. A milestone is its backing task to the server (`isMilestone` is display-only). Nothing is sent until the person presses Ask. The item is shown on pages only, not inside the link-preview modal (its focus trap would keep the keyboard from the overlay), and not while a task is being created.
+
+### Saving an answer as a note or a task
+
+`AgentTurn`'s `renderExtraActions` slot carries two buttons, *Save as note* and *Save as task* (`features/agentQA/saveAnswer/`), and a second slot, `renderAnswerStatus`, a status line under the answer. Both render functions are module-level, so no host re-renders a finished turn because of them. The state of each save lives in a small store keyed by the turn's run (`saveAnswerStore.ts`, `useSyncExternalStore`, the shape of the undo store): the buttons and the status line agree, a save re-renders only those two controls, an answer shown on two surfaces shares one state, and the store's synchronous `beginSave` is the double-click guard. A note is one direct POST to `/note/personal/` (not `createEmptyMyNote`, which swallows every failure, so a plan limit could not read as its own message), with the full answer parsed by `markdownToBlocks` (citations resolved to links through the host's lookup). A task opens the to-do pane's `ModalCreateTaskFromTodo`, generalised with optional `copy`, `layer`, `openCreatedTask` and `isolateEvents`; it opens at z-index 13200, above the overlay, and stops keyboard and click events at its root, since a portal's events reach what rendered it through the React tree. The buttons appear only on a finished answer with text, no error, nothing awaiting approval and a run id. The answer is capped at 262,144 UTF-8 bytes (the API's own `AGENT_MAX_BODY_BYTES` for an agent-written body).
 
 ### API client
 
@@ -423,6 +433,8 @@ The approved `tool_call_result` then carries `edited: true` + `edited_arguments`
 ### Source emission per tool
 
 `_ui_source_for_match` (for `search_knowledge_base` matches) and `_ui_sources_from_tool_result` (for structured tools) in [controller.py](../backend_django/origin/search_engine/agent/controller.py) build chip-shaped dicts (`entity_id`, `entity_type`, `title`, `task_id`/`chat_id`/`note_id`/`project_id` for navigation). These deduplicate into `seen_sources_by_id` and stream to the frontend as `sources` events. `list_tasks` and `get_stale_tasks` also emit one unique project source per project_id so inline `[project:N]` citations resolve to clickable links.
+
+**Every approval-gated write tool has a chip, or a stated reason for none.** A source built from a *write* tool's result is marked `operated: true` (keyed on the registry's `requires_approval`, in the one funnel the live loop, the resume write pass and `reconstruct_sources_for_run` share), and the frontend always chips an `operated` source, cited or not: the person is handed a clickable ref to what changed. Which object a tool chips: the task (task, comment and delivery tools), the note (note tools, restore, sharing), the milestone, the to-do, or the project (project, sprint, members, tags, labels, join-request answers). A delete chips the *container* that is still there (`delete_comment` → its task, `delete_milestone` → its project), never the thing that is gone. The tools that have no chip are listed in `NO_CHIP_WRITE_TOOLS` in [controller.py](../backend_django/origin/search_engine/agent/controller.py), each with a reason: the object is gone (`delete_note`, `delete_todo_item`, `delete_project`), a folder or a calendar event is not a source type, or the result lacks the id a chip needs and adding it would change what the model sees (`favorite_note`, `delete_sprint`). `test_agent_write_source_chips` holds the chipped tools and that table to the registry in both directions, so a new write tool cannot merge without one or the other. The list is not capped here: the tools' own limits bound it (`create_task_plan` 20 tasks, `update_tasks_bulk` 30 rows, `update_task_dependencies` 30 edges), and the chip row shows the first four and folds the rest into "+N more". Chips whose result left off a project's name, a note's title, or the task / chat refs a note's link needs, are filled in from the row in `_hydrate_source_names`, inside the one hydration pass every emit path shares.
 
 ### ACL
 
@@ -669,8 +681,8 @@ The phase docs cover the per-feature implementation details — start with the o
 **"I want to add a new tool the agent can call"**
 1. Create `agent/tools/<name>.py` with a `Tool` instance (see existing tools for the shape).
 2. Import + add to `REGISTRY` in [tools/\_\_init\_\_.py](../backend_django/origin/search_engine/agent/tools/__init__.py).
-3. If it should produce a citation chip, add a branch to `_ui_sources_from_tool_result` in [controller.py](../backend_django/origin/search_engine/agent/controller.py).
-4. If it's a write tool, set `requires_approval=True` on the Tool — the loop handles the rest.
+3. If it should produce a citation chip, add a branch to `_ui_sources_from_tool_result` in [controller.py](../backend_django/origin/search_engine/agent/controller.py). A **write** tool must do one of two things: add a branch (and a row in `CHIPPED_WRITE_TOOLS` in `test_agent_write_source_chips.py`), or add a reason to `NO_CHIP_WRITE_TOOLS`; the completeness test fails otherwise.
+4. If it's a write tool, set `requires_approval=True` on the Tool — the loop handles the rest. It must also be declared in `EDITABLE_FIELDS` and `UNDO_SUPPORT` (see [AGENT_APPROVAL_EDIT_UNDO.md](AGENT_APPROVAL_EDIT_UNDO.md)).
 5. Add an eval case in [evals/cases.yaml](../backend_django/origin/search_engine/agent/evals/cases.yaml).
 
 **"I want to tune retrieval quality"**

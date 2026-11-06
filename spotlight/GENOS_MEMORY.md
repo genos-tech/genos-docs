@@ -267,7 +267,10 @@ team**:
    confirmation, and "Delete all conversations", whose confirmation is scoped to the
    current team and asks the person to acknowledge that it cannot be undone. Delete-all
    also removes conversations the list does not show (past its cap, hidden by the plan's
-   window, started from a thread or a note), and says so.
+   window), and says so. The list does include conversations started from a thread or a
+   note: `GET /agent/sessions/` filters by team, user, the plan's window and the search
+   text, and nothing else. Such a row is labelled only by its first question, not by the
+   thread or note it was about.
 2. **Answers shared with your team.** The "Let my answers help teammates" switch
    (account-wide, and labelled as applying in all the person's teams), and the list from
    `GET /agent/shared-answers/?team_id=`, each answer with its audience ("Only you can
