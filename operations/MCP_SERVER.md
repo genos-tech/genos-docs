@@ -15,7 +15,7 @@ app only, 82 tools in all — §3.1, §3.2, §3.3, §7); #618 (the comment threa
 of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 and
 #622 (a registry for tools that exist on MCP only, the member's private worklog
 and the briefing, 87 tools in all — §3.1, §3.2, §3.9, §8); #624 (the prompts —
-§3.9, §5.4; open when this was written).
+§3.9, §5.4; merged).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -702,8 +702,7 @@ from PRs that had auto-closed their task, which are recorded as merged.
 ### 3.9 The secretary: the briefing, the worklog and the prompts
 
 **Status:** genos-api #619 (the registry for MCP-only tools), #620 (the
-worklog), #622 (the briefing), #624 (the prompts; open when this was
-written). The design and its reasons are in
+worklog), #622 (the briefing), #624 (the prompts; merged). The design and its reasons are in
 [`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md).
 
 Five tools exist **on MCP only**: the in-app agent never declares, lists or
@@ -982,7 +981,7 @@ bodies, so direct invocation cannot bypass them.
 
 ### 5.4 Prompts
 
-**Status:** genos-api #624 (open when this was written).
+**Status:** genos-api #624 (merged).
 
 `initialize` and `server/discover` advertise `prompts: {}` beside `tools`, in
 both eras, with no `listChanged` for the same reason as the tools: the set is

@@ -2,8 +2,8 @@
 
 **Status:** the design as it stands after Ken's review on 2026-11-06, and
 what is built of it. **Phase 1 is shipped** (the worklog, the briefing, the
-registry for MCP-only tools; the prompts are genos-api #624, open when this
-was written). **Everything else is planned**, and §3 says which is which.
+registry for MCP-only tools, and the prompts, genos-api #624). **Everything else is
+planned**, and §3 says which is which.
 Board: milestone MIP-1068. History: the plan and its review comments are
 [task note 111 on MIP-625](https://genosai.dev/workspace/notes/task/project/1/task/1334/note/111);
 this document replaces it as the thing to read.
@@ -31,7 +31,7 @@ What a member gets today, from Claude over an API key:
   decided; their client's model splits that into items and saves it to a
   private worklog (`capture_worklog`).
 - **Commands** (`catch_me_up`, `plan_my_day`) that run those in a fixed,
-  short shape. genos-api #624, open when this was written.
+  short shape. genos-api #624, merged.
 
 The principle behind every choice below, from Ken: **the member should not
 have to read or type much, or manage tasks.** Their input is a tap, a short
@@ -70,7 +70,7 @@ State on 2026-11-06.
 | 1 | MCP-only tool registry (MIP-1070) | **Shipped**, genos-api #619 |
 | 1 | The worklog: store and four tools (MIP-1071) | **Shipped**, #620 |
 | 1 | `get_my_briefing` (MIP-1072) | **Shipped**, #622 |
-| 1 | Prompts `catch_me_up`, `plan_my_day` (MIP-1073) | Built, #624 **open** |
+| 1 | Prompts `catch_me_up`, `plan_my_day` (MIP-1073) | Built, #624 merged |
 | 1 | Comments of a note in `get_note` (MIP-1064) | Shipped, #618 and genos-collab #27, #28 |
 | 1 | A week of using it on real work (MIP-1074) | Not started. Decides what Phase 3 records |
 | 1 | Developers page, this doc (MIP-1096, MIP-1097) | In progress |
