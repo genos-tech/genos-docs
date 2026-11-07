@@ -68,6 +68,8 @@ stay at the root.
   the web client (MIP-1106): the decisions, color roles, the type, radius,
   spacing and motion scales, the first components, how contrast is tested, and
   the rollout phases. The tokens live in `genos-frontend/src/theme/tokens/`.
+  `P2_BEFORE_AFTER.md` is the same screens before and after the tokens reached
+  the whole app (MIP-1118), with what still looks old on purpose.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
 - **Legal drafts** → `legal/`: wording for counsel, **not for publication** and not
