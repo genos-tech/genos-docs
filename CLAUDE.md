@@ -23,8 +23,8 @@ Genos is split across repos under the `genos-tech` org
 ## Where to start
 
 Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
-`chat/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md` stay at the
-root.
+`chat/`, `design/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md`
+stay at the root.
 
 - **Spotlight / Genos AI** → `spotlight/`: `SPOTLIGHT_ARCHITECTURE.md` (current
   state) → `SPOTLIGHT_QUALITY_ARCHITECTURE.md` → `SPOTLIGHT_FUTURE_ARCHITECTURE.md`
@@ -64,6 +64,10 @@ root.
   sample-data spec, what blocks submitting and what OpenAI's review is likely to
   reject (the package itself is `chatgpt-plugin/` in genos-platform).
 - **Chat system** → `chat/`.
+- **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
+  the web client (MIP-1106): the decisions, color roles, the type, radius,
+  spacing and motion scales, the first components, how contrast is tested, and
+  the rollout phases. The tokens live in `genos-frontend/src/theme/tokens/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
 - **Launch content drafts** → `marketing/`: platform-native founder posts
