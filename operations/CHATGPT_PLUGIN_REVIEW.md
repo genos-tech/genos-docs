@@ -151,8 +151,9 @@ and is sent to the Genos app at `/oauth/consent`
    sends it back with `access_denied` and writes nothing
    (`origin/tests/test_mcp_oauth_consent.py`, `test_a_denial_sends_access_denied_and_writes_nothing`).
 6. If the member's plan does not include MCP, a notice replaces the choice: "Not on
-   your plan. Connecting an AI app is available on the Pro plan and above." with a
-   "See plans" link, and Allow is disabled. The reviewer account is on a plan that
+   your plan. Connecting an AI app is available on the Core plan and above." (it
+   links nowhere: OpenAI forbids linking to a page that starts an upgrade), and Allow is
+   disabled. The reviewer account is on a plan that
    includes MCP, so the reviewer does not see this (see section 8, risk 4).
 
 The reviewer should leave "Make changes" ticked and "Allow deleting" unticked, so
@@ -399,7 +400,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 - Whether ChatGPT shows MCP prompts. Genos's side is `prompts/list` in `views.py`.
 - Which ChatGPT plans can call write tools from a custom or published plugin
   ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) lists this as reported, not read).
-  The target audience is Genos Pro-and-up members on any ChatGPT plan; whether
+  The target audience is Genos Core-and-up members on any ChatGPT plan; whether
   ChatGPT allows that is not established here.
 - The ChatGPT plugin's exact UI path to add and test a server: OpenAI's package guide
   gives ChatGPT Plugins, the plus button, **Add custom MCP server**, a risk warning,

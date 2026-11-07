@@ -34,7 +34,7 @@ checking it: [`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md). The tools they get:
 | `iss` on every authorization response, errors included | yes | tests |
 | Form-encoded token endpoint, JSON registration | yes | tests |
 
-The person must be on **Genos Pro or above**: otherwise consent ends with the plan
+The person must be on **Genos Core or above** (Free cannot): otherwise consent ends with the plan
 message, as for an API key.
 
 ## 2. claude.ai (web), Claude Desktop, mobile, Cowork
@@ -141,7 +141,7 @@ advise requesting `offline_access` or people may have to sign in again.
 **To confirm in MIP-1080:**
 
 - Which plan can run a Genos **write** tool from ChatGPT, and that the plan message
-  from Genos (Pro and above on the *Genos* side) is what someone sees if theirs is
+  from Genos (Core and above on the *Genos* side) is what someone sees if theirs is
   lower.
 - Whether DCR alone works (CIMD is its documented preference; Genos has it off by
   default), the redirect it sends, and whether the stable redirect is granted (that is,

@@ -110,7 +110,7 @@ with it:
 > the app already received. If you delete your Genos account, your connected apps and
 > their credentials are removed.
 >
-> **Plans.** Connecting an AI app is available on the Pro plan and above.
+> **Plans.** Connecting an AI app is available on the Core plan and above.
 
 ---
 
@@ -287,8 +287,8 @@ applies to the next call without waiting for a token to expire (section 4 of tha
 ### 3.8 Plans
 
 `get_mcp_enabled` and the tier table in `apis/settings.py` (the defaults): `mcp_enabled`
-is false for Free and Core and true for Pro, Max and Enterprise. The consent page says,
-in its own words, "Connecting an AI app is available on the Pro plan and above." The
+is false for Free and true for Core, Pro, Max and Enterprise. The consent page says,
+in its own words, "Connecting an AI app is available on the Core plan and above." The
 check runs at consent (403 `plan_required`) and on every call. The value is read from
 configuration that an operator can override per tier (`TIER_QUOTAS_JSON`); the table
 was not checked against production. Note this differs from the shorthand "Free-plan

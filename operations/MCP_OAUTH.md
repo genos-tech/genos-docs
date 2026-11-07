@@ -150,7 +150,7 @@ Scopes: `mcp:read` (always on), `mcp:write`, `mcp:destructive` (deleting; needs
 write; off unless the member ticks it). They map onto the two words an API key
 already uses (`read` / `write`) plus its destructive opt-in, so the MCP layer
 enforces them exactly as for a key (per tool, see `MCP_SERVER.md` §5.2). Plan rule
-is the key's: **Pro and above**, refused at consent (403 `plan_required`) and again
+is the key's: **Core and above** (Free is refused), refused at consent (403 `plan_required`) and again
 at the MCP endpoint on every call.
 
 ## 5. Security properties, and why each exists
