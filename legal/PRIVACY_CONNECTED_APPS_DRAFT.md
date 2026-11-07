@@ -1,6 +1,7 @@
 # Privacy policy: connected AI apps — DRAFT FOR COUNSEL
 
-> ⚠️ **DRAFT — NOT FOR PUBLICATION. For counsel review only.**
+> ⚠️ **DRAFT — 弁護士レビュー前。公開禁止。**
+> **DRAFT — NOT FOR PUBLICATION. For counsel review only.**
 > This is a working draft of one proposed new section of the privacy policy. It is
 > **not legal advice** and has **not** been reviewed by a lawyer. It does **not**
 > change the live privacy page (`/privacy`, `genos-frontend/src/lp/PrivacyPage.tsx`)
@@ -196,16 +197,36 @@ apps (`origin/models/common/security_event_models.py`):
 | `mcp.disconnected` | the member disconnects the app | none |
 
 Every row, whatever the action, has these columns: time; the acting member's id; a
-label for them (their email **masked**, for example `k***@gmail.com`); the team id
-(the connection's default team); a target type (`mcp_connection`) and the connection
-id; the app's name as target label (masked if it looks like an email); the source
-(`mcp` for a call); the connection id (in a column named for API keys); the **IP
-address** the request came from; the **user agent** string (at most 512 characters);
-and the details above. `mcp.used` and `mcp.rejected` store the request path and HTTP
-method only, which is the same for every tool; **the tool called, its arguments and
-what it returned are not stored** in this log. A refused credential's value is not
-stored. A credential Genos does not recognise (junk, a session token) is not written
-at all (`MCP_OAUTH.md` section 6).
+label for them (their email **masked**, for example `k***@gmail.com`); the team id; a
+target type, the target id and a target label (masked if it looks like an email); the
+**source**; the **IP address** the request came from; the **user agent** string (at most
+512 characters); a column for an API key or connection id; and the details above. What
+each action fills in differs (read from `record_security_event` and its callers, not
+run):
+
+- **Team id:** the connection's default team. Not set on an `mcp.rejected` row for a
+  token that has no connection row.
+- **Target:** `mcp_connection`, the connection id, and the app's name. Not set on an
+  `mcp.rejected` row for a token that has no connection row.
+- **Actor:** the member. Not set on that same kind of `mcp.rejected` row. The token is
+  recognised by its hash, and a recognised token with no connection row is the one case
+  where a refusal is logged with no person attached (whether that happens in practice
+  was not checked); the entry then holds the address and user agent only.
+- **Source:** `mcp` on `mcp.used` (the call came in with the app's credential). On
+  `mcp.connected`, `mcp.updated` and `mcp.disconnected` it is normally `app`, because
+  they are written from the member's own signed-in session. On `mcp.rejected` it is
+  `app` when the actor is set and `anonymous` when not, because the refused credential
+  is never attached to the request; a left-team `mcp.updated` is written during an app's
+  call and is probably `mcp`. The source should not be described as "always MCP".
+- **Connection id in the key column:** only on `mcp.used` rows; the column is named
+  for API keys. Null on the others (the connection id is in the target id instead).
+
+`mcp.used` and `mcp.rejected` store the request path and HTTP method only, which is
+the same for every tool; **the tool called, its arguments and what it returned are not
+stored** in this log. A refused credential's value is not stored. A value that is not
+one of Genos's access tokens (junk, a session token) is not written at all
+(`origin/views/common/mcp_oauth_auth.py`: such a value is passed on before any row is
+written, and `MCP_OAUTH.md` section 6 says the same).
 
 Every row is also written as a line in the server logs (id, action, actor id, team,
 target, source, IP). How long the host keeps those lines was not checked.
