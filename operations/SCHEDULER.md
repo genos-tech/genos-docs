@@ -4,11 +4,13 @@ How a member's own schedules run. Written for MIP-1147 (step 1 of the member
 scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedules.py`,
 `origin/management/commands/schedule_tick.py`, `origin/models/common/schedule_models.py`.
 
-**What exists after step 2 (MIP-1148):** the table, the arithmetic, the tick, the rules
-below and the first two jobs (see "The jobs"). **What does not exist yet:** the Inbox
-delivery, any screen, any MCP tool. Until those land, no schedule can be created
-by a member and the tick finds nothing to do. That is deliberate: the core is
-merged and watched before anything depends on it.
+**What exists (2026-11-07):** the table, the arithmetic and the tick (MIP-1147), the first two
+jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inbox"), the MCP
+tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
+(MIP-1150, "The REST API"). **Not yet:** default schedules and more jobs (MIP-1152), a plan
+gate, retention for reports (MIP-1159). Until the `schedule-tick` Railway service has its
+variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
+service Ken must apply").
 
 ## What a schedule is
 
@@ -198,6 +200,33 @@ What a report does and does not do:
 - **`project_id` for a project the member cannot open fails the run** (and counts toward
   the auto-pause) rather than quietly showing nothing.
 - The text is English for now; the Inbox step localises it.
+
+## The REST API (Settings > Schedules, MIP-1150)
+
+The Schedules section of Settings and the MCP tools (`MCP_SERVER.md` §3.10) are two doors
+onto the same service (`services/schedules.py`), so a schedule made in either is the same row
+with the same rules (the cap of 20, the checked parameters, the one-a-minute "run now").
+`views/common/schedule_views.py`, JWT only (an API key does not manage schedules), the
+member's own in the team they name:
+
+| Call | Does |
+| --- | --- |
+| `GET /api/v2/schedules/?team_id=` | `{timeZone, limit, jobs: [{job, title, description, params}], schedules: [...]}` |
+| `POST /api/v2/schedules/` | create (`team_id` in the body); 201 `{schedule}` |
+| `PATCH /api/v2/schedules/<id>/?team_id=` | change, or pause and resume with `enabled`; `{schedule}` |
+| `DELETE /api/v2/schedules/<id>/?team_id=` | delete; 204 |
+| `POST /api/v2/schedules/<id>/run/?team_id=` | run now; `{status, error, title, items}`; the report arrives in the Inbox |
+
+Keys are camelCase on the wire (`timeOfDay`, `monthDay`, `runDate`, `deliverPush`, `nextRun`,
+`lastRun`, `lastStatus`, `lastResult`, `pausedReason`, `jobTitle`). A schedule comes back with
+`when` in words ("every Monday and Wednesday at 09:00"), `nextRun` and `lastRun` in the
+member's own zone, and `problem` if its job was removed in a deploy. Every refusal is
+`{"error": "<a sentence for the member>"}`: 400 for refused input (including "ran a moment ago,
+try again in N seconds"), 404 for a schedule that is someone else's, in another team, or not an
+id at all (the same answer for each). 120 requests a minute per member.
+
+**Not gated by plan yet.** The plan was Core and above for creating schedules and defaults
+only for Free; no plan check exists, so any member can make up to 20 (MIP-1152 decides).
 
 ## How to add a job
 
