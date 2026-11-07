@@ -7,8 +7,9 @@ scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedu
 **What exists (2026-11-07):** the table, the arithmetic and the tick (MIP-1147), the first two
 jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inbox"), the MCP
 tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
-(MIP-1150, "The REST API"), two more jobs and the suggested schedules (MIP-1152, "The jobs"
-and "Suggested schedules"). **Not yet:** a plan gate, retention for reports (MIP-1159). Until the `schedule-tick` Railway service has its
+(MIP-1150, "The REST API"), two more jobs (MIP-1152, "The jobs"), the two suggested schedules
+(MIP-1152), created for every member without being asked (MIP-1178, "Suggested schedules"), and
+retention for reports (MIP-1159). There is **no plan gate**, by decision (2026-11-07). Until the `schedule-tick` Railway service has its
 variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
 service Ken must apply").
 
@@ -19,8 +20,8 @@ example "09:00 every Monday: what is left from last week", "13:00 every
 Wednesday: milestone X updates" or "17:00 daily: what is done today".
 
 - **Nothing is fixed.** The member creates, edits, pauses and deletes every
-  schedule. The ordinary ones a default would create are the same rows with the
-  same rights.
+  schedule. The two Genos creates for every member (see "Suggested schedules") are the same
+  rows with the same rights: a member opts out by deleting or pausing them.
 - **A job is a built-in routine with parameters** (`origin/services/schedule_jobs`).
   It reads what the member may read and returns a report. Own instruction-based
   jobs come later; they are not part of this step.
@@ -213,13 +214,17 @@ Daylight saving, by hand-checked examples:
 ### The summary line
 
 ```
-schedule_tick: 3 ran, 1 failed, 0 skipped late, 0 skipped access, 0 paused, 0 claimed elsewhere, 0 deferred (of 4 due, oldest 31s late)
+schedule_tick: 3 ran, 1 failed, 0 skipped late, 0 skipped access, 0 paused, 0 claimed elsewhere, 0 deferred (of 4 due, oldest 31s late); seeded 2 member(s) with 4 schedule(s), 0 seeding failed
 ```
+
+The last part is the seeding of the suggested schedules, run after the due runs (see
+"Suggested schedules"). A member's seeding failure logs a WARNING and is counted in
+`seeding failed`; it never fails the cron.
 
 `oldest Ns late` is the one health number: a backlog means the cron was down or
 a pass wedged, and past 15 minutes the tick logs a WARNING.
-`python manage.py schedule_tick --dry-run` prints what is due and writes nothing
-(not even a zone recompute).
+`python manage.py schedule_tick --dry-run` prints what is due and how many members would be
+seeded, and writes nothing (not even a zone recompute).
 
 ## The jobs
 
@@ -273,28 +278,65 @@ member's own zone, and `problem` if its job was removed in a deploy. Every refus
 try again in N seconds"), 404 for a schedule that is someone else's, in another team, or not an
 id at all (the same answer for each). 120 requests a minute per member.
 
-**Not gated by plan yet.** The plan was Core and above for creating schedules and defaults
-only for Free; no plan check exists, so any member can make up to 20. Whether Free gets
-only the suggestions is still to decide.
+**Not gated by plan, and not going to be.** No plan check exists: any member can make up to 20,
+and every member gets the two suggested schedules (decided 2026-11-07; the earlier idea of
+Core and above for creating, defaults only for Free, is dropped).
 
-## Suggested schedules (MIP-1152)
+## Suggested schedules (MIP-1152, created for everyone by MIP-1178)
 
-Genos offers two ordinary schedules, `services/schedule_defaults.py`: **Morning plan** (every
-day 09:00, `what_to_do_today`) and **Evening recap** (every day 17:00, `what_you_did` with
-`day: today`). They are **offered, not created**: the Schedules page shows them under
-"Suggested for you" with an Add button, and `list_my_schedules` returns them as `suggested`
-(Claude creates one only if the member says yes). `GET /api/v2/schedules/` carries
-`suggestions: [{key, name, job, params, frequency, timeOfDay}]`; accepting one is an ordinary
-create (push off), so it is the member's own from then on: edit, pause, delete.
+Genos makes two ordinary schedules for every member, `services/schedule_defaults.py`:
+**Morning plan** (every day 09:00, `what_to_do_today`) and **Evening recap** (every day 17:00,
+`what_you_did` with `day: today`). They are **created once per member, without being asked**,
+and then they are the member's own rows in every way: editable, pausable, deletable, push off
+(`deliver_push` false), 09:00 and 17:00 in the member's own zone. **The member opts out by
+deleting or pausing them.** Names are stored in English for now; localising them is a follow-up.
 
-A suggestion is left out when the member already has a schedule with the same job, the same
-time and the same frequency (under any name), or when its job no longer exists. Deleting an
-accepted one offers it again: there is no "seen" marker, and so no table, on purpose.
+**A deleted default never comes back by itself.** A marker table, `origin_memberscheduleseed`
+(`MemberScheduleSeed`: user, team, `seeded_at`, unique on user and team), is written in the same
+transaction as the schedules. Without it "no schedules" could not tell "never seeded" from
+"seeded and deleted". A member with a marker is never seeded again, even with zero schedules,
+and the check is across all their teams: one who deleted the defaults and later lost their first
+team is not seeded in another. The app never deletes a marker; only deleting the account does,
+and the export lists them (`schedule_defaults_seeded`: team and time).
 
-Why not create them for everyone: an Inbox item every morning and evening is a thing a member
-should choose, and a member who never opens Settings would never know where it came from.
-Seeding at first sign-in (so the secretary needs no input at all) is a small change on top
-(a marker row per member and team, created at the first tick) if Ken wants it.
+**Which team.** Only the member's **default team**, so a member of two teams gets one morning and
+one evening report, not two of each. The server stores no "current team" for a member (the web
+client keeps its last choice in the browser), so the default is the **earliest live membership**
+(`TeamMembers.ts_joined_at`, then row id; a left member or a deleted team does not count). A
+member who works mainly in a later team still gets their reports in the earliest one and
+sees the page's "Suggested for you" in the others.
+
+**When.** Whichever comes first, and the marker makes the second a no-op (the member's user row
+is locked, so a page load and the tick cannot both seed):
+
+1. **Lazily**, on the member's first `GET /api/v2/schedules/?team_id=` (the Schedules page) for
+   their default team. `list_my_schedules` over MCP is read-only and never seeds; it only offers
+   them in `suggested`.
+2. **By the tick**, after the due runs and inside the same time budget: at most **25 members** a
+   pass, active members only (not inactive, deleted, a demo account, or without a live team) who were
+   signed in within the last **30 days**. The signal is a refresh token issued in that window
+   (`OutstandingToken.created_at`: sign-in and every rotation issue one), because
+   `CustomUser.ts_last_login_at` and `last_seen` are `auto_now` (they mean "row last written")
+   and Django's `last_login` is never set. A dormant account is never seeded by the tick (it is
+   still seeded if the person comes back and opens Schedules). A backlog of members drains over a
+   few passes.
+
+**Same rules as a member's own create.** Each schedule goes through `schedules.create`: the same
+validation, next run in the member's zone, the cap of 20 across teams. At the cap, what fits is
+created and the marker is still set (so a full member is not retried every tick). A suggestion
+the member already has (same job, same time, same frequency, under any name) is not copied. Only
+for an active member of the team. A failure rolls the member's seeding back whole (no marker, so
+it is retried) and logs a WARNING with ids and the exception type only.
+
+**The Schedules page still offers what is missing.** `GET /api/v2/schedules/` carries
+`suggestions: [{key, name, job, params, frequency, timeOfDay}]` and `list_my_schedules` returns
+`suggested`: the defaults the member does not have, under "Suggested for you" with an Add button.
+After a member deletes a default it shows there again: that is a passive one-click re-add by the
+member, not a re-creation. A suggestion is left out when the member has the same job, time and
+frequency under any name, or when its job no longer exists.
+
+There is no plan gate. Nothing is pushed: a seeded schedule delivers to the Inbox only, like a
+suggestion the member added.
 
 ## How to add a job
 
@@ -327,9 +369,9 @@ Seeding at first sign-in (so the secretary needs no input at all) is a small cha
 - **The report is not stored on the schedule**, only `{title, item count}`; the
   report itself is the Inbox item, which only its owner can read.
   `last_error` carries no user content.
-- **The account owns it.** Deleting the account deletes the member's schedules
-  (the account is soft-deleted, so no foreign-key cascade fires and the purge is
-  explicit), and the data export includes them.
+- **The account owns it.** Deleting the account deletes the member's schedules and the
+  seeding marker (the account is soft-deleted, so no foreign-key cascade fires and the purge
+  is explicit), and the data export includes them.
 
 ## The Railway service Ken must apply
 
