@@ -309,8 +309,9 @@ sees the page's "Suggested for you" in the others.
 **When.** Whichever comes first, and the marker makes the second a no-op (the member's user row
 is locked, so a page load and the tick cannot both seed):
 
-1. **Lazily**, on the member's first `GET /api/v2/schedules/?team_id=` or `list_my_schedules` for
-   their default team.
+1. **Lazily**, on the member's first `GET /api/v2/schedules/?team_id=` (the Schedules page) for
+   their default team. `list_my_schedules` over MCP is read-only and never seeds; it only offers
+   them in `suggested`.
 2. **By the tick**, after the due runs and inside the same time budget: at most **25 members** a
    pass, active members only (not inactive, deleted, a demo account, or without a live team) who were
    signed in within the last **30 days**. The signal is a refresh token issued in that window

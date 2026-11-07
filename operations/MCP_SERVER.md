@@ -857,7 +857,7 @@ nobody else's:
 
 | Tool | Key | Does |
 | --- | --- | --- |
-| `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, the limit (20 schedules), and `suggested`: the two default schedules (Morning plan, Evening recap) they do not have, e.g. after deleting one; to re-add only if they say yes. The first list in a member's default team creates both (see `SCHEDULER.md`, "Suggested schedules") |
+| `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, the limit (20 schedules), and `suggested`: the two default schedules (Morning plan, Evening recap) they do not have, e.g. after deleting one; to re-add only if they say yes. It never creates anything itself; the Schedules page and the scheduler tick seed the defaults (see `SCHEDULER.md`, "Suggested schedules") |
 | `create_my_schedule` | write | `name`, `job`, `frequency` (`daily`, `weekdays`, `weekly` + `weekdays` 0-6 with Monday 0, `monthly` + `month_day`, `once` + `run_date`), `time_of_day` (`09:00`, the member's own zone), optional `params` and `deliver_push` (default false) |
 | `update_my_schedule` | write | Send only what changes. `enabled: false` pauses it, `enabled: true` resumes it from now and clears a pause from repeated failures |
 | `delete_my_schedule` | write + destructive opt-in | Delete one schedule. Reports already delivered stay in the Inbox |
