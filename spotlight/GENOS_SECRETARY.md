@@ -25,17 +25,20 @@ What a member gets today, from Claude over an API key:
 
 - **Catch me up.** One call (`get_my_briefing`) returns what *other people*
   did on the member's own tasks, threads and notes since they last asked,
-  what waits on them, what they wait on, today's agenda, their worklog and
-  three suggestions with reasons.
-- **Jot it down.** The member says what they did, will do, wait on or
-  decided; their client's model splits that into items and saves it to a
-  private worklog (`capture_worklog`).
+  what waits on them, what they wait on, today's agenda, what the member
+  did (read from what is already saved) and three suggestions with reasons.
+- **Nothing to type.** Genos never asks the member to report what they did
+  or will do. What they want kept they write in a task note, a team note or
+  a task comment, and Genos reads those (§2, MIP-1153). The private worklog
+  (`capture_worklog` and its three siblings) is no longer offered as an
+  input.
 - **Commands** (`catch_me_up`, `plan_my_day`) that run those in a fixed,
   short shape. genos-api #624, merged.
 
 The principle behind every choice below, from Ken: **the member should not
-have to read or type much, or manage tasks.** Their input is a tap, a short
-reply or a reaction. Genos asks; the member answers.
+have to read or type much, or manage tasks.** And since 2026-11-07
+(MIP-1153): **Genos never expects input from the member.** What is not
+written down is not known, and that is fine.
 
 ## 2. Decisions, and why
 
@@ -45,6 +48,7 @@ check a new idea against.
 | Decision | Why |
 | --- | --- |
 | **What Genos records about a member is visible only to that member.** Never in a team dashboard, a manager view or another person's answer. | A record of what someone did is the one thing that turns a helper into surveillance. The worklog already follows this; the ledger will. |
+| **Genos never expects input from the member (Ken, 2026-11-07, MIP-1153).** Whatever a member wants to keep, they write in a task note, a team note or a task comment, and Genos reads those; what is not written is not known. So the private worklog is **no longer an input**: the server's `instructions`, the `plan_my_day` prompt and the descriptions of the four worklog tools no longer tell the model to offer to save anything, the briefing has no `worklog` section and no `waiting_on_others.worklog_waiting`, and Genos does not write into it either. The tools and the tables stay for now, so an entry a member already saved can still be read and deleted (production holds none); removing them is a later, separate change. | A member who has to report to their assistant has taken on a chore, and an assistant that leans on that report fails the member who skips it. The work itself is already in tasks, notes and comments. |
 | **No time tracking, and no "effort" metric.** | Time in an app says little (an hour with a note open may be an hour spent elsewhere) and a task's own effort field is rarely right. |
 | **What matters comes from the amount and kind of activity, from everyone, read as lines in time order.** Priority, due date and status are weak hints. | Those fields go stale. A non-urgent task that gets five comments (replies included), a note and some chat in a day is probably important, whatever it says. One metric is never enough, so it must be tunable by the member. |
 | **Genos learns what a member does, has done and will do, over weeks.** An about-me or a role is optional. | Most people never fill those in. The signal is the work. |
@@ -68,7 +72,7 @@ State on 2026-11-06.
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | MCP-only tool registry (MIP-1070) | **Shipped**, genos-api #619 |
-| 1 | The worklog: store and four tools (MIP-1071) | **Shipped**, #620 |
+| 1 | The worklog: store and four tools (MIP-1071) | **Shipped**, #620. **Retired as an input 2026-11-07 (MIP-1153):** no offer, no briefing section; tools and tables remain until a later removal |
 | 1 | `get_my_briefing` (MIP-1072) | **Shipped**, #622 |
 | 1 | Prompts `catch_me_up`, `plan_my_day` (MIP-1073) | Built, #624 merged |
 | 1 | Comments of a note in `get_note` (MIP-1064) | Shipped, #618 and genos-collab #27, #28 |
@@ -127,6 +131,11 @@ All in genos-api, migrations `0220_worklog` and `0222_briefing_state`
 (`0221_merge_…` joins `0220_worklog` to a task-recents migration that was
 also numbered `0220`).
 
+**The worklog tables are retired as an input (MIP-1153).** Nothing offers
+them, the briefing does not read them and Genos does not write to them; they
+stay only so what a member already saved can still be read and deleted, and
+production holds no entry. They are described here until they are removed.
+
 **`WorklogEntry`** (`origin/models/common/worklog_models.py`): what the
 member jotted, kept exactly as written. Fields: `team`, `author`, `raw_text`,
 `occurred_at` (when it happened, not when it was jotted), `source` (`app`,
@@ -169,7 +178,10 @@ that a member must fill in.
 `origin/views/public/mcp/secretary/get_my_briefing.py`.
 
 **Sections:** `changed_for_me`, `waiting_on_me`, `waiting_on_others`,
-`agenda`, `stale_mine`, `worklog`, `suggested_next`.
+`agenda`, `stale_mine`, `what_you_did`, `suggested_next`. (There was a
+`worklog` section, and a `worklog_waiting` list inside `waiting_on_others`;
+both were removed by MIP-1153, since Genos no longer expects the member to
+write a worklog.)
 
 **Access.** Where an existing tool already answers a part (mentions, the
 inbox, blockers, to-dos, the calendar), the briefing **calls that tool**
@@ -261,8 +273,8 @@ back until then:
 Ken asked for these on 2026-11-06 and will reconsider each when he starts it.
 
 - **Routines** (MIP-1067). A member saves a named instruction and runs it
-  from a page, Spotlight or MCP: "Friday update: summarize my week from my
-  worklog and post it to my project note". Not called a "skill", which is a
+  from a page, Spotlight or MCP: "Friday update: summarize my week from what
+  I did and post it to my project note". Not called a "skill", which is a
   Claude word. The playbook of rules in the original plan becomes the first
   templates.
 - **Scheduled routines** (MIP-1065). "Run it at 10:00 on weekdays", on the
@@ -271,9 +283,11 @@ Ken asked for these on 2026-11-06 and will reconsider each when he starts it.
   the model for this (Ken finds it not useful).
 - **Inbox check-ins** (MIP-1066). Genos talks to the member through the Inbox
   about their day. An item is not always a question: it depends on how well
-  Genos understands the worklog (a recap, a confirmation, a question or a
-  suggestion), and when, what and how much are the member's to set. The
-  member answers with a tap, a short reply or a reaction.
+  Genos understands what the member did (a recap, a confirmation, a question
+  or a suggestion), and when, what and how much are the member's to set. The
+  member answers with a tap, a short reply or a reaction. *To revisit:* the
+  2026-11-07 decision (§2) is that Genos never expects input, so an item that
+  waits for an answer needs rethinking before this is built.
 
 ## 10. Traps found building Phase 1
 
