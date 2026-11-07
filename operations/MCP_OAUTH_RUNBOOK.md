@@ -271,9 +271,20 @@ member's `mcp.used` and `mcp.disconnected` rows instead. The `api_key_id` column
 - **A client that fails the registration policy** (not public, not authorization-code
   only, a redirect that is not https or loopback http) is shown an error at authorize
   and consent and nothing is redirected to it, however it registered.
-- **Registration is bounded only per address (`20/hour`).** MIP-1104 adds pruning of
-  client rows nobody used (registered and metadata-document) and a global daily
-  registration cap; until then watch `oauth2_provider_application` growth.
+- **Registration is bounded per address (`20/hour`) and per day.** At most 500 new
+  clients a day are accepted across all addresses, and the daily `oauth-client-prune`
+  cron (03:45 UTC, `python manage.py prune_oauth_clients`) deletes client rows nobody
+  used for 7 days (no connection, token or pending code). **Check that the cron really
+  runs:** a `oauth-client-prune` row with a recent `last_succeeded_at` in
+  `CronHeartbeat`. A new Railway cron service made by `railway config apply` starts with
+  **no variables** (`preserve()` in `.railway/railway.ts` keeps a value, it cannot
+  create one), so it builds and shows a successful deploy but never boots: no heartbeat,
+  an empty log. Give it the 8 variables a Django cron needs, as references so no secret
+  is copied (`ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`, `DATABASE_URL`, `DJANGO_DEBUG`,
+  `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`, `LOG_FORMAT`):
+  `railway variables --service oauth-client-prune --set 'NAME=${{backend-django.NAME}}'`
+  for each name. This was found on 2026-11-07, after the service had been applied
+  without them; the heartbeat alert only fires after 26 hours of silence.
 - **Metadata-document fetches:** with CIMD on, a fifth concurrent fetch is refused at
   once (a log line `too many client metadata fetches in flight`); a burst of those with
   no real clients means someone is probing. It stops metadata-document clients from
