@@ -72,7 +72,9 @@ stay at the root.
   (search-engine MVP + agent-phase build-out, in order).
 - **Legal drafts** → `legal/`: wording for counsel, **not for publication** and not
   the live text (that is `genos-frontend/src/lp/PrivacyPage.tsx` and `LegalPage.tsx`).
-  `TERMS_OF_SERVICE_DRAFT.md`; `PRIVACY_CONNECTED_APPS_DRAFT.md` is a proposed
+  `TERMS_OF_SERVICE_DRAFT.md`; `COUNSEL_BRIEF_TERMS_AND_CONNECTED_APPS.md` is the cover
+  brief to hand the lawyer (questions plus a proposed connected-apps article);
+  `PRIVACY_CONNECTED_APPS_DRAFT.md` is a proposed
   privacy section on connected AI apps (what an app can read and do, what Genos
   records, token lifetimes, disconnecting) with the questions counsel must answer.
 - **Launch content drafts** → `marketing/`: platform-native founder posts
