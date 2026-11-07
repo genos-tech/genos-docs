@@ -81,7 +81,8 @@ State on 2026-11-06.
 | 1 | Developers page, this doc (MIP-1096, MIP-1097) | In progress |
 | 2 | Connect from claude.ai and ChatGPT: a probe of what clients send (MIP-1076), the OAuth 2.1 server in Django (MIP-1077), one credential layer for keys and tokens (MIP-1078), consent page and Connected apps (MIP-1079), real-client checks (MIP-1080) | **Not built.** There is no OAuth anywhere; the MCP endpoint takes an API key only |
 | 3 | First slice, shipped: markers of what a member's AI app opened or changed over MCP (MIP-1143, `MemberEvent`, §5, §7) | **Built.** It holds only what no other table does |
-| 3 | The ledger: a per-member record derived from existing tables, events linked into lines, daily and weekly rollups, seen markers, events nobody records today (MIP-1081 to MIP-1085) | **Not built.** The briefing computes everything live, and stores one stamp |
+| 3 | Lines: one item's events from every source in time order, joined across parent, milestone, dependencies and people, **computed on read** from the existing tables plus `MemberEvent` (MIP-1083, `get_item_line`, §6.1) | **Built** (genos-api #659) |
+| 3 | The rest of the ledger: events nobody records today (collaborator and dependency changes, to-do edits, note sharing, MIP-1085, into `MemberEvent`), daily and weekly rollups (MIP-1084), seen markers. The derived copy of the saved history (MIP-1082) is **held**: lines read it live | In progress / not built |
 | 4 | What matters to you, learned over time (MIP-1087), saved summaries (MIP-680), "What Genos remembers" to see, correct, pause and delete (MIP-1088) | Not built |
 | 5 | The in-app secretary: quick capture, chat drafts, the December eval (MIP-1089 to MIP-1092) | Not built. Waits for December |
 | Rhythm | A scheduler (MIP-598), Routines (MIP-1067), scheduled routines (MIP-1065), Inbox check-ins (MIP-1066, superseded by the member scheduler, §9) | Scheduler built (MIP-1147); the rest are drafts, §9 |
@@ -140,15 +141,17 @@ workspace content, so it is purged with the account but not exported.
 
 **`MemberEvent`** (`origin/models/common/member_event_models.py`, migration `0230_member_events`, MIP-1143): per `(user, team)` one row per item, kind (`read` or `write`), app and ten-minute bucket: `object_type`, `object_id`, `source` (`mcp`), `client` (the app's short name or `api_key`), `ts`, `count`. References only. Read by the briefing's `looked_at` and the "What you did" report, always filtered to the member; purged with the account and when the member turns the notice off; exported with the account (`mcp_use`). The switch is `CustomUser.member_events_enabled`. Details: [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.11.
 
-**Planned, names provisional.** A ledger of events (who, what, which item,
-when, by what route), derived from the tables that already hold activity
-(task history, comments, messages, note versions, to-dos) plus the few
-things nobody records today (collaborator and dependency changes, to-do
-edits, who shared a note). It stores references, never message or note text.
-It is filled by an incremental job, backfilled only when a member turns it
-on, and carries per-item seen markers (a time, never a duration). Rollups per
-member, item and day sit on top. There is deliberately **no** profile table
-that a member must fill in.
+**Decision, 2026-11-08 (MIP-1082, MIP-1083): no copy of saved history.** The ledger
+is no longer a second table filled by a job from task history, comments, messages
+and note versions. `MemberEvent` holds only what nothing else saves (what the
+member's AI app read or changed, and the few events nobody records today:
+collaborator and dependency changes, to-do edits, note sharing, MIP-1085), and
+**lines** (§6.1) are computed on read from the source tables plus `MemberEvent`.
+Reason: everything a copy would hold is already saved, a read-time line costs a
+constant number of queries, and a copy would add storage, a sync job
+and a backfill that has to match the live job. A stored table is justified for
+the **rollups** (MIP-1084), and for a line rule that turns out too slow (see
+§6.1). There is deliberately **no** profile table that a member must fill in.
 
 ## 6. How the briefing works
 
@@ -207,6 +210,37 @@ actor is dropped, a GitHub event reads "GitHub" and other actor-less changes
 text is its own `text` field because MCP only unwraps a value that is wholly
 a fence.
 
+### 6.1 Lines (MIP-1083)
+
+`origin/services/item_lines.py`; the tool is `get_item_line`
+(`origin/views/public/mcp/secretary/get_item_line.py`, MCP only, read only). A **line** is
+one task's events from every source in time order; `related` joins it to the lines of the
+parent task, the milestone and its other work, and the dependency neighbours, and `people`
+names who is on the line. Full reference, with every linking rule:
+[`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.12.
+
+**How an event gets onto an item.** Only through ids Genos already has: the task id, a task
+note's task, the task linked to a chat thread, a `#` task chip (by `taskId`) in a message,
+comment or note version, a merged PR delivery, and the member's own AI-app marker by item
+id. `@` mentions say who an event involved; they do not attach it to an item. **An event
+that cannot be linked stays unattached**: it is counted (`unattached`, the member's own
+events only) and never guessed. A `#` chip with only a display id is not followed, because
+display ids are renumbered when a task moves project; a to-do's title is plain text and has
+no id.
+
+**Access, the part that matters.** Another person's events are shown only when the member can
+open both the item and the event's own container now (`LabelAccess`, `readable_chats_qs`, the
+note rule, the task a referencing comment sits on); a neighbour the member cannot open is
+left out and never counted, and a milestone's work is a neighbour only when the milestone
+itself opens (the `get_milestone_summary` rule), so no number gives away what they cannot
+see. Other members' `MemberEvent` rows are never read.
+
+**Cost.** One query per source for the whole set (a line plus its related lines): 25 queries
+for a lone line, 30 with related lines, the same for 5 events on 1 item as for 50 events on
+11 items. The one rule to watch at scale is the `#` chip scan (a JSON path over the window's
+messages, comments and note versions, no index): if it is ever slow, that rule, and only
+that rule, is where a stored reference table would pay off.
+
 ## 7. Privacy rules
 
 | Rule | Reason |
@@ -215,6 +249,7 @@ a fence.
 | Calendar events are read live and never stored. | Ken's rule; the briefing itself is not stored either. |
 | The briefing stamp is erased with the account. | Erasure. |
 | The markers of what a member's AI app opened (`MemberEvent`) hold references and never text, are read only for that member, are kept 180 days, are off at one switch that also deletes them, and are erased with the account. They never copy what the member did in Genos itself. | A record of what someone did is theirs. Anything already saved elsewhere is read live from there. |
+| A line (`get_item_line`) shows another person's events only on items the member can open now, and only from containers they can open; counts and neighbours the member cannot open are left out, never counted. It reads the member's own markers only. | The same visibility as the rest of Genos; a number is a leak too. |
 | Anything a person wrote in a task, comment, note or message is data, and tool results say so. | Prompt injection: text read by the agent has the authority of the key that read it. |
 | Prompt arguments are flattened and quoted, and prompts read nothing from the workspace (#624). | The member's typed words must not become an instruction. |
 
