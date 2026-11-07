@@ -1,0 +1,220 @@
+# Member scheduler
+
+How a member's own schedules run. Written for MIP-1147 (step 1 of the member
+scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedules.py`,
+`origin/management/commands/schedule_tick.py`, `origin/models/common/schedule_models.py`.
+
+**What exists after step 1:** the table, the arithmetic, the tick and the rules
+below. **What does not exist yet:** any real job (MIP-1148 and later), the Inbox
+delivery, any screen, any MCP tool. Until those land, no schedule can be created
+by a member and the tick finds nothing to do. That is deliberate: the core is
+merged and watched before anything depends on it.
+
+## What a schedule is
+
+A member's own rule: **run this job at this local time on these days**, for
+example "09:00 every Monday: what is left from last week", "13:00 every
+Wednesday: milestone X updates" or "17:00 daily: what is done today".
+
+- **Nothing is fixed.** The member creates, edits, pauses and deletes every
+  schedule. The ordinary ones a default would create are the same rows with the
+  same rights.
+- **A job is a built-in routine with parameters** (`origin/services/schedule_jobs`).
+  It reads what the member may read and returns a report. Own instruction-based
+  jobs come later; they are not part of this step.
+- **The recurrence is fields, not a cron string:** `frequency` (`daily`,
+  `weekdays`, `weekly`, `monthly`, `once`), `weekdays` (0-6, **Monday is 0**),
+  `month_day` (1-31), `run_date` and `time_of_day` (local, minute resolution).
+  Fields the frequency does not use are dropped when the schedule is saved.
+- **Time is the member's own zone** (`CustomUser.timezone`; a member with none
+  gets the server zone, UTC). The zone name used is stored (`tz_used`).
+
+### The table (`origin_memberschedule`)
+
+| Column | Meaning |
+| --- | --- |
+| `id` | uuid |
+| `user`, `team` | owner and the team the job looks in; both on every query |
+| `name` | up to 100 characters, cleaned of control and invisible characters |
+| `job`, `params` | a key in the job registry; a JSON object, at most 2000 bytes, checked against the job's `params_schema` |
+| `frequency`, `weekdays`, `month_day`, `run_date`, `time_of_day` | the recurrence |
+| `enabled`, `paused_reason` | `manual`, `failures`, `left_team` or `inactive`; blank when running |
+| `tz_used`, `next_run_at` | the zone the next run was computed in; the next run in UTC (null when paused or a one-off has run); indexed with `enabled` |
+| `last_run_at`, `last_status`, `last_error`, `last_result`, `consecutive_failures` | how the last run went: `ok`, `failed`, `skipped_late`, `skipped_access`; an error in words we wrote; `{title, items}` only |
+| `claimed_at` | the tick's claim on a due run |
+| `deliver_push` | unused until the Inbox step |
+
+## Next-run rules
+
+`next_run_after(fields, after_utc, zone)` returns the first scheduled moment
+strictly after `after_utc`, in UTC, or nothing.
+
+| Frequency | Rule | Example (Asia/Tokyo, 09:00) |
+| --- | --- | --- |
+| `daily` | every local day | after Sat 7 Nov 00:00 UTC, next is Sun 8 Nov 00:00 UTC |
+| `weekdays` | Monday to Friday | after Fri 6 Nov 09:01 local, next is Mon 9 Nov 09:00 |
+| `weekly` | the local days in `weekdays` | days `[0, 2]`: Mon 9, Wed 11, Mon 16 Nov |
+| `monthly` | local day `month_day`; a month without it runs on its last day | day 31: 31 Jan, 28 Feb, 31 Mar, 30 Apr (29 Feb in a leap year) |
+| `once` | `run_date` at the time if still ahead, else nothing | 1 Dec 2026 09:00 local; after it, nothing |
+
+Daylight saving, by hand-checked examples:
+
+- **A time that does not exist** (spring forward) runs at the **first valid
+  moment that day**. New York, 02:30 daily, on 14 Mar 2027 runs at 03:00 EDT
+  (07:00 UTC); London, 01:30, on 28 Mar 2027 runs at 02:00 BST (01:00 UTC). The
+  day's run is neither lost nor doubled.
+- **A time that happens twice** (fall back) runs **once, at the first
+  occurrence**. London, 01:30, on 25 Oct 2026 runs at 00:30 UTC; the next run is
+  26 Oct 01:30 GMT.
+- A 09:00 schedule stays 09:00 local across the change (London: 09:00 UTC before
+  28 Mar 2027, 08:00 UTC after).
+
+## The tick
+
+`python manage.py schedule_tick --heartbeat schedule-tick`, from the
+`schedule-tick` service in genos-api's `.railway/railway.ts`, cron
+`*/5 * * * *`. Each pass:
+
+1. Selects enabled schedules with `next_run_at` due and not held by a fresh
+   claim, oldest first, at most 200 (`--limit`).
+2. For each, in order, until 240 seconds have passed (`--budget-seconds`; the
+   rest are due again on the next tick, and the budget stays under the 5-minute
+   cron interval, because Railway skips a run whose predecessor is alive):
+   1. **Zone check.** If the member's current zone is not `tz_used`, recompute
+      `next_run_at` in the new zone (from three hours ago, so a run that is only
+      a little late still runs) and look again at whether it is due. "09:00"
+      follows the member to a new city.
+   2. **Claim.** One `UPDATE` sets `claimed_at` where the row is still enabled,
+      still due and unclaimed (or its claim is older than 15 minutes). One row
+      updated means this tick owns the run; zero means another tick does, and
+      this one moves on. Two overlapping ticks never run one schedule twice.
+   3. **Access.** The account must be active and not deleted, and the member
+      still in the team (and the team not deleted). If not, the run is recorded
+      `skipped_access` and the schedule is paused with `left_team` or
+      `inactive`.
+   4. **Late grace.** A run more than **3 hours** after its scheduled time is
+      recorded `skipped_late` and not run: a 09:00 report at 22:00 is wrong, not
+      late. Exactly 3 hours still runs.
+   5. **Run.** The job runs as the member inside its own database savepoint, so
+      a job whose query fails cannot poison the schedules after it. The report
+      goes to `schedule_delivery.deliver`.
+   6. **Record and advance.** The next run is computed from the **scheduled**
+      time, never from when the run happened, then moved past any occurrence too
+      old to run, so a long outage gives each schedule one recorded outcome and
+      is not replayed one day per tick. Missed runs are never made up. A `once`
+      schedule ends with no next run. The write-back only applies while the
+      tick's claim still stands: a member's edit, pause or delete made while the
+      job ran wins.
+
+### Failures
+
+- A failing job records `failed`, a `last_error` made of the exception **type**
+  and status (never its text, which can quote data), increases
+  `consecutive_failures` and logs at **WARNING**. **Three in a row pause the
+  schedule** (`paused_reason` `failures`). A success resets the count.
+- One member's failure never stops the tick. It never logs at ERROR either:
+  `CronCommand` turns ERROR into a red cron run, and a member's broken job is not
+  the cron's fault. ERROR is only for the tick's own bookkeeping (the database),
+  which fails the run loudly and still lets the remaining schedules go.
+- An unknown job key (a job removed in a deploy) is a failed run, not a crash.
+- Pausing, resuming and editing are the member's: resuming clears
+  `paused_reason` and the failure count and counts the next run from now. "Run
+  now" runs the job once, records `last_*`, and leaves the next run, the failure
+  count and the pause alone.
+
+### The summary line
+
+```
+schedule_tick: 3 ran, 1 failed, 0 skipped late, 0 skipped access, 0 paused, 0 claimed elsewhere, 0 deferred (of 4 due, oldest 31s late)
+```
+
+`oldest Ns late` is the one health number: a backlog means the cron was down or
+a pass wedged, and past 15 minutes the tick logs a WARNING.
+`python manage.py schedule_tick --dry-run` prints what is due and writes nothing
+(not even a zone recompute).
+
+## How to add a job
+
+1. Write `run(ctx, params) -> Report` in `origin/services/schedule_jobs/`. `ctx`
+   is a `ToolContext` for the schedule's owner, built from the row. Read through
+   the same rules as every agent tool (`LabelAccess`, the team on every query): a
+   job must not reach anything its owner could not open. Call no model and write
+   nothing to the workspace.
+2. Return a `Report`: `{title, summary, sections: [{heading, items: [{text, link?}]}]}`.
+3. Register it with `register_job(Job(key, title, description, run, params_schema))`
+   and import the module from `schedule_jobs/__init__.py` so the key exists before
+   any schedule or tick looks it up. `params_schema` is a small JSON Schema subset
+   (`properties` with `type`, `enum`, `minimum`, `maximum`, and `required`);
+   unknown parameter names are refused when a schedule is saved.
+4. Test it with the member's access, not an admin's: a stranger's task must not
+   appear in the report.
+
+## Privacy
+
+- **Owner only.** Every function takes the caller's `(user, team)` and finds the
+  schedule through both; another member's id, another team's, and a malformed id
+  all answer "Schedule not found". No teammate, admin or team view reads a
+  schedule.
+- **Runs as the member**, with the member's own access, never wider.
+- **No model, no cost.** A run calls no LLM and is not metered (no
+  `AiSpendEvent`); it uses the default tool surface, which is not in the
+  credit policy's billable surfaces.
+- **Nothing is written to the workspace.** A run's only outputs are the
+  schedule's own `last_*` columns and, from step 3, the member's own Inbox.
+- **The report is not stored on the schedule**, only `{title, item count}`.
+  `last_error` carries no user content.
+- **The account owns it.** Deleting the account deletes the member's schedules
+  (the account is soft-deleted, so no foreign-key cascade fires and the purge is
+  explicit), and the data export includes them.
+
+## The Railway service Ken must apply
+
+Merging the code does not create the cron. After the genos-api change is on
+`main`, from the genos-api checkout: `railway config plan`, review, then
+`railway config apply` (see `.railway/README.md`, "Adding a cron"). The service is
+`schedule-tick`, cron `*/5 * * * *`, start command
+`python /app/manage.py schedule_tick --heartbeat schedule-tick`, 0.5 CPU and
+500 MB, restart policy `NEVER`.
+
+`preserve()` keeps variables that already exist and cannot create them, so a
+**new** service starts without any. Give it the same variables as
+`oauth-client-prune`: the allowed hosts, the database URL, debug flag, Django
+key, both encryption key sets (`FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`),
+the JWT key and `LOG_FORMAT` (see
+[`ALERTS.md`](ALERTS.md#cron-failed-or-missed), "Variables missing on the
+cron"). Without the encryption keys the member's data cannot be read.
+
+Nothing depends on the cron running until a job and a way to create schedules
+exist, so applying it late costs nothing today.
+
+## Reading the heartbeat
+
+`schedule-tick` is registered in `CRON_SCHEDULES` at **20 minutes** (the tick is
+every 5, so three misses in a row, not one). In the ops mail:
+
+- `Cron schedule-tick failed`: the run exited non-zero, which here means a real
+  fault (the database), not a member's job. Read the error in the mail or in
+  `CronHeartbeat.last_error`, then `railway logs --service schedule-tick`.
+- `Cron schedule-tick hasn't succeeded for ...`: the service stopped running.
+  Check that it is applied and not suspended, then trigger one run.
+- `Cron schedule-tick has never succeeded`: a new service with missing variables.
+
+A member's failing job appears in none of these. Look at the schedule row
+(`last_status`, `last_error`, `consecutive_failures`, `paused_reason`) or grep the
+logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
+
+## Limits
+
+- **20 schedules per member**, counted across all their teams
+  (`MAX_SCHEDULES_PER_MEMBER`, a constant in `schedules.py`, not a setting).
+- **Resolution is the tick:** five minutes. A schedule at 09:00 runs between 09:00
+  and 09:05.
+- **A job has no timeout of its own.** The budget is checked between schedules,
+  not inside one, so one slow job can overrun the tick. Jobs must be fast reads.
+- **At-least-once after a crash.** A tick that dies mid-run leaves its claim; it
+  is taken over after 15 minutes and the job may run a second time. Jobs only
+  read, and step 3's Inbox delivery has to tolerate a repeat.
+- **No catch-up.** A missed run is never replayed; one more than 3 hours late is
+  skipped and recorded.
+- **Manual runs are not rate limited** in this step; the surfaces built on
+  `run_now` (steps 3 and later) should throttle.

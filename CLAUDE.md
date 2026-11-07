@@ -59,6 +59,9 @@ stay at the root.
   `MCP_OAUTH.md` / `MCP_OAUTH_RUNBOOK.md` / `MCP_OAUTH_CLIENTS.md` are how
   claude.ai, Claude Desktop and ChatGPT connect on a member's behalf (the OAuth
   server: design, turning it on, per-client notes).
+  `SCHEDULER.md` is the member scheduler (MIP-1147): a member's own schedules,
+  the five-minute tick, the claim / late-grace / auto-pause rules, how to add a
+  job, privacy, the Railway cron service to apply, and the limits.
   `CHATGPT_PLUGIN_REVIEW.md` is the ChatGPT plugin-directory submission: the
   checklist in order, the eight review test cases, release notes, the reviewer
   sample-data spec, what blocks submitting and what OpenAI's review is likely to
