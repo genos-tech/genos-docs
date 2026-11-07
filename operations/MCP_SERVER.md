@@ -160,8 +160,8 @@ says why.
 | `get_milestone_assignee_counts` | How many milestones each person is assigned to |
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
-| `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, your worklog, and three suggestions with reasons |
-| `list_my_worklog` | **MCP only** (§3.9). Your own private worklog for a day, a week or a range |
+| `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, and three suggestions with reasons |
+| `list_my_worklog` | **MCP only** (§3.9). Your own private worklog scratchpad for a day, a week or a range; **retired as an input** (MIP-1153), kept so what was saved stays readable |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -252,8 +252,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
 | `update_calendar_event` | Change an existing event |
 | `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `capture_worklog` | **MCP only** (§3.9). Save what the caller says they did, will do, wait on or decided in their private worklog, split into items by the connected model |
-| `update_worklog_item` | **MCP only** (§3.9). Reword a worklog item, change its kind, accept or reject it, mark it resolved |
+| `capture_worklog` | **MCP only** (§3.9). Save text in the caller's private worklog scratchpad, **only when the caller asks for that**; no longer offered by Genos (MIP-1153) |
+| `update_worklog_item` | **MCP only** (§3.9). Reword a worklog item, change its kind, accept or reject it, mark it resolved; only when the caller asks |
 | `delete_worklog_entry` | **MCP only** (§3.9). Delete one worklog entry and its items — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_my_schedule` | **MCP only** (§3.10). Create a schedule: run a job at a time you choose, the report goes to your Inbox |
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
@@ -715,6 +715,21 @@ from PRs that had auto-closed their task, which are recorded as merged.
 
 ### 3.9 The secretary: the briefing, the worklog and the prompts
 
+> **Decision, 2026-11-07 (MIP-1153): Genos never expects input from the member.**
+> Whatever a member wants to keep, they write in a task note, a team note or a
+> task comment, and Genos reads those; what is not written is not known, and
+> that is fine. So the private worklog below is **no longer an input**, and every
+> offer of it is gone: the server's `instructions` no longer say to offer
+> `capture_worklog`; `plan_my_day` no longer offers to save the plan there or to
+> plan from its "open next steps"; the briefing has **no `worklog` section** and
+> **no `waiting_on_others.worklog_waiting`**; and the four tools' descriptions say
+> it is a private scratchpad the member uses only if **they** ask to save
+> something, and that Genos does not need it. The tools and tables are still
+> there (names, schemas and access unchanged), so an entry a member already saved
+> stays readable and deletable; production holds none. Removing them is a later,
+> separate change. The worklog sections below describe what still exists, not
+> something to use.
+
 **Status:** genos-api #619 (the registry for MCP-only tools), #620 (the
 worklog), #622 (the briefing), #624 (the prompts; merged). The design and its reasons are in
 [`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md).
@@ -726,7 +741,7 @@ runs them (§8). Each is the caller's own view and nobody else's.
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
 | `list_my_worklog` | read | The caller's entries for `today` (the default), `yesterday` or `week`, or a range (`from_date`, `to_date`, at most 93 days), newest first, each with its items. Filter by `kind`, `status` and `review_state`; rejected items are left out unless asked for. `limit` 1 to 100, default 30. Dates follow the caller's own time zone |
-| `capture_worklog` | write | Save a note and the items in it |
+| `capture_worklog` | write | Save a note and the items in it, only when the caller asks to |
 | `update_worklog_item` | write | Reword (`summary`), change `kind`, set `review_state` (`accepted`, `rejected`, `suggested`) or `status` (`resolved` stamps `resolved_at`; `open` clears it) |
 | `delete_worklog_entry` | write + destructive opt-in | Delete one entry and its items |
 
@@ -742,10 +757,9 @@ leaves chats and notes out, since they belong to no project). Sections:
 | `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out. **Automation is not a person (MIP-1142):** a PR linked by the GitHub webhook, or a task closed because its PR merged, never makes an item appear, adds no heat and is never a reason in `suggested_next`; it is shown, flagged `"automated": true`, only inside the story of an item a person also touched, and `automated_only` counts the caller's tasks that automation alone touched |
 | `what_you_did` | What **the caller** did today and yesterday (their own time zone), read from what is already saved, so nothing is asked of them and nothing new is stored (MIP-1145): tasks they changed and commented on (the latest events of each, with the time of day, and `via` when it came through an AI app), notes they edited, to-dos they finished, and **messages sent counted per chat and never read**. PRs on their own tasks and a merge closing one appear here, flagged `"automated": true`. Only what they can open now. Busiest items first; today in detail (5 items, 3 events each), yesterday as the gist (3 items, 1 event); `events_total` and `items_truncated` say what was left out |
 | `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
-| `waiting_on_others` | The caller's tasks blocked by other people's, and what they noted as "waiting" in their worklog |
+| `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`). It used to carry a `worklog_waiting` list too; removed by MIP-1153 |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
 | `stale_mine` | Their open tasks untouched for a week; "Pending" and "Blocked" are left alone |
-| `worklog` | What they noted today and yesterday, and their open next steps |
 | `suggested_next` | The top three to look at, each with `reasons` |
 
 Where an existing tool already answers a part (mentions, the inbox, blockers,
@@ -767,7 +781,8 @@ empty. Otherwise the window starts at the last briefing and the stamp moves,
 `last_used_at`; nothing in the workspace changes, and it is erased with the
 account.
 
-**The worklog is private to its author.** `capture_worklog` takes `text` (the
+**The worklog is private to its author** (and retired as an input, see the
+decision at the top of this section). `capture_worklog` takes `text` (the
 member's words, kept exactly as written, up to 4,000 characters) and optional
 `items`, at most 20, each with a `kind` (`done`, `next`, `waiting`, `decision`,
 `note`), a `summary` (up to 280), the exact `evidence` from `text`
@@ -803,7 +818,7 @@ and the model it runs gets our text as its first message and calls
 | Prompt | Argument | Asks the model to |
 | --- | --- | --- |
 | `catch_me_up` | `window`: `since_last` (default), `today`, `week` | Tell each changed item as one story, answer short in a fixed order (what needs you first, what changed, what you wait on), then offer two or three next steps |
-| `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos, change tasks in one `update_tasks_bulk` call, or save the plan with `capture_worklog` |
+| `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos or change tasks in one `update_tasks_bulk` call (it used to offer saving the plan with `capture_worklog`; removed by MIP-1153) |
 
 Both ask for a **short** answer that ends on a question one word can answer, and
 for nothing to be changed until the member says yes: over MCP there is no approval
@@ -814,8 +829,9 @@ member's `focus` is flattened to one line and quoted, so it can't become an
 instruction. Building a prompt reads nothing from the workspace. ChatGPT may not
 show prompts at all, so the same behaviour is also in one paragraph of the
 server's `instructions`: start with `get_my_briefing` when asked to catch up or
-plan, offer `capture_worklog` if you have that tool, keep answers short, change
-something only once the member agrees.
+plan, never ask the member to report what they did (MIP-1153: it used to say
+to offer `capture_worklog`), keep answers short, change something only once the
+member agrees.
 
 ## 4. Using it
 
