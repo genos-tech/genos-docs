@@ -69,6 +69,8 @@ Design invariants — each of these was deliberate, most are test-pinned:
    `email_digest_last_sent_at` fields — never shared with the agent
    digest's, or one channel's send would suppress the other. The outbox
    `sent` rows are the dedupe ledger between coalesced mail and digest.
+   A scheduled report (Inbox `item_type` 10, [SCHEDULER.md](SCHEDULER.md)) is never listed or
+   counted in it, and a member whose only unread item is one gets no mail (MIP-1158).
 9. **Locale:** `CustomUser.language`, reported by the client at boot
    exactly like `timezone` (and re-reported on locale switch). Template
    dirs per locale (`emails/ja/…`) with English root fallback — a

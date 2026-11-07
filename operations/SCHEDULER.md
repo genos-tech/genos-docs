@@ -80,11 +80,57 @@ one-line `last_result` on the schedule. Nothing else is written.
   the same dispatcher as the digest (title: the report's title, body: the summary, opens
   `/workspace/inbox`; the member's own Inbox notification preference still applies). A
   push that raises is logged at WARNING (the exception type only) and ignored: the report
-  is already in the Inbox. No email is queued.
+  is already in the Inbox. No email is queued, and the **daily email digest does not list or
+  count a report** (MIP-1158): it filters out `item_type` 10 both from the lines it shows and
+  from the unread count that decides whether a mail is sent at all, so a member whose only
+  unread item is a report gets no digest. Nobody asked for reports by email.
 - **Owner only.** Every Inbox endpoint reads by the caller as receiver; no teammate or
   admin reads the item. Deleting the account deletes the member's report items and the
   export includes them (`schedule_reports`).
 - A schedule deleted while its job ran files nothing (and is not a failure).
+- **Old reports are deleted** by the daily retention cron (see "Retention of reports").
+
+## Retention of reports
+
+Written for MIP-1159. A daily schedule files a report every day, each up to about 90 KB, and
+the Inbox and the account export would grow without bound. A report is generated data (the
+job can make another, and the schedule keeps its own `last_result`), so old ones are deleted
+for real. Code: `origin/services/schedule_report_retention.py`, run by
+`python manage.py prune_schedule_reports --heartbeat schedule-report-prune`.
+
+**The rule.** Reports are grouped by (receiver, schedule): one member's reports of one
+schedule. A report is deleted when either holds:
+
+1. it is **older than 30 days** (`REPORT_RETENTION_DAYS`; a report exactly 30 days old
+   stays), or
+2. it is **below the newest 60** of its group (`MAX_REPORTS_PER_SCHEDULE`, newest first,
+   ties by `item_id`), **unless** it is unread, not deleted by the member and younger than
+   30 days.
+
+So an **unread report inside the window is never removed**, not even by the count. The
+newest report of a group is always among the newest 60. Rows the member has deleted still
+take a place in the count (so the ranking does not depend on them) and are not protected.
+
+**What it never touches.** Only `item_type` 10. Digests (6), reminders (9), notices (0),
+and every request are not selected, whatever their age; one member's rows never count
+against another's 60; the schedule and its `last_result` stay. The delete is a hard
+delete, in batches of 1000. A second run right after the first finds nothing.
+`--dry-run` prints how many it would delete (split into too old and over the count) and
+deletes nothing.
+
+**Where it runs.** The `schedule-report-prune` service in genos-api's
+`.railway/railway.ts`, daily at 04:15 UTC, restart policy `NEVER`, heartbeat
+`schedule-report-prune` registered at 26 hours in `CRON_SCHEDULES` (like
+`oauth-client-prune`). It is a service of its own because the existing daily crons each
+own one kind of data (the security audit log, OAuth clients, demo users) and
+`retention-purge` is not deployed and keeps everything until an environment variable sets a
+period. Like any new cron it needs `railway config apply` and then the 8 variables set by
+hand (see "The Railway service Ken must apply"); a run that never happened shows in the
+ops mail as `Cron schedule-report-prune has never succeeded`. Until it runs, nothing is
+lost and nothing breaks: reports just stay.
+
+To change the rule, change the two constants and this section together; a test pins the
+numbers.
 
 ## Next-run rules
 
@@ -283,6 +329,11 @@ cron"). Without the encryption keys the member's data cannot be read.
 Nothing depends on the cron running until a job and a way to create schedules
 exist, so applying it late costs nothing today.
 
+The `schedule-report-prune` service (MIP-1159, see "Retention of reports") is applied the
+same way and takes the same 8 variables. Its command is
+`python /app/manage.py prune_schedule_reports --heartbeat schedule-report-prune`, cron
+`15 4 * * *`.
+
 ## Reading the heartbeat
 
 `schedule-tick` is registered in `CRON_SCHEDULES` at **20 minutes** (the tick is
@@ -312,5 +363,7 @@ logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
   read, and the Inbox delivery tolerates a repeat (below).
 - **No catch-up.** A missed run is never replayed; one more than 3 hours late is
   skipped and recorded.
+- **Reports are kept 30 days, at most 60 per schedule** (above); a member who wants one
+  longer copies it out, and the account export holds only what is still there.
 - **Manual runs are not rate limited** in this step; the surfaces built on
   `run_now` (steps 3 and later) should throttle.
