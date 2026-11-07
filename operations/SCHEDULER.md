@@ -42,7 +42,47 @@ Wednesday: milestone X updates" or "17:00 daily: what is done today".
 | `tz_used`, `next_run_at` | the zone the next run was computed in; the next run in UTC (null when paused or a one-off has run); indexed with `enabled` |
 | `last_run_at`, `last_status`, `last_error`, `last_result`, `consecutive_failures` | how the last run went: `ok`, `failed`, `skipped_late`, `skipped_access`; an error in words we wrote; `{title, items}` only |
 | `claimed_at` | the tick's claim on a due run |
-| `deliver_push` | unused until the Inbox step |
+| `deliver_push` | whether a run also sends a web push (default off); see [Delivery](#delivery-the-inbox) |
+
+## Delivery: the Inbox
+
+Written for MIP-1149 (step 3). `schedule_delivery.deliver(schedule, report, *, run_at)`
+files **one Inbox item** for the schedule's owner, in the schedule's team, and keeps the
+one-line `last_result` on the schedule. Nothing else is written.
+
+| | |
+| --- | --- |
+| Inbox `item_type` | **10**, "Genos report" (`ITEM_TYPE_GENOS_REPORT`). In `ACTIVITY_INBOX_ITEM_TYPES`: it is on the Activities tab, has no approve or decline buttons, and does not count toward the Requests badge or the app-icon number. |
+| `receiver`, `team` | the schedule's owner and team. `sender` is NULL (system-authored), `request_status` is `""`. |
+| `item_body` | `{title, text, sections: [{heading, items: [{text, link?}]}]}`. `text` is the one-line summary, so a reader that only knows the digest's `{title, text}` still reads a report. |
+| `item_optionals` | `{kind: "schedule_report", schedule_id, job, run_at?}` (`run_at`: the scheduled time, UTC ISO, for the run's tick only). |
+
+- **A job's output is not trusted.** The report is rebuilt before it is stored: strings
+  only, one line each, `title` 200, `summary` 280, `heading` 120, item `text` 240
+  characters, at most **12 sections x 30 items**, empty sections dropped. A `link` is kept
+  only when it is an app path starting `/workspace/` (no `..`, whitespace, control or
+  backslash characters) or an `https` URL with a host and no user-info; anything else is
+  dropped (the item stays). The client checks a link again and shows every string as
+  plain text.
+- **An empty report is still delivered.** "Nothing is overdue" is an answer; silence
+  looks like a broken schedule. A report with no summary gets "Nothing to report.", and
+  one with no title takes the schedule's name.
+- **Idempotent per run.** The tick passes the scheduled time (`next_run_at` at claim). An
+  item for the same (schedule, `run_at`) is filed once, so a run repeated after a
+  taken-over claim does not duplicate. Items the member has deleted still count, so a
+  deleted report does not come back; a repeat sends no second push. **Run now** passes no
+  `run_at`: each press is its own report and never uses up the next scheduled one. The
+  schedule row is locked for the check and the write, so two deliveries of one run cannot
+  both pass the check.
+- **Push is optional and cannot fail a run.** Only when `deliver_push` is true, through
+  the same dispatcher as the digest (title: the report's title, body: the summary, opens
+  `/workspace/inbox`; the member's own Inbox notification preference still applies). A
+  push that raises is logged at WARNING (the exception type only) and ignored: the report
+  is already in the Inbox. No email is queued.
+- **Owner only.** Every Inbox endpoint reads by the caller as receiver; no teammate or
+  admin reads the item. Deleting the account deletes the member's report items and the
+  export includes them (`schedule_reports`).
+- A schedule deleted while its job ran files nothing (and is not a failure).
 
 ## Next-run rules
 
@@ -186,8 +226,9 @@ What a report does and does not do:
   `AiSpendEvent`); it uses the default tool surface, which is not in the
   credit policy's billable surfaces.
 - **Nothing is written to the workspace.** A run's only outputs are the
-  schedule's own `last_*` columns and, from step 3, the member's own Inbox.
-- **The report is not stored on the schedule**, only `{title, item count}`.
+  schedule's own `last_*` columns and the member's own Inbox item (step 3).
+- **The report is not stored on the schedule**, only `{title, item count}`; the
+  report itself is the Inbox item, which only its owner can read.
   `last_error` carries no user content.
 - **The account owns it.** Deleting the account deletes the member's schedules
   (the account is soft-deleted, so no foreign-key cascade fires and the purge is
@@ -239,7 +280,7 @@ logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
   not inside one, so one slow job can overrun the tick. Jobs must be fast reads.
 - **At-least-once after a crash.** A tick that dies mid-run leaves its claim; it
   is taken over after 15 minutes and the job may run a second time. Jobs only
-  read, and step 3's Inbox delivery has to tolerate a repeat.
+  read, and the Inbox delivery tolerates a repeat (below).
 - **No catch-up.** A missed run is never replayed; one more than 3 hours late is
   skipped and recorded.
 - **Manual runs are not rate limited** in this step; the surfaces built on
