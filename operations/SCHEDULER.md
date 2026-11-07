@@ -4,8 +4,8 @@ How a member's own schedules run. Written for MIP-1147 (step 1 of the member
 scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedules.py`,
 `origin/management/commands/schedule_tick.py`, `origin/models/common/schedule_models.py`.
 
-**What exists after step 1:** the table, the arithmetic, the tick and the rules
-below. **What does not exist yet:** any real job (MIP-1148 and later), the Inbox
+**What exists after step 2 (MIP-1148):** the table, the arithmetic, the tick, the rules
+below and the first two jobs (see "The jobs"). **What does not exist yet:** the Inbox
 delivery, any screen, any MCP tool. Until those land, no schedule can be created
 by a member and the tick finds nothing to do. That is deliberate: the core is
 merged and watched before anything depends on it.
@@ -132,6 +132,32 @@ schedule_tick: 3 ran, 1 failed, 0 skipped late, 0 skipped access, 0 paused, 0 cl
 a pass wedged, and past 15 minutes the tick logs a WARNING.
 `python manage.py schedule_tick --dry-run` prints what is due and writes nothing
 (not even a zone recompute).
+
+## The jobs
+
+Built-in, data only: no model, no cost, nothing written to the workspace. Each reads
+through the briefing's own sections (`services/briefing.py`), so it follows the same access
+rules as the briefing in Claude and in the app.
+
+| Key | Parameters | Report |
+| --- | --- | --- |
+| `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others; Gone quiet. Empty sections are left out |
+| `what_you_did` | `day` (`today` or `yesterday`, default today) | Tasks (changes and comments with the time of day); Notes edited; To-dos finished; Messages sent (counted per chat, never quoted). A day with nothing saved says so |
+
+What a report does and does not do:
+
+- **A line that names a task, note, to-do or chat carries an in-app link** (`/workspace/...`,
+  the same routes as `entity_links`); one that cannot be linked is shown without. The fence
+  the briefing puts around text for a model is removed: a person reads this.
+- **A run never moves the member's "since your last briefing" marker.** `what_to_do_today`
+  asks a fixed look-back window, never `since_last`, so a scheduled report does not use up
+  what the member's own Claude would have told them.
+- **A calendar that could not be read is said** ("Not shown: ..."), not shown as an empty
+  day. A full "Waiting on you" list ends with "There may be more", because the briefing
+  caps the list and does not count the rest.
+- **`project_id` for a project the member cannot open fails the run** (and counts toward
+  the auto-pause) rather than quietly showing nothing.
+- The text is English for now; the Inbox step localises it.
 
 ## How to add a job
 
