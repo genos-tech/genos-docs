@@ -7,8 +7,8 @@ scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedu
 **What exists (2026-11-07):** the table, the arithmetic and the tick (MIP-1147), the first two
 jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inbox"), the MCP
 tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
-(MIP-1150, "The REST API"). **Not yet:** default schedules and more jobs (MIP-1152), a plan
-gate, retention for reports (MIP-1159). Until the `schedule-tick` Railway service has its
+(MIP-1150, "The REST API"), two more jobs and the suggested schedules (MIP-1152, "The jobs"
+and "Suggested schedules"). **Not yet:** a plan gate, retention for reports (MIP-1159). Until the `schedule-tick` Railway service has its
 variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
 service Ken must apply").
 
@@ -185,6 +185,8 @@ rules as the briefing in Claude and in the app.
 | --- | --- | --- |
 | `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others; Gone quiet. Empty sections are left out |
 | `what_you_did` | `day` (`today` or `yesterday`, default today) | Tasks (changes and comments with the time of day); Notes edited; To-dos finished; Messages sent (counted per chat, never quoted). A day with nothing saved says so |
+| `what_is_left` | `days` (1-31, default 7) | "What is left from last week": Still open from last time (tasks you worked on that are not closed), Closed after your work, To-dos left unfinished (earlier than today; today's belong to `what_to_do_today`). Read from what you did, as in `what_you_did`; nothing saved says so |
+| `milestone_updates` | `milestone_id` (required), `hours` (1-720, default 168) | One milestone: Where it stands (counts by status, overdue, due date); Changed in the last N hours (by anyone, on tasks you may open); Ready to start; Waiting on blockers. Read through `get_milestone_summary`, so you must be in the milestone's project: one you cannot open **fails the run with the sentence** ("not found", "not a member of that project"), it never reads as an empty milestone. A task you may not open is not named, and a list that dropped one gives no "and N more" |
 
 What a report does and does not do:
 
@@ -226,7 +228,27 @@ try again in N seconds"), 404 for a schedule that is someone else's, in another 
 id at all (the same answer for each). 120 requests a minute per member.
 
 **Not gated by plan yet.** The plan was Core and above for creating schedules and defaults
-only for Free; no plan check exists, so any member can make up to 20 (MIP-1152 decides).
+only for Free; no plan check exists, so any member can make up to 20. Whether Free gets
+only the suggestions is still to decide.
+
+## Suggested schedules (MIP-1152)
+
+Genos offers two ordinary schedules, `services/schedule_defaults.py`: **Morning plan** (every
+day 09:00, `what_to_do_today`) and **Evening recap** (every day 17:00, `what_you_did` with
+`day: today`). They are **offered, not created**: the Schedules page shows them under
+"Suggested for you" with an Add button, and `list_my_schedules` returns them as `suggested`
+(Claude creates one only if the member says yes). `GET /api/v2/schedules/` carries
+`suggestions: [{key, name, job, params, frequency, timeOfDay}]`; accepting one is an ordinary
+create (push off), so it is the member's own from then on: edit, pause, delete.
+
+A suggestion is left out when the member already has a schedule with the same job, the same
+time and the same frequency (under any name), or when its job no longer exists. Deleting an
+accepted one offers it again: there is no "seen" marker, and so no table, on purpose.
+
+Why not create them for everyone: an Inbox item every morning and evening is a thing a member
+should choose, and a member who never opens Settings would never know where it came from.
+Seeding at first sign-in (so the secretary needs no input at all) is a small change on top
+(a marker row per member and team, created at the first tick) if Ken wants it.
 
 ## How to add a job
 
