@@ -50,7 +50,14 @@ One shared change, and one that is a fix to the frame itself:
   that is a dropdown that opens behind its dialog. Measured on this branch before the fix: Genos settings (13200) opened
   the model Select with the listbox at 1301 and `elementFromPoint` returned the dialog, not the listbox; after the fix the
   listbox is at 13210 and on top. The frame now writes `layer + 10` for `& ~ [role="listbox"]` too, only when `layer` is above
-  1300 (Joy's rule is right below that), and a test pins both cases. The old dialogs that needed it (`SpotlightSettingsModal`,
+  1300 (Joy's rule is right below that), and a test pins both cases. **This departs from a written rule** (genos-ui rule 1 and the
+  stacking-map note on the fe #122 race: "never add `& ~ [role="listbox"]` to a surface that doesn't own a listbox"). The argument for
+  doing it in the frame anyway: Joy's own `StyledModalRoot` already carries the same selector on EVERY modal root (at `modal + 1`),
+  so the source-order contest between two open surfaces exists with or without this; the frame's value is always at least 1311,
+  so when its rule loses the cascade the result is no lower than Joy's own, and when it wins the popup is above its own dialog.
+  Frames at 10010 with a portaled Select were already broken without it. If the lead prefers, it can be made opt-in (a prop for
+  dialogs that own a picker) or replaced with a per-component `slotProps.listbox`; in either case the genos-ui skill and the
+  stacking-map memory need a line saying what the frame does. The old dialogs that needed it (`SpotlightSettingsModal`,
   `ThreadAskModal` with a `zIndex`, the note child dialogs) each carried that rule by hand.
 - `ModalCreateTaskFromTodo.isolateEvents` is kept as a prop but no longer does anything: the frame always stops click,
   key, mouse, pointer and touch events at its root, which is what the flag asked for (it used to default to false). The
@@ -238,6 +245,9 @@ separate task for that; not touched).
 - Hosted stacking was measured with a host layer set through the harness context (10020), not from a real UrlLinkModal-hosted
   note or to-do pane; the arithmetic is the old one and is pinned by tests. A hosted dropdown inside a note child dialog
   (a role Select at host + 12) could not be clicked in the harness; its layer was read (10032) and the rule is pinned by test.
+- The Scheduled to-dos "edit a row" scroll changed from `dialogRef.scrollTo({ top: 0 })` (the whole dialog scrolled) to
+  `anchorRef.scrollIntoView({ block: "nearest" })` on the title field (the frame body scrolls); only unit-tested (the existing
+  edit tests pass), not exercised in a browser.
 - Not run: the confirm paths that write (Request ownership, Create team, Export, Restore a version, Share / Invite, Create a
   task from a to-do), error states, loading states.
 - jsdom cannot check layout; layout was judged from the screenshots above.
