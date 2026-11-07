@@ -55,7 +55,7 @@ check a new idea against.
 | **One OAuth connection per person**, covering the teams they choose at consent, with a default team. The authorization server is **built in Django**, no vendor. | Someone in two departments shouldn't need two connectors (claude.ai reportedly refuses a second connector at the same URL). The accounts, teams and consent screen are ours anyway. Planned (MIP-1075). |
 | **Nothing is changed without a yes.** The prompts (and the server's instructions) tell the model to propose and wait (#624). | Over MCP there is no approval card, so the model is told to ask. |
 
-Defaults still open for Ken to overrule: MCP stays Pro and above; raw
+Defaults still open for Ken to overrule: MCP is Core and above (Ken, 2026-11-07, MIP-1138; it was Pro and above); raw
 events are kept 180 days and rollups a year; testing the connection in
 ChatGPT's developer mode. A *published* daily update that subscribers can
 read (MIP-1093) is undecided, and if built must be something the member

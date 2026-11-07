@@ -62,8 +62,8 @@ for every kind of credential: `MCP_DISABLED` (the MCP endpoint only) and
 5. Add the connector from a real client ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md))
    and tell Ken what it sent.
 
-Anyone on Free or Core can complete the consent page and is told their plan does not
-include MCP (Pro and above), the same as for an API key.
+Anyone on Free can complete the consent page and is told their plan does not
+include MCP (Core and above), the same as for an API key.
 
 ## 3. Checking it (curl)
 

@@ -48,9 +48,9 @@ flattened, with checkboxes and code fences reduced to prose.
 
 ## 2. Setup
 
-> **MCP needs the Pro plan or above.** Everything else in the public API
+> **MCP needs the Core plan or above.** Everything else in the public API
 > — REST, webhooks, the realtime stream — is on every plan. If your
-> workspace is on Free or Core, `tools/list` answers `403` with a
+> workspace is on Free, `tools/list` answers `403` with a
 > message saying so; upgrading makes the existing connection start
 > working with no change on your side.
 
@@ -948,7 +948,7 @@ Two different gates, deliberately, because they answer different
 questions.
 
 **Can this workspace use MCP at all?** — the plan. `mcp_enabled` in
-`TIER_QUOTAS`, **Pro and above**. Checked once in `McpView._context`,
+`TIER_QUOTAS`, **Core and above** (Free is refused; MIP-1138). Checked once in `McpView._context`,
 which is the single point both `tools/list` and `tools/call` pass
 through, so neither can be reached without it.
 
