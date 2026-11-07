@@ -99,7 +99,8 @@ with it:
 > used and the identifiers it was aimed at, so that there is still a record of which app
 > did it after the item is gone. It does not hold the content of what the app read or
 > wrote, what the app was answered, or the access credential itself. (Section 3.5 lists the
-> fields exactly.) Security log entries are kept for [period: see question 1].
+> fields exactly.) Security log entries are kept for 365 days. [Ken decided 365 days on 2026-11-07; counsel to
+> confirm the wording, see question 1; the live production value has not been read.]
 >
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
@@ -259,7 +260,8 @@ history records them as made through an OAuth credential, with the app's name
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
 (`origin/services/security_events.py`, `apis/settings.py`, `railway-security-event-prune.toml`).
-The Japanese text of the in-app security log screen says 1 year. Whether production
+The in-app security log screen said "a year" / "1 年"; it now says 365 days in both
+languages (genos-frontend #713, on Ken's decision of 2026-11-07). Whether production
 overrides the default was not checked (question 1). Account deletion does **not**
 delete security log rows (the live page already says so for "security audit records").
 
