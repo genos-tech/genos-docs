@@ -162,6 +162,7 @@ says why.
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, your worklog, and three suggestions with reasons |
 | `list_my_worklog` | **MCP only** (§3.9). Your own private worklog for a day, a week or a range |
+| `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
 questions that don't name a task, so none of them takes a task reference
@@ -254,6 +255,10 @@ all, and is refused with an actionable message if it asks for one anyway
 | `capture_worklog` | **MCP only** (§3.9). Save what the caller says they did, will do, wait on or decided in their private worklog, split into items by the connected model |
 | `update_worklog_item` | **MCP only** (§3.9). Reword a worklog item, change its kind, accept or reject it, mark it resolved |
 | `delete_worklog_entry` | **MCP only** (§3.9). Delete one worklog entry and its items — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `create_my_schedule` | **MCP only** (§3.10). Create a schedule: run a job at a time you choose, the report goes to your Inbox |
+| `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
+| `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
+| `run_my_schedule` | **MCP only** (§3.10). Run one of your schedules once, now (at most once a minute per schedule) |
 
 A body written by `update_task` or `update_note` shows up in an editor
 that already has the task or note open: the server pushes it into the
@@ -493,7 +498,7 @@ Two consequences worth knowing before you mint a write key:
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
-  `delete_worklog_entry` (MIP-1071, MCP only) have no undo, so write scope alone doesn't reach them, and neither does
+  `delete_worklog_entry` (MIP-1071, MCP only) and `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
   came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
@@ -861,6 +866,31 @@ reason the server states them in its own `instructions` string:
 - **Notes for prose, tasks for work.** `create_note` is the right home
   for a design write-up or a hand-off; `create_task_plan` for anything
   somebody has to do.
+
+
+### 3.10 Schedules (MIP-1151)
+
+**Status:** genos-api (this change), on top of the member scheduler
+([`SCHEDULER.md`](SCHEDULER.md)). A schedule says "at this time, on these days, run this job";
+the report goes to the member's Inbox. Five tools exist **on MCP only**, the member's own and
+nobody else's:
+
+| Tool | Key | Does |
+| --- | --- | --- |
+| `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, and the limit (20 schedules) |
+| `create_my_schedule` | write | `name`, `job`, `frequency` (`daily`, `weekdays`, `weekly` + `weekdays` 0-6 with Monday 0, `monthly` + `month_day`, `once` + `run_date`), `time_of_day` (`09:00`, the member's own zone), optional `params` and `deliver_push` (default false) |
+| `update_my_schedule` | write | Send only what changes. `enabled: false` pauses it, `enabled: true` resumes it from now and clears a pause from repeated failures |
+| `delete_my_schedule` | write + destructive opt-in | Delete one schedule. Reports already delivered stay in the Inbox |
+| `run_my_schedule` | write | Run one once, now: the report is delivered like a scheduled one. Does not move the next run. **At most once a minute per schedule** (`RUN_NOW_COOLDOWN`), so a loop cannot flood the Inbox |
+
+Every schedule comes back in words (`when`: "every Monday and Wednesday at 09:00"), with
+`next_run` and `last_run` in the member's zone, `last_status`, a one-line `last_result` and, if
+it is off, why (`paused_reason`). A failing job is said in words we wrote, never with the
+exception's text. A schedule whose job was removed in a deploy shows a `problem`.
+
+An unknown job, parameter or time is refused with a sentence that says what is allowed. The
+schema does not list each job's parameters (jobs are code and change in a deploy): the catalog
+in `list_my_schedules` does, and the service checks them when a schedule is saved.
 
 ---
 
