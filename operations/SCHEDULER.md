@@ -4,11 +4,13 @@ How a member's own schedules run. Written for MIP-1147 (step 1 of the member
 scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedules.py`,
 `origin/management/commands/schedule_tick.py`, `origin/models/common/schedule_models.py`.
 
-**What exists after step 2 (MIP-1148):** the table, the arithmetic, the tick, the rules
-below and the first two jobs (see "The jobs"). **What does not exist yet:** the Inbox
-delivery, any screen, any MCP tool. Until those land, no schedule can be created
-by a member and the tick finds nothing to do. That is deliberate: the core is
-merged and watched before anything depends on it.
+**What exists (2026-11-07):** the table, the arithmetic and the tick (MIP-1147), the first two
+jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inbox"), the MCP
+tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
+(MIP-1150, "The REST API"). **Not yet:** default schedules and more jobs (MIP-1152), a plan
+gate, retention for reports (MIP-1159). Until the `schedule-tick` Railway service has its
+variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
+service Ken must apply").
 
 ## What a schedule is
 
