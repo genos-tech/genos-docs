@@ -199,6 +199,33 @@ What a report does and does not do:
   the auto-pause) rather than quietly showing nothing.
 - The text is English for now; the Inbox step localises it.
 
+## The REST API (Settings > Schedules, MIP-1150)
+
+The Schedules section of Settings and the MCP tools (`MCP_SERVER.md` §3.10) are two doors
+onto the same service (`services/schedules.py`), so a schedule made in either is the same row
+with the same rules (the cap of 20, the checked parameters, the one-a-minute "run now").
+`views/common/schedule_views.py`, JWT only (an API key does not manage schedules), the
+member's own in the team they name:
+
+| Call | Does |
+| --- | --- |
+| `GET /api/v2/schedules/?team_id=` | `{timeZone, limit, jobs: [{job, title, description, params}], schedules: [...]}` |
+| `POST /api/v2/schedules/` | create (`team_id` in the body); 201 `{schedule}` |
+| `PATCH /api/v2/schedules/<id>/?team_id=` | change, or pause and resume with `enabled`; `{schedule}` |
+| `DELETE /api/v2/schedules/<id>/?team_id=` | delete; 204 |
+| `POST /api/v2/schedules/<id>/run/?team_id=` | run now; `{status, error, title, items}`; the report arrives in the Inbox |
+
+Keys are camelCase on the wire (`timeOfDay`, `monthDay`, `runDate`, `deliverPush`, `nextRun`,
+`lastRun`, `lastStatus`, `lastResult`, `pausedReason`, `jobTitle`). A schedule comes back with
+`when` in words ("every Monday and Wednesday at 09:00"), `nextRun` and `lastRun` in the
+member's own zone, and `problem` if its job was removed in a deploy. Every refusal is
+`{"error": "<a sentence for the member>"}`: 400 for refused input (including "ran a moment ago,
+try again in N seconds"), 404 for a schedule that is someone else's, in another team, or not an
+id at all (the same answer for each). 120 requests a minute per member.
+
+**Not gated by plan yet.** The plan was Core and above for creating schedules and defaults
+only for Free; no plan check exists, so any member can make up to 20 (MIP-1152 decides).
+
 ## How to add a job
 
 1. Write `run(ctx, params) -> Report` in `origin/services/schedule_jobs/`. `ctx`
