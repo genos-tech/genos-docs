@@ -28,6 +28,7 @@ Docs are grouped into topic folders:
 | [`chat/`](chat/) | Chat-system docs — v3 migration bug audit, legacy-traffic observability, and **message reminders** ([`chat/message-reminders.md`](chat/message-reminders.md) — a flag with a time on it: who computes "tomorrow 9am", why firing bypasses presence, and the three invariants tying reminders to flags) and **to-do reminders** ([`chat/todo-reminders.md`](chat/todo-reminders.md) — the same feature aimed at a to-do row: what differs, and what the two kinds deliberately share, down to one cron). |
 | [`design/`](design/) | The design system for the web client (MIP-1106): [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md) — why it exists, the decisions, color roles and scales, the first components, the contrast test, and the rollout phases, with screenshots. |
 | [`mvp_roadmap/`](mvp_roadmap/) | Implementation history — the numbered `NN_*` series (the search-engine MVP and the agent-phase build-out, in order). |
+| [`legal/`](legal/) | Legal drafts for counsel review — **not for publication**: the terms of service (`TERMS_OF_SERVICE_DRAFT.md`) and a proposed privacy-policy section on connected AI apps (`PRIVACY_CONNECTED_APPS_DRAFT.md`, MIP-1117). Neither changes the live `/privacy` or `/legal` pages. |
 | [`marketing/`](marketing/) | Launch/marketing content drafts — platform-native founder posts (Reddit, Medium, note, Zenn, Show HN) with a publishing tracker. Not system documentation. |
 
 ## Note on code references

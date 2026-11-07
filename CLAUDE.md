@@ -23,7 +23,7 @@ Genos is split across repos under the `genos-tech` org
 ## Where to start
 
 Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
-`chat/`, `design/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md`
+`chat/`, `design/`, `legal/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md`
 stay at the root.
 
 - **Spotlight / Genos AI** → `spotlight/`: `SPOTLIGHT_ARCHITECTURE.md` (current
@@ -70,6 +70,11 @@ stay at the root.
   the rollout phases. The tokens live in `genos-frontend/src/theme/tokens/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
+- **Legal drafts** → `legal/`: wording for counsel, **not for publication** and not
+  the live text (that is `genos-frontend/src/lp/PrivacyPage.tsx` and `LegalPage.tsx`).
+  `TERMS_OF_SERVICE_DRAFT.md`; `PRIVACY_CONNECTED_APPS_DRAFT.md` is a proposed
+  privacy section on connected AI apps (what an app can read and do, what Genos
+  records, token lifetimes, disconnecting) with the questions counsel must answer.
 - **Launch content drafts** → `marketing/`: platform-native founder posts
   (Reddit, Medium, note, Zenn, Show HN) + publishing tracker in its README.
   Content drafts, not system documentation — see the guardrails there before
