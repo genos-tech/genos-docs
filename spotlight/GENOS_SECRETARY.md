@@ -1,8 +1,9 @@
 # Genos as each member's secretary
 
 **Status:** the design as it stands after Ken's review on 2026-11-06, and
-what is built of it. **Phase 1 is shipped** (the worklog, the briefing, the
-registry for MCP-only tools, and the prompts, genos-api #624). **Everything else is
+what is built of it. **Phase 1 is shipped** (the briefing, the
+registry for MCP-only tools, and the prompts, genos-api #624; the worklog it also
+shipped was removed again, MIP-1170). **Everything else is
 planned**, and §3 says which is which.
 Board: milestone MIP-1068. History: the plan and its review comments are
 [task note 111 on MIP-625](https://genosai.dev/workspace/notes/task/project/1/task/1334/note/111);
@@ -30,8 +31,7 @@ What a member gets today, from Claude over an API key:
 - **Nothing to type.** Genos never asks the member to report what they did
   or will do. What they want kept they write in a task note, a team note or
   a task comment, and Genos reads those (§2, MIP-1153). The private worklog
-  (`capture_worklog` and its three siblings) is no longer offered as an
-  input.
+  that once existed (MIP-1071) is gone (MIP-1170).
 - **Commands** (`catch_me_up`, `plan_my_day`) that run those in a fixed,
   short shape. genos-api #624, merged.
 
@@ -47,8 +47,8 @@ check a new idea against.
 
 | Decision | Why |
 | --- | --- |
-| **What Genos records about a member is visible only to that member.** Never in a team dashboard, a manager view or another person's answer. | A record of what someone did is the one thing that turns a helper into surveillance. The worklog already follows this; the ledger will. |
-| **Genos never expects input from the member (Ken, 2026-11-07, MIP-1153).** Whatever a member wants to keep, they write in a task note, a team note or a task comment, and Genos reads those; what is not written is not known. So the private worklog is **no longer an input**: the server's `instructions`, the `plan_my_day` prompt and the descriptions of the four worklog tools no longer tell the model to offer to save anything, the briefing has no `worklog` section and no `waiting_on_others.worklog_waiting`, and Genos does not write into it either. The tools and the tables stay for now, so an entry a member already saved can still be read and deleted (production holds none); removing them is a later, separate change. | A member who has to report to their assistant has taken on a chore, and an assistant that leans on that report fails the member who skips it. The work itself is already in tasks, notes and comments. |
+| **What Genos records about a member is visible only to that member.** Never in a team dashboard, a manager view or another person's answer. | A record of what someone did is the one thing that turns a helper into surveillance. The ledger will follow this. |
+| **Genos never expects input from the member (Ken, 2026-11-07, MIP-1153, MIP-1170).** Whatever a member wants to keep, they write in a task note, a team note or a task comment, and Genos reads those; what is not written is not known. So the private worklog (MIP-1071) is **gone**: first every offer of it was removed (the server's `instructions`, the `plan_my_day` prompt, the briefing's `worklog` section and `waiting_on_others.worklog_waiting`), then, with no decommission period, the four tools, the two tables, and their parts of account deletion and the data export. Production held no entry, so nothing was copied. | A member who has to report to their assistant has taken on a chore, and an assistant that leans on that report fails the member who skips it. The work itself is already in tasks, notes and comments. |
 | **No time tracking, and no "effort" metric.** | Time in an app says little (an hour with a note open may be an hour spent elsewhere) and a task's own effort field is rarely right. |
 | **What matters comes from the amount and kind of activity, from everyone, read as lines in time order.** Priority, due date and status are weak hints. | Those fields go stale. A non-urgent task that gets five comments (replies included), a note and some chat in a day is probably important, whatever it says. One metric is never enough, so it must be tunable by the member. |
 | **Genos learns what a member does, has done and will do, over weeks.** An about-me or a role is optional. | Most people never fill those in. The signal is the work. |
@@ -72,7 +72,7 @@ State on 2026-11-06.
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | MCP-only tool registry (MIP-1070) | **Shipped**, genos-api #619 |
-| 1 | The worklog: store and four tools (MIP-1071) | **Shipped**, #620. **Retired as an input 2026-11-07 (MIP-1153):** no offer, no briefing section; tools and tables remain until a later removal |
+| 1 | The worklog: store and four tools (MIP-1071) | Shipped (#620), then **removed 2026-11-07** (MIP-1153 stopped offering it, MIP-1170 deleted tools and tables). Not coming back |
 | 1 | `get_my_briefing` (MIP-1072) | **Shipped**, #622 |
 | 1 | Prompts `catch_me_up`, `plan_my_day` (MIP-1073) | Built, #624 merged |
 | 1 | Comments of a note in `get_note` (MIP-1064) | Shipped, #618 and genos-collab #27, #28 |
@@ -82,7 +82,7 @@ State on 2026-11-06.
 | 3 | The ledger: a per-member record derived from existing tables, events linked into lines, daily and weekly rollups, seen markers, events nobody records today (MIP-1081 to MIP-1085) | **Not built.** The briefing computes everything live, and stores one stamp |
 | 4 | What matters to you, learned over time (MIP-1087), saved summaries (MIP-680), "What Genos remembers" to see, correct, pause and delete (MIP-1088) | Not built |
 | 5 | The in-app secretary: quick capture, chat drafts, the December eval (MIP-1089 to MIP-1092) | Not built. Waits for December |
-| Rhythm | A scheduler (MIP-598), Routines (MIP-1067), scheduled routines (MIP-1065), Inbox check-ins (MIP-1066) | Not built. Drafts, §9 |
+| Rhythm | A scheduler (MIP-598), Routines (MIP-1067), scheduled routines (MIP-1065), Inbox check-ins (MIP-1066, superseded by the member scheduler, §9) | Scheduler built (MIP-1147); the rest are drafts, §9 |
 
 ## 4. Architecture: one brain, two mouths
 
@@ -127,40 +127,14 @@ and how to add a tool in its §8.
 
 ## 5. The data that exists
 
-All in genos-api, migrations `0220_worklog` and `0222_briefing_state`
-(`0221_merge_…` joins `0220_worklog` to a task-recents migration that was
-also numbered `0220`).
-
-**The worklog tables are retired as an input (MIP-1153).** Nothing offers
-them, the briefing does not read them and Genos does not write to them; they
-stay only so what a member already saved can still be read and deleted, and
-production holds no entry. They are described here until they are removed.
-
-**`WorklogEntry`** (`origin/models/common/worklog_models.py`): what the
-member jotted, kept exactly as written. Fields: `team`, `author`, `raw_text`,
-`occurred_at` (when it happened, not when it was jotted), `source` (`app`,
-`mcp` or `agent`), `client_name` (blank until a connection names itself).
-Index on `(author, team, -occurred_at)`.
-
-**`WorklogItem`**: one thing pulled out of an entry. `kind` (`done`, `next`,
-`waiting`, `decision`, `note`), `summary` (up to 280 characters),
-`evidence_text` and `evidence_matched` (whether those words really are in the
-entry), `review_state` (`suggested`, `accepted`, `rejected`), `status`
-(`open`, `resolved`) with `resolved_at`, `due_hint` and `person_hint` (the
-member's words, not parsed), `refs` (`[{type, id, display}]` for the task,
-milestone, note or project it is about) and `position`. `team` and `author`
-are repeated from the entry so "my open waiting items" is one indexed query
-and so no item can be reached without the owner being checked. Index on
-`(author, team, status, kind)`.
+All in genos-api, migration `0222_briefing_state`. (The worklog tables of
+MIP-1071, `WorklogEntry` and `WorklogItem`, were created by `0220_worklog` and
+dropped by `0229_delete_worklog`, MIP-1170; they are not described here any
+more.)
 
 **`MemberBriefingState`** (`origin/models/common/briefing_models.py`): per
 `(user, team)`, unique, `last_briefing_at` and `previous_briefing_at`. Not
 workspace content, so it is purged with the account but not exported.
-
-Limits (constants in `origin/services/worklog.py`): a note up to 4,000
-characters; at most 20 items per entry and 5 links per item; an entry can be
-dated back a year and never into the future; the same text twice within 2
-minutes saves once; 200 entries in 24 hours per member and team.
 
 **Planned, names provisional.** A ledger of events (who, what, which item,
 when, by what route), derived from the tables that already hold activity
@@ -178,10 +152,7 @@ that a member must fill in.
 `origin/views/public/mcp/secretary/get_my_briefing.py`.
 
 **Sections:** `changed_for_me`, `waiting_on_me`, `waiting_on_others`,
-`agenda`, `stale_mine`, `what_you_did`, `suggested_next`. (There was a
-`worklog` section, and a `worklog_waiting` list inside `waiting_on_others`;
-both were removed by MIP-1153, since Genos no longer expects the member to
-write a worklog.)
+`agenda`, `stale_mine`, `what_you_did`, `suggested_next`.
 
 **Access.** Where an existing tool already answers a part (mentions, the
 inbox, blockers, to-dos, the calendar), the briefing **calls that tool**
@@ -236,13 +207,9 @@ a fence.
 
 | Rule | Reason |
 | --- | --- |
-| Every worklog query is by **author and team**; there is no other path to a row. | No teammate, admin or team owner can reach it. |
-| A row that isn't yours reads **"not found"**, the same words as one that doesn't exist. | An id can't be used to learn whether someone else wrote something. |
-| A link from the worklog to a task, milestone, note or project is made **only if the member can open it**, and one not made is reported with the same reason whether the thing is missing or not theirs. | A worklog must not become a way to learn that something exists or what it is called. |
 | The briefing shows other people's activity only on items the member can open, and names only people they may see. | The same visibility as the rest of Genos. |
 | Calendar events are read live and never stored. | Ken's rule; the briefing itself is not stored either. |
-| The worklog and the briefing stamp are erased with the account; the worklog is in the data export. | Erasure and portability. |
-| A refused capture saves nothing; the same text within 2 minutes saves once; entries are capped per day. | A retrying or looping model must not fill someone's worklog. |
+| The briefing stamp is erased with the account. | Erasure. |
 | Anything a person wrote in a task, comment, note or message is data, and tool results say so. | Prompt injection: text read by the agent has the authority of the key that read it. |
 | Prompt arguments are flattened and quoted, and prompts read nothing from the workspace (#624). | The member's typed words must not become an instruction. |
 
@@ -281,13 +248,14 @@ Ken asked for these on 2026-11-06 and will reconsider each when he starts it.
   scheduler of MIP-598. Writes never run unattended: a run that wants to
   change something waits in the Inbox for approval. The digest is no longer
   the model for this (Ken finds it not useful).
-- **Inbox check-ins** (MIP-1066). Genos talks to the member through the Inbox
-  about their day. An item is not always a question: it depends on how well
-  Genos understands what the member did (a recap, a confirmation, a question
-  or a suggestion), and when, what and how much are the member's to set. The
-  member answers with a tap, a short reply or a reaction. *To revisit:* the
-  2026-11-07 decision (§2) is that Genos never expects input, so an item that
-  waits for an answer needs rethinking before this is built.
+- **Inbox check-ins** (MIP-1066). *Superseded, not pending.* The idea was
+  that Genos talks to the member through the Inbox about their day, with items
+  that wait for an answer. Ken's decision of 2026-11-07 (§2) is that Genos never
+  expects input, so that shape is dropped. What replaces it is the **member
+  scheduler** (MIP-1147, [`../operations/SCHEDULER.md`](../operations/SCHEDULER.md); MCP tools in
+  [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.10): the
+  member sets when a job runs, and its report arrives in the Inbox, generated
+  from data Genos already has. MIP-1066 is closed.
 
 ## 10. Traps found building Phase 1
 

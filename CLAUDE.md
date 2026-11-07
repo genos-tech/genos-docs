@@ -39,8 +39,8 @@ stay at the root.
   sharing or erase it, and the API contract for that.
   `GENOS_SECRETARY.md` is Genos as each member's secretary (used from Claude and
   ChatGPT over MCP): the decisions and their reasons, what is built (the briefing, the
-  registry for MCP-only tools; the private worklog is retired as an input, since
-  Genos never expects input from the member) against what is only
+  member scheduler, the registry for MCP-only tools; the private worklog was
+  removed, since Genos never expects input from the member) against what is only
   planned (OAuth, the activity ledger, learned importance, the in-app version),
   and the privacy rules.
   `AGENT_APPROVAL_EDIT_UNDO.md` is how a person edits a proposed write before

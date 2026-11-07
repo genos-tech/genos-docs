@@ -27,12 +27,13 @@ member signs in, picks the teams ChatGPT may use, and says whether it may make
 changes and whether it may delete. From then on ChatGPT calls the Genos MCP server
 (`https://api.genosai.dev/api/public/v1/mcp`, Streamable HTTP, OAuth 2.1 with
 dynamic client registration, PKCE S256, refresh tokens) as that person, with the
-tools the connection was allowed. As of genos-api `dc3f0636` the server publishes 87
-tools: 48 reads, 28 writes that do not need the delete opt-in, and 11 that do
+tools the connection was allowed. As of genos-api after MIP-1170 (re-counted from the catalog; the rest of this page
+was checked at `dc3f0636`) the server publishes 88
+tools: 48 reads, 29 writes that do not need the delete opt-in, and 11 that do
 (`delete_comment`, `delete_todo_item`, `delete_calendar_event`, `delete_milestone`,
-`delete_sprint`, `delete_note`, `delete_note_folder`, `delete_worklog_entry`,
+`delete_sprint`, `delete_note`, `delete_note_folder`, `delete_my_schedule`,
 `manage_project_members`, `approve_join_request`, `manage_note_sharing`). A read-only
-connection sees 48, a connection with changes 76, one that also allows deleting 87
+connection sees 48, a connection with changes 77, one that also allows deleting 88
 (`visible_tools`, `origin/views/public/mcp/tools.py`). Only members whose Genos plan
 includes MCP can connect.
 
@@ -98,9 +99,9 @@ includes MCP can connect.
 12. Authorize the account the portal connects with. **Decision to make, unverified:**
     Genos lists tools by what the connection was allowed, and OpenAI says new tools
     stay unavailable until approved. A connection without changes or without deleting
-    would never show 39 (no changes) or 11 (no deleting) of the tools to the scan. Connect this one (Ken's own
+    would never show 40 (no changes) or 11 (no deleting) of the tools to the scan. Connect this one (Ken's own
     account, not the reviewer's) with changes **and** deleting ticked, so the scan sees
-    all 87. The reviewer's own connection, in section 6, leaves deleting off.
+    all 88. The reviewer's own connection, in section 6, leaves deleting off.
 13. Wait for the tool scan; read **Issues**; fix server-side findings; **Rescan**.
     Resolve everything marked **Complete MCP setup** before submitting.
 14. **Review details** (portal, not a file): enter the reviewer's login URL, email and
@@ -392,7 +393,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
   `mcp.json`: OpenAI's package guide shows it, the published JSON Schema does not list
   it for a streamable-http server (and refuses additional properties).
 - Whether ChatGPT honors `baseScopes` and `oidcEnabled` as the reference describes.
-- Whether the scan connection must have changes and deleting enabled for all 87
+- Whether the scan connection must have changes and deleting enabled for all 88
   tools to be scanned and approved (checklist item 12).
 - Whether and how ChatGPT asks before running a write.
 - How ChatGPT displays a 401, a refused write and a plan refusal.
