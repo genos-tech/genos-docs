@@ -319,8 +319,9 @@ Design ratchet: the old design patterns may only decrease, and these went up.
 ```
 
 - The first line names the **area** and the **metric**, then the old and new count.
-- `in files you changed` is read from git (working tree plus the branch against
-  `origin/main`); it can be empty in a shallow CI checkout. `biggest in the area` lists
+- `in files you changed` is read from git (working tree, the branch against
+  `origin/main`, and on CI the PR's merge commit against its first parent); it can be
+  empty when none of those exist. `biggest in the area` lists
   the top contributors. Counts are per area, so a file that is not listed can still be
   the one that pushed the area over.
 - Fix it with a token or a shared component, not with the baseline.
