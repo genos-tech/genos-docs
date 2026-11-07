@@ -1,7 +1,7 @@
 # Genos design system
 
-Status: **proposal under review** (MIP-1106, phase P1). The tokens and the review
-page exist in `genos-frontend`; nothing in the app uses them yet. Live page:
+Status: **P1 merged, P2 next** (MIP-1106). The tokens and the review page are in
+`genos-frontend` (#709, #710); no other screen uses them yet. Live page:
 `/workspace/design` (URL only, not in the navigation).
 
 This document is the reference for the visual rules. The page shows them, and
@@ -41,11 +41,19 @@ A survey of `genos-frontend` on 2026-11-07 (origin/main `87133450`) found:
 4. **References: Linear and Vercel Geist.** Quiet neutral chrome, a sparing
    accent, crisp contrast, dense layouts that work from the keyboard.
 
-Still open, decided at the P1 review:
+Decided at the P1 review (Ken, 2026-11-07):
 
-- **Typeface: Inter or Geist.** Inter is what renders today; it arrives with
-  BlockNote's stylesheet, not from the app. The page has a toggle.
-- **Table density.** The proposal is 36px rows (53px today).
+5. **Typeface: Geist.** Chosen over Inter, which renders today only because
+   BlockNote's stylesheet brings it. Japanese falls back to the system face.
+6. **Density: 36px rows by default, switchable.** Settings offers Compact (32),
+   Default (36) and Comfortable (44); the choice syncs across devices and
+   re-points the row and control tokens.
+7. **Tailwind is allowed** where it is the better tool. Its theme is built from
+   the same tokens, so it can't drift from Joy components. App components stay
+   on Joy.
+8. **One shared component per family.** Task cards, editors, bubbles, sidebar
+   rows, buttons, inputs, modals, menus: each becomes one token-based
+   component, and every screen moves onto it.
 
 ## Principles
 
@@ -181,11 +189,26 @@ Phone width and Arabic (right-to-left) were checked by screenshot:
 | --- | --- | --- |
 | P1 | Tokens, contrast test, review page, this doc | None (new page only) |
 | P2 | Install the tokens at boot; Joy theme takes type, radius, shadows, focus and component defaults from them; palette gradients flattened; chosen typeface loaded | The whole app at once, in one reviewed PR |
-| P3 | Shared primitives: EmptyState, PageHeader, AppModal, StatusLabel, Tag, FilterChip, ListRow, Skeleton; one icon set (MUI Rounded) | Where adopted |
-| P4 | Pilot: tasks table and filter bar | Tasks |
+| P3 | One shared component per family (see below); one icon set (MUI Rounded); the task table moves off MUI Material | Where adopted |
+| P4 | Pilot: tasks table and filter bar, approved by Ken before the sweeps | Tasks |
 | P5 | Sweeps by area: shell, tasks, chat, notes, inbox, Genos, calendar, settings, mobile. Each removes literals and `isDark` branches | Per area |
 | P6 | UX flows: empty, loading and error states, undo, shortcuts, density, mobile parity | Per flow |
 | P7 | Guardrails: a ratchet test on literal colors per feature, skill and doc updates | None |
+
+### Component families (from the 2026-11-07 inventory)
+
+| Family | Today | Becomes | Task |
+| --- | --- | --- | --- |
+| Status / priority / tags | ~10 color maps, duplicate chips | one meta source + `StatusLabel`, `PriorityIcon`, `Tag` | MIP-1122 |
+| Task representations | ~12 (table, board, mobile, dashboard, milestone, diagram, chat card, hover card) | `TaskCard` / `TaskListItem` variants | MIP-1123, MIP-1124 |
+| Modals | 88 hand-built frames, ~10 copy-pasted delete modals, 3 confirm bases | `ModalFrame`, `ConfirmDialog` | MIP-1125, MIP-1126 |
+| Sidebar rows | ~20 (heights 28–60, gradient vs tint selection) | `NavItem`, `SectionHeader` | MIP-1127 |
+| Menus | MoreMenu, ~20 raw Joy menus, MUI Material menus | one menu | MIP-1128 |
+| Buttons, inputs | gradient buttons, ~52 clickable boxes, 7 search boxes, hand-rolled title edits | Joy defaults, `SearchField`, `InlineTitleEdit` | MIP-1129 |
+| Bubbles | 7+ renderers | `Bubble` | MIP-1130 |
+| Editors | 13 BlockNote wrappers | `GenosEditor` factory, token-styled chrome | MIP-1131 |
+| Feedback | 4 `EmptyState`s, 45 raw spinners, 13 toast placements, custom tab strips | `EmptyState`, `Skeleton`, one toast host, `TabStrip` | MIP-1132 |
+| Avatars | good base, 29 raw Joy Avatars | the shared avatars only | MIP-1133 |
 
 Related: MIP-1107 fixed a crash this work found. With the app in Arabic, any
 `::placeholder` style threw, because the RTL Emotion cache used a stylis
