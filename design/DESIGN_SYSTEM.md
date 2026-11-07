@@ -213,3 +213,119 @@ Phone width and Arabic (right-to-left) were checked by screenshot:
 Related: MIP-1107 fixed a crash this work found. With the app in Arabic, any
 `::placeholder` style threw, because the RTL Emotion cache used a stylis
 prefixer from a different stylis version than Emotion's own.
+
+## Guardrails (MIP-1137)
+
+The migration is one-way. A test counts the old patterns per area and fails if any
+count goes **up**, so each sweep keeps what it removed and new code cannot bring the
+old look back. Counts that fall pass silently.
+
+- Guard: `genos-frontend/src/__tests__/designRatchet.test.ts` (runs in the normal
+  `frontend-test` job, about a second).
+- Baseline: `genos-frontend/scripts/design-ratchet-baseline.json`.
+- Counting and the update script: `genos-frontend/scripts/design-ratchet.mjs`
+  (header lists every rule and known limit).
+
+### Component rules
+
+These are what the counts enforce, and what reviewers should ask for:
+
+1. **Use the shared components** (`Button`, chips, modal shells, `UserAvatar`, menus,
+   `EmptyState`, ...). Do not re-style a one-off copy. Joy UI, not `@mui/material`.
+2. **Tokens only.** A component asks for a role (`g.text.secondary`,
+   `g.surface.*`); it never writes a hex, an `rgba(<digits>)`, a numeric brand var
+   or an `isDark ? a : b`. The token layer already switches with the mode.
+3. **Density-aware.** Rows take their height and padding from the density token
+   (`g.row.current`, when available), not a hard-coded size.
+4. **Flat surfaces, quiet depth.** Gradient only on the primary `Button` and Genos
+   moments, from tokens. No blur on regular surfaces. Weights 400 / 500 / 600.
+
+### What is counted
+
+Occurrences in source with comments removed, per area. An area is `features/<name>`,
+`components/<name>`, or `other` (App.tsx, hooks, services, utils, context,
+`index.css`, and files directly in `src/components` or `src/features`).
+
+| Metric | Counts | Does not count |
+| --- | --- | --- |
+| `literalColors` | `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`; `rgb(` / `rgba(` followed by a digit | `rgba(var(--x-rgb), .2)`, `rgba(${r}, ...)`, named colors, `hsl()`, `color-mix()` |
+| `isDarkTernaries` | `isDark ? a : b` (also line-broken); `mode === "dark" ? a : b` (also `"light"`, `!==`) | `isDark?: boolean`, `isDark?.x`, `isDark ?? y`, `isDarkMode ? ...` |
+| `gradients` | `linear-gradient`, `radial-gradient`, `conic-gradient` (and `repeating-`) | `var(--g-gradient-primary)` and other tokens |
+| `brandVars` | `--gp-brand-NNN`, `--gp-brandalt-NNN`, with or without `var(` | the role tokens (`--g-*`) |
+| `heavyFontWeights` | `fontWeight` / `font-weight` of 700, 800, 900, bold, bolder, also inside a ternary | 400 / 500 / 600; Joy's named `fontWeight="xl"` (= 700) is missed |
+| `backdropFilter` | `backdropFilter` / `backdrop-filter` (the `-webkit-` twin never counts twice) | |
+| `muiMaterial` | imports from `@mui/material` and its sub-paths | `@mui/icons-material` |
+
+Scanned: `.ts .tsx .js .jsx .mjs .cjs .mts .cts .css` under `src/`. Not scanned:
+`src/__tests__`, any `__tests__` / `__mocks__`, `*.test.*`, `*.spec.*`, `*.d.ts`,
+`src/theme/**` (the token layer owns the literals), `src/features/designSystem/**`
+(the gallery shows raw values on purpose), `src/lp/**` (marketing pages),
+`src/i18n/locales/**`.
+
+Comment stripping is a small scanner, not a parser. A color named in a comment does not
+count. Known limits (each affects only the line involved): `/* */` comments inside a
+css`...` template literal are template text to JS and are counted; `//` in JSX text
+outside quotes is read as a comment.
+
+### The baseline today
+
+Taken on `main` after the token work (MIP-1118), 2026-11-07, 20 areas. These totals
+are what sweeps push down; the numbers in `design-ratchet-baseline.json` are the source
+of truth.
+
+| Metric | Total | Files | Largest areas |
+| --- | --- | --- | --- |
+| `literalColors` | 3746 | 259 | `features/tasks` 1840, `features/chat` 634, `features/notes` 407 |
+| `isDarkTernaries` | 2097 | 291 | `features/tasks` 921, `features/chat` 415, `features/notes` 238 |
+| `brandVars` | 1255 | 125 | `features/tasks` 440, `features/chat` 430, `features/notes` 136 |
+| `gradients` | 474 | 96 | `features/tasks` 140, `features/chat` 135, `features/notes` 67 |
+| `heavyFontWeights` | 265 | 128 | `features/tasks` 125, `features/agentQA` 40, `features/admin` 25 |
+| `backdropFilter` | 80 | 69 | `features/admin` 21, `features/tasks` 17, `features/chat` 14 |
+| `muiMaterial` | 17 | 7 | `features/tasks` 16 |
+
+Earlier hand counts were lower for `isDarkTernaries` because a single-line grep misses
+the form prettier produces for long ternaries (`isDark` and `? a : b` on separate
+lines): 947 on one line plus 891 broken across lines, plus 259 `mode === "dark"` forms.
+
+### How to lower it
+
+A sweep PR (or any PR that removes old patterns) does:
+
+1. Replace the literals with roles / shared components.
+2. `npm run ratchet:update` in `genos-frontend`. It rewrites the baseline with the
+   current counts, prints the new totals, and **refuses to raise any number**.
+3. Commit `scripts/design-ratchet-baseline.json` with the sweep.
+
+The file is built for parallel PRs: sorted keys, one `"<area>:<metric>": count` per
+line, zeros omitted (absent means 0), no totals or dates. Two sweeps lowering different
+lines merge cleanly. If two PRs touch neighbouring lines and git conflicts, take either
+side and run `npm run ratchet:update` again.
+
+If you forget step 2 nothing breaks: the guard passes with the old, higher baseline. It
+only means the slack is not locked in, so a later PR could spend it. Run the update.
+
+### How to read a failure
+
+```
+Design ratchet: the old design patterns may only decrease, and these went up.
+
+  features/inbox  literalColors: 102 -> 103  (+1)
+    fix: use a role from the `g` tokens (theme/tokens), e.g. g.text.secondary / g.surface.*
+    in files you changed:
+      1x src/features/inbox/inboxResyncEvent.ts
+    biggest in the area:
+      54x src/features/inbox/components/InboxBubble.tsx
+      ...
+```
+
+- The first line names the **area** and the **metric**, then the old and new count.
+- `in files you changed` is read from git (working tree plus the branch against
+  `origin/main`); it can be empty in a shallow CI checkout. `biggest in the area` lists
+  the top contributors. Counts are per area, so a file that is not listed can still be
+  the one that pushed the area over.
+- Fix it with a token or a shared component, not with the baseline.
+- Raising a number on purpose (a deliberate exception) needs
+  `npm run ratchet:update -- --allow-raise` and a reason in the PR description.
+- Moving a file from one area to another shows up as a rise in the destination and
+  needs `--allow-raise` once.
+- `npm run ratchet:update -- --report` prints the current totals and writes nothing.
