@@ -747,7 +747,7 @@ leaves chats and notes out, since they belong to no project). Sections:
 | Section | What it is |
 | --- | --- |
 | `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out. **Automation is not a person (MIP-1142):** a PR linked by the GitHub webhook, or a task closed because its PR merged, never makes an item appear, adds no heat and is never a reason in `suggested_next`; it is shown, flagged `"automated": true`, only inside the story of an item a person also touched, and `automated_only` counts the caller's tasks that automation alone touched |
-| `what_you_did` | What **the caller** did today and yesterday (their own time zone), read from what is already saved, so nothing is asked of them and nothing new is stored (MIP-1145): tasks they changed and commented on (the latest events of each, with the time of day, and `via` when it came through an AI app), notes they edited, to-dos they finished, and **messages sent counted per chat and never read**. PRs on their own tasks and a merge closing one appear here, flagged `"automated": true`. Only what they can open now. Busiest items first; today in detail (5 items, 3 events each), yesterday as the gist (3 items, 1 event); `events_total` and `items_truncated` say what was left out |
+| `what_you_did` | What **the caller** did today and yesterday (their own time zone), read from what is already saved, so nothing is asked of them and nothing new is stored (MIP-1145): tasks they changed and commented on (the latest events of each, with the time of day, and `via` when it came through an AI app), notes they edited, to-dos they finished, and **messages sent counted per chat and never read**. PRs on their own tasks and a merge closing one appear here, flagged `"automated": true`. Only what they can open now. Busiest items first; today in detail (5 items, 3 events each), yesterday as the gist (3 items, 1 event); `events_total` and `items_truncated` say what was left out. **`today.looked_at` (MIP-1143)**: up to 5 items the member's AI app opened or changed that the saved history does not already tell as changed, each with `type`, id, `display_id` (tasks), `title` (read now, only if they can open it now), `kind` (`opened` or `changed`), `app` and `at`; a chat thread is noted but not told here. Empty when the member turned the notice off (§3.11) |
 | `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
 | `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`) |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
@@ -871,6 +871,63 @@ exception's text. A schedule whose job was removed in a deploy shows a `problem`
 An unknown job, parameter or time is refused with a sentence that says what is allowed. The
 schema does not list each job's parameters (jobs are code and change in a deploy): the catalog
 in `list_my_schedules` does, and the service checks them when a schedule is saved.
+
+### 3.11 What MCP use records, and the switch (MIP-1143)
+
+> **Decision, 2026-11-07 (Ken):** Genos never expects input from the member, so it has
+> to know what they did from their actual use. Most members will use Genos through
+> Claude or ChatGPT and never tell Genos anything, and a read over MCP used to leave
+> no trace. So Genos now notes **which items a member's AI app opened or changed**, as
+> markers. **On by default, the member turns it off.**
+
+**What a marker is.** One row of `MemberEvent` (table `origin_memberevent`, migration
+`0230_member_events`): the member, the team, `kind` (`read` or `write`), `object_type`
+(`task`, `note`, `milestone`, `project` or `chat_thread`), `object_id` (a string: a note's
+is `personal:12` because the three note tables number their notes independently), `source`
+(`mcp`), `client` (the connected app's short name, at most 40 characters, or `api_key` for a
+key), when, and how many calls the row stands for. **References only: never an argument's
+text, never a result, never a title.** A title is read later, through the access rules of
+that moment, only to tell it to the member.
+
+**What records one, and from what.** A call that **succeeded**, from its **arguments** only,
+after references were resolved (`PRJ-123`, `123` and a pasted URL are one marker). Which
+argument names the item is written out per tool in `SUBJECTS`
+(`origin/services/member_events.py`), not guessed from a `_id` suffix: `list_tasks`'s
+`project_id` is a filter, `assign_task`'s `assignee_id` is a value being set, and neither
+opens that item. A tool that writes records `write`, any other `read`. A tool that touches
+no single item (every list, search and summary, a create whose new id exists only in its
+result, a to-do, a calendar event, a schedule, a sprint) is in `NO_SINGLE_ITEM`, and a test
+makes every published tool one or the other, so a new tool forces the decision. The
+briefing itself records nothing.
+
+**Cost and safety.** One SQL statement per call, which also sweeps that member's rows older
+than 180 days (so no cron service is needed) and checks the member's switch against the live
+row, locked `FOR SHARE`. No other query. When the switch is off the call does no query for it
+at all. Several items in one call (`update_tasks_bulk`) are one statement. A failure is logged
+at WARNING and the tool call goes on: recording can never fail a call or leave the request's
+transaction broken.
+
+**One row per bucket.** At most one row per member, team, item, kind, app and ten-minute
+bucket (`bucket` = epoch seconds // 600), enforced by a unique constraint and an
+`INSERT ... ON CONFLICT DO UPDATE` that moves `ts` and `count`: a busy session writes a handful
+of rows, not one per call per item, and concurrent calls lose no count.
+
+**Private to the member.** Every read filters on the member. No teammate, admin, owner or team
+dashboard reads it, and nothing the in-app agent runs reads it (a test pins that). Kept 180
+days, purged with the account, and part of the member's own data export (`mcp_use`: kind, item
+type and id, app, number of calls, last time; no title).
+
+**The switch.** `CustomUser.member_events_enabled`, default on. In the app: Settings > Genos >
+What Genos remembers > "What your AI apps open". REST: `GET` / `PATCH`
+`/api/v2/user/preferences/member-events/` with `{"member_events_enabled": true | false}` (a real
+boolean; JWT only, the caller's own value). Turning it **off** stops recording **and deletes
+every marker of that member in the same transaction as the flag**; turning it on again starts
+fresh and notes nothing back.
+
+**Where it is used.** In the briefing's `what_you_did.today` as `looked_at` (§3.9) and in the
+scheduled report "What you did" as a section "Looked at with your AI app". Both tell only
+items that the saved history (task history, comments, note versions) does not already tell as
+changed, only what the member can open **now**, at most five.
 
 ---
 

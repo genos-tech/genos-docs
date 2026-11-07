@@ -102,6 +102,19 @@ with it:
 > fields exactly.) Security log entries are kept for 365 days. [Ken decided 365 days on 2026-11-07; counsel to
 > confirm the wording, see question 1; the live production value has not been read.]
 >
+> **What Genos notes about what your app opens.** Genos notes which items your connected
+> AI apps open or change, so that its summaries (for example, your daily briefing) can
+> include them. For each item it keeps the kind of item (a task, note, milestone or
+> project), its identifier, whether the app opened or changed it, when, and the app's name.
+> It does not keep the item's title or text, or anything the app sent or was sent. Only you
+> can see these notes: not your teammates, team owners or administrators. They are kept for
+> 180 days, deleted when you delete your account, and included if you export your data.
+> This is **on by default**. You can turn it off in Genos under Settings → Genos → What
+> Genos remembers → "What your AI apps open". Turning it off stops the notes and deletes
+> all of them straight away. Turning it on again starts from nothing. This does not cover
+> what you do in Genos itself, which Genos already keeps as your task history, comments,
+> messages, note versions and to-dos.
+>
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
 > an old renewal credential a second time ends the connection's credentials. Both are
@@ -252,6 +265,23 @@ sign-in, never with an API key or a connected app
 (`origin/views/common/security_event_views.py`). So a team owner can see that a member
 connected, used and disconnected an AI app for that team, with the IP address and user
 agent (question 6).
+
+**What an app opened (MIP-1143).** `MemberEvent` (table `origin_memberevent`, migration
+`0230_member_events`): one row per member, team, item, kind (`read` or `write`), app and ten-minute
+bucket, with the item type (`task`, `note`, `milestone`, `project` or `chat_thread`), the item's
+identifier (a note's carries its family, for example `personal:12`), `source` (`mcp`), `client` (the
+app's name, cut to 40 characters, or `api_key` for an API key), the time of the last call in the
+bucket and how many calls it covers. It is written only for a call that succeeded, from the call's
+own identifier arguments (never from its text or result). It holds no title and no text. It is read
+only for the member it describes (their briefing, their scheduled "What you did" report and their
+data export), never by a team owner or administrator and never by the in-app Genos agent. Kept
+180 days (a member's rows older than that are deleted the next time that member's app is noted,
+and are never read past that age). Deleted with the account. **On by default**;
+`CustomUser.member_events_enabled`, changed in Settings → Genos → What Genos remembers; turning it
+off deletes the member's rows in the same transaction. The tools it applies to are listed in
+`origin/services/member_events.py` (`SUBJECTS`). The text of the Settings switch is in
+`genos-frontend` (`settings.genosMemory.mcpUse`, seven languages). Whether this "on by default"
+wording satisfies the law that applies is a question for counsel (not checked).
 
 **Writes made through an app** appear in the workspace like any other change. A task's
 history records them as made through an OAuth credential, with the app's name
