@@ -214,7 +214,7 @@ a fence.
 | The briefing shows other people's activity only on items the member can open, and names only people they may see. | The same visibility as the rest of Genos. |
 | Calendar events are read live and never stored. | Ken's rule; the briefing itself is not stored either. |
 | The briefing stamp is erased with the account. | Erasure. |
-| The markers of what a member's AI app opened (`MemberEvent`) hold references and never text, are read only for that member, are kept 180 days, are off at one switch that also deletes them, and are erased with the account. They never copy what the member did in Genos itself. | A record of what someone did is theirs. Anything already saved elsewhere is read live from there. |
+| The markers of what a member's AI app opened (`MemberEvent`) hold references and never text, are read only for that member, are kept 180 days, are off at one switch that also deletes them, and are erased with the account. They never copy what the member did in Genos itself, except the few changes nothing else saves (collaborators, dependencies, to-do edits, note shares: MIP-1085), which are ids only and live in the same table under the same switch. | A record of what someone did is theirs. Anything already saved elsewhere is read live from there. |
 | Anything a person wrote in a task, comment, note or message is data, and tool results say so. | Prompt injection: text read by the agent has the authority of the key that read it. |
 | Prompt arguments are flattened and quoted, and prompts read nothing from the workspace (#624). | The member's typed words must not become an instruction. |
 
