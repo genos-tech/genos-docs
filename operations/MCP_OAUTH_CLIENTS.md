@@ -1,170 +1,148 @@
 # Connecting claude.ai, Claude Desktop and ChatGPT to Genos (per-client notes)
 
-**Status: a skeleton, deliberately.** None of this has been run against a real
-client yet. That is **MIP-1080** (waits on a live connector test, and on the OAuth
-probe MIP-1076). Every statement is labelled:
+**Status (2026-11-07): claude.ai is verified against the real server; ChatGPT is verified
+only by probe.** What each client really sends was recorded in three runs of the OAuth probe
+(MIP-1076, `tools/mcp_oauth_probe` in genos-platform, logs kept locally) and, for claude.ai,
+confirmed by a real connection to production. Every statement says where it comes from:
 
-- **Documented** — read on the vendor's or the spec's own page (desk research of
-  2026-11-06; the full table with sources is `tools/mcp_oauth_probe/RESEARCH.md` in
-  genos-platform, PR #59).
-- **Reported** — a secondary source (a search summary of a page that could not be
-  opened).
-- **To confirm in MIP-1080** — not stated anywhere, or only a live run answers it.
-  **Do not turn these into instructions before they are confirmed.**
+- **Observed** — seen in a probe log or in production on 2026-11-07. "Probe pass 3" means the
+  probe was run with `--like-genos`, i.e. serving metadata identical to Genos's, so it shows
+  what a client asks of Genos itself.
+- **Documented** — read on the vendor's or the spec's own page (desk research of 2026-11-06;
+  sources in `tools/mcp_oauth_probe/RESEARCH.md` in genos-platform).
+- **Not verified** — nobody has seen it.
 
-Nothing here is a verified set of UI steps. Where a path is given it is the
-vendor's own documented path, and it can be out of date.
-
-How Genos answers each client: [`MCP_OAUTH.md`](MCP_OAUTH.md). Turning it on and
-checking it: [`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md). The tools they get:
+How Genos answers each client: [`MCP_OAUTH.md`](MCP_OAUTH.md). Turning it on and checking it:
+[`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md). The tools they get:
 [`MCP_SERVER.md`](MCP_SERVER.md).
 
 ## 1. What every client needs from Genos
 
-| Requirement | Genos | Verified by |
+| Requirement | Genos | Evidence |
 | --- | --- | --- |
-| The MCP URL to paste: `https://api.genosai.dev/api/public/v1/mcp` (the API origin, not the app's). It is also the token's audience, so it is the value the client must send as `resource`. | `API_PUBLIC_BASE_URL` + `/api/public/v1/mcp` | Runbook §3 (curl) |
-| A `401` to start sign-in, carrying `resource_metadata` | yes, once the flag is on | Runbook §3; **client behaviour to confirm** |
-| Protected-resource metadata at the well-known path | yes | Runbook §3 |
-| Authorization-server metadata with `S256`, `none` and the ISS flag | yes | Runbook §3 |
-| Dynamic registration | yes, always (once OAuth is on) | tests |
-| Client-ID metadata documents (CIMD) | **off by default** (`MCP_OAUTH_CIMD_ENABLED`); the metadata then does not advertise them and a client falls back to DCR | **which clients, if any, need it: to confirm; turn it on only for those** |
-| `resource` on the authorize and token requests | accepted and bound; another value is `invalid_target` | tests; **whether each client sends it, and its exact string (trailing slash): to confirm** |
-| Rotating refresh token, `invalid_grant` on a dead one | yes | tests |
-| `iss` on every authorization response, errors included | yes | tests |
-| Form-encoded token endpoint, JSON registration | yes | tests |
+| The MCP URL to paste: `https://api.genosai.dev/api/public/v1/mcp` (the API origin, not the app's), **typed exactly, with no trailing slash and no query string**. It is also the token's audience, so it is the `resource` the client sends. | `API_PUBLIC_BASE_URL` + the MCP path | Observed: both clients send `resource` equal to the URL as typed |
+| A `401` to start sign-in, carrying `resource_metadata` and **no `scope` hint** | yes | Observed (probe pass 3): the clients fetch the metadata and ask for the scopes it lists |
+| Protected-resource metadata at the well-known path | yes | Observed: both clients fetch the path form named in the `401` |
+| Authorization-server metadata with `S256`, `none`, the three `mcp:*` scopes and the ISS flag | yes | Observed: Claude fetches `/.well-known/oauth-authorization-server`; ChatGPT fetches that and `openid-configuration` (Genos answers 404 to the second; ChatGPT carried on) |
+| Dynamic registration (DCR) | yes | Observed: both register by DCR as a **public client** (`none`) when CIMD is not advertised |
+| Client-ID metadata documents (CIMD) | **off**, and **would be refused today** | Observed: both clients prefer CIMD when it is offered. Claude's document lists the `jwt-bearer` grant and ChatGPT's uses `private_key_jwt`; both fail Genos's registration policy (public clients, authorization code and refresh only). DCR is the supported path |
+| `resource` on the authorize and token requests | accepted and bound; another value is `invalid_target` | Observed: both send it on authorize, token **and every refresh** |
+| Rotating refresh token, `invalid_grant` on a dead one | yes | Observed: 2 to 8 refreshes per run, each with the newest token, no reuse |
+| `iss` on every authorization response | yes | Observed: both clients completed the flow |
+| Form-encoded token endpoint, JSON registration | yes | Observed |
 
-The person must be on **Genos Core or above** (Free cannot): otherwise consent ends with the plan
-message, as for an API key.
+The person must be on **Genos Core or above** (Free cannot): otherwise consent ends with the
+plan message, as for an API key.
+
+**The mistake to avoid:** leaving the path off the URL (`https://api.genosai.dev`). Claude then
+posts to `/`, gets the wrong answer, and reports "signed in, but it then refused Claude's
+request". Observed once with the probe on 2026-11-07.
 
 ## 2. claude.ai (web), Claude Desktop, mobile, Cowork
 
-**Documented** (Anthropic, "Authentication for connectors" and "Add a connector that
-isn't in the directory"):
+**Observed in production (2026-11-07):** a real claude.ai connection to
+`https://api.genosai.dev/api/public/v1/mcp` registered by DCR (the new `Application` row is
+named "Claude", source `dcr`), showed the consent page, was approved with changes and deleting,
+and then made tool calls: the security log holds `mcp.connected`, `mcp.used`, and, for a
+comment deleted through it, one `mcp.destructive` event with the tool and ids only.
 
-- Registration: Claude supports client-ID metadata documents and dynamic
-  registration. It "normally" uses CIMD only when the server's metadata advertises
-  `client_id_metadata_document_supported: true` **and** `"none"` in
-  `token_endpoint_auth_methods_supported`; **with CIMD off (the default) Genos does not
-  advertise it, so Claude should fall back to dynamic registration**, which it supports.
-  Whether Claude is satisfied with DCR alone is to confirm. The add-connector
-  dialog lets the person choose between Claude's published identity (CIMD), automatic
-  registration (DCR) and their own OAuth client.
-- One fixed callback for web, Desktop, mobile and Cowork:
-  `https://claude.ai/api/mcp/auth_callback`. Genos accepts any `https` redirect a
-  client registers.
-- PKCE `S256` on every authorization request.
-- A `401` is **required** to start sign-in; a `WWW-Authenticate` header on a `200`
-  is ignored. With `resource_metadata` Claude follows it; otherwise it probes
-  `/.well-known/oauth-protected-resource/<path>` then the root.
-- The metadata's `resource` must equal the MCP URL **exactly as the person typed it**
-  into Claude. **Genos's `resource` is `https://api.genosai.dev/api/public/v1/mcp`**; a
-  URL typed with a trailing slash, or a different host, will not match.
-- Only the first entry of `authorization_servers` is used (Genos has one).
-- Refresh: reactive on a `401`, and proactively up to five minutes before expiry; it
-  wants `invalid_grant` for a dead refresh token and rotation for public clients
-  (both true of Genos). It appends `offline_access` to the scope **only when the
-  server lists it**; Genos does not list it, so Claude will not ask for it. Genos
-  issues a refresh token regardless.
-- Time limits: discovery, registration and token calls 10 s, refresh 30 s.
-- Anthropic's traffic comes from `160.79.104.0/21`. No Genos rule depends on it; it is
-  what to allow if a proxy ever restricts source addresses.
-- Not supported by Claude: machine-to-machine `client_credentials`. The
-  authentication settings of a custom connector cannot be edited: remove it and add it
-  again.
-- Who can add a connector: Free (one connector), Pro, Max, Ultra, Team and Enterprise;
-  on Team and Enterprise an Owner adds it. Documented path: Customize → Connectors →
-  Add custom connector (Team and Enterprise: Organization settings → Connectors →
-  Add → Custom → Web).
+**Observed in the probe (three runs):**
 
-**To confirm in MIP-1080:**
+- **Registration.** When CIMD is advertised Claude uses it (`client_id` is
+  `https://claude.ai/oauth/mcp-oauth-client-metadata`, name "Claude", auth method `none`).
+  When it is not (Genos), Claude registers by DCR with: `token_endpoint_auth_method: "none"`
+  (it picked `client_secret_post` only when the probe offered it), `grant_types`
+  `["authorization_code", "refresh_token"]`, `response_types: ["code"]`, `scope` = the scopes
+  listed, `client_name: "Claude"`, `application_type: "web"`.
+- **Redirect.** One fixed callback for every surface: `https://claude.ai/api/mcp/auth_callback`.
+- **Scopes.** Claude uses a `scope` hint in the `401` if there is one, otherwise the metadata's
+  `scopes_supported`. Genos sends no hint, so Claude asks for **all three** (`mcp:read`,
+  `mcp:write`, `mcp:destructive`); the consent page shows what was asked and **deleting starts
+  unticked**. It appended `offline_access` **only** in the runs where the metadata listed it,
+  and Genos does not list it.
+- **PKCE** `S256`, `prompt=consent` on authorize. No `Origin` header on any request.
+- **First contact.** An unauthenticated `initialize` (protocol `2025-11-25`, user agent
+  `python-httpx`), then the metadata, then the sign-in. After sign-in it speaks protocol
+  `2026-07-28`: `server/discover`, `tools/list`, `tools/call`, with no `initialize` (Genos
+  answers these).
+- **Where the calls come from.** From Anthropic's cloud (addresses `160.79.106.x`), user agent
+  `Claude-User`, not from the person's device. The `x-anthropic-client` header showed
+  `ClaudeAI`, `Cowork` and `ClaudeCode`: **one connector, added once on claude.ai, serves the
+  web app, Cowork and Claude Code surfaces of the same account.** Claude Desktop did not get a
+  separate probe run for that reason.
+- **Refresh.** Happens, with `resource`, no client secret, and the newest refresh token each
+  time (never a reused one, so Genos's reuse protection is not tripped).
 
-- Whether Claude sends `resource` on the authorize and token requests, and its exact
-  string. The spec says it must; Anthropic's page only implies it.
-- That Claude registers by DCR against Genos with CIMD off; and, if not, what it asks
-  for (then consider `MCP_OAUTH_CIMD_ENABLED`).
-- The `User-Agent`, `Origin` and `MCP-Protocol-Version` it sends, and whether
-  **Claude Desktop** behaves like the web app.
-- That consent works end to end from each surface (the consent page returns to
-  `https://claude.ai/api/mcp/auth_callback`) and a `tools/list` and a write succeed.
-- That a refresh happens and Genos' rotating refresh does not trip its reuse
-  protection (a client that retried a refresh with the old token would lose the
-  connection: see Genos's refresh-reuse rule, `MCP_OAUTH.md` §5.3).
-- **Claude Code** keeps working with its API key. (Documented: it can also use OAuth
-  with a loopback redirect on a changing port, declaring `http://localhost/callback`
-  and `http://127.0.0.1/callback`; The server is configured to accept a registered loopback redirect on a
-  different port (`ALLOW_LOCALHOST_LOOPBACK`), which no test exercises yet.)
+**Documented** (Anthropic): the add-connector dialog offers Claude's published identity (CIMD),
+automatic registration (DCR) and a custom client; the authentication settings of a custom
+connector cannot be edited (remove it and add it again); Free allows one custom connector, Team
+and Enterprise need an Owner. Documented path: Customize → Connectors → Add custom connector
+(Team and Enterprise: Organization settings → Connectors → Add → Custom → Web). Anthropic's
+traffic comes from `160.79.104.0/21`; no Genos rule depends on it.
+
+**Not verified:** Claude on mobile; Claude Code's own OAuth (it keeps working with an API
+key); a registered loopback redirect on a changing port (`ALLOW_LOCALHOST_LOOPBACK`, which no
+real client has exercised).
 
 ## 3. ChatGPT
 
-**Documented** (OpenAI, the plugins authentication page and the custom-MCP-server
-guide):
+**Not verified against the real server:** custom connectors in ChatGPT need a paid plan, which
+nobody has used for this. What follows was observed in probe pass 2 (`--no-cimd`) and pass 3
+(`--like-genos`), where the probe served Genos-identical metadata and approved everything.
 
-- Registration: CIMD preferred (a stable document at `https://chatgpt.com/oauth/client.json`,
-  or `https://chatgpt.com/oauth/{callback_id}/client.json` when issuer identification
-  is not met); DCR also supported. A plugin builder can choose DCR even when CIMD is
-  available.
-- Redirect: the stable `https://chatgpt.com/connector_platform_oauth_redirect` **only
-  when the server meets issuer identification**; otherwise
-  `https://chatgpt.com/connector/oauth/{callback_id}`. Issuer identification means
-  every authorization response, **errors included**, carries an `iss` exactly equal to
-  the metadata `issuer`, with the same string in `authorization_servers`, and
-  `authorization_response_iss_parameter_supported: true`. Genos does all three, which
-  is why error redirects carry `iss` (`MCP_OAUTH.md` §5.8). With CIMD off ChatGPT is
-  expected to use DCR (documented as supported, "registers once per connection"); to
-  confirm.
-- PKCE `S256`; unsupported if `S256` is missing from the metadata.
-- `resource` sent on both the authorize and token requests; the server should copy it
-  into the token's audience (Genos binds it and checks it exactly).
-- Token-endpoint client authentication for CIMD clients: `none` or `private_key_jwt`;
-  for others `none`, `client_secret_post`, `client_secret_basic`. **Genos advertises
-  and accepts only `none`.** ChatGPT's CIMD document lists both `private_key_jwt` and
-  `none`, and the research read that `none` is acceptable; to confirm.
-- Scopes: it uses `scopes_supported` to describe permissions and requests OIDC scopes
-  (`openid`, `email`, `profile`) by default **if advertised**. Genos advertises only
-  its three `mcp:*` scopes.
-- Identity: an OpenAI-managed mTLS client certificate; published egress IP ranges.
-  Genos does not use either.
-- A tool without a `readOnlyHint` is treated as a **write** action and asks for
-  confirmation by default. Genos's tools **do** carry the annotations (`readOnlyHint`
-  true on reads; `false` with `destructiveHint` on writes: `test_mcp_endpoint`), so
-  reads should not ask; **what ChatGPT then shows for a write is to confirm.**
-- Documented path (changes often): chatgpt.com/plugins → + → Add custom MCP server →
-  name, URL, authentication → risk warning → Create as a plugin → Install.
-  "Developer mode" is described as no longer a separate toggle in that flow.
+- **Registration.** When CIMD is advertised ChatGPT uses it (`client_id`
+  `https://chatgpt.com/oauth/client.json`, auth method **`private_key_jwt`** with a signed
+  `client_assertion`): Genos would refuse that. When it is not (Genos), it registers by DCR:
+  `client_name: "ChatGPT"`, `redirect_uris` `["https://chatgpt.com/connector_platform_oauth_redirect"]`,
+  `grant_types` `["authorization_code", "refresh_token"]`, `response_types: ["code"]`,
+  `token_endpoint_auth_method: "none"`, and no `scope`.
+- **Redirect.** The stable `https://chatgpt.com/connector_platform_oauth_redirect`; the
+  authorization response carried `iss` and ChatGPT accepted it.
+- **Scopes.** All of `scopes_supported`, in alphabetical order, plus `ui_locales=en-US` on
+  authorize. `offline_access` only when the metadata listed it.
+- **`resource`** on authorize, token and every refresh, exactly the URL as typed.
+- **First contact.** A POST with an **empty body** and `application/octet-stream` and no
+  credential (user agent `Python/aiohttp`): Genos answers `401` with `resource_metadata`, and
+  a test pins it. Then the protected-resource metadata (path form) and both
+  `oauth-authorization-server` and `openid-configuration` (the second is a 404 on Genos; it
+  carried on).
+- **After sign-in.** Protocol `2026-07-28`: `server/discover`, `tools/list`, `tools/call`,
+  user agent `openai-mcp/1.0.0` (the token endpoint sees `openai-connectors-oauth/1.0`), plus
+  `x-openai-subject` and `x-openai-session` headers and `openai/...` entries in `_meta`.
+- **Refresh.** Roughly one per call against the probe's two-minute tokens, always with the
+  newest refresh token, never reused (Genos's tokens last an hour).
+- **Writes.** The probe's non-read-only tool ran on the account used (plan unknown). **Which
+  ChatGPT plans can run a write tool: not verified.**
 
-**Reported** (a search tool's relay of a help-center page that could not be opened):
-Business and Enterprise/Edu workspaces can use custom MCP servers with read **and
-write**; Pro is read/fetch only; Plus is not addressed. The help center is said to
-advise requesting `offline_access` or people may have to sign in again.
+**Documented** (OpenAI): a tool without a `readOnlyHint` is treated as a write and asks for
+confirmation by default; Genos sends all three hints on every tool (api #637). Documented path
+(changes often): chatgpt.com/plugins → + → Add custom MCP server → name, URL,
+authentication → risk warning → Create as a plugin → Install. Business and Enterprise/Edu
+workspaces are reported to allow custom MCP servers with write; Pro read-only; Plus not
+addressed (a search summary, not read on the page).
 
-**To confirm in MIP-1080:**
+**Not verified:** what ChatGPT shows for a write, a `401`, or the plan refusal; whether it
+validates `iss`; any real connection to Genos. The published-directory route (MIP-1108) is the
+way for someone without a paid plan.
 
-- Which plan can run a Genos **write** tool from ChatGPT, and that the plan message
-  from Genos (Core and above on the *Genos* side) is what someone sees if theirs is
-  lower.
-- Whether DCR alone works (CIMD is its documented preference; Genos has it off by
-  default), the redirect it sends, and whether the stable redirect is granted (that is,
-  whether our `iss` handling satisfies it). If ChatGPT needs CIMD, the fix is enabling
-  `MCP_OAUTH_CIMD_ENABLED` and accepting that the server fetches its document.
-- Whether `resource` arrives and with what exact string.
-- Whether it falls back to the well-known paths when the `401` has no
-  `resource_metadata` (Genos always sends one once the flag is on).
-- Whether it requests `offline_access` or OIDC scopes and how Genos's refusal of an
-  unknown scope (`invalid_scope`) affects that. **A scope list that includes a name
-  Genos does not know is refused**, so a client that adds `openid` unprompted would
-  fail at authorize: this is a real risk until it is observed (the same applies to
-  Claude adding `offline_access`).
-- Whether it validates `iss`.
-- `User-Agent`, `Origin` and the MCP protocol version.
+## 4. Open risks after the probes
 
-## 4. How to record the result (MIP-1080)
+- **Scope names.** Genos refuses a request naming a scope it does not know (`invalid_scope`).
+  Neither client has added `openid` or `offline_access` on its own in any run; both ask for
+  whatever `scopes_supported` lists, which is what Genos advertises. This stays pinned in
+  `test_mcp_oauth_real_clients.py` and `test_offline_access_is_refused_today`: if a client ever
+  starts adding one, accept-and-drop it.
+- **CIMD.** Not a switch to flip: both clients' documents fail Genos's registration policy.
+  Enabling it would need code (accepting `jwt-bearer` or `private_key_jwt` clients), and a
+  decision on fetching documents from addresses a stranger names.
+- **The client-registration quota** (500 a day) and the daily prune (`prune_oauth_clients`)
+  bound what open registration can add.
 
-For each client and surface, write down, from the live connection: the registration
-method used (the new `Application` row's `client_id`: a URL means CIMD), the redirect
-URI, whether `resource` was sent (the `Grant.resource` on the issued code), the scopes
-requested, whether refresh happened (`mcp.used` after an hour, or `expired`
-rejections that stop), and the first failing step if it failed (`mcp.rejected`
-reasons, the runbook §6 table, or the API log for the OAuth route). Then replace each
-"to confirm" above with the observed fact and a date, and add the exact steps the
-person clicks.
+## 5. How to record a new client or a change
+
+Write down, from the live connection: the registration method (the new `Application` row's
+`client_id`: a URL means CIMD), the redirect URI, whether `resource` was sent (the `Grant.resource`
+on the issued code), the scopes requested, whether refresh happened (`mcp.used` after an hour),
+and the first failing step if it failed (`mcp.rejected` reasons, the runbook §6 table, or the API
+log for the OAuth route). The probe (`tools/mcp_oauth_probe`, `--like-genos`) answers "what will
+this client ask of Genos" without exposing anything.
