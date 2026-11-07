@@ -21,7 +21,9 @@ Frontend PR: branch `MIP-1124-graph-nodes-strip-id-chip` (carries `MIP-1124`, so
 
 Node height grew by 8px (138 to 146 for a task, 190 to 198 for the root milestone: the frame's 12px padding and 6px gaps). The layout constants (`NODE_HEIGHT` 140, `RANK_GAP` 90) are unchanged and no cards overlap.
 
-Performance: the nodes no longer read `useColorScheme`, so a light/dark flip does not re-render the graph (the date editor, mounted only while open, owns that hook). Memo boundaries are unchanged; the status menu's open state is one `useState` per node, not a subscription.
+Performance: the nodes no longer subscribe to `useColorScheme` (the date editor, mounted only while open, owns that hook), so a light/dark change has no hook that re-renders them; render counts were not measured. Memo boundaries are unchanged; the status menu's open state is one `useState` per node, not a subscription.
+
+Also changed, visibly, outside the graph: every `TaskCardFrame` is now `position: relative` (needed for the stripe and the handles); the due text's clock takes the date's color on the board, mobile list and dashboard cards too (it was gray beside red text); the schedule editor opened from a node date is restyled to tokens (role colors, `radius.lg`, `shadow.lg`, title weight 700 to 600, a subtle footer fill; same fields and z-index). The strip keeps its `AvatarWithStatus` avatars, so click-to-profile there is unchanged.
 
 Added to `/workspace/design` next to the other card samples: ten task-node states (plain, root, current, new, assigned, dimmed, ghost, overdue, due soon, closed), one node per status, three milestone nodes.
 
@@ -35,6 +37,8 @@ Added to `/workspace/design` next to the other card samples: ten task-node state
 
 - Node heights (React Flow zoom 0.253): task 35px to 37px, root milestone 48 to 50, i.e. 138 to 146 and 190 to 198 at 1x.
 - Frame: radius `8px`, background `rgb(255,255,255)` (light), border from `--g-border`, cursor `default`, no pressed fill.
+- The live "current preview" highlight (graph opened from the in-page preview of TP-2, a sub-task of the milestone): the node reads `data-emphasis="current"`, border `rgb(124, 58, 237)`, halo `0 0 0 3px rgba(124, 58, 237, 0.35)`, fill `rgba(124, 58, 237, 0.1)` in light and `0.2` in dark.
+- Strip at 390 with a 90-character title injected into the real row: the card is 358px wide, the title truncates with an ellipsis (170px), the status shows as its icon only (the word is 0px wide, as the part-1 rule does), the page has no horizontal scroll (`scrollWidth` 390).
 - Status menu above the diagram dialog: dialog z 9999, menu z 10000, `elementFromPoint` at the menu's center is inside the menu; the date editor is at z 10000 and on top too (host rule intact).
 - Status icon colors read back (`rgb(29, 78, 216)` for Open); the five state attributes read from the DOM on the real graph.
 
@@ -60,9 +64,12 @@ Fixed in this PR: the graph nodes, the strip, the preview header id, and the thr
 
 ## Not seen / known limits
 
-- "Just created" (the cyan-to-blue state) needs the "+" button, which writes to the database: seen only on the design page, not on the live graph.
+- "Just created" (the cyan-to-blue state) needs the "+" button, which writes to the database: seen only on the design page, not on the live graph. "Assigned" and dimmed were seen live (the Assigned Milestones path); "current" was seen live on a task node.
+- A **milestone** node as the current preview was not reached: opening the graph from a milestone preview (TP-38) highlighted nothing on the live graph (`data-emphasis` absent), so the highlight there is covered by the design page and tests only. Whether the canvas should anchor on a milestone preview is a separate question I did not change.
+- The Sprint Insights strip was looked at at 1440 light (real data) and at 390 (a long title injected into the DOM, since no milestone has one); dark was not looked at.
 - The date editor still has English strings ("Edit schedule", "Start date", "Due date", "Cancel", "Save"); they were hard-coded before and are not in the locale tables. Not translated here (not new strings, and the dialog is in the modal lane).
 - The dependency edge's own label chip ("BLOCKS") and its `#f97316` stroke are unchanged (SVG, not a task metadata chip).
 - The milestone node ignores `isNewlyCreated` and `isAssignedToViewer`, as it always did.
-- Light and dark were looked at on the graph; the strip and the preview headers in light only. `ar` was looked at on the graph only.
+- Light and dark were looked at on the graph; the preview headers in light only. `ar` was looked at on the graph only.
+- Twice in a row, right after a stray click had opened the "new task" form on that dev database, opening the graph from an in-page preview threw "Maximum update depth exceeded" ("Something went wrong in Tasks"); four later runs of the same steps were clean. No component stack was captured and I did not run the same steps on `main`, so I do not know whether it is pre-existing or tied to that draft state. The stray click may also have left an empty draft task in the local dev database.
 - Dragging a node, connecting handles and keyboard selection were not exercised in the browser (the handles' props are pinned by tests; the drag wrapper is React Flow's, untouched).
