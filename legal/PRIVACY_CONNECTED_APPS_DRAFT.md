@@ -94,9 +94,13 @@ with it:
 > was last used. Genos also writes entries to its security log when an app is
 > connected, changed, used, refused or disconnected. An entry holds the time, your
 > account, the app's name, the team, the internet address and browser string the
-> request came from, and a few details such as the permission level. It does not hold
-> what the app read or wrote, or the access credential itself. (Section 3.5 lists the
-> fields exactly.) Security log entries are kept for [period: see question 1].
+> request came from, and a few details such as the permission level. When an app deletes
+> something, or changes who has access to something, the entry also names the tool it
+> used and the identifiers it was aimed at, so that there is still a record of which app
+> did it after the item is gone. It does not hold the content of what the app read or
+> wrote, what the app was answered, or the access credential itself. (Section 3.5 lists the
+> fields exactly.) Security log entries are kept for 365 days. [Ken decided 365 days on 2026-11-07; counsel to
+> confirm the wording, see question 1; the live production value has not been read.]
 >
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
@@ -186,7 +190,8 @@ tokens are stored hashed. A credential names only which person and which app; wh
 may do is read from the connection on every request, never copied into it.
 
 **The security log** (`SecurityEvent`, append only). Five actions concern connected
-apps (`origin/models/common/security_event_models.py`):
+apps, and a sixth (`mcp.destructive`, MIP-1140) is written for API keys as well
+(`origin/models/common/security_event_models.py`):
 
 | Action | Written when | Extra details stored |
 | --- | --- | --- |
@@ -195,6 +200,7 @@ apps (`origin/models/common/security_event_models.py`):
 | `mcp.used` | an app makes a call, at most once per connection, address and hour | request path and method |
 | `mcp.rejected` | a credential Genos recognises is refused, at most once per connection, reason and hour | reason (`expired`, `scope`, `audience`, `connection_revoked`, `account_inactive`), path, method |
 | `mcp.disconnected` | the member disconnects the app | none |
+| `mcp.destructive` | an app (or an API key) calls a tool that deletes something or changes who has access, or does so by setting a task's status to Deleted; one row per call, except that a refusal repeated within the hour is one row | the **name of the tool**, the outcome (`done`, `failed` or `refused`), whether it was an app or a key, and the **identifiers** the call named (ids, plus the values of `action`, `status`, `note_type` and `role`) |
 
 Every row, whatever the action, has these columns: time; the acting member's id; a
 label for them (their email **masked**, for example `k***@gmail.com`); the team id; a
@@ -205,7 +211,8 @@ each action fills in differs (read from `record_security_event` and its callers,
 run):
 
 - **Team id:** the connection's default team. Not set on an `mcp.rejected` row for a
-  token that has no connection row.
+  token that has no connection row. On an `mcp.destructive` row it is the team the call
+  was made in.
 - **Target:** `mcp_connection`, the connection id, and the app's name. Not set on an
   `mcp.rejected` row for a token that has no connection row.
 - **Actor:** the member. Not set on that same kind of `mcp.rejected` row. The token is
@@ -218,12 +225,19 @@ run):
   `app` when the actor is set and `anonymous` when not, because the refused credential
   is never attached to the request; a left-team `mcp.updated` is written during an app's
   call and is probably `mcp`. The source should not be described as "always MCP".
-- **Connection id in the key column:** only on `mcp.used` rows; the column is named
-  for API keys. Null on the others (the connection id is in the target id instead).
+- **Connection id in the key column:** only on `mcp.used` and `mcp.destructive` rows;
+  the column is named for API keys. Null on the others (the connection id is in the target id instead).
 
 `mcp.used` and `mcp.rejected` store the request path and HTTP method only, which is
-the same for every tool; **the tool called, its arguments and what it returned are not
-stored** in this log. A refused credential's value is not stored. A value that is not
+the same for every tool, so they do not say which tool was called. **The tool's name is
+stored for destructive calls only** (`mcp.destructive`): the eleven tools that need the
+delete opt-in, and `update_task` with status Deleted. Those rows also hold the identifiers
+the call named (ids, and the value of `action`, `status`, `note_type` and `role` when it is
+one of the values the tool lists), so that after a delete there is still a record of which
+app or key did it. **No other argument is stored** (not titles, comment text, note bodies,
+descriptions or addresses), and **what any tool returned is never stored**. A call to a
+read tool, or to a write tool that deletes nothing, leaves no such row. A refused
+credential's value is not stored. A value that is not
 one of Genos's access tokens (junk, a session token) is not written at all
 (`origin/views/common/mcp_oauth_auth.py`: such a value is passed on before any row is
 written, and `MCP_OAUTH.md` section 6 says the same).
@@ -246,7 +260,8 @@ history records them as made through an OAuth credential, with the app's name
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
 (`origin/services/security_events.py`, `apis/settings.py`, `railway-security-event-prune.toml`).
-The Japanese text of the in-app security log screen says 1 year. Whether production
+The in-app security log screen said "a year" / "1 年"; it now says 365 days in both
+languages (genos-frontend #713, on Ken's decision of 2026-11-07). Whether production
 overrides the default was not checked (question 1). Account deletion does **not**
 delete security log rows (the live page already says so for "security audit records").
 
@@ -330,7 +345,8 @@ settled from the code.
    disclosure. Does the policy need to say so in plain words, and is the consent page
    (which does not mention messages or other people) enough for the member's side?
 6. **The team owner sees the log.** The security log rows for connected apps carry the
-   connection's default team id, so the owner of that team can read them (section 3.5),
+   connection's default team id (the team of the call, for `mcp.destructive`), so the owner
+   of that team can read them (section 3.5),
    including the IP address and user agent. Is that disclosure to the owner acceptable,
    and should it be stated to the member at consent? A person-only log (no team id) is
    technically possible but is not what the code does.

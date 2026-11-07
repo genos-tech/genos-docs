@@ -209,6 +209,7 @@ Rows in `SecurityEvent` (`source` is `mcp` for calls; see
 | `mcp.disconnected` | disconnect, in Settings or by the operator snippet | |
 | `mcp.used` | a call by a connected app | **once per connection, address and hour**, not per call |
 | `mcp.rejected` | a token Genos **recognises** is refused | once per connection (or address), reason and hour |
+| `mcp.destructive` | a **destructive tool call** (a delete, or a change of who has access), by a connected app **or an API key** | one row per call. `done` and `failed` are never merged; a `refused` one is written once per connection or key, tool, outcome and hour. Fields below |
 
 `mcp.rejected` carries `metadata.reason`. These are the only values the code writes:
 
@@ -219,6 +220,33 @@ Rows in `SecurityEvent` (`source` is `mcp` for calls; see
 | `audience` | token's resource is not exactly `<API>/api/public/v1/mcp` | A token meant for another service, or one minted unbound. **Investigate**: should not happen with our own consent flow. |
 | `connection_revoked` | the app's connection was disconnected (or never existed for this person and app) | Expected right after a disconnect. Repeating over days is an app still trying. |
 | `account_inactive` | person deactivated or deleted | Expected after an offboarding or cut-off. |
+
+`mcp.destructive` exists so that, after a delete has removed its target row, the log
+still says which connected app or API key did it (MIP-1140). It is written for the tools
+that need the delete opt-in (`delete_calendar_event`, `delete_comment`, `delete_milestone`,
+`delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`,
+`delete_worklog_entry`, `manage_project_members`, `approve_join_request`,
+`manage_note_sharing`) and for `update_task` when its status is `Deleted`. A read, and a
+write that deletes nothing, write no such row. Columns: actor is the member, team is the
+team the call was made in, source is `mcp`, target is the credential (`mcp_connection` and
+the connection id for a connected app, `api_key` and the key id for a key; the same id is
+in the `api_key_id` column). The metadata holds exactly:
+
+| Field | Value |
+| --- | --- |
+| `tool` | the tool's name |
+| `outcome` | `done` (the tool ran and answered without an error), `failed` (it ran or was tried and answered with an error: not found, not allowed on that object, a bad argument), or `refused` (held back before it ran: no delete opt-in, or a read-only scope) |
+| `credential` | `api_key` or `oauth` |
+| `arguments` | identifiers only: an argument is kept when its name ends in `_id` or `_ids`, or is `action`, `status`, `note_type` or `role` (and then only a value the tool's schema lists); the tool must declare it; a value is a string (cut to 80 characters), a whole number, a true or false, or a list of at most ten of those. Everything else is dropped |
+
+Never stored: titles, comment text, note bodies, descriptions, addresses, any argument
+that is not an identifier (so the `include_contents` switch of `delete_note_folder` is
+not kept), and what the tool answered. A refused call that repeats within the hour is one
+row, so a planted instruction that loops cannot fill the table; two real deletes are two
+rows. A failure to write the row is logged and swallowed, and never changes the answer to
+the caller. The rows are in the member's own log and in the team owner's log
+(`GET /api/v2/team/security-events/?team_id=...&action=mcp.destructive`), and they are
+pruned with every other security event.
 
 **Not logged:** a token Genos does not recognise (junk, a session JWT, a token that
 was deleted when the member disconnected). Those get a plain `401`. Ask the
