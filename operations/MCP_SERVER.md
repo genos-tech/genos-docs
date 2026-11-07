@@ -877,7 +877,7 @@ nobody else's:
 
 | Tool | Key | Does |
 | --- | --- | --- |
-| `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, and the limit (20 schedules) |
+| `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, the limit (20 schedules), and `suggested`: two ordinary schedules they do not have yet (Morning plan, Evening recap; see `SCHEDULER.md`), to offer and create only if they say yes |
 | `create_my_schedule` | write | `name`, `job`, `frequency` (`daily`, `weekdays`, `weekly` + `weekdays` 0-6 with Monday 0, `monthly` + `month_day`, `once` + `run_date`), `time_of_day` (`09:00`, the member's own zone), optional `params` and `deliver_push` (default false) |
 | `update_my_schedule` | write | Send only what changes. `enabled: false` pauses it, `enabled: true` resumes it from now and clears a pause from repeated failures |
 | `delete_my_schedule` | write + destructive opt-in | Delete one schedule. Reports already delivered stay in the Inbox |
