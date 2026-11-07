@@ -14,7 +14,8 @@ and labels, answering a project join request, and a project delete that is in th
 app only, 82 tools in all — §3.1, §3.2, §3.3, §7); #618 (the comment threads
 of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 and
 #622 (a registry for tools that exist on MCP only, the member's private worklog
-and the briefing, 87 tools in all — §3.1, §3.2, §3.9, §8); #624 (the prompts —
+(removed again by MIP-1170) and the briefing, 87 tools in all at the time — §3.1, §3.2,
+§3.9, §8); #624 (the prompts —
 §3.9, §5.4; merged).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
@@ -105,10 +106,10 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-87 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
+88 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
 **every write tool the registry has except one**, plus 46 of its 50 reads —
-and 5 more that exist **on MCP only** (§3.9), 2 reads and 3 writes, so 48
-reads and 39 writes. The cut from the registry is still
+and 6 more that exist **on MCP only** (§3.9, §3.10), 2 reads and 4 writes, so 48
+reads and 40 writes. The cut from the registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
 people put to a connected agent otherwise has no direct tool. The 5 left
@@ -161,7 +162,6 @@ says why.
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, and three suggestions with reasons |
-| `list_my_worklog` | **MCP only** (§3.9). Your own private worklog scratchpad for a day, a week or a range; **retired as an input** (MIP-1153), kept so what was saved stays readable |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -252,9 +252,6 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
 | `update_calendar_event` | Change an existing event |
 | `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `capture_worklog` | **MCP only** (§3.9). Save text in the caller's private worklog scratchpad, **only when the caller asks for that**; no longer offered by Genos (MIP-1153) |
-| `update_worklog_item` | **MCP only** (§3.9). Reword a worklog item, change its kind, accept or reject it, mark it resolved; only when the caller asks |
-| `delete_worklog_entry` | **MCP only** (§3.9). Delete one worklog entry and its items — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_my_schedule` | **MCP only** (§3.10). Create a schedule: run a job at a time you choose, the report goes to your Inbox |
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
 | `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
@@ -498,7 +495,7 @@ Two consequences worth knowing before you mint a write key:
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
-  `delete_worklog_entry` (MIP-1071, MCP only) and `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) have no undo, so write scope alone doesn't reach them, and neither does
+  `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
   came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
@@ -540,7 +537,7 @@ it runs a write can tell which call is the delete:
 | --- | --- | --- | --- |
 | A read (§3.1) | `true` | — | `false` |
 | A write (§3.2) | `false` | `false` | `false` |
-| every tool in the §3.3 list: `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_worklog_entry`, … | `false` | `true` | `false` |
+| every tool in the §3.3 list: `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_my_schedule`, … | `false` | `true` | `false` |
 
 `destructiveHint: false` is spelled out on every write because the spec
 defaults it to `true` for a write: leaving it off would flag every task
@@ -713,37 +710,32 @@ from PRs that had auto-closed their task, which are recorded as merged.
 
 ---
 
-### 3.9 The secretary: the briefing, the worklog and the prompts
+### 3.9 The secretary: the briefing and the prompts
 
-> **Decision, 2026-11-07 (MIP-1153): Genos never expects input from the member.**
-> Whatever a member wants to keep, they write in a task note, a team note or a
-> task comment, and Genos reads those; what is not written is not known, and
-> that is fine. So the private worklog below is **no longer an input**, and every
-> offer of it is gone: the server's `instructions` no longer say to offer
-> `capture_worklog`; `plan_my_day` no longer offers to save the plan there or to
-> plan from its "open next steps"; the briefing has **no `worklog` section** and
-> **no `waiting_on_others.worklog_waiting`**; and the four tools' descriptions say
-> it is a private scratchpad the member uses only if **they** ask to save
-> something, and that Genos does not need it. The tools and tables are still
-> there (names, schemas and access unchanged), so an entry a member already saved
-> stays readable and deletable; production holds none. Removing them is a later,
-> separate change. The worklog sections below describe what still exists, not
-> something to use.
+> **Decision, 2026-11-07 (MIP-1153, MIP-1170): Genos never expects input from the
+> member.** Whatever a member wants to keep, they write in a task note, a team note
+> or a task comment, and Genos reads those; what is not written is not known, and
+> that is fine. So the private worklog (MIP-1071: `capture_worklog`,
+> `list_my_worklog`, `update_worklog_item`, `delete_worklog_entry`) was first
+> taken out of every offer and then **removed**: the four tools, the two tables
+> (migration `0229_delete_worklog`), its part of account deletion and of the data
+> export. Production held no entry, so nothing was copied. The briefing has no
+> `worklog` section and no `waiting_on_others.worklog_waiting`, the prompts and the
+> server's `instructions` never ask the member to report, and an AI app that
+> still calls one of the four names gets an unknown-tool protocol error.
 
-**Status:** genos-api #619 (the registry for MCP-only tools), #620 (the
-worklog), #622 (the briefing), #624 (the prompts; merged). The design and its reasons are in
+**Status:** genos-api #619 (the registry for MCP-only tools), #622 (the
+briefing), #624 (the prompts; merged). (#620, the worklog, was removed by
+MIP-1170.) The design and its reasons are in
 [`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md).
 
-Five tools exist **on MCP only**: the in-app agent never declares, lists or
-runs them (§8). Each is the caller's own view and nobody else's.
+Tools that exist **on MCP only** (this one, and the schedules in §3.10): the
+in-app agent never declares, lists or runs them (§8). Each is the caller's own
+view and nobody else's.
 
 | Tool | Key | Does |
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
-| `list_my_worklog` | read | The caller's entries for `today` (the default), `yesterday` or `week`, or a range (`from_date`, `to_date`, at most 93 days), newest first, each with its items. Filter by `kind`, `status` and `review_state`; rejected items are left out unless asked for. `limit` 1 to 100, default 30. Dates follow the caller's own time zone |
-| `capture_worklog` | write | Save a note and the items in it, only when the caller asks to |
-| `update_worklog_item` | write | Reword (`summary`), change `kind`, set `review_state` (`accepted`, `rejected`, `suggested`) or `status` (`resolved` stamps `resolved_at`; `open` clears it) |
-| `delete_worklog_entry` | write + destructive opt-in | Delete one entry and its items |
 
 **`get_my_briefing`** answers "catch me up" and "plan my day" from what
 already exists, for the person asking. Arguments: `window` (`since_last`, the
@@ -757,7 +749,7 @@ leaves chats and notes out, since they belong to no project). Sections:
 | `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out. **Automation is not a person (MIP-1142):** a PR linked by the GitHub webhook, or a task closed because its PR merged, never makes an item appear, adds no heat and is never a reason in `suggested_next`; it is shown, flagged `"automated": true`, only inside the story of an item a person also touched, and `automated_only` counts the caller's tasks that automation alone touched |
 | `what_you_did` | What **the caller** did today and yesterday (their own time zone), read from what is already saved, so nothing is asked of them and nothing new is stored (MIP-1145): tasks they changed and commented on (the latest events of each, with the time of day, and `via` when it came through an AI app), notes they edited, to-dos they finished, and **messages sent counted per chat and never read**. PRs on their own tasks and a merge closing one appear here, flagged `"automated": true`. Only what they can open now. Busiest items first; today in detail (5 items, 3 events each), yesterday as the gist (3 items, 1 event); `events_total` and `items_truncated` say what was left out |
 | `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
-| `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`). It used to carry a `worklog_waiting` list too; removed by MIP-1153 |
+| `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`) |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
 | `stale_mine` | Their open tasks untouched for a week; "Pending" and "Blocked" are left alone |
 | `suggested_next` | The top three to look at, each with `reasons` |
@@ -781,33 +773,6 @@ empty. Otherwise the window starts at the last briefing and the stamp moves,
 `last_used_at`; nothing in the workspace changes, and it is erased with the
 account.
 
-**The worklog is private to its author** (and retired as an input, see the
-decision at the top of this section). `capture_worklog` takes `text` (the
-member's words, kept exactly as written, up to 4,000 characters) and optional
-`items`, at most 20, each with a `kind` (`done`, `next`, `waiting`, `decision`,
-`note`), a `summary` (up to 280), the exact `evidence` from `text`
-(`evidence_matched` says whether it really is there), `due_hint` and
-`person_hint` (the member's words, not parsed) and `refs` (at most 5, each
-`{type: task|milestone|note|project, ref}` where `ref` is a display id, a URL or
-an id). The connected model does the splitting, so it costs Genos nothing. Rules
-worth knowing:
-
-- Items are `suggested` unless `reviewed` is literally `true`, meaning the member
-  confirmed them in the conversation.
-- A link is made only to something the member can open. One that isn't made is
-  listed in `unresolved_refs` with the **same** reason whether the thing is
-  missing or just not theirs, so the worklog can't be used to learn that something
-  exists. The note and the item are still saved.
-- A refused call saves nothing (everything is checked before the first write);
-  the same text twice within 2 minutes returns the first entry (`duplicate:
-  true`); 200 entries in 24 hours per member and team is the cap, against a
-  looping model.
-- `occurred_at` can be back-dated up to a year, never into the future, and in the
-  member's own time zone if it has no offset.
-- Every read and write is by author **and** team. An id that isn't yours answers
-  "not found", word for word the same as one that doesn't exist.
-- It is erased with the account and included in the data export.
-
 **The prompts** (#624) are two commands the client shows the member. Claude Code
 shows them as slash commands named `/mcp__<server name>__<prompt>`, so
 `/mcp__genos__catch_me_up` and `/mcp__genos__plan_my_day` when the server was added
@@ -818,7 +783,7 @@ and the model it runs gets our text as its first message and calls
 | Prompt | Argument | Asks the model to |
 | --- | --- | --- |
 | `catch_me_up` | `window`: `since_last` (default), `today`, `week` | Tell each changed item as one story, answer short in a fixed order (what needs you first, what changed, what you wait on), then offer two or three next steps |
-| `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos or change tasks in one `update_tasks_bulk` call (it used to offer saving the plan with `capture_worklog`; removed by MIP-1153) |
+| `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos or change tasks in one `update_tasks_bulk` call |
 
 Both ask for a **short** answer that ends on a question one word can answer, and
 for nothing to be changed until the member says yes: over MCP there is no approval
@@ -829,8 +794,7 @@ member's `focus` is flattened to one line and quoted, so it can't become an
 instruction. Building a prompt reads nothing from the workspace. ChatGPT may not
 show prompts at all, so the same behaviour is also in one paragraph of the
 server's `instructions`: start with `get_my_briefing` when asked to catch up or
-plan, never ask the member to report what they did (MIP-1153: it used to say
-to offer `capture_worklog`), keep answers short, change something only once the
+plan, never ask the member to report what they did, keep answers short, change something only once the
 member agrees.
 
 ## 4. Using it
@@ -1073,7 +1037,7 @@ message lists the ones that exist.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only eleven tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_worklog_entry`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only eleven tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
@@ -1241,7 +1205,7 @@ Two kinds. A tool **both surfaces share** is defined in
 sees, so it is eval territory
 ([`AGENT_TOOL_SURFACE.md`](../spotlight/AGENT_TOOL_SURFACE.md) has the rules and
 the prompt-size cap). A tool that exists **on MCP only** is the secretary's
-(§3.9). The rest of this section is that kind.
+(§3.9, §3.10). The rest of this section is that kind.
 
 **Why a separate registry.** The in-app agent reads `REGISTRY` both to build what
 its model sees (declarations, the generated cheatsheet and tool directory with

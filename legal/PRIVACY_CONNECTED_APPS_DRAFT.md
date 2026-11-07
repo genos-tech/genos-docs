@@ -66,7 +66,7 @@ with it:
 >
 > - **Read what you can see.** Always on. The app can read what you can see in the
 >   teams you choose, for example tasks, notes, chat messages (including direct
->   messages) and to-dos, and your private worklog. It cannot see more than you can.
+>   messages) and to-dos. It cannot see more than you can.
 > - **Make changes.** Shown when the app asks for it, and you can untick it. The app
 >   can create and edit things as you.
 > - **Allow deleting and changing who has access.** A separate permission, **off by
@@ -138,10 +138,10 @@ on a new connection (`destructive: false`) and "stays off unless the member tick
 (review package). When the member allows an app they already connected, the boxes start
 from the existing connection's settings, not from the request. Deleting needs changes:
 the checkbox is disabled while "Make changes" is off, and turning changes off clears it.
-`CHATGPT_PLUGIN_REVIEW.md` counts the published tools as 87 at genos-api `dc3f0636`:
-48 reads, 28 writes without the delete opt-in, 11 behind it. The 11 are
+`CHATGPT_PLUGIN_REVIEW.md` counts the published tools as 88 (genos-api after MIP-1170):
+48 reads, 29 writes without the delete opt-in, 11 behind it. The 11 are
 `delete_comment`, `delete_todo_item`, `delete_calendar_event`, `delete_milestone`,
-`delete_sprint`, `delete_note`, `delete_note_folder`, `delete_worklog_entry`,
+`delete_sprint`, `delete_note`, `delete_note_folder`, `delete_my_schedule`,
 `manage_project_members`, `approve_join_request`, `manage_note_sharing`. That is why
 the checkbox says "deleting **and changing who has access**".
 
@@ -152,7 +152,7 @@ section 7: "it inherits their access and no more"; consent page: "Only what you 
 see in these teams."). `MCP_SERVER.md` lists the read tools: search across tasks, notes,
 chat and to-dos; `list_my_chats` and `get_chat_thread`, and it states that a read key
 "can read its owner's chats, direct messages included"; calendar events; and the
-member's private worklog (`list_my_worklog`, MCP only). A connected app uses the same
+member's own schedules (`list_my_schedules`, MCP only). A connected app uses the same
 tools by the same rules as an API key does.
 
 ### 3.3 Teams
@@ -391,9 +391,9 @@ settled from the code.
   production. The draft states the **code defaults** and the consent page text.
 - **Real clients.** Nothing was run against a real claude.ai, Claude Desktop or ChatGPT
   (`MCP_OAUTH_CLIENTS.md`). What those clients store or send is not known here.
-- **The 87-tool count and the list of 11 delete-gated tools** come from
-  `CHATGPT_PLUGIN_REVIEW.md` on the MIP-1109 branch (genos-api `dc3f0636`), not re-counted
-  against current `main`.
+- **The 88-tool count and the list of 11 delete-gated tools** were counted from the
+  catalog on the genos-api MIP-1170 branch (the worklog tools removed), not from `main`
+  once that merged, and not run against a live server.
 - **"Delete off by default"** rests on the consent page code and the review package, not
   on a run of the page.
 - **Host log retention** (Railway), backups of the database (and how long a deleted row
@@ -404,6 +404,6 @@ settled from the code.
   five actions for the member was not checked. The in-app Security log screen is the
   team owner's.
 - **Examples** in the proposed text ("tasks, notes, chat messages (including direct
-  messages), to-dos, and your private worklog", "sharing a note or adding someone to a
+  messages) and to-dos", "sharing a note or adding someone to a
   project") are taken from the tool names and descriptions in `MCP_SERVER.md` and the
   list in section 3.1, not from an exhaustive review of every tool.

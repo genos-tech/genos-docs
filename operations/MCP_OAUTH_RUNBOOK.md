@@ -225,7 +225,7 @@ Rows in `SecurityEvent` (`source` is `mcp` for calls; see
 still says which connected app or API key did it (MIP-1140). It is written for the tools
 that need the delete opt-in (`delete_calendar_event`, `delete_comment`, `delete_milestone`,
 `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`,
-`delete_worklog_entry`, `manage_project_members`, `approve_join_request`,
+`delete_my_schedule`, `manage_project_members`, `approve_join_request`,
 `manage_note_sharing`) and for `update_task` when its status is `Deleted`. A read, and a
 write that deletes nothing, write no such row. Columns: actor is the member, team is the
 team the call was made in, source is `mcp`, target is the credential (`mcp_connection` and
