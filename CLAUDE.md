@@ -59,6 +59,10 @@ root.
   `MCP_OAUTH.md` / `MCP_OAUTH_RUNBOOK.md` / `MCP_OAUTH_CLIENTS.md` are how
   claude.ai, Claude Desktop and ChatGPT connect on a member's behalf (the OAuth
   server: design, turning it on, per-client notes).
+  `CHATGPT_PLUGIN_REVIEW.md` is the ChatGPT plugin-directory submission: the
+  checklist in order, the eight review test cases, release notes, the reviewer
+  sample-data spec, what blocks submitting and what OpenAI's review is likely to
+  reject (the package itself is `chatgpt-plugin/` in genos-platform).
 - **Chat system** → `chat/`.
 - **Implementation history** → `mvp_roadmap/`: the numbered `NN_*` series
   (search-engine MVP + agent-phase build-out, in order).
