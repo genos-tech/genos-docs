@@ -734,7 +734,7 @@ leaves chats and notes out, since they belong to no project). Sections:
 
 | Section | What it is |
 | --- | --- |
-| `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments, PR events), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out |
+| `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out. **Automation is not a person (MIP-1142):** a PR linked by the GitHub webhook, or a task closed because its PR merged, never makes an item appear, adds no heat and is never a reason in `suggested_next`; it is shown, flagged `"automated": true`, only inside the story of an item a person also touched, and `automated_only` counts the caller's tasks that automation alone touched |
 | `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
 | `waiting_on_others` | The caller's tasks blocked by other people's, and what they noted as "waiting" in their worklog |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
