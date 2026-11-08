@@ -167,7 +167,7 @@ says why.
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
-| `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
+| `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused, the AI effort of one that uses AI) and the jobs a schedule can run, with their parameters, whether they use AI, their default effort and an estimate of what a run costs at each level |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
 questions that don't name a task, so none of them takes a task reference
@@ -867,7 +867,7 @@ nobody else's:
 | Tool | Key | Does |
 | --- | --- | --- |
 | `list_my_schedules` | read | The caller's schedules and the jobs a schedule can run (key, what it does, parameters), the time zone times are read in, the limit (20 schedules), and `suggested`: the two default schedules (Morning plan, Evening recap) they do not have, e.g. after deleting one; to re-add only if they say yes. It never creates anything itself; the Schedules page and the scheduler tick seed the defaults (see `SCHEDULER.md`, "Suggested schedules") |
-| `create_my_schedule` | write | `name`, `job`, `frequency` (`daily`, `weekdays`, `weekly` + `weekdays` 0-6 with Monday 0, `monthly` + `month_day`, `once` + `run_date`), `time_of_day` (`09:00`, the member's own zone), optional `params` and `deliver_push` (default false). Refused, with a sentence naming the existing one, when the member already has a schedule that is the same (job, params, recurrence, time of day) or has the same name (trimmed, case-insensitive) in this team |
+| `create_my_schedule` | write | `name`, `job`, `frequency` (`daily`, `weekdays`, `weekly` + `weekdays` 0-6 with Monday 0, `monthly` + `month_day`, `once` + `run_date`), `time_of_day` (`09:00`, the member's own zone), optional `params`, `deliver_push` (default false) and `ai_effort` (`low`, `medium` or `high` for a job that uses AI, MIP-1212; empty = the job's `effort_default`). Refused, with a sentence naming the existing one, when the member already has a schedule that is the same (job, params, recurrence, time of day) or has the same name (trimmed, case-insensitive) in this team |
 | `update_my_schedule` | write | Send only what changes. Refused the same way when what it changes would make the schedule equal to ANOTHER one (a schedule that is already duplicated can still be edited into something different, paused or deleted). `enabled: false` pauses it, `enabled: true` resumes it from now and clears a pause from repeated failures |
 | `delete_my_schedule` | write + destructive opt-in | Delete one schedule. Reports already delivered stay in the Inbox |
 | `run_my_schedule` | write | Run one once, now: the report is delivered like a scheduled one. Does not move the next run. **At most once a minute per schedule** (`RUN_NOW_COOLDOWN`), so a loop cannot flood the Inbox |
@@ -1234,7 +1234,7 @@ one that does not exist; every refusal is `{"error": "<sentence>"}`; throttles `
 | --- | --- |
 | `GET /api/v2/user/memory/?team_id=` | The whole page in one cheap read, no ranking: `language` (`en`), `recording.enabled`, `stored`, this team's `tuning` and `marks`, `marksLimit`, `catalog` |
 | `GET /api/v2/user/memory/top/?team_id=&limit=` | What Genos has noticed (load it after the page paints): `enabled`, `history` (`none`, `partial`, `full`), `top` (task, `score`, English `reasons`, structured `why`), `suggestions`. `limit` 1 to 10. With recording off: `enabled: false`, a `note`, nothing ranked |
-| `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` `{"mark"}` | `not_important` or `priority_is_right`. A task the caller cannot open is 404. `{taskId, displayId, mark}` |
+| `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` `{"mark", "source"?}` | `not_important`, `priority_is_right` or `on_it` (MIP-1211: left out of reports for 7 days or until the task changes; the MCP tool does not offer it). `source` is `report` or `settings`. A task the caller cannot open is 404; recording off is 409 `recording_off`. `{taskId, displayId, mark, previous}` |
 | `DELETE /api/v2/user/memory/marks/<task_id>/?team_id=` | Clear the mark (`mark: null`) |
 | `PATCH /api/v2/user/memory/tuning/?team_id=` `{"weights": {signal: level}}` | Returns `{"tuning": [...]}`, all eight signals |
 | `DELETE /api/v2/user/memory/tuning/?team_id=` | Every signal back to normal |

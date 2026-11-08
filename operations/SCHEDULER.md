@@ -61,6 +61,7 @@ Wednesday: milestone X updates" or "17:00 daily: what is done today".
 | `last_run_at`, `last_status`, `last_error`, `last_result`, `consecutive_failures` | how the last run went: `ok`, `failed`, `skipped_late`, `skipped_access`; an error in words we wrote; `{title, items}` only |
 | `claimed_at` | the tick's claim on a due run |
 | `deliver_push` | whether a run also sends a web push (default off); see [Delivery](#delivery-the-inbox) |
+| `ai_effort` | `low`, `medium`, `high`, or blank (the job's own default): the AI effort of a job that uses AI (MIP-1212, migration `0237`) |
 
 ## Delivery: the Inbox
 
@@ -119,7 +120,7 @@ whether it spends AI usage, and a test fails when a new one appears that is not 
 | Producer | Item type | AI? | What "turn off" does |
 | --- | --- | --- | --- |
 | Genos digest (`agent_digest`) | 6 | Yes: one agent run (surface `digest`). A plan feature, **not billed** to credits | sets the member's `digest_enabled` false |
-| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` (none of the built-in jobs does yet) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
+| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` and the run used it: `what_to_do_today`'s AI sentences (MIP-1210; the member can turn them off, and a run that asked no model is filed plain) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
 | Requests, ownership claims, notices, to-do and message reminders | 0-5, 7-9 | No | n/a |
 | Agent run completion notice | none | A web push after the member's own ask, not an Inbox item | n/a |
 
@@ -164,7 +165,7 @@ else's schedule reads as `gone` and switches nothing.
 | --- | --- |
 | `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, used_ai, schedule_id?, gone?}` |
 | `POST /api/v2/inbox/<item_id>/ai/off/` | turns the source off: `{kind, enabled: false, was_enabled, label, what}`; `what` is a sentence ("Your Genos digest is off. No more will be written (and no more AI usage spent on it) until you turn it back on.", or "'Morning plan' is paused. It will not run, or spend AI usage, until you turn it back on.") |
-| `POST /api/v2/inbox/<item_id>/ai/on/` | the undo: turns it back on |
+| `POST /api/v2/inbox/<item_id>/ai/on/` | the undo: turns it back on. A Free member (plan without scheduled reports) gets **403** `{"error": "<the plan sentence>", "code": "plan_required"}`, the same as `/schedules/` (MIP-1231); any other schedule refusal is 400 `{error}` |
 
 Past items are never deleted. The Inbox list gives each digest and each scheduled report `aiSource`
 (same shape as the GET) beside its `itemOptionals`, from one query for all the schedules.
@@ -433,18 +434,152 @@ section whose order is its content: add its heading to `_KEEP_ORDER` and give it
 }
 ```
 
+## Not repeating itself, and the member's two answers (MIP-1211)
+
+A report nobody wants to read is ignored, so a task row is **held back** when nothing about it
+changed since the member's last report, and counted instead. Code: `services/report_memory.py`,
+used by `what_to_do_today` and `what_is_left` (never `what_you_did` or `milestone_updates`, which are
+records). Calendar, to-dos, "Waiting on you" and "Changed" are never held back. The report is good with
+no taps at all; the answers below only make it shorter.
+
+**The memory is the previous report, no new table.** The member's newest **opened** (`is_read`)
+report of the same job in the same team, at most 30 days old (the retention), deleted ones included.
+Each report stores `item_optionals["seen"] = {task_id: signature}` for every task row it listed or
+held back as unchanged, as it stood then (at most 100). The report that follows reads it. `seen` is in
+the optionals, not the body: the in-app model's `list_my_inbox` shows `text` and `link` of an item and
+nothing else (pinned by a test), so none of this is model-visible.
+
+**The signature** is `status|priority|due date|overdue (0/1)`. Not "days late" and not "days idle":
+they tick up every day and would make everything look changed.
+
+**Reported every time (hard rules), with the `why` a row carries:** `due_soon` (due today or within 2
+days, not closed), `sprint` (in an active sprint and has a due date), `blocked` (Blocked now, not
+Blocked in the memory), `overdue` (overdue now, not overdue in the memory), `activity` (somebody else
+touched it since: it is in "Changed"), `important` ("Start with", the top tasks). Anything else is held
+back as unchanged when the memory has it with the same signature, otherwise listed as `new` (not in the
+memory) or `changed` (in it with another signature). With no memory (the first report, or none opened)
+nothing is held back.
+
+**The member's answer beats every rule above** (it is stored in `MemberImportanceMark`, MIP-1087, with
+the signature at the time and the source `report` / `mcp` / `settings`; migration `0236`):
+
+| Answer | Effect on reports |
+| --- | --- |
+| `on_it` | the task is left out for **7 days**, or until its signature changes, whichever is first |
+| `not_important` | left out until its signature changes (and, as before, never a top item or suggestion until cleared). A mark made before this change has no signature and keeps its old meaning: it does not touch a report |
+| `priority_is_right` | no effect on reports |
+
+Held tasks are counted, never listed: the stat `still_same` ("N unchanged since your last report", 🔁)
+and `quieted` ("N quieted by you", 🔕), and the end of the summary line says the same. A quieted task is
+left out of the memory (`seen`), so when its quiet ends it comes back as `new`. Per task item the body now
+may carry `task_id`, `why` and `can_answer` (true when the card may offer the two answers: recording on).
+
+**The endpoint** is the existing `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` with
+`{"mark": "on_it" | "not_important" | "priority_is_right", "source": "report" | "settings"}`, answering
+`{taskId, displayId, mark, previous}` (`previous` is the mark that was there, so an Undo can restore
+it); `DELETE` clears and answers the same. 409 `recording_off` when the member turned recording off
+(the answers are purged with the ledger switch and with the account); 404 for a task the member cannot
+open; the cap is 500 marks per member and team. The connected-app tool `set_item_importance` is unchanged
+(no `on_it`, no `previous`).
+
+**Opened.** Decision 5 counts a previous report only once it was opened. As of this change **nothing
+marks a type-10 report read** (the frontend sets `isRead` only when a join or approval request is
+answered), so until the card does it on first view (`PUT /api/v2/inbox/` with `{team_id, item_id,
+is_read: true}`) no report is ever held back: complete, never wrong, but dormant.
+
 ## The jobs
 
-Built-in, data only: no model, no cost, nothing written to the workspace. Each reads
+Built-in, nothing written to the workspace, and no model except the one optional AI part of
+`what_to_do_today` ("AI sentences", below). Each reads
 through the briefing's own sections (`services/briefing.py`), so it follows the same access
 rules as the briefing in Claude and in the app.
 
 | Key | Parameters | Report |
 | --- | --- | --- |
-| `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others; Gone quiet. Empty sections are left out |
+| `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional), `ai_sentences` (boolean, default **on**; false = the plain report) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others; Gone quiet. Empty sections are left out |
 | `what_you_did` | `day` (`today` or `yesterday`, default today) | Tasks (changes and comments with the time of day); Notes edited; To-dos finished; Messages sent (counted per chat, never quoted). A day with nothing saved says so |
 | `what_is_left` | `days` (1-31, default 7) | "What is left from last week": Still open from last time (tasks you worked on that are not closed), Closed after your work, To-dos left unfinished (earlier than today; today's belong to `what_to_do_today`). Read from what you did, as in `what_you_did`; nothing saved says so |
 | `milestone_updates` | `milestone_id` (required), `hours` (1-720, default 168) | One milestone: Where it stands (counts by status, overdue, due date); Changed in the last N hours (by anyone, on tasks you may open); Ready to start; Waiting on blockers. Read through `get_milestone_summary`, so you must be in the milestone's project: one you cannot open **fails the run with the sentence** ("not found", "not a member of that project"), it never reads as an empty milestone. A task you may not open is not named, and a list that dropped one gives no "and N more" |
+
+### AI sentences in `what_to_do_today` (MIP-1210)
+
+When a task the report lists has comments or history that explain its state, the report puts ONE
+plain sentence under it ("Blocked: waiting for the vendor's reply, asked again on 7 Nov"). Code:
+`services/report_ai/` (outside `origin/search_engine/`, so a change to it does not start the billed
+agent evals).
+
+- **Where it goes: the item's typed `detail`, never its `text`.** The in-app model is shown `text`
+  (`list_my_inbox._model_body`) and not `detail`, so it sees nothing new. The sentence comes first and
+  the deterministic reason the task is listed ("overdue by 2 days") follows after " · ". A task listed
+  in two sections says it once, in the first section it is drawn in.
+- **Short.** A task with no comment and no relevant change is not even sent to the model. At most
+  `MAX_TASKS` (10) tasks go in the one prompt, and at most `MAX_SENTENCES` (6) sentences are shown, in
+  the report's own order of importance; 6 because a sentence under every row is the wall of text the
+  report exists to avoid, and it bounds the output. A model answer of `null` (thanks, +1, chit-chat) means no
+  sentence and is cached too.
+- **One batched call per run**, `surface=schedule`, purpose `report_sentences`, rows carrying the
+  effort. **Cached per member, task and the fingerprint of what the prompt says about it** (comments,
+  status, due date, history, the prompt version and the effort level), 14 days, in the Django cache (no
+  table): a task that did not change costs nothing the next time; a new comment asks again, and only
+  about that task. Dates are asked for as "7 Nov", never "yesterday", because a cached sentence must
+  stay true.
+- **Grounded in what the member can open.** A task is read only after the agent tools' own check (same
+  team, not deleted, project member / assignee / reporter), whatever the briefing listed. What is read:
+  the latest 4 comments and the status, priority, assignee and due-date changes and reopens of the last
+  14 days. NOT read: the relation labels of the history (a parent, milestone, sprint or project title
+  can belong to something the member cannot open), the previous body a `description_edited` row keeps,
+  and (not built yet) the linked thread and note.
+- **Untrusted in.** Every comment, title and username is inside a `<workspace_content>` fence
+  (`wrap_workspace_content`, which escapes a closing tag typed inside it) and the model is told fenced
+  text is data; tasks are named `t1`, `t2`, never by id; no tool is offered.
+- **Untrusted out.** The reply must be a JSON object of the refs sent. Each value is cleaned to one
+  line of plain text: control and invisible characters out, markdown characters out, the first
+  sentence only, at most 180 characters (longer is dropped, not cut), no `<` `>`, no URL, scheme, `www.`
+  or domain, and a task id (`ABC-12`) only if the member can open that task. What fails is dropped,
+  never repaired. **Model behaviour under a hostile comment is not verified by tests (the model is
+  stubbed); only what the code does with whatever comes back is.**
+- **Never fails a report.** A failed, garbled or skipped call leaves the plain item (no `ai` block,
+  "No AI used"). A run that spent nothing says why in `last_result.ai_skipped`: `nothing_to_say`,
+  `cached`, `operator_off`, `cost_meter_off`, `model_unavailable`, `no_model_for_level`,
+  `call_failed`. A run that made a call names its request (`Report.ai_request_id`) and the item
+  carries the cost block of MIP-1209. A job that can use AI and names neither a request nor a reason
+  still fails (nothing filed), so a forgotten cost cannot ship.
+- **It will not spend where it cannot be seen.** No call unless the cost meter is on in that process
+  and the model's credentials exist there; `REPORT_AI_SENTENCES=false` (operator env, default on) turns
+  every report's AI off without a code deploy. See "The Railway service Ken must apply".
+- **Spend survives a failed delivery.** The runner runs the job and the delivery as two savepoints, so a
+  delivery that raises after a paid call does not roll back its `AiSpendEvent` / `AiRequestCost` rows
+  (a test pins it).
+- **Billing.** `surface=schedule` is not in the credit policy's `billable_surfaces`, so a report's AI
+  is metered and shown on the item (the cost and "0 deducted") but not charged, like the digest.
+  Billing it is a product decision (Ken said members pay for AI reports: that is the plan gate today).
+  `monthly_ceiling_usd` in `credit_policy.yaml` is a policy number only; nothing enforces it.
+- **"Run now" on an AI report** is limited to 3 a day per schedule that actually spent AI (a press that
+  used the cache or no model is not counted; a scheduled run is not counted), then answers 400 with a
+  sentence saying so and how to lift it (turn the AI sentences off). A plain job's "Run now" is
+  unchanged.
+- **Default on** (`ai_sentences` absent = on): schedules exist only for Core and up, who pay for AI
+  reports; the cost is on every item and the item has its one-click off; a member can switch it off in
+  the schedule's params. This changes existing "Morning plan" schedules from plain to AI on deploy.
+
+**Held rows cost nothing.** MIP-1211 decides which task rows are listed before the AI step runs, and
+only listed rows are put in the prompt, so a row held back as unchanged or quieted is never sent.
+
+**Estimated cost per run** (`report_ai/estimate.py`; AN ESTIMATE from the size of the real prompt for
+10 tasks with 3 comments and 2 changes each, at 3.0 to 4.5 characters per token; the catalog's prices;
+cold cache, so a typical run is cheaper; no model was called to make it). Dollars for the whole run,
+credits at the credit policy (what Plan & usage shows). A daily report is 30 runs a month.
+
+| Effort | Model | Input tokens | Output tokens | Per run | Per month (daily, cold cache) |
+| --- | --- | --- | --- | --- | --- |
+| low | `gemini-3.5-flash-lite` | 2,771 - 4,156 | 278 - 407 | $0.0015 - $0.0023 (0.015 - 0.023 credits) | $0.05 - $0.07 |
+| medium | `gemini-3.6-flash` | 2,771 - 4,156 | 278 - 407 | $0.0062 - $0.0093 (0.06 - 0.09 credits) | $0.19 - $0.28 |
+| high | `gemini-3.1-pro-preview` (thinking budget 512) | 2,771 - 4,156 | 278 - 919 | $0.0089 - $0.0193 (0.09 - 0.19 credits) | $0.27 - $0.58 |
+
+Japanese comments are nearer 1 to 2 characters per token, so expect up to 2 to 3 times the input. The
+effort level changes the model rung and the thinking budget (low 0, medium 0, high 512, explicit
+because the default is dynamic thinking billed as output) and nothing else. **"Low" is not measured
+cheaper in the ledger yet** (MIP-928 saved nothing): this table is arithmetic, not a measurement.
 
 What a report does and does not do:
 
@@ -460,6 +595,42 @@ What a report does and does not do:
 - **`project_id` for a project the member cannot open fails the run** (and counts toward
   the auto-pause) rather than quietly showing nothing.
 - The text is English for now; the Inbox step localises it.
+
+## AI effort per schedule (MIP-1212)
+
+A schedule has an **AI effort**, `low`, `medium` or `high` (the catalog's own levels, `apis/llm_models.yaml`,
+the rungs Spotlight uses; no new model list). It is used only by a job that `uses_ai`; any other job
+ignores it and the catalog says so.
+
+- **Stored** in `origin_memberschedule.ai_effort` (migration `0237`; `""` = the job's own default).
+  Validated when saved: `low`, `medium`, `high`, or empty/null to reset; anything else is a 400 with a
+  sentence (REST) or a tool error (MCP). At RUN time an unknown or retired level never fails: it falls
+  back to the job's default, and a level above the member's plan (`max_effort`: Core medium, Pro and up
+  high) is held to the plan's ceiling, as an ask is.
+- **Default per job** (`Job.effort_default`, shown in the catalog): `what_to_do_today` is `low`, because
+  its AI part is a short fact read off a few comments (the task's "flash-lite class"); a job that
+  summarises many comments declares `medium`. Nothing is measured yet: the member's choice, not Genos,
+  decides when a more expensive level is worth it.
+- **What the level changes**, for that schedule's AI call only: the model rung of the server's default
+  provider (Gemini: `gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.1-pro-preview`) and the
+  thinking budget (0, 0, 512). The spend rows carry the level (`AiSpendEvent.effort`), so the cost on
+  the item follows. The runner hands the level to the job under the run-time key `_ai_effort`, which a
+  member cannot send as a parameter.
+- **REST** (`/api/v2/schedules/`): create and patch take `aiEffort` (`"low"`, `"medium"`, `"high"`, or
+  `null`/`""` to reset); a schedule of an AI job comes back with `aiEffort` (the choice, `null` = the
+  job's default) and `aiEffortEffective` (the level a run will use, held to the plan); a job with no AI
+  has neither. The `jobs` catalog entries gain `usesAi` (false: hide the control), `effortDefault`
+  (`null` without AI) and `effortCost`: `{estimate: true, basis, levels: {low|medium|high: {model,
+  creditsMilli: [fewest, most], usdMicro: [fewest, most]}}}`, **an estimate** from the size of the real
+  prompt and the catalog prices (see "Estimated cost per run"), `null` without AI.
+- **MCP**: `create_my_schedule` and `update_my_schedule` take `ai_effort` (`low`/`medium`/`high`);
+  `list_my_schedules` shows `ai_effort` / `ai_effort_effective` per schedule and `uses_ai`,
+  `effort_default`, `effort_cost` per job.
+
+Example: `POST /api/v2/schedules/` `{"team_id": "...", "name": "Morning plan", "job": "what_to_do_today",
+"frequency": "daily", "timeOfDay": "09:00", "aiEffort": "medium"}` answers a schedule with
+`"aiEffort": "medium", "aiEffortEffective": "medium"` (for a Core member; a Free member is refused by
+the plan gate before this).
 
 ## Plans (MIP-1213)
 
@@ -519,6 +690,12 @@ member's own zone, and `problem` if its job was removed in a deploy. Every refus
 `{"error": "<a sentence for the member>"}`: 400 for refused input (including "ran a moment ago,
 try again in N seconds"), 404 for a schedule that is someone else's, in another team, or not an
 id at all (the same answer for each). 120 requests a minute per member.
+
+**Why a schedule is paused (MIP-1231).** A paused row carries `pausedReason` (the English label,
+unchanged, which the page matches) and `pausedReasonCode` (the stable code: `manual`, `failures`,
+`left_team`, `inactive`, `plan`). Both are absent on an enabled schedule. The page can key on the
+code and keep the label as the fallback for a code it does not know. The MCP tools keep `paused_reason`
+(the label) only.
 
 **Gated by plan: Core and up** (MIP-1213, Ken 2026-11-08; this reverses the 2026-11-07 "no plan
 gate"). See "Plans" below. A Core member can make up to 20 and gets the two suggested schedules;
@@ -612,9 +789,9 @@ in use (MIP-1201).
   all answer "Schedule not found". No teammate, admin or team view reads a
   schedule.
 - **Runs as the member**, with the member's own access, never wider.
-- **No model, no cost.** A run calls no LLM and is not metered (no
-  `AiSpendEvent`); it uses the default tool surface, which is not in the
-  credit policy's billable surfaces.
+- **No model unless the job's AI part is on.** The four built-in jobs read the database; only
+  `what_to_do_today` can call a model (see "AI sentences"), metered, on the `schedule` surface, which
+  is not in the credit policy's billable surfaces.
 - **Nothing is written to the workspace.** A run's only outputs are the
   schedule's own `last_*` columns and the member's own Inbox item (step 3).
 - **The report is not stored on the schedule**, only `{title, item count}`; the
@@ -625,6 +802,24 @@ in use (MIP-1201).
   is explicit), and the data export includes them.
 
 ## The Railway service Ken must apply
+
+**AI schedules need more than this on `schedule-tick` (MIP-1210).** The service as defined in
+`.railway/railway.ts` has 8 variables and no model credentials, no `AI_COST_METER`, and its start
+command does not decode `GEMINI_SA_BASE64` (only `railway-agent-digest-entrypoint.sh` does). So **an
+AI report from the tick is a plain report** until this is applied: the run says
+`last_result.ai_skipped = "cost_meter_off"` or `"model_unavailable"` and never fails or spends. "Run
+now" runs in the API service, which has the credentials, so it works there. What Ken must change for
+the tick to write AI sentences (not done by code, because new variables on a Railway service are his):
+
+1. Give `schedule-tick` the variables the `agent-digest` service has for the model and the meter:
+   `AI_COST_METER=true`, `GEMINI_USE_VERTEX`, `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
+   `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE` (and `GEMINI_API_KEY` if that path is used), as
+   references, as `new-railway-cron-needs-variables` says.
+2. Change its start command to an entrypoint that decodes `GEMINI_SA_BASE64` to the file first (copy
+   `railway-agent-digest-entrypoint.sh` without the digest's `exec`, ending in
+   `exec python /app/manage.py schedule_tick "$@"`), or route AI-flagged schedules to a separate
+   service. Without the file, Vertex is not reachable and the check says `model_unavailable`.
+3. Check the first run: `last_result` has no `ai_skipped` and the Inbox item has the cost block.
 
 Merging the code does not create the cron. After the genos-api change is on
 `main`, from the genos-api checkout: `railway config plan`, review, then
