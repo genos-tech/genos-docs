@@ -9,7 +9,7 @@ jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inb
 tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
 (MIP-1150, "The REST API"), two more jobs (MIP-1152, "The jobs"), the two suggested schedules
 (MIP-1152), created for every member without being asked (MIP-1178, "Suggested schedules"), and
-retention for reports (MIP-1159). There is **no plan gate**, by decision (2026-11-07). Until the `schedule-tick` Railway service has its
+retention for reports (MIP-1159). Scheduled reports are **Core and up** (MIP-1213, 2026-11-08, "Plans"). Until the `schedule-tick` Railway service has its
 variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
 service Ken must apply").
 
@@ -426,6 +426,41 @@ What a report does and does not do:
   the auto-pause) rather than quietly showing nothing.
 - The text is English for now; the Inbox step localises it.
 
+## Plans (MIP-1213)
+
+Scheduled jobs and Genos reports are a **Core-and-up** feature (Core, Pro, Max, Enterprise): Free
+members get no reports, which is a reason to upgrade. The gate is the tier capability
+`schedules_enabled` in `TIER_QUOTAS` (Free `false`, the others `true`), read by
+`quota.get_schedules_enabled` like every other capability: the **effective tier**, the best of the
+member's own tier and their teams' plans. It **fails open** (a missing or malformed value allows),
+as `mcp_enabled` does, because it gates a paid feature and an incident must not pause a paying
+member's reports. MCP itself is Core and up (api #639), so Core members manage schedules over MCP
+too.
+
+Where it is checked, all in the shared service (`services/schedules.py`), so REST and the MCP tools
+cannot differ:
+
+| Action | Free |
+| --- | --- |
+| create, edit, turn on (resume), run now | refused with the upgrade sentence ("Scheduled reports are part of the Core plan and up. Upgrade to turn them on; your schedules are kept until then.") |
+| list, pause, delete | work |
+| the tick | files **no report**: a due schedule is paused with the reason `plan` instead of running |
+| seeding of the two suggested schedules | skipped, no marker (see "Suggested schedules") |
+
+REST answers the refusal with **403** `{"error": "<the sentence>", "code": "plan_required"}`, and
+the list carries `planAllowed` (false for Free), `planMessage` (the sentence, or "") and no
+suggestions, so the page can show what it does and an upgrade call instead of the form. MCP returns
+the sentence as the tool's error.
+
+**Downgrade and upgrade.** `schedules.sync_plan`, run by the tick before it runs anything, pauses
+every schedule that is ON for a member without the plan with the new `paused_reason` **`plan`**
+(migration `0234`, a change of choices only) and keeps it. When the plan comes back it resumes
+exactly the ones paused for `plan` (next run counted from now, failures forgotten); a schedule paused
+for any other reason (the member's own pause, repeated failures, left the team) is never touched, so
+a manual pause stays manual. A one-off whose day has passed is left paused. A schedule seeded
+before the gate existed is paused the same way at the next tick after the deploy. Nothing is
+deleted.
+
 ## The REST API (Settings > Schedules, MIP-1150)
 
 The Schedules section of Settings and the MCP tools (`MCP_SERVER.md` §3.10) are two doors
@@ -450,9 +485,9 @@ member's own zone, and `problem` if its job was removed in a deploy. Every refus
 try again in N seconds"), 404 for a schedule that is someone else's, in another team, or not an
 id at all (the same answer for each). 120 requests a minute per member.
 
-**Not gated by plan, and not going to be.** No plan check exists: any member can make up to 20,
-and every member gets the two suggested schedules (decided 2026-11-07; the earlier idea of
-Core and above for creating, defaults only for Free, is dropped).
+**Gated by plan: Core and up** (MIP-1213, Ken 2026-11-08; this reverses the 2026-11-07 "no plan
+gate"). See "Plans" below. A Core member can make up to 20 and gets the two suggested schedules;
+a Free member gets none.
 
 ## Suggested schedules (MIP-1152, created for everyone by MIP-1178)
 
@@ -508,8 +543,12 @@ After a member deletes a default it shows there again: that is a passive one-cli
 member, not a re-creation. A suggestion is left out when the member has the same job, time and
 frequency under any name, or when its job no longer exists.
 
-There is no plan gate. Nothing is pushed: a seeded schedule delivers to the Inbox only, like a
-suggestion the member added.
+Nothing is pushed: a seeded schedule delivers to the Inbox only, like a suggestion the member
+added. Seeding is for Core and up only: a Free member is not seeded and **no marker is
+written**, so they are seeded once when they upgrade (the page's first list does it, or the
+tick). The tick reads up to four batches of pending members and skips the ones without the plan,
+so Free members never use up its pass. A suggestion is also left out when its name is already
+in use (MIP-1201).
 
 ## How to add a job
 

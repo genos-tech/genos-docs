@@ -866,6 +866,8 @@ nobody else's:
 | `delete_my_schedule` | write + destructive opt-in | Delete one schedule. Reports already delivered stay in the Inbox |
 | `run_my_schedule` | write | Run one once, now: the report is delivered like a scheduled one. Does not move the next run. **At most once a minute per schedule** (`RUN_NOW_COOLDOWN`), so a loop cannot flood the Inbox |
 
+**Plan (MIP-1213).** Scheduled reports are Core and up, and MCP is Core and up too (api #639), so a Core member manages schedules from Claude. The service still checks the plan: if the member's effective tier lacks `schedules_enabled` (a downgrade after the connection was made), `create_my_schedule`, `update_my_schedule` and `run_my_schedule` answer with the upgrade sentence as the tool's error, and turning a schedule back on is refused the same way; `list_my_schedules` and pausing still work. See `SCHEDULER.md`, "Plans".
+
 Every schedule comes back in words (`when`: "every Monday and Wednesday at 09:00"), with
 `next_run` and `last_run` in the member's zone, `last_status`, a one-line `last_result` and, if
 it is off, why (`paused_reason`). A failing job is said in words we wrote, never with the

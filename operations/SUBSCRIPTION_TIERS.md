@@ -46,7 +46,8 @@ per the conversational-only standing rule):
 | **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
 | **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
 | **Comes to you** (`digest_cadence`) | — | — | weekly digest | daily digest | daily |
-| **Hand it to an AI agent** (`mcp_enabled`) | — | — | MCP | MCP | MCP |
+| **Hand it to an AI agent** (`mcp_enabled`) | — | MCP | MCP | MCP | MCP |
+| **Scheduled reports** (`schedules_enabled`) | — | ✓ | ✓ | ✓ | ✓ |
 
 The effort ceiling **clamps, never 403s** (a saved preference outlives
 a downgrade); agent-history windows **hide, never delete** (§5's rule,
