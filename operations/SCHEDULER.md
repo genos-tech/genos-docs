@@ -767,8 +767,9 @@ in use (MIP-1201).
 1. Write `run(ctx, params) -> Report` in `origin/services/schedule_jobs/`. `ctx`
    is a `ToolContext` for the schedule's owner, built from the row. Read through
    the same rules as every agent tool (`LabelAccess`, the team on every query): a
-   job must not reach anything its owner could not open. Call no model and write
-   nothing to the workspace.
+   job must not reach anything its owner could not open. Call no model (a job that
+   does sets `uses_ai=True`, and then its report names the request that paid for it or says why it
+   spent nothing: see "AI sentences") and write nothing to the workspace.
 2. Return a `Report`: `{title, summary, sections: [{heading, key?, items: [{text, link?}]}], stats?}`.
    Build a task line with `Links.task_item(text, task_id, detail?)` and finish every section
    with `report_kit.arrange(items, today)` before adding the "and N more" line: that groups
