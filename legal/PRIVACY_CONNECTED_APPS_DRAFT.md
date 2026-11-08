@@ -301,6 +301,19 @@ Settings switch above off and with the account, and included in their data expor
 never a duration. Whether the "on by default" wording covers this table is part of the same
 question for counsel (not checked).
 
+**What matters to the member (MIP-1087).** Genos works out which of a member's items matter
+most to them from the per-day counts above (and today's events, counted live, never stored):
+a score from counts of saved actions, with no time spent, no duration and no count of AI-app
+calls. The score is not stored. What is stored is only what the member chose: the tasks they
+marked "not important" or "its priority is right" (a task id and a word) and how much they
+asked each signal to count (`origin_memberimportancemark`, `origin_memberimportancetuning`,
+migration `0235_member_importance`). Shown only to the member, and only for tasks they can open
+now; other people appear only as a count. It never changes a task by itself: where activity and
+a priority disagree it is a question the member answers. Kept until they clear it, deleted when
+they turn the Settings switch above off and with the account, and included in their data export
+(`importance`). Whether the "on by default" wording covers this is part of the same question for
+counsel (not checked).
+
 **Writes made through an app** appear in the workspace like any other change. A task's
 history records them as made through an OAuth credential, with the app's name
 (`MCP_OAUTH.md` section 6, last bullet).

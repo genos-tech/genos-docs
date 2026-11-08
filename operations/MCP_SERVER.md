@@ -161,6 +161,9 @@ says why.
 | `get_milestone_assignee_counts` | How many milestones each person is assigned to |
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
+| `get_my_importance` | **MCP only** (§3.14). What matters most to you now, worked out from your own activity, with the reason for each item, the suggestions, how each signal is tuned and what you marked. Read-only |
+| `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark |
+| `tune_my_importance` | **MCP only** (§3.14). Change how much each signal counts for you: off, low, normal, high |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
@@ -755,7 +758,8 @@ leaves chats and notes out, since they belong to no project). Sections:
 | `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`) |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
 | `stale_mine` | Their open tasks untouched for a week; "Pending" and "Blocked" are left alone |
-| `suggested_next` | The top three to look at, each with `reasons` |
+| `suggested_next` | The top three to look at, each with `reasons`. For a member the importance score has something to go on (§3.14: a week of activity is recorded, or they marked or tuned something) it is ranked by what matters to THEM, from how busy an item has been; due date, priority and Blocked are weak hints. For anyone else it is the plain ranking, unchanged |
+| `importance` | **MIP-1087, §3.14.** `null` when there is nothing to say. Otherwise `suggestions` (at most 2 questions where activity and the fields disagree, such as "busy all week but marked Low: raise it?"; never applied), `marked_not_important` (how many tasks) and `tuned` (whether they changed a signal) |
 
 Where an existing tool already answers a part (mentions, the inbox, blockers,
 to-dos, the calendar) the briefing calls that tool, so access is the one rule.
@@ -1125,6 +1129,73 @@ decision for Ken, not built).
 **Trend.** The average of the last three days against the average of the four before: more
 than 1.5 times is `rising` (any activity after four quiet days is `rising`), less than half is
 `cooling`, otherwise `steady`.
+
+### 3.14 What matters to the member: importance from activity (MIP-1087)
+
+**Status:** genos-api (migration `0235_member_importance`). Three MCP-only tools, in
+`origin/views/public/mcp/secretary/`, and the briefing's `suggested_next` and `importance`.
+Nothing the in-app agent sees changes: no tool is declared to it, and `get_task_history`,
+`get_item_line`, the prompts and `origin/search_engine` are untouched. No model call: it is a
+small score, `services/importance.py`.
+
+**The score.** For each task the member can open, points are added up from named signals, and
+every point that was added has a sentence in `reasons` ("6 from others, 2 in chat, on 4 of the
+last 7 days, rising"). The counts are the per-day rollups (§3.13), plus today counted live with
+the same rules and never stored.
+
+| Signal | What it counts | Points |
+| --- | --- | --- |
+| `others` | other people's comments, changes and reactions | 3 each, up to 6 events |
+| `chat` | messages in the chat thread linked to the task | 2 each, up to 6 |
+| `notes` | edits of the task's notes | 2 each, up to 6 |
+| `prs` | PR events | 2 each, up to 6 |
+| `mine` | the member's own changes and comments | 1 each, up to 6 |
+| `spread` | days busy, of the last seven (and today) | 2 per day |
+| `trend` | rising or cooling (§3.13) | +6 or -6 |
+| `hints` | due date, priority, Blocked: **weak** | overdue 6 + 1 per day (at most 12), due today 6, tomorrow 3; priority Critical 4, High 3, Normal 1, only when something else scored; Blocked -5 |
+
+A task needs 6 points to be listed. **There is no effort or time metric anywhere:** no time
+spent, no duration, no count of AI-app calls. People appear only as a count ("1 other person
+involved") for the top items, never as names or ids.
+
+**The member tunes it.** Each signal is multiplied by a level they set: `off` 0, `low` 0.5,
+`normal` 1 (the default), `high` 2 (`tune_my_importance`). They can mark one task
+`not_important` (it is never a top item or a suggestion, and the mark sticks until they clear
+it) or `priority_is_right` (no "raise it?" for it, ranking unchanged) with `set_item_importance`
+(`clear` removes the mark). Nothing is ever asked of a member: with no mark and no tuning, it
+all still works.
+
+**Activity against the fields is a question, never a change.** `suggestions` (in
+`get_my_importance`, and `importance.suggestions` in the briefing, at most 2): a task with
+at least 12 points of activity on at least 3 days but priority Low or Minimal ("busy all week
+but marked Low: raise it?"), and a task marked Critical or High with nothing in 7 days and
+nothing due within 7 days ("still that important?", asked only when the whole week was
+recorded: a member who just turned recording back on is not asked about everything). They are
+computed on read and never stored, and nothing here writes a task: the app asks the member and
+changes a priority only through `update_task` when they say yes.
+
+**When the briefing uses it.** For a member with a **recorded week** (a rollup row on the first two
+of the seven days). Anyone else keeps the plain `suggested_next`, exactly as before, minus the
+tasks they marked `not_important` (a mark works from the first day). A tuning with no week under
+it changes nothing yet, because there is no activity to weigh; the `importance` block still says
+`tuned`. A failure in the ranking is logged at WARNING and the briefing falls back to the plain
+ranking: it never fails the briefing. The fill of §3.13 runs before the ranking and the week is
+read once, so a first briefing ranks like the second. The same call serves `get_my_importance`.
+The `what to do today` schedule's "Start with" section reads `suggested_next`, so it follows the
+same ranking (a rendered list, no model); MIP-1207 then groups its lines by project.
+
+A signal the member turned `off` is left out of everything it feeds, not only its own points:
+the days a task was busy on and the rising or cooling call count only the kinds still on.
+
+**What is stored.** Only what the member said (`origin/models/common/member_importance_models.py`):
+`MemberImportanceMark` (member, team, task id, `mark`, time; at most 500 per member and team) and
+`MemberImportanceTuning` (member, team, `{signal: level}`, only the signals that are not
+`normal`). A task id only: no title, no text. **Kept** until the member clears it, turns
+recording off, or deletes the account; no age limit. **Private:** every read and write filters on
+the member. The recording switch (§3.11) off deletes marks and tuning in the same transaction
+(a member who switched Genos off keeps nothing), and the two set tools refuse while it is off.
+Account deletion erases them; the export carries `importance` (marks through the same "tasks
+you can still open" rule as §3.13, and tuning).
 
 ---
 
