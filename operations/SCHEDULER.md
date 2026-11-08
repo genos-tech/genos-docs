@@ -57,7 +57,7 @@ one-line `last_result` on the schedule. Nothing else is written.
 | --- | --- |
 | Inbox `item_type` | **10**, "Genos report" (`ITEM_TYPE_GENOS_REPORT`). In `ACTIVITY_INBOX_ITEM_TYPES`: it is on the Activities tab, has no approve or decline buttons, and does not count toward the Requests badge or the app-icon number. |
 | `receiver`, `team` | the schedule's owner and team. `sender` is NULL (system-authored), `request_status` is `""`. |
-| `item_body` | `{title, text, sections: [{heading, items: [{text, link?}]}]}`. `text` is the one-line summary, so a reader that only knows the digest's `{title, text}` still reads a report. |
+| `item_body` | `{version: 2, title, text, stats?, sections: [{heading, key?, emoji?, items: [{text, link?, ...typed fields}]}]}`. `text` is the one-line summary, so a reader that only knows the digest's `{title, text}` still reads a report. The typed fields are optional and listed under [The body a card reads](#the-body-a-card-reads-mip-1207-mip-1208); a body stored before them (no `version`) is still valid. |
 | `item_optionals` | `{kind: "schedule_report", schedule_id, job, run_at?}` (`run_at`: the scheduled time, UTC ISO, for the run's tick only). |
 
 - **A job's output is not trusted.** The report is rebuilt before it is stored: strings
@@ -67,6 +67,9 @@ one-line `last_result` on the schedule. Nothing else is written.
   backslash characters) or an `https` URL with a host and no user-info; anything else is
   dropped (the item stays). The client checks a link again and shows every string as
   plain text.
+- **The server never stores HTML, markup or script.** Every typed field below is kept only
+  if it has the right type, is in its enum or within its length; anything else is dropped,
+  never repaired, and no other key is stored.
 - **An empty report is still delivered.** "Nothing is overdue" is an answer; silence
   looks like a broken schedule. A report with no summary gets "Nothing to report.", and
   one with no title takes the schedule's name.
@@ -226,6 +229,107 @@ a pass wedged, and past 15 minutes the tick logs a WARNING.
 `python manage.py schedule_tick --dry-run` prints what is due and how many members would be
 seeded, and writes nothing (not even a zone recompute).
 
+## The body a card reads (MIP-1207, MIP-1208)
+
+So the Inbox card can draw a report with the app's own components instead of parsing text,
+the stored body carries typed fields. Every one is **optional**, `text` stays on every item
+(an older reader still gets the whole line), and the server stamps every emoji itself from a
+fixed table (`schedule_jobs.EMOJI`): no job, and no data a job read, can put one in.
+
+**Body.** `version` (always 2 on new reports; absent on older ones, which render as before),
+`title`, `text` (the one-line summary), `stats` (optional, at most 8): `[{key, count, emoji}]`,
+the headline counts for the top line ("🔥 2 overdue · 📅 3 due today"). A count of 0 is not sent.
+
+**Section.** `heading` (as before), `key` (what the section is) and `emoji` (the server's
+emoji for that key), both optional. Keys: `start_with` 🎯, `overdue` 🔥, `due_today` 📅,
+`todos_today` ✅, `todos_earlier` 🕘, `calendar` 🗓️, `waiting_on_you` 🙋, `changed` 🔔,
+`waiting_on_others` ⏳, `gone_quiet` 💤, `tasks` 🛠️, `notes` 📝, `todos_done` ☑️, `messages` 💬,
+`looked_at` 👀, `still_open` 🔓, `closed` 🎉, `todos_left` 📌, `where_it_stands` 📊, `ready` 🚀,
+`blocked` 🚧; `stats` also uses `comments` 💭 and `items` 📋. A key not in the table is dropped.
+
+**Item.** All optional except `text`.
+
+| Field | Type and limits | Meaning |
+| --- | --- | --- |
+| `text` | string, 240, always | The whole line, as an older reader shows it |
+| `link` | `/workspace/...` path or `https` URL, 500 | Where it opens (as before) |
+| `kind` | `task`, `todo`, `event`, `note`, `chat`, `request`, `mention`, `milestone`, `project`, `more` | What the line is. `more` is the closing "and N more ..." line of a capped list |
+| `project` | `{id: int >= 1, name: string 100, code?: string 6}` | The project of a **task** line only (never on a to-do, event or note). Lines of one project are contiguous in a section: draw a header where `project.id` changes |
+| `display_id` | string, 24 | A task's id, `MIP-12` (or `#<task id>` when it has no project code) |
+| `title` | string, 240 | A task's title, plain text |
+| `status` | `Open`, `WIP`, `Blocked`, `Pending`, `Closed` | A task's status: draw the app's status chip |
+| `priority` | `Minimal`, `Low`, `Normal`, `High`, `Critical` | A task's priority |
+| `due_date` | `YYYY-MM-DD` (a real day) | A task's due date |
+| `overdue_days` | integer 1 to 36500 | Whole days past `due_date` in the member's own zone; only on a task that is not closed |
+| `detail` | string, 240 | The sentence about the task that is not in its fields: why it is here, or what changed ("2 comments from others", "untouched for 12 days", "commented by Sam") |
+
+Task fields come from the task's own row when the report is made (not from the text), so they are
+the member's view at that time. People are never in a field: a name can appear inside `detail`
+or `text` only where the briefing already names someone the member may see.
+
+**Grouping and order (MIP-1207).** In every section of every job, task lines are grouped by
+project and sorted inside each group; to-dos, events, requests, notes and chats keep their own
+order and follow the project groups. The rule, `report_kit.arrange`: projects by name
+(case-insensitive, then id); inside a project by due date (so overdue comes first, the longest
+overdue first, then what is due soonest), tasks with no due date last, then by display id (the
+task number). The closing "and N more" line stays last. This includes "Start with", whose top
+three the importance ranking picks: the order inside the section is the grouping, the
+`detail` still gives each one's reasons.
+
+**Example.**
+
+```json
+{
+  "version": 2,
+  "title": "What to do today, 2026-11-08",
+  "text": "2 overdue, 1 due today.",
+  "stats": [
+    {"key": "overdue", "count": 2, "emoji": "🔥"},
+    {"key": "due_today", "count": 1, "emoji": "📅"}
+  ],
+  "sections": [
+    {
+      "heading": "Overdue",
+      "key": "overdue",
+      "emoji": "🔥",
+      "items": [
+        {
+          "text": "MIP-7 · Fix the login (4 days late, High, WIP)",
+          "link": "/workspace/tasks/project/3/task/812",
+          "kind": "task",
+          "project": {"id": 3, "name": "Genos", "code": "MIP"},
+          "display_id": "MIP-7",
+          "title": "Fix the login",
+          "status": "WIP",
+          "priority": "High",
+          "due_date": "2026-11-04",
+          "overdue_days": 4
+        },
+        {
+          "text": "KDS-2 · Ship the deck (1 day late, Normal, Open)",
+          "link": "/workspace/tasks/project/5/task/640",
+          "kind": "task",
+          "project": {"id": 5, "name": "Kids", "code": "KDS"},
+          "display_id": "KDS-2",
+          "title": "Ship the deck",
+          "status": "Open",
+          "priority": "Normal",
+          "due_date": "2026-11-07",
+          "overdue_days": 1
+        },
+        {"text": "and 3 more overdue tasks", "kind": "more"}
+      ]
+    },
+    {
+      "heading": "To-dos for today",
+      "key": "todos_today",
+      "emoji": "✅",
+      "items": [{"text": "Call the bank", "link": "/workspace/todo/2026-11-08/item/41", "kind": "todo"}]
+    }
+  ]
+}
+```
+
 ## The jobs
 
 Built-in, data only: no model, no cost, nothing written to the workspace. Each reads
@@ -345,7 +449,11 @@ suggestion the member added.
    the same rules as every agent tool (`LabelAccess`, the team on every query): a
    job must not reach anything its owner could not open. Call no model and write
    nothing to the workspace.
-2. Return a `Report`: `{title, summary, sections: [{heading, items: [{text, link?}]}]}`.
+2. Return a `Report`: `{title, summary, sections: [{heading, key?, items: [{text, link?}]}], stats?}`.
+   Build a task line with `Links.task_item(text, task_id, detail?)` and finish every section
+   with `report_kit.arrange(items, today)` before adding the "and N more" line: that groups
+   by project and fills the typed fields (see [The body a card reads](#the-body-a-card-reads-mip-1207-mip-1208)).
+   Name a section with a `key` from `schedule_jobs.EMOJI`; never supply an emoji.
 3. Register it with `register_job(Job(key, title, description, run, params_schema))`
    and import the module from `schedule_jobs/__init__.py` so the key exists before
    any schedule or tick looks it up. `params_schema` is a small JSON Schema subset
