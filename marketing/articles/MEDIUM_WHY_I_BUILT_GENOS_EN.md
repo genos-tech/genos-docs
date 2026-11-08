@@ -181,7 +181,7 @@ Genos is for people who recognize moments like these:
 
 I am one of those people. I built Genos because I wanted a better way to keep the “why” attached to the “what.”
 
-It is still a solo-built MVP. It currently runs in the browser. The AI has limitations, and parts of the larger vision—especially the project dashboard and broader assistance—are still being built.
+It is still solo-built and early. It currently runs in the browser. The AI has limitations, and parts of the larger vision—especially the project dashboard and broader assistance—are still being built.
 
 This is not a story about a finished product that has solved knowledge work.
 

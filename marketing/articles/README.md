@@ -71,7 +71,7 @@ to be treated as spam.
 ## Shared guardrails (apply to every piece and every future one)
 
 - **No invented numbers.** No user counts, no revenue, no testimonials, no
-  "teams love it". The product is an MVP and the content says so plainly.
+  "teams love it". The product is early and the content says so plainly.
 - **No invented autobiography.** A plausible founder anecdote is still fictional
   unless Kentaro confirms it. Keep publication notes that identify experiences,
   durations, named tools, and exact incidents requiring personal review.
@@ -100,7 +100,7 @@ to be treated as spam.
 - Genos = chat + tasks + notes in **one workspace, linked to each other**;
   Genos AI answers questions across all three **with links to the source**;
   one-click thread/note summaries.
-- Solo-built by Kentaro Kamiya. MVP is live at genosai.dev; demo needs no
+- Solo-built by Kentaro Kamiya. Genos is live at genosai.dev; demo needs no
   login; free plan with no credit card; paid Pro (¥1,200/mo) and Max
   (¥2,500/mo) exist. Web browser only.
 - Stack: Django 5 + DRF, React 19 + Vite, Flask + Socket.IO, Yjs/Hocuspocus
