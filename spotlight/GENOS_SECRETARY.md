@@ -49,7 +49,7 @@ check a new idea against.
 | --- | --- |
 | **What Genos records about a member is visible only to that member.** Never in a team dashboard, a manager view or another person's answer. | A record of what someone did is the one thing that turns a helper into surveillance. The ledger will follow this. |
 | **Genos never expects input from the member (Ken, 2026-11-07, MIP-1153, MIP-1170).** Whatever a member wants to keep, they write in a task note, a team note or a task comment, and Genos reads those; what is not written is not known. So the private worklog (MIP-1071) is **gone**: first every offer of it was removed (the server's `instructions`, the `plan_my_day` prompt, the briefing's `worklog` section and `waiting_on_others.worklog_waiting`), then, with no decommission period, the four tools, the two tables, and their parts of account deletion and the data export. Production held no entry, so nothing was copied. | A member who has to report to their assistant has taken on a chore, and an assistant that leans on that report fails the member who skips it. The work itself is already in tasks, notes and comments. |
-| **Genos notes which items a member's AI app opened or changed over MCP: opt-out, on by default (Ken, 2026-11-07, MIP-1143, first slice of MIP-1082).** One table, `MemberEvent` (`origin_memberevent`): item type and id, read or write, when, the app's name. References only, never text. Visible only to the member, kept 180 days, purged with the account, batched to one row per item, kind and app per ten minutes. The member can turn it off in Settings > Genos > What Genos remembers; off stops it and deletes everything noted, on again starts fresh. **Scope: only what is saved nowhere else.** What the member does in Genos itself stays in task history, comments, messages, note versions and to-dos, which the briefing reads live, and is never copied here. | Most members use Genos through Claude or ChatGPT and tell it nothing, and a read over MCP left no trace, so the secretary could not see what they work on. Because it is about the person, it is theirs to see, to stop and to wipe. |
+| **Genos notes which items a member's AI app opened or changed over MCP: opt-out, on by default (Ken, 2026-11-07, MIP-1143, first slice of MIP-1082).** One table, `MemberEvent` (`origin_memberevent`): item type and id, read or write, when, the app's name. References only, never text. Visible only to the member, kept 180 days, purged with the account, batched to one row per item, kind and app per ten minutes. The member can turn it off in Settings > Genos > What Genos remembers > "What Genos notes about your work"; off stops it and deletes everything noted, on again starts fresh. **Scope: only what is saved nowhere else.** What the member does in Genos itself stays in task history, comments, messages, note versions and to-dos, which the briefing reads live, and is never copied here. **Extended 2026-11-08 (MIP-1085):** the same table and the same switch also hold the few changes the member makes that nothing saves: collaborators added or removed, dependencies added or removed, to-dos edited or deleted, notes shared or unshared (ids only, never a title; none of it in `TaskActivity`, so `get_task_history` is unchanged). | Most members use Genos through Claude or ChatGPT and tell it nothing, and a read over MCP left no trace, so the secretary could not see what they work on. Because it is about the person, it is theirs to see, to stop and to wipe. |
 | **No time tracking, and no "effort" metric.** | Time in an app says little (an hour with a note open may be an hour spent elsewhere) and a task's own effort field is rarely right. |
 | **What matters comes from the amount and kind of activity, from everyone, read as lines in time order.** Priority, due date and status are weak hints. | Those fields go stale. A non-urgent task that gets five comments (replies included), a note and some chat in a day is probably important, whatever it says. One metric is never enough, so it must be tunable by the member. |
 | **Genos learns what a member does, has done and will do, over weeks.** An about-me or a role is optional. | Most people never fill those in. The signal is the work. |
@@ -83,6 +83,7 @@ State on 2026-11-06.
 | 3 | First slice, shipped: markers of what a member's AI app opened or changed over MCP (MIP-1143, `MemberEvent`, §5, §7) | **Built.** It holds only what no other table does |
 | 3 | Lines: one item's events from every source in time order, joined across parent, milestone, dependencies and people, **computed on read** from the existing tables plus `MemberEvent` (MIP-1083, `get_item_line`, §6.1) | **Built** (genos-api #659) |
 | 3 | The rest of the ledger: events nobody records today (collaborator and dependency changes, to-do edits, note sharing, MIP-1085, into `MemberEvent`), daily and weekly rollups (MIP-1084), seen markers. The derived copy of the saved history (MIP-1082) is **held**: lines read it live | In progress / not built |
+| 3 | The ledger: a per-member record derived from existing tables, events linked into lines, daily and weekly rollups, seen markers, events nobody records today (MIP-1081 to MIP-1085) | **Partly built:** the events nobody records today are in (MIP-1085, `MemberEvent`, below). The rest is **not built.** The briefing computes everything live, and stores one stamp |
 | 4 | What matters to you, learned over time (MIP-1087), saved summaries (MIP-680), "What Genos remembers" to see, correct, pause and delete (MIP-1088) | Not built |
 | 5 | The in-app secretary: quick capture, chat drafts, the December eval (MIP-1089 to MIP-1092) | Not built. Waits for December |
 | Rhythm | A scheduler (MIP-598), Routines (MIP-1067), scheduled routines (MIP-1065), Inbox check-ins (MIP-1066, superseded by the member scheduler, §9) | Scheduler built (MIP-1147); the rest are drafts, §9 |
@@ -139,7 +140,7 @@ more.)
 `(user, team)`, unique, `last_briefing_at` and `previous_briefing_at`. Not
 workspace content, so it is purged with the account but not exported.
 
-**`MemberEvent`** (`origin/models/common/member_event_models.py`, migration `0230_member_events`, MIP-1143): per `(user, team)` one row per item, kind (`read` or `write`), app and ten-minute bucket: `object_type`, `object_id`, `source` (`mcp`), `client` (the app's short name or `api_key`), `ts`, `count`. References only. Read by the briefing's `looked_at` and the "What you did" report, always filtered to the member; purged with the account and when the member turns the notice off; exported with the account (`mcp_use`). The switch is `CustomUser.member_events_enabled`. Details: [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.11.
+**`MemberEvent`** (`origin/models/common/member_event_models.py`, migrations `0231_member_events` and `0232_member_event_activity`, MIP-1143, MIP-1085): per `(user, team)` one row per item, kind, other end, app and ten-minute bucket: `object_type`, `object_id`, `source` (`mcp` for the AI-app markers; `app`, `agent`, `api_key`, ... for the member's own changes), `client` (the app's short name or `api_key`; empty for the member's own changes), `other_id`, `ts`, `count`. `kind` is `read` or `write` (what the AI app opened or changed) or one of eight activity kinds (`collaborator_add`, `collaborator_remove`, `dependency_add`, `dependency_remove`, `todo_edit`, `todo_delete`, `note_share`, `note_unshare`: the changes nothing else saves; `other_id` is the person, or for a dependency the blocking task, on the blocked task's row). References only. Read by the briefing's `looked_at` and the "What you did" report, always filtered to the member; purged with the account and when the member turns the notice off; exported with the account (`mcp_use` for the AI-app markers, `activity` for the member's own changes). The switch is `CustomUser.member_events_enabled`. Details: [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.11.
 
 **Decision, 2026-11-08 (MIP-1082, MIP-1083): no copy of saved history.** The ledger
 is no longer a second table filled by a job from task history, comments, messages
@@ -152,6 +153,15 @@ constant number of queries, and a copy would add storage, a sync job
 and a backfill that has to match the live job. A stored table is justified for
 the **rollups** (MIP-1084), and for a line rule that turns out too slow (see
 §6.1). There is deliberately **no** profile table that a member must fill in.
+**Planned, names provisional.** A ledger of events (who, what, which item,
+when, by what route), derived from the tables that already hold activity
+(task history, comments, messages, note versions, to-dos) plus the few
+things nobody records today (collaborator and dependency changes, to-do
+edits, who shared a note: **built, MIP-1085**, in `MemberEvent`). It stores references, never message or note text.
+It is filled by an incremental job, backfilled only when a member turns it
+on, and carries per-item seen markers (a time, never a duration). Rollups per
+member, item and day sit on top. There is deliberately **no** profile table
+that a member must fill in.
 
 ## 6. How the briefing works
 
@@ -273,7 +283,7 @@ back until then:
 - the client's name in `get_task_history` (a new kind of `via`): store it,
   but show the in-app tool `api_key`;
 - new task-history rows for collaborator and dependency changes: capture them
-  in the ledger only, never in `TaskActivity`.
+  in the ledger only, never in `TaskActivity` (done, MIP-1085).
 
 ## 9. Drafts, not decisions
 

@@ -874,7 +874,7 @@ An unknown job, parameter or time is refused with a sentence that says what is a
 schema does not list each job's parameters (jobs are code and change in a deploy): the catalog
 in `list_my_schedules` does, and the service checks them when a schedule is saved.
 
-### 3.11 What MCP use records, and the switch (MIP-1143)
+### 3.11 What MCP use records, and the switch (MIP-1143, MIP-1085)
 
 > **Decision, 2026-11-07 (Ken):** Genos never expects input from the member, so it has
 > to know what they did from their actual use. Most members will use Genos through
@@ -883,7 +883,7 @@ in `list_my_schedules` does, and the service checks them when a schedule is save
 > markers. **On by default, the member turns it off.**
 
 **What a marker is.** One row of `MemberEvent` (table `origin_memberevent`, migration
-`0230_member_events`): the member, the team, `kind` (`read` or `write`), `object_type`
+`0231_member_events`): the member, the team, `kind` (`read` or `write`), `object_type`
 (`task`, `note`, `milestone`, `project` or `chat_thread`), `object_id` (a string: a note's
 is `personal:12` because the three note tables number their notes independently), `source`
 (`mcp`), `client` (the connected app's short name, at most 40 characters, or `api_key` for a
@@ -909,7 +909,7 @@ at all. Several items in one call (`update_tasks_bulk`) are one statement. A fai
 at WARNING and the tool call goes on: recording can never fail a call or leave the request's
 transaction broken.
 
-**One row per bucket.** At most one row per member, team, item, kind, app and ten-minute
+**One row per bucket.** At most one row per member, team, item, kind, other end (below), app and ten-minute
 bucket (`bucket` = epoch seconds // 600), enforced by a unique constraint and an
 `INSERT ... ON CONFLICT DO UPDATE` that moves `ts` and `count`: a busy session writes a handful
 of rows, not one per call per item, and concurrent calls lose no count.
@@ -917,14 +917,57 @@ of rows, not one per call per item, and concurrent calls lose no count.
 **Private to the member.** Every read filters on the member. No teammate, admin, owner or team
 dashboard reads it, and nothing the in-app agent runs reads it (a test pins that). Kept 180
 days, purged with the account, and part of the member's own data export (`mcp_use`: kind, item
-type and id, app, number of calls, last time; no title).
+type and id, app, number of calls, last time; no title; the changes of the next paragraph are
+the separate key `activity`).
 
 **The switch.** `CustomUser.member_events_enabled`, default on. In the app: Settings > Genos >
-What Genos remembers > "What your AI apps open". REST: `GET` / `PATCH`
+What Genos remembers > "What Genos notes about your work" (it was "What your AI apps open"
+before MIP-1085). **One switch covers both groups of rows.** REST: `GET` / `PATCH`
 `/api/v2/user/preferences/member-events/` with `{"member_events_enabled": true | false}` (a real
 boolean; JWT only, the caller's own value). Turning it **off** stops recording **and deletes
 every marker of that member in the same transaction as the flag**; turning it on again starts
 fresh and notes nothing back.
+
+**The member's own changes that nothing else saves (MIP-1085, migration `0232`).** Four things
+left no trace anywhere, so the member's ledger now notes them, **in `MemberEvent` and nowhere
+else**. The row is the **acting member's**; `source` says how the change reached Genos (`app`,
+`agent`, `api_key`, ...: the words a task history row's `via` uses), `client` is empty and
+`other_id` holds the other end.
+
+| `kind` | When | `object_type` / `object_id` | `other_id` |
+| --- | --- | --- | --- |
+| `collaborator_add`, `collaborator_remove` | a task's (or milestone's backing task's) collaborators change; only the people added or taken off count, so saving the same list again notes nothing | `task` / task id | the person's user id |
+| `dependency_add`, `dependency_remove` | an edge is created or deleted | `task` / the **blocked** task's id | the **blocker** task's id |
+| `todo_edit`, `todo_delete` | a to-do's title, notes, tag or day changes (a tick, a reorder or a save that changed nothing does not count); a to-do is deleted | `todo` / the to-do's id | empty |
+| `note_share`, `note_unshare` | the note's owner shares it with a person (a change of role counts), or stops | `note` / `personal:12`, `task:3` or `chat:7` | the person's user id |
+
+References only: **a deleted to-do's title is nowhere in the ledger or the export.** None of
+these goes to `TaskActivity`: `get_task_history` is shown to the in-app model, so it stays
+byte-identical (a test runs the same changes with the recorder on and off and compares the
+history rows and the tool's output).
+
+*Where the hook is.* In the funnel every path shares, not per view, so the app, an MCP call and
+the in-app agent are all covered: `sync_task_collaborators` (task POST and PUT, both milestone
+views, `create_task`, `update_task`), the `TaskDependency` signals and `bulk_create`
+(`update_task_dependencies`, the dependency view, `create_task_plan`), `todo_items.save_item` and
+`delete_item` (the to-do view and `update_todo_item`, `delete_todo_item`) and
+`note_sharing.share_note` / `unshare_note` (the role view and `manage_note_sharing`). The
+recorder never raises, never breaks the surrounding transaction (own savepoint) and writes inside
+the change's transaction, so a rolled-back change leaves no event. The same `FOR SHARE` switch
+check applies; with the switch off the call asks the table nothing.
+
+*What is deliberately not noted.* Edges that go away because a task or project was deleted
+(`origin` of the delete is the task); the collaborators a milestone conversion adjusts; the
+example data the starter workspace and the demo seeder create (`member_events.not_recorded()`);
+a to-do's sub-items that go with their parent; sharing of **team folders** (`NoteFolderPermission`,
+a folder is not a note); the person who is added or shared with gets no row of their own (the
+event is the actor's). A row never exists without someone acting: a command, a webhook or a
+seeder has no member to describe.
+
+*Reading.* `member_events.recent(..., kinds=ACTIVITY_KINDS)` is the owner-filtered read; the
+default `kinds` are `read` and `write` so the briefing's `looked_at` can never tell one of
+these rows as "opened with your AI app". No tool, briefing field or report reads these rows yet.
+Export: the key `activity` (`kind`, item type and id, `other_id`, `source`, `times`, `last_at`).
 
 **Where it is used.** In the briefing's `what_you_did.today` as `looked_at` (§3.9) and in the
 scheduled report "What you did" as a section "Looked at with your AI app". Both tell only

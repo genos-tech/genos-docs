@@ -109,11 +109,17 @@ with it:
 > It does not keep the item's title or text, or anything the app sent or was sent. Only you
 > can see these notes: not your teammates, team owners or administrators. They are kept for
 > 180 days, deleted when you delete your account, and included if you export your data.
+> The same notes also record a few changes you make yourself that Genos keeps nowhere
+> else: when you add or remove a collaborator or a dependency on a task, edit or delete a
+> to-do, or share a note or stop sharing it. For these it keeps the kind of change, the
+> identifier of the item, the identifier of the other person (or of the blocking task),
+> and when; never a title or text. [Added 2026-11-08, MIP-1085; counsel to confirm the
+> wording.]
 > This is **on by default**. You can turn it off in Genos under Settings → Genos → What
-> Genos remembers → "What your AI apps open". Turning it off stops the notes and deletes
-> all of them straight away. Turning it on again starts from nothing. This does not cover
-> what you do in Genos itself, which Genos already keeps as your task history, comments,
-> messages, note versions and to-dos.
+> Genos remembers → "What Genos notes about your work". Turning it off stops the notes and
+> deletes all of them straight away. Turning it on again starts from nothing. Apart from
+> the changes just listed, this does not cover what you do in Genos itself, which Genos
+> already keeps as your task history, comments, messages, note versions and to-dos.
 >
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
