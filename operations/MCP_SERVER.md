@@ -166,7 +166,7 @@ says why.
 | `tune_my_importance` | **MCP only** (§3.14). Change how much each signal counts for you: off, low, normal, high |
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
-| `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
+| `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone, dependency neighbours and subtasks |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused, the AI effort of one that uses AI) and the jobs a schedule can run, with their parameters, whether they use AI, their default effort and an estimate of what a run costs at each level |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -1018,9 +1018,21 @@ in `unattached`; it is never guessed onto an item.
 `@` mentions are not items: they are listed on the event (`mentions`) and feed `people`.
 
 **`unattached`** counts the member's **own** events in the window that no item claims: markers
-that name no live task (a project, a chat, a personal note, a deleted task), chat messages in
-no linked thread and with no task chip, completed to-dos (a to-do's title is plain text with
-no id to follow). It says nothing about anyone else's events.
+that name no live task (a project, a chat, a personal note, a deleted task) and chat messages
+in no linked thread and with no task chip. It says nothing about anyone else's events. Completed
+to-dos are **not** counted here (MIP-1295): a to-do has no id to follow, belongs to no item, and
+the briefing already tells them once under `what_you_did`; repeating the member's count under
+every task line was the largest number in `unattached` and about nothing.
+
+**AI-app opens are context, not news (MIP-1295).** On the line, a run of the member's AI-app
+opens or changes by one app, with no other event between them and each no more than 30 minutes
+after the one before (`APP_BURST_GAP`), is **one** entry, told at its last time with `calls`
+(how many) and `first_at`; it says "changed" if any of them changed something. Other ledger
+kinds (a to-do edited, a collaborator added) are real changes and are never folded. On a
+neighbour they take **no slot**: its latest events are real ones, `last_opened_at` says when the
+member last opened or changed it in their AI app (a time, `null` if never), and a neighbour that
+was only opened counts as quiet (`related_quiet`). `events_total` and `older_events` count
+entries after folding.
 
 **Access.** Another person's events appear only on items the member can open now, and only
 when they can also open the event's own container: the task (`LabelAccess`), the chat
@@ -1031,19 +1043,37 @@ itself (the `get_milestone_summary` rule). Every count (`events_total`, `related
 `related_quiet`, `people`) is over what the member may open. Other members' markers are never
 read.
 
-**Related lines.** `related` joins the lines of the parent, the milestone (and its other work),
-what blocks the task and what it blocks (`relation`: `parent`, `milestone`, `blocked_by`,
-`blocks`, `milestone_work`): at most 10 neighbours that have events in the window, closest
-group first, each with its latest 5 events. `related_total`, `related_capped` and
-`related_quiet` (neighbours with nothing in the window) say what was left out. `people`
+**Related lines.** `related` joins the lines of the parent, the milestone, what blocks the task
+and what it blocks, the task's own subtasks and the milestone's other work (`relation`:
+`parent`, `milestone`, `blocked_by`, `blocks`, `child`, `milestone_work`, in that priority
+order; MIP-1294): at most 10 neighbours that have events in the window, closest group first
+and, inside a group, the most recently active first, each with its latest 5 events. The
+subtasks come before the milestone's work in the candidates too, so a phase's steps are not
+pushed out by a larger milestone: `milestone_work` only fills what the subtasks leave of the 10
+slots. A child that is also milestone work is told as `child`. `related_total`,
+`related_capped` and `related_quiet` (neighbours with nothing in the window) say what was left
+out. `people`
 are the people on **this** task's line; the tool does not fan out into each person's other
 items.
 
-**Bounded.** Every source is read once for the whole set (the line and its related lines
-together), so the number of queries does not grow with events or items: 25 for a lone line,
-30 with related lines, the same at 5 events on 1 item and 50 events on 11 items. A source cut
-at its pool (300 rows) says so under `capped.pool_capped`; note access is one role lookup per
-note, so at most 10 notes are checked per call (`capped.notes_capped`).
+**Bounded.** Every source is read once for a set of items: the line alone, then its neighbours
+together (since MIP-1295 the two are read apart, so a neighbour's busy source can neither push
+the line's events out of a shared pool nor mark the line as cut). The number of queries does not
+grow with events or items: 27 for a lone line, 51 with related lines, the same at 5 events on 2
+items and 50 events on 11 items.
+
+**`capped` says what was really left out (MIP-1295, MIP-1195).** It is empty unless events of
+this line were left out, and then names where: `pool_capped: true` with `pool_sources` (the
+sources, such as `comments`, `history`, `comment_chips`, `app_markers`, that had more than their
+newest 300 rows for this line: one more row is asked for, so a pool that is exactly full is not
+a cut, and the member's markers are read for this line's items only, not "the newest 300 of
+anything"); `notes_capped: true` when a note the member may open was left out because at most 10
+notes are told (up to 50 are looked up to find them; if that runs out the flag is set, since
+nobody knows); `related_sources` when a neighbour's read was cut (its counts are a floor).
+**A flag is only ever set by a row the member may open**: the access filter runs before the cut
+(in SQL for comments on tasks the member cannot open, per note for notes), so a row they cannot
+open can neither take a slot nor tip a flag. A `limit` that is not a whole number is the usual
+argument error.
 
 **Known limits.** The `#` chip rule scans chat messages, comments and note versions of the
 window with a JSON path; there is no index on it, so a long window in a very busy team costs
