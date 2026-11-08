@@ -106,9 +106,9 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-88 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
+89 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
 **every write tool the registry has except one**, plus 46 of its 50 reads —
-and 6 more that exist **on MCP only** (§3.9, §3.10), 2 reads and 4 writes, so 48
+and 7 more that exist **on MCP only** (§3.9, §3.10, §3.12), 3 reads and 4 writes, so 49
 reads and 40 writes. The cut from the registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -162,6 +162,7 @@ says why.
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, and three suggestions with reasons |
+| `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -736,6 +737,7 @@ view and nobody else's.
 | Tool | Key | Does |
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
+| `get_item_line` | read | One task's line, §3.12 |
 
 **`get_my_briefing`** answers "catch me up" and "plan my day" from what
 already exists, for the person asking. Arguments: `window` (`since_last`, the
@@ -971,6 +973,76 @@ Export: the key `activity` (`kind`, item type and id, `other_id`, `source`, `tim
 scheduled report "What you did" as a section "Looked at with your AI app". Both tell only
 items that the saved history (task history, comments, note versions) does not already tell as
 changed, only what the member can open **now**, at most five.
+
+### 3.12 Lines: `get_item_line` (MIP-1083)
+
+**Status:** genos-api #659.
+
+A **line** is one task's events from every source, in time order. One comment is a dot; a
+comment, a reply in the chat thread, a note edit and a merged PR on the same task are a line
+that says what is going on. `get_item_line` is MCP only (§8), read only, and the member's own
+view. Use it for "what happened on PRJ-123?" and to follow up an item from the briefing.
+
+**Computed on read, nothing stored.** Every event is read live from the table that already
+holds it, plus `MemberEvent` (§3.11). No table, no migration, no copy of text. Titles and
+snippets are read at the moment of reading, through the access rules of that moment. The
+logic is `origin/services/item_lines.py`; the tool is
+`origin/views/public/mcp/secretary/get_item_line.py`.
+
+**Arguments.** `task_id` (a display id such as `PRJ-123`, a URL or a number; for a milestone
+use its backing task), `since` (included) and `until` (excluded), ISO times in the member's
+zone if they have no offset (default: the last seven days; at most 31 days back), `limit`
+(the newest events to tell, default 50, at most 100) and `include_related` (default true).
+
+**What attaches to a task, rule by rule.** An event no rule claims stays out and is counted
+in `unattached`; it is never guessed onto an item.
+
+| Rule | Reaches the task through | `via` |
+| --- | --- | --- |
+| Its own id | history rows (a comment's rows are told once, from the comment), comments, reactions to comments | `task` |
+| A merged PR | `TaskDelivery` rows in state `merged` (linking and unlinking are history rows) | `task` |
+| A task note | the versions of the notes whose `task` is this task | `note_task` |
+| The linked chat thread | `TaskMaster.thread_id`: the root message, its replies, the reactions on them. A thread claimed by two live tasks attaches to neither; a thread id that is not a root message links nothing | `thread` |
+| A `#` task chip | a `hashTask` chip with a `taskId` (string or number) in a chat message, a task comment or a note version. A chip with only a display id is **not** followed: display ids are renumbered when a task moves project | `chip` |
+| The member's AI-app markers | `MemberEvent` of the member by item id: a task, a milestone (its backing task), a task note, a thread linked to a task. **Any `kind`** is read, so new kinds appear with no change here | `marker` |
+
+`@` mentions are not items: they are listed on the event (`mentions`) and feed `people`.
+
+**`unattached`** counts the member's **own** events in the window that no item claims: markers
+that name no live task (a project, a chat, a personal note, a deleted task), chat messages in
+no linked thread and with no task chip, completed to-dos (a to-do's title is plain text with
+no id to follow). It says nothing about anyone else's events.
+
+**Access.** Another person's events appear only on items the member can open now, and only
+when they can also open the event's own container: the task (`LabelAccess`), the chat
+(`readable_chats_qs`), the task a referencing comment sits on, the note a version belongs to
+(the `get_note` rule). A task they cannot open is refused with the words of one that does not
+exist. A milestone's work appears as a neighbour only when the member can open the milestone
+itself (the `get_milestone_summary` rule). Every count (`events_total`, `related_total`,
+`related_quiet`, `people`) is over what the member may open. Other members' markers are never
+read.
+
+**Related lines.** `related` joins the lines of the parent, the milestone (and its other work),
+what blocks the task and what it blocks (`relation`: `parent`, `milestone`, `blocked_by`,
+`blocks`, `milestone_work`): at most 10 neighbours that have events in the window, closest
+group first, each with its latest 5 events. `related_total`, `related_capped` and
+`related_quiet` (neighbours with nothing in the window) say what was left out. `people`
+are the people on **this** task's line; the tool does not fan out into each person's other
+items.
+
+**Bounded.** Every source is read once for the whole set (the line and its related lines
+together), so the number of queries does not grow with events or items: 25 for a lone line,
+30 with related lines, the same at 5 events on 1 item and 50 events on 11 items. A source cut
+at its pool (300 rows) says so under `capped.pool_capped`; note access is one role lookup per
+note, so at most 10 notes are checked per call (`capped.notes_capped`).
+
+**Known limits.** The `#` chip rule scans chat messages, comments and note versions of the
+window with a JSON path; there is no index on it, so a long window in a very busy team costs
+more (a stored reference table is the answer if it ever does; not measured at production
+scale). A `#` chip inside a task **description** is not followed (nothing records when it was
+added). The chat-thread marker `chat_id:thread_id` is up to 73 characters but
+`MemberEvent.object_id` holds 64, so a marker for a thread with a UUID id is not recorded
+today (fixed in the MIP-1085 PR); the reader accepts the thread id alone too.
 
 ---
 
