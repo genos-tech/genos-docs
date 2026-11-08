@@ -164,6 +164,7 @@ says why.
 | `get_my_importance` | **MCP only** (§3.14). What matters most to you now, worked out from your own activity, with the reason for each item, the suggestions, how each signal is tuned and what you marked. Read-only |
 | `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark |
 | `tune_my_importance` | **MCP only** (§3.14). Change how much each signal counts for you: off, low, normal, high |
+| `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
@@ -260,6 +261,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
 | `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
 | `run_my_schedule` | **MCP only** (§3.10). Run one of your schedules once, now (at most once a minute per schedule) |
+| `forget_my_memory` | **MCP only** (§3.15). Delete what Genos stored about you from your activity: your marks and tuning, the per-day counts, the record of what your AI apps opened, or all three — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 
 A body written by `update_task` or `update_note` shows up in an editor
 that already has the task or note open: the server pushes it into the
@@ -499,7 +501,7 @@ Two consequences worth knowing before you mint a write key:
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
-  `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) have no undo, so write scope alone doesn't reach them, and neither does
+  `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) and `forget_my_memory` (MIP-1088, MCP only: what Genos stored about the member from their activity, the same delete as the Settings page) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
   came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
@@ -541,7 +543,7 @@ it runs a write can tell which call is the delete:
 | --- | --- | --- | --- |
 | A read (§3.1) | `true` | — | `false` |
 | A write (§3.2) | `false` | `false` | `false` |
-| every tool in the §3.3 list: `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_my_schedule`, … | `false` | `true` | `false` |
+| every tool in the §3.3 list: `delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_my_schedule`, `forget_my_memory`, … | `false` | `true` | `false` |
 
 `destructiveHint: false` is spelled out on every write because the spec
 defaults it to `true` for a write: leaving it off would flag every task
@@ -1197,6 +1199,79 @@ the member. The recording switch (§3.11) off deletes marks and tuning in the sa
 Account deletion erases them; the export carries `importance` (marks through the same "tasks
 you can still open" rule as §3.13, and tuning).
 
+### 3.15 What Genos remembers: see, correct, pause and delete (MIP-1088)
+
+**Status:** genos-api, no migration. The secretary keeps three kinds of things about a member:
+the **ledger** (`MemberEvent`, §3.11: which items their AI apps opened or changed, and their own
+changes nothing else saves; references and times, never text; 180 days), the **summaries**
+(`MemberItemDay`, §3.13: how busy each task was on each day, counts only; 365 days), and what they
+**corrected** (`MemberImportanceMark`, `MemberImportanceTuning`, §3.14). This section is how a
+member sees all of it and deletes it, on the Settings page (REST) and over MCP. Both doors call
+one service, `origin/services/memory_control.py`, so the page and Claude cannot disagree.
+
+**Counts and deletes are account-wide.** The recording switch is the member's, not a team's, so
+`stored` counts and a delete removes the member's rows in every team. Marks and tuning are per
+team and are shown for the team the page is in.
+
+**MCP.**
+
+| Tool | Key | Does |
+| --- | --- | --- |
+| `get_my_memory` | read | `recording` (the switch), `stored` (counts, the dates they cover, how long each is kept), `delete_with`, and where to pause. No task titles: `get_my_importance` shows the items and marks |
+| `forget_my_memory` | write + destructive opt-in | `what`: `importance` (marks and tuning; the ranking goes back to the defaults), `summaries` (the per-day counts), `events` (the ledger) or `everything`. Every team. The recording switch is not touched |
+
+Marks and tuning are the existing `set_item_importance` and `tune_my_importance` (§3.14). There is
+**no pause tool**: turning recording off deletes everything above, so it would be a delete in
+disguise, and an instruction planted in a task body could silently stop the secretary. The tool
+text sends "stop recording" to Settings.
+
+**REST** (`origin/views/common/memory_views.py`; JWT only, an API key has the tools above; keys
+are camelCase; `team_id` is a query parameter and a team the caller is not in is the same 404 as
+one that does not exist; every refusal is `{"error": "<sentence>"}`; throttles `memory` 60/min and
+`memory_top` 20/min, both fail closed):
+
+| Call | Does |
+| --- | --- |
+| `GET /api/v2/user/memory/?team_id=` | The whole page in one cheap read, no ranking: `language` (`en`), `recording.enabled`, `stored`, this team's `tuning` and `marks`, `marksLimit`, `catalog` |
+| `GET /api/v2/user/memory/top/?team_id=&limit=` | What Genos has noticed (load it after the page paints): `enabled`, `history` (`none`, `partial`, `full`), `top` (task, `score`, English `reasons`, structured `why`), `suggestions`. `limit` 1 to 10. With recording off: `enabled: false`, a `note`, nothing ranked |
+| `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` `{"mark"}` | `not_important` or `priority_is_right`. A task the caller cannot open is 404. `{taskId, displayId, mark}` |
+| `DELETE /api/v2/user/memory/marks/<task_id>/?team_id=` | Clear the mark (`mark: null`) |
+| `PATCH /api/v2/user/memory/tuning/?team_id=` `{"weights": {signal: level}}` | Returns `{"tuning": [...]}`, all eight signals |
+| `DELETE /api/v2/user/memory/tuning/?team_id=` | Every signal back to normal |
+| `DELETE /api/v2/user/memory/<what>/` | `importance`, `summaries`, `events` or `everything`, every team, no `team_id`. `{what, deleted, stored}` |
+
+Marks and tuning refuse while recording is off with `409` and `code: "recording_off"`. Pausing is
+the existing `PATCH /api/v2/user/preferences/member-events/` (§3.11).
+
+`stored`: `ledger {entries, aiApp, ownChanges, from, to, keptDays}`, `summaries {rows, items, from,
+to, keptDays}`, `importance {marks, tunedSignals}`; the dates are `null` when nothing is stored.
+The counts are of rows as stored, including a mark on a task the member can no longer open, because
+this is what a delete removes.
+
+**What each delete removes, and what stays.** `importance` removes the marks and the tuning.
+`summaries` removes the per-day rows and the fill watermark, and, while recording is on, sets the
+watermark to **today** (the member's day): the days are derived from task history, and without
+this the next briefing would rebuild up to a week of what was just deleted. Today is skipped too
+(a watermark at yesterday would bring back this morning's activity with tomorrow's fill), so
+recording resumes with the next day. The ranking still counts today's events live, as it always
+does: they are read from the workspace's own history and never stored.
+`events` removes the ledger only. `everything` is the three in one transaction. Never touched: tasks,
+comments, notes, chat and history; the Genos conversations and shared answers (`GENOS_MEMORY.md`
+has their own delete); the Inbox; schedules; the recording switch; any other member's rows. The
+delete takes the user-row lock the switch takes, so a recorder that is writing finishes first (and
+is purged) or waits and writes a fresh row afterwards. A delete is allowed while recording is off
+and then writes nothing.
+
+**Words.** The payload carries a `key` and English for every signal (`tuning[].signal`, `name`,
+`means`), level and mark (`catalog`); the frontend owns the translations, keyed by `key`. The
+`reasons` and `suggestion` sentences are English-only server text, so a top item also carries `why`
+(`others`, `mine`, `chat`, `notes`, `prs` counts, `days` busy of the last 7, `trend`, `people` as a
+count): enough to say it in another language.
+
+**Audit.** A delete over MCP writes the usual `mcp.destructive` security event; `what` is kept in it
+(one of the four listed words, never free text). The REST delete has no audit row: it would need a
+new `SecurityAction` (a migration).
+
 ---
 
 ## 5. Protocol notes
@@ -1362,7 +1437,7 @@ message lists the ones that exist.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only eleven tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
