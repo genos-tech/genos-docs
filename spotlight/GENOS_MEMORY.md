@@ -15,6 +15,11 @@ changed that PR.
 [`../operations/PRODUCT_READINESS_PLAN.md`](../operations/PRODUCT_READINESS_PLAN.md)
 §5.4 (account deletion).
 
+**Not covered here:** what the secretary keeps about a member from their activity (the
+ledger of what their AI apps opened, the per-day counts, their marks and tuning) is a separate
+set of tables with its own switch and its own delete, in
+[`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.15 (MIP-1088).
+
 ## 1. The short version
 
 - **"Remembers" is not one store.** It is conversation rows in Postgres, two kinds of

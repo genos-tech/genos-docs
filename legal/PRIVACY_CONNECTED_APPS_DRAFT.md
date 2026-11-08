@@ -314,6 +314,14 @@ they turn the Settings switch above off and with the account, and included in th
 (`importance`). Whether the "on by default" wording covers this is part of the same question for
 counsel (not checked).
 
+**See and delete it (MIP-1088).** A member can see, in Settings (and by asking their AI app,
+`get_my_memory`), how much of each of the three is stored and the dates it covers, and can delete
+the markers of what their apps opened, the per-day counts, their marks and tuning, or all of it,
+in every team (Settings, or `forget_my_memory`, which also needs the key's destructive opt-in). The
+delete is a real purge and the per-day counts are not rebuilt from before it. Turning recording
+off remains the one switch and deletes all three. A delete over MCP is written to the security log
+with the word that says which of the four it was, never any content.
+
 **Writes made through an app** appear in the workspace like any other change. A task's
 history records them as made through an OAuth credential, with the app's name
 (`MCP_OAUTH.md` section 6, last bullet).
