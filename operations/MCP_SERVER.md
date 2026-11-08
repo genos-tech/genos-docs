@@ -1172,12 +1172,18 @@ recorded: a member who just turned recording back on is not asked about everythi
 computed on read and never stored, and nothing here writes a task: the app asks the member and
 changes a priority only through `update_task` when they say yes.
 
-**When the briefing uses it.** For a member with a recorded week (a rollup row on the first two
-of the seven days) or with any mark or tuning. Everyone else gets the plain `suggested_next`,
-exactly as before. The fill of §3.13 runs before the ranking and the week is read once, so a
-first briefing ranks like the second. The same call serves `get_my_importance`. The `what to do
-today` schedule's "Start with" section reads `suggested_next`, so it follows the same ranking
-(a rendered list, no model).
+**When the briefing uses it.** For a member with a **recorded week** (a rollup row on the first two
+of the seven days). Anyone else keeps the plain `suggested_next`, exactly as before, minus the
+tasks they marked `not_important` (a mark works from the first day). A tuning with no week under
+it changes nothing yet, because there is no activity to weigh; the `importance` block still says
+`tuned`. A failure in the ranking is logged at WARNING and the briefing falls back to the plain
+ranking: it never fails the briefing. The fill of §3.13 runs before the ranking and the week is
+read once, so a first briefing ranks like the second. The same call serves `get_my_importance`.
+The `what to do today` schedule's "Start with" section reads `suggested_next`, so it follows the
+same ranking (a rendered list, no model); MIP-1207 then groups its lines by project.
+
+A signal the member turned `off` is left out of everything it feeds, not only its own points:
+the days a task was busy on and the rising or cooling call count only the kinds still on.
 
 **What is stored.** Only what the member said (`origin/models/common/member_importance_models.py`):
 `MemberImportanceMark` (member, team, task id, `mark`, time; at most 500 per member and team) and
