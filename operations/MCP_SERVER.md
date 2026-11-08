@@ -161,7 +161,7 @@ says why.
 | `get_milestone_assignee_counts` | How many milestones each person is assigned to |
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
-| `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, and three suggestions with reasons |
+| `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone and dependency neighbours |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused) and the jobs a schedule can run, with their parameters |
 
@@ -750,6 +750,7 @@ leaves chats and notes out, since they belong to no project). Sections:
 | --- | --- |
 | `changed_for_me` | What **other people** did on the caller's own tasks (field changes, comments), in threads the caller started or replied in, and on notes the caller owns. Grouped **by item**, each item's events in time order, the busiest first; 15 items at most, the first 5 with up to 6 events and the rest with 2, and `total` and `events_total` say how much was left out. **Automation is not a person (MIP-1142):** a PR linked by the GitHub webhook, or a task closed because its PR merged, never makes an item appear, adds no heat and is never a reason in `suggested_next`; it is shown, flagged `"automated": true`, only inside the story of an item a person also touched, and `automated_only` counts the caller's tasks that automation alone touched |
 | `what_you_did` | What **the caller** did today and yesterday (their own time zone), read from what is already saved, so nothing is asked of them and nothing new is stored (MIP-1145): tasks they changed and commented on (the latest events of each, with the time of day, and `via` when it came through an AI app), notes they edited, to-dos they finished, and **messages sent counted per chat and never read**. PRs on their own tasks and a merge closing one appear here, flagged `"automated": true`. Only what they can open now. Busiest items first; today in detail (5 items, 3 events each), yesterday as the gist (3 items, 1 event); `events_total` and `items_truncated` say what was left out. **`today.looked_at` (MIP-1143)**: up to 5 items the member's AI app opened or changed that the saved history does not already tell as changed, each with `type`, id, `display_id` (tasks), `title` (read now, only if they can open it now), `kind` (`opened` or `changed`), `app` and `at`; a chat thread is noted but not told here. Empty when the member turned the notice off (§3.11) |
+| `activity` | **The per-day table (MIP-1084, §3.13).** The caller's busiest items over their last seven **complete** days (yesterday back), up to 5: per item `days` (seven daily totals, oldest first), `week` (the total and the count per kind that happened: `mine`, `others`, `notes`, `chat`, `prs`), `trend` (`rising`, `cooling`, `steady`), `last_seen_at` (the last time their AI app opened or changed it, a time only) and `capped` when a source was cut. `null` before anything has been built and when the member turned the notice off. Counts only, never text; it does not touch `suggested_next` or any other section |
 | `waiting_on_me` | Pending inbox requests, and @mentions of the caller that they haven't answered since |
 | `waiting_on_others` | The caller's tasks blocked by other people's (`blocked_tasks`) |
 | `agenda` | Their tasks due today and overdue, to-dos for today and unfinished ones, and **today's calendar, read live from Google and never stored**. `calendar.events` is `null`, with a `note`, when Google isn't connected or can't be read |
@@ -1043,6 +1044,85 @@ scale). A `#` chip inside a task **description** is not followed (nothing record
 added). The chat-thread marker `chat_id:thread_id` is up to 73 characters but
 `MemberEvent.object_id` holds 64, so a marker for a thread with a UUID id is not recorded
 today (fixed in the MIP-1085 PR); the reader accepts the thread id alone too.
+
+**Seen marker on the line (MIP-1084).** The root `line` also carries `last_seen_at` (the
+member's last AI-app read or write of this task, `null` if none) and, when there is one,
+`since_seen`: `{ "from", "by_others" }`, how many events by other people (not automation, not
+the member's own markers) came after it. It counts real event times, so it is exact, from
+`max(last look, window start)` (`from` says which, so a look older than the window is not
+passed off as a full count). Related lines do not carry it. See §3.13 for what a seen time is.
+
+### 3.13 Per-day activity and seen markers (MIP-1084)
+
+**Status:** genos-api #662, migration `0233_member_item_days`. Read by the briefing's
+`activity` section (§3.9) and `get_item_line` (§3.12); no new tool.
+
+**What is stored.** `MemberItemDay` (table `origin_memberitemday`): per member, team, task and
+**local day**, five counts, one per kind of saved action: `mine` (the member's own changes,
+comments and reactions on the task, and their own collaborator and dependency changes from
+`MemberEvent`), `others` (other people's changes, comments and reactions; automation echoes are
+not counted), `notes` (edits of the task's notes), `chat` (messages in the linked thread or
+that point at it) and `prs` (PR linked, commented, unlinked, merged), plus `capped` (a source hit
+its read cap while the day was built: the counts are a floor). `task_id` is a plain integer,
+not a foreign key. **No text, no title, no duration, no count of AI-app calls**: the member's
+AI-app reads and writes are not counted at all (an MCP write already leaves a history row).
+`MemberItemDayState` holds one date per member and team, `built_through`, the fill watermark
+(a day with no activity has no row). Weekly totals and `trend` are **computed on read**, never
+stored.
+
+**Derived, so rebuildable.** A day is counted from the rows that already exist plus the
+member's own `MemberEvent` rows, by the **same attachment and access rules as a line**
+(`item_lines.read_events` is the shared function; `item_activity.classify` puts each event in
+one column). The items a day follows are the member's own: tasks they are assignee,
+reporter, collaborator or commenter on (open, or updated since that day began; a task closed
+before the day and untouched since is not followed) and tasks they acted on **that day** (their
+history rows, comments, AI-app markers, thread messages), all through `LabelAccess` when built,
+at most 400 per day. What a day follows depends on that day alone, so a day built by itself
+equals the same day inside a range. One local day is read per call. Only complete days are
+stored, never today. A ten-minute ledger bucket is counted on the day of its last call (the
+ledger keeps one time per bucket), so one that spans midnight lands on the later day.
+
+**Who writes.** The briefing, on read: `item_activity.fill_forward` builds the closed days since
+the watermark up to yesterday, **at most the last 7** (first call: the last 7 days; a longer
+absence is not back-filled by a read). **Cost:** about 20 queries per day built, so the first
+briefing carries up to 7 days of them (once), a later one builds yesterday, and a briefing with
+nothing due adds about 11. No cron and no new Railway service. It never fails the
+briefing (an error in the fill or the read is logged at WARNING; a failed fill still shows what
+was built, a failed read leaves `activity` `null`), and the row lock the fill takes is not held
+while the week is read. Older history, or a repair, is
+`python manage.py rebuild_item_activity --user <id> --team <id> --days N` (or
+`item_activity.rebuild`): it **replaces** the member's rows for the range from the sources, in
+one transaction, so running it twice cannot double a count, and a day-by-day fill equals one
+range rebuild (both tested). It does not move the fill watermark. A day marked `capped` is a
+floor, and the equality is not claimed for it. The range is clipped to the 180 days of the member's own ledger
+(`MemberEvent` retention): older days are **frozen, not rewritten**, because a rebuild there
+would drop what the ledger contributed. Rows follow who is assignee or commenter *when built*; a
+rebuild uses the roles of now.
+
+**Private, and the switch.** Every read and write filters on the member; no function takes
+another user. A row whose task the member can no longer open is dropped before anything is
+summed or shown, and the export applies the same rule. The notice switch
+(`member_events_enabled`, §3.11) off: nothing is built or read; the PATCH deletes the rows and
+the watermark in the same transaction; the writer locks the user row and re-reads the flag, so
+a build that was running either wrote before the purge or writes nothing. Turning it on again
+**starts today**: the watermark of each of the member's teams is set to yesterday, so the time
+it was off is not rebuilt (an explicit `rebuild` still can). Kept **365 days** (swept in the
+writer's own transaction), erased with the account, exported as `item_activity` (ids, day,
+counts) through the read rule, so a task the member can no longer open is not listed (its
+counts include other people's activity).
+
+**Seen markers: derived, no table.** `item_lines.seen_at` returns, per task, the **latest** of
+the member's own AI-app read or write markers on it, or on its milestone row, task note or
+linked chat thread (resolved to the task; for those three kinds the newest 300 markers are
+considered). A **time only**: no first time, span, count or bucket
+is returned, so no duration can be worked out. The briefing item and the line carry it as
+`last_seen_at`. **A look in the web app leaves no marker**, so a member who works only in the
+app has no seen time; recording one needs a request from the frontend when a task opens (a
+decision for Ken, not built).
+
+**Trend.** The average of the last three days against the average of the four before: more
+than 1.5 times is `rising` (any activity after four quiet days is `rising`), less than half is
+`cooling`, otherwise `steady`.
 
 ---
 

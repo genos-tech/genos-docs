@@ -82,8 +82,9 @@ State on 2026-11-06.
 | 2 | Connect from claude.ai and ChatGPT: a probe of what clients send (MIP-1076), the OAuth 2.1 server in Django (MIP-1077), one credential layer for keys and tokens (MIP-1078), consent page and Connected apps (MIP-1079), real-client checks (MIP-1080) | **Not built.** There is no OAuth anywhere; the MCP endpoint takes an API key only |
 | 3 | First slice, shipped: markers of what a member's AI app opened or changed over MCP (MIP-1143, `MemberEvent`, §5, §7) | **Built.** It holds only what no other table does |
 | 3 | Lines: one item's events from every source in time order, joined across parent, milestone, dependencies and people, **computed on read** from the existing tables plus `MemberEvent` (MIP-1083, `get_item_line`, §6.1) | **Built** (genos-api #659) |
-| 3 | The rest of the ledger: events nobody records today (collaborator and dependency changes, to-do edits, note sharing, MIP-1085, into `MemberEvent`), daily and weekly rollups (MIP-1084), seen markers. The derived copy of the saved history (MIP-1082) is **held**: lines read it live | In progress / not built |
-| 3 | The ledger: a per-member record derived from existing tables, events linked into lines, daily and weekly rollups, seen markers, events nobody records today (MIP-1081 to MIP-1085) | **Partly built:** the events nobody records today are in (MIP-1085, `MemberEvent`, below). The rest is **not built.** The briefing computes everything live, and stores one stamp |
+| 3 | Daily and weekly rollups per item (`MemberItemDay`, counts by kind per member, task and day, rising or cooling) and seen markers (a time only, derived from the AI-app markers), MIP-1084, §5, MCP_SERVER.md §3.13 | **Built** (genos-api, migration `0233`). No web-app seen marker: needs a frontend request, Ken to decide |
+| 3 | The events nobody records today (collaborator and dependency changes, to-do edits, note sharing, MIP-1085, into `MemberEvent`). The derived copy of the saved history (MIP-1082) is **held**: lines read it live | **Built** (genos-api #658) |
+| 3 | The ledger: a per-member record derived from existing tables, events linked into lines, daily and weekly rollups, seen markers, events nobody records today (MIP-1081 to MIP-1085) | **Built** except the held copy of saved history: the events nobody records today (MIP-1085, `MemberEvent`), lines (MIP-1083) and the per-day table with seen markers (MIP-1084) are in. The briefing computes its sections live, stores one stamp, and reads the per-day table for `activity` |
 | 4 | What matters to you, learned over time (MIP-1087), saved summaries (MIP-680), "What Genos remembers" to see, correct, pause and delete (MIP-1088) | Not built |
 | 5 | The in-app secretary: quick capture, chat drafts, the December eval (MIP-1089 to MIP-1092) | Not built. Waits for December |
 | Rhythm | A scheduler (MIP-598), Routines (MIP-1067), scheduled routines (MIP-1065), Inbox check-ins (MIP-1066, superseded by the member scheduler, §9) | Scheduler built (MIP-1147); the rest are drafts, §9 |
@@ -153,15 +154,22 @@ constant number of queries, and a copy would add storage, a sync job
 and a backfill that has to match the live job. A stored table is justified for
 the **rollups** (MIP-1084), and for a line rule that turns out too slow (see
 §6.1). There is deliberately **no** profile table that a member must fill in.
-**Planned, names provisional.** A ledger of events (who, what, which item,
-when, by what route), derived from the tables that already hold activity
-(task history, comments, messages, note versions, to-dos) plus the few
-things nobody records today (collaborator and dependency changes, to-do
-edits, who shared a note: **built, MIP-1085**, in `MemberEvent`). It stores references, never message or note text.
-It is filled by an incremental job, backfilled only when a member turns it
-on, and carries per-item seen markers (a time, never a duration). Rollups per
-member, item and day sit on top. There is deliberately **no** profile table
-that a member must fill in.
+**Built, MIP-1084 (the stored table the decision above allowed).** `MemberItemDay`
+(`origin/models/common/item_activity_models.py`, migration `0233_member_item_days`): per
+member, team, task and local day, five counts (`mine`, `others`, `notes`, `chat`, `prs`)
+made from the source tables and the member's own `MemberEvent` rows by the **same rules as a
+line**, so a rebuild reproduces it. Counts only: no text, no title, no duration, and the
+member's AI-app reads are not counted at all (counting them per bucket would add up to time
+spent, which Ken ruled out). Why store it at all: the raw ledger is kept 180 days and this is
+kept a year, and the briefing reads a week of it without re-reading every source. Weekly
+totals and rising or cooling are computed on read, never stored. Written lazily by the
+briefing (the closed days since the last fill, at most seven; no cron), rebuilt by
+`rebuild_item_activity`; deleted when the member turns the notice off, with the account, and
+shown in their export. **Seen markers** are derived, no table: the latest AI-app read or write
+of the task, one time. Details: [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.13.
+**Not built, Ken's call:** a "seen" time for the web app needs one request when a task
+opens; without it a member who works only in the app has none. There is deliberately **no**
+profile table that a member must fill in.
 
 ## 6. How the briefing works
 
@@ -259,6 +267,7 @@ that rule, is where a stored reference table would pay off.
 | Calendar events are read live and never stored. | Ken's rule; the briefing itself is not stored either. |
 | The briefing stamp is erased with the account. | Erasure. |
 | The markers of what a member's AI app opened (`MemberEvent`) hold references and never text, are read only for that member, are kept 180 days, are off at one switch that also deletes them, and are erased with the account. They never copy what the member did in Genos itself. | A record of what someone did is theirs. Anything already saved elsewhere is read live from there. |
+| The per-day table (`MemberItemDay`) holds counts only, is read only for that member and only for tasks they can open now, is kept 365 days, is off at the same switch (which deletes it), is erased with the account and is in their export. A seen time is one time, never a duration, and AI-app reads are not counted. | A count of someone's activity is theirs. Nothing here may add up to time spent. |
 | A line (`get_item_line`) shows another person's events only on items the member can open now, and only from containers they can open; counts and neighbours the member cannot open are left out, never counted. It reads the member's own markers only. | The same visibility as the rest of Genos; a number is a leak too. |
 | Anything a person wrote in a task, comment, note or message is data, and tool results say so. | Prompt injection: text read by the agent has the authority of the key that read it. |
 | Prompt arguments are flattened and quoted, and prompts read nothing from the workspace (#624). | The member's typed words must not become an instruction. |
