@@ -29,6 +29,21 @@ Wednesday: milestone X updates" or "17:00 daily: what is done today".
   `weekdays`, `weekly`, `monthly`, `once`), `weekdays` (0-6, **Monday is 0**),
   `month_day` (1-31), `run_date` and `time_of_day` (local, minute resolution).
   Fields the frequency does not use are dropped when the schedule is saved.
+- **No two alike (MIP-1201).** Within a member's team a schedule may not be the **same** as
+  another of theirs (same job, same `params`, same recurrence and same time of day), and may not
+  carry the **same name** (trimmed, runs of spaces folded, case ignored), because two reports
+  with one name cannot be told apart in the Inbox. A different time or different parameters is a
+  different schedule. The refusal is a plain sentence naming the one in the way
+  (`You already have 'Morning plan' every day at 09:00, which does the same thing.` or `You
+  already have a schedule called 'Morning plan' (every day at 09:00). Pick a different name.`),
+  raised by `schedules.create` and `schedules.update`, so the Settings page (HTTP 400,
+  `{"error": "<sentence>"}`, the field every schedule error uses) and `create_my_schedule` /
+  `update_my_schedule` (the tool's usual error) say the same thing. A paused schedule still
+  counts. The check runs under the member's row lock (`SELECT ... FOR UPDATE` on the user, the
+  lock the cap already takes), so two creates at once cannot both pass it; there is no database
+  constraint, so existing duplicates cannot break a migration. An **edit is refused only when
+  what it changes now equals another row**: a row that is already duplicated stays editable
+  (push, rename, a time that makes it different), pausable and deletable.
 - **Time is the member's own zone** (`CustomUser.timezone`; a member with none
   gets the server zone, UTC). The zone name used is stored (`tz_used`).
 
@@ -324,7 +339,8 @@ is locked, so a page load and the tick cannot both seed):
 **Same rules as a member's own create.** Each schedule goes through `schedules.create`: the same
 validation, next run in the member's zone, the cap of 20 across teams. At the cap, what fits is
 created and the marker is still set (so a full member is not retried every tick). A suggestion
-the member already has (same job, same time, same frequency, under any name) is not copied. Only
+the member already has (same job, same time, same frequency, under any name) is not copied, nor
+one whose name they already use for something else (it would be refused as a duplicate). Only
 for an active member of the team. A failure rolls the member's seeding back whole (no marker, so
 it is retried) and logs a WARNING with ids and the exception type only.
 
