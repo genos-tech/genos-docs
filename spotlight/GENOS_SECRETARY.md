@@ -188,7 +188,14 @@ inbox, blockers, to-dos, the calendar), the briefing **calls that tool**
 rule and it cannot drift. The part that is new, what others changed on the
 member's things, reads only what the member may open: tasks through
 `LabelAccess` (collaborating on a task does not open its project), chat
-through `readable_chats_qs` (live membership), notes only if they own them.
+through `readable_chats_qs` (live membership), notes if they own them, plus the
+task notes of tasks they hold (assignee, reporter, collaborator) when the note
+rule lets them open the note. A task comment is one item event: the project-chat
+mirror of a comment is skipped. The person who started the chat thread a task was
+made from hears that task's status changes (the close above all) when they can open
+the task, and only those: they hold no role on it, so the work stays with the people
+who do (MIP-1283; a requester who cannot open the task is not reached by the
+briefing).
 People are named once, at the end, through the rule `get_team_members`
 applies; someone the member may not see is "someone".
 
