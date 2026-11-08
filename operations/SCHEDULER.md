@@ -109,6 +109,59 @@ one-line `last_result` on the schedule. Nothing else is written.
 - A schedule deleted while its job ran files nothing (and is not a failure).
 - **Old reports are deleted** by the daily retention cron (see "Retention of reports").
 
+## AI usage on Inbox items, and turning the source off (MIP-1209)
+
+Ken, 2026-11-08: Genos must not spend a member's AI usage silently. Every Inbox item Genos writes
+**with a model** shows what it cost and has a one-click "turn this off", whichever producer made it
+(`services/inbox_ai.py`, `PRODUCERS`). Every place that files an Inbox item is listed there with
+whether it spends AI usage, and a test fails when a new one appears that is not listed.
+
+| Producer | Item type | AI? | What "turn off" does |
+| --- | --- | --- | --- |
+| Genos digest (`agent_digest`) | 6 | Yes: one agent run (surface `digest`). A plan feature, **not billed** to credits | sets the member's `digest_enabled` false |
+| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` (none of the built-in jobs does yet) | pauses that schedule (`paused_reason` `manual`) |
+| Requests, ownership claims, notices, to-do and message reminders | 0-5, 7-9 | No | n/a |
+| Agent run completion notice | none | A web push after the member's own ask, not an Inbox item | n/a |
+
+An item that used no AI says nothing about cost: no `ai` key, no "0 credits".
+
+**Where the cost is.** `InboxItems.item_optionals["ai"]`, **not** `item_body`: `list_my_inbox` hands
+the body to the in-app model, so nothing model-visible changes. It is read from the request's own
+`AiRequestCost` row (the member's only), in credits:
+
+```json
+"ai": {
+  "producer": "digest",
+  "request_id": "5d0a4c0e-3c64-4e4e-9a53-2b8c0d6d2f11",
+  "credits_milli": 1830,
+  "deducted_credits_milli": 0,
+  "calls": 7,
+  "lower_bound": false,
+  "metered": true
+}
+```
+
+`credits_milli` is what the request cost converted at the credit policy (1830 = 1.83 credits, the
+unit on Plan & usage), whether or not it was billed; `deducted_credits_milli` is what Plan &
+usage took for it (0 for the digest, which is not billed); `calls` the provider calls behind it;
+`lower_bound` true means some calls were unpriced, so show "at least"; `metered` false means the
+cost meter was off and nothing is known (show no number). An AI item always has this block. A
+scheduled report whose job `uses_ai` must name the request that paid (`Report.ai_request_id`),
+or the delivery refuses it and the run fails: no AI report is filed without its cost.
+
+**The switch** (JWT, the member's own items only; anything else, a deleted item, or one that is not
+an AI item is the same 404). The source is read from the item on the server, never from the request.
+
+| Call | Does |
+| --- | --- |
+| `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, schedule_id?, gone?}` |
+| `POST /api/v2/inbox/<item_id>/ai/off/` | turns the source off: `{kind, enabled: false, was_enabled, label, what}`; `what` is a sentence ("Your Genos digest is off. No more will be written (and no more AI usage spent on it) until you turn it back on.", or "'Morning plan' is paused. It will not run, or spend AI usage, until you turn it back on.") |
+| `POST /api/v2/inbox/<item_id>/ai/on/` | the undo: turns it back on |
+
+Past items are never deleted. The Inbox list gives each AI item `aiSource` (same shape as the GET)
+beside its `itemOptionals`, from one query for all the schedules. A deleted schedule is
+`gone: true` and `off`/`on` answer 404 "The schedule that made this report no longer exists.".
+
 ## Retention of reports
 
 Written for MIP-1159. A daily schedule files a report every day, each up to about 90 KB, and
