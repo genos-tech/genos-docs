@@ -289,6 +289,18 @@ off deletes the member's rows in the same transaction. The tools it applies to a
 `genos-frontend` (`settings.genosMemory.mcpUse`, seven languages). Whether this "on by default"
 wording satisfies the law that applies is a question for counsel (not checked).
 
+**Per-day activity counts (MIP-1084).** `MemberItemDay` (table `origin_memberitemday`, migration
+`0233_member_item_days`): per member, team, task and local day, five counts of saved actions on
+the task (the member's own, other people's, task-note edits, messages in its linked chat thread,
+PR events). It holds counts only: no title, no text, no time spent, and it does not count what an
+AI app opened. It is derived from rows that already exist plus the member's own `MemberEvent`
+rows, shown only to the member and only for tasks they can open now (never to a team owner or
+administrator, never to the in-app Genos agent), kept 365 days, deleted when they turn the
+Settings switch above off and with the account, and included in their data export
+(`item_activity`). A "last seen" time per task is read from the markers above and is one time,
+never a duration. Whether the "on by default" wording covers this table is part of the same
+question for counsel (not checked).
+
 **Writes made through an app** appear in the workspace like any other change. A task's
 history records them as made through an OAuth credential, with the app's name
 (`MCP_OAUTH.md` section 6, last bullet).
