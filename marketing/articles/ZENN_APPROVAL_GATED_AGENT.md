@@ -244,7 +244,7 @@ GenosのnoteはYjs/Hocuspocusで同時編集します。AIがDjango側の保存�
 までをwrite pathとして扱います。開いている複数tabにもYjs updateが届きます。
 
 ただし、DBとcollaboration serviceをまたぐ完全なatomic transactionでは
-ありません。collab service障害時の扱いは、現在のMVPに残る課題です。
+ありません。collab service障害時の扱いは、現在の実装に残る課題です。
 
 Agentのwrite設計では、「LLMが正しいか」だけでなく、書き込み先ごとの
 consistency modelまで考える必要がありました。
@@ -296,7 +296,7 @@ readは進める。write直前で状態を保存して止まる。人が変更�
 共有データを変える決定は人に残せました。ただし、それはACL、validation、
 transaction、idempotencyの代替ではありません。
 
-Genosはまだ個人開発のMVPで、Webブラウザ専用です。ログイン不要のデモは
+Genosはまだ個人開発の開発途中のプロダクトで、Webブラウザ専用です。ログイン不要のデモは
 [genosai.dev](https://genosai.dev)で試せます。
 
 Agentのapproval flowや、external APIを含むidempotencyを実装した経験があれば、

@@ -29,7 +29,7 @@ published: false
 - 足りないのは必ずしもEmbedding精度ではなく、
   **「どの議論から、どの仕事が生まれたか」という保存済みedge**
 - そこでチャット・タスク・ノートを同じworkspace内に置き、生成元や依存を
-  明示的なIDで結ぶMVPを個人開発した
+  明示的なIDで結ぶプロダクトを個人開発した
 - ただし、保存した関係と、現在retrievalで自動探索できる関係は同じではない
 
 ## 「接続できる」と「答えられる」は別だった
@@ -93,7 +93,7 @@ Task / Chat ← references → Note
 
 ## 保存しているgraphと、検索しているgraphを混同しない
 
-ここはMVPの説明で一番過大になりやすい部分です。
+ここは製品説明で一番過大になりやすい部分です。
 
 Genosの通常検索は、OpenSearch上のBM25とdense vectorをRRFで統合します。
 その後、agent検索に限って、上位taskを起点に`TaskDependency`を最大2-hop
@@ -167,7 +167,7 @@ GraphRAGという名前だけが大きくなり、何が解けたのか分から
 
 ## 理想論ではなく、現在の制約
 
-Genosは一人で開発しているWebブラウザ専用のMVPです。task dependency以外の
+Genosは一人で開発しているWebブラウザ専用の、開発途中のプロダクトです。task dependency以外の
 graph融合、event順序の理解、長い会話の完全な記憶などは未完成です。
 
 ログイン不要のデモは[genosai.dev](https://genosai.dev)で公開しています。

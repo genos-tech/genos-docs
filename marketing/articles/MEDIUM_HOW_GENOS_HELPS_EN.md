@@ -167,7 +167,7 @@ They also give AI better ground to reason on. Instead of guessing that two items
 
 ## What Genos can do today—and what is still being built
 
-Genos is a solo-built, browser-based MVP. Today, its core direction includes:
+Genos is solo-built, browser-based and still early. Today, its core direction includes:
 
 - Chat, tasks, milestones, and collaborative notes in one workspace
 - Links between work objects so users can follow their context

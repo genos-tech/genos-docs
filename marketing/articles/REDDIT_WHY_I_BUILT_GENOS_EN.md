@@ -14,7 +14,7 @@ I built Genos because I was tired of finding the task but not the reason behind 
 ### Alternative titles
 
 1. I kept losing the context between chat, tasks, and notes, so I built a workspace around the links
-2. Built a web MVP where a task can point back to the discussion that created it
+2. Built a web app where a task can point back to the discussion that created it
 3. I was tired of asking “where was that decided?” so I built Genos
 
 ## Post body
@@ -47,7 +47,7 @@ If the software never stored that a particular discussion created a particular t
 
 So the product idea is: capture important relationships when the work crosses a boundary, instead of trying to reconstruct all of them later.
 
-Honest status: Genos is still an MVP and currently browser-based. The AI needs more improvement. I also want to build a useful project dashboard that becomes the first page people open in the morning to see priorities, progress, changes, and blockers, but that part is still roadmap work.
+Honest status: Genos is still early and currently browser-based. The AI needs more improvement. I also want to build a useful project dashboard that becomes the first page people open in the morning to see priorities, progress, changes, and blockers, but that part is still roadmap work.
 
 There is a no-login demo, and the free plan does not require a card:
 
