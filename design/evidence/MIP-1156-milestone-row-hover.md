@@ -1,6 +1,6 @@
 # MIP-1156: milestone rows, hover actions take the progress counter's place
 
-Frontend PR: see the link on the docs PR. Branch `MIP-1156-milestone-row-hover`.
+Frontend PR: genos-tech/genos-frontend#806. Branch `MIP-1156-milestone-row-hover`.
 Follows `MIP-1156.md` (fe #729), whose opaque plate did not solve it.
 
 ## The report (Ken, 2026-11-08)
