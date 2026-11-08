@@ -119,11 +119,13 @@ whether it spends AI usage, and a test fails when a new one appears that is not 
 | Producer | Item type | AI? | What "turn off" does |
 | --- | --- | --- | --- |
 | Genos digest (`agent_digest`) | 6 | Yes: one agent run (surface `digest`). A plan feature, **not billed** to credits | sets the member's `digest_enabled` false |
-| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` (none of the built-in jobs does yet) | pauses that schedule (`paused_reason` `manual`) |
+| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` (none of the built-in jobs does yet) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
 | Requests, ownership claims, notices, to-do and message reminders | 0-5, 7-9 | No | n/a |
 | Agent run completion notice | none | A web push after the member's own ask, not an Inbox item | n/a |
 
-An item that used no AI says nothing about cost: no `ai` key, no "0 credits".
+An item that used no AI says nothing about cost: no `ai` key, no "0 credits". It still has its
+off switch and says **"No AI used"** in words (MIP-1234, below): a member can stop "Morning plan"
+from the item itself and never wonders what it cost.
 
 **Where the cost is.** `InboxItems.item_optionals["ai"]`, **not** `item_body`: `list_my_inbox` hands
 the body to the in-app model, so nothing model-visible changes. It is read from the request's own
@@ -150,16 +152,41 @@ scheduled report whose job `uses_ai` must name the request that paid (`Report.ai
 or the delivery refuses it and the run fails: no AI report is filed without its cost.
 
 **The switch** (JWT, the member's own items only; anything else, a deleted item, or one that is not
-an AI item is the same 404). The source is read from the item on the server, never from the request.
+a digest or a scheduled report is the same 404). Every digest (type 6) and every scheduled report
+(type 10) has one, **AI or not** (MIP-1234). The source is derived on the server from the item's
+**type**: a digest is the member's own digest, a report is the schedule named by the
+`item_optionals.schedule_id` the delivery wrote (a UUID, looked up for the caller's own schedules
+only). It is never read from the request, and the `ai` block decides nothing about which source it
+is: a forged `ai` blob on an item of another type gets no switch, and a report naming someone
+else's schedule reads as `gone` and switches nothing.
 
 | Call | Does |
 | --- | --- |
-| `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, schedule_id?, gone?}` |
+| `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, used_ai, schedule_id?, gone?}` |
 | `POST /api/v2/inbox/<item_id>/ai/off/` | turns the source off: `{kind, enabled: false, was_enabled, label, what}`; `what` is a sentence ("Your Genos digest is off. No more will be written (and no more AI usage spent on it) until you turn it back on.", or "'Morning plan' is paused. It will not run, or spend AI usage, until you turn it back on.") |
 | `POST /api/v2/inbox/<item_id>/ai/on/` | the undo: turns it back on |
 
-Past items are never deleted. The Inbox list gives each AI item `aiSource` (same shape as the GET)
-beside its `itemOptionals`, from one query for all the schedules. A deleted schedule is
+Past items are never deleted. The Inbox list gives each digest and each scheduled report `aiSource`
+(same shape as the GET) beside its `itemOptionals`, from one query for all the schedules.
+
+**What the card shows (MIP-1234).** `aiSource.used_ai` says whether the item spent AI usage: a digest
+is always `true` (it is an AI producer, even an older one that kept no cost block); a report is
+`true` only when it carries its cost block (its job `uses_ai`), and `false` for all four built-in
+jobs today. So the footer of every digest and report shows **"Turn this off"** (with Undo, from
+`aiSource.enabled`), and the cost line is:
+
+| `aiSource.used_ai` | `itemOptionals.ai` | Say |
+| --- | --- | --- |
+| `false` | absent | **"No AI used"** (it cost nothing) |
+| `true` | `metered: true` | "AI credits used: X" (X = `credits_milli` / 1000; "at least" when `lower_bound`) |
+| `true` | absent or `metered: false` | no number (not recorded): never invent one |
+
+Never claim a charge that did not happen: `deducted_credits_milli` is what Plan & usage took.
+
+```json
+{"itemId": 412, "itemType": 10, "itemOptionals": {"kind": "schedule_report", "schedule_id": "6f1c...", "job": "what_to_do_today"},
+ "aiSource": {"kind": "schedule", "enabled": true, "label": "Morning plan", "schedule_id": "6f1c...", "used_ai": false}}
+``` A deleted schedule is
 `gone: true` and `off`/`on` answer 404 "The schedule that made this report no longer exists.".
 
 ## Retention of reports
@@ -322,7 +349,7 @@ emoji for that key), both optional. Keys: `start_with` 🎯, `overdue` 🔥, `du
 | `text` | string, 240, always | The whole line, as an older reader shows it |
 | `link` | `/workspace/...` path or `https` URL, 500 | Where it opens (as before) |
 | `kind` | `task`, `todo`, `event`, `note`, `chat`, `request`, `mention`, `milestone`, `project`, `more` | What the line is. `more` is the closing "and N more ..." line of a capped list |
-| `project` | `{id: int >= 1, name: string 100, code?: string 6}` | The project of a **task** line only (never on a to-do, event or note). Lines of one project are contiguous in a section: draw a header where `project.id` changes |
+| `project` | `{id: int >= 1, name: string 100, code?: string 6}` | The project of a **task** line only (never on a to-do, event or note). Lines of one project are contiguous in a section: draw a header where `project.id` changes, except in the section with `key: "start_with"`, which is in rank order: no headers, name the project on the row |
 | `display_id` | string, 24 | A task's id, `MIP-12` (or `#<task id>` when it has no project code) |
 | `title` | string, 240 | A task's title, plain text |
 | `status` | `Open`, `WIP`, `Blocked`, `Pending`, `Closed` | A task's status: draw the app's status chip |
@@ -340,9 +367,17 @@ project and sorted inside each group; to-dos, events, requests, notes and chats 
 order and follow the project groups. The rule, `report_kit.arrange`: projects by name
 (case-insensitive, then id); inside a project by due date (so overdue comes first, the longest
 overdue first, then what is due soonest), tasks with no due date last, then by display id (the
-task number). The closing "and N more" line stays last. This includes "Start with", whose top
-three the importance ranking picks: the order inside the section is the grouping, the
-`detail` still gives each one's reasons.
+task number). The closing "and N more" line stays last.
+
+**"Start with" is the exception (MIP-1236).** It is the briefing's top three, ranked by what
+matters to the member (importance, `MCP_SERVER.md` section 3.14): grouping it by project would
+regroup the three and lose the ranking. So `what_to_do_today` keeps that section in the briefing's
+rank order (`report_kit.in_order`, listed in `_KEEP_ORDER` in the job) and every other section stays
+grouped. Its items still carry `project` and the other typed fields, so a row can show the project
+name. **How the card knows:** the section has `key: "start_with"`; it draws no project group
+headers for it and shows the project name on each row instead. No other flag is needed (the key is
+already stored and stamped with the emoji by the delivery). The same rule would apply to any future
+section whose order is its content: add its heading to `_KEEP_ORDER` and give it a key.
 
 **Example.**
 
