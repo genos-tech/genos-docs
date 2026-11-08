@@ -544,9 +544,12 @@ agent evals).
   `call_failed`. A run that made a call names its request (`Report.ai_request_id`) and the item
   carries the cost block of MIP-1209. A job that can use AI and names neither a request nor a reason
   still fails (nothing filed), so a forgotten cost cannot ship.
-- **It will not spend where it cannot be seen.** No call unless the cost meter is on in that process
-  and the model's credentials exist there; `REPORT_AI_SENTENCES=false` (operator env, default on) turns
-  every report's AI off without a code deploy. See "The Railway service Ken must apply".
+- **It will not spend where it cannot be seen, and not before the operator says so.** No call unless
+  `REPORT_AI_SENTENCES=true` is set in that process (**off by default: merging the code makes no model
+  call**; set it on the API service only after the real-call measurement is approved, and "false" or
+  unset turns it off again without a code deploy), the cost meter is on, and the model's credentials
+  exist there. The API service has the meter and the Vertex credentials, so **"Run now" there is the
+  first thing to make real calls once the switch is on**. See "The Railway service Ken must apply".
 - **Spend survives a failed delivery.** The runner runs the job and the delivery as two savepoints, so a
   delivery that raises after a paid call does not roll back its `AiSpendEvent` / `AiRequestCost` rows
   (a test pins it).
@@ -558,9 +561,10 @@ agent evals).
   used the cache or no model is not counted; a scheduled run is not counted), then answers 400 with a
   sentence saying so and how to lift it (turn the AI sentences off). A plain job's "Run now" is
   unchanged.
-- **Default on** (`ai_sentences` absent = on): schedules exist only for Core and up, who pay for AI
-  reports; the cost is on every item and the item has its one-click off; a member can switch it off in
-  the schedule's params. This changes existing "Morning plan" schedules from plain to AI on deploy.
+- **Member parameter default on** (`ai_sentences` absent = on): schedules exist only for Core and up,
+  who pay for AI reports; the cost is on every item and the item has its one-click off; a member can
+  switch it off in the schedule's params. Once the operator switch is on, existing "Morning plan"
+  schedules go from plain to AI.
 
 **Held rows cost nothing.** MIP-1211 decides which task rows are listed before the AI step runs, and
 only listed rows are put in the prompt, so a row held back as unchanged or quieted is never sent.
@@ -812,6 +816,8 @@ AI report from the tick is a plain report** until this is applied: the run says
 now" runs in the API service, which has the credentials, so it works there. What Ken must change for
 the tick to write AI sentences (not done by code, because new variables on a Railway service are his):
 
+0. `REPORT_AI_SENTENCES=true` on every service that should write them (the API service for "Run now",
+   `schedule-tick` for scheduled runs). It is off everywhere until then.
 1. Give `schedule-tick` the variables the `agent-digest` service has for the model and the meter:
    `AI_COST_METER=true`, `GEMINI_USE_VERTEX`, `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
    `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE` (and `GEMINI_API_KEY` if that path is used), as
