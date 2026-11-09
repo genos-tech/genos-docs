@@ -1326,6 +1326,7 @@ moves when a *sub-task* changes, which the task's own history does not show, so
   `get_task`, which also admits the assignee and reporter, because this tool names
   tasks other than the one asked about. Bulk moves (a milestone or project move) and
   automatic Blocked/Open flips are not listed: they are not progress.
+- The web client reads the same facts from `GET /api/v2/task/progress/` (see [`TASK_PROGRESS.md`](TASK_PROGRESS.md) §4); `get_progress_history` is its MCP counterpart.
 - **`get_stale_tasks`** now counts progress under a task: a milestone or parent whose
   sub-tasks are moving is not stale. Unlike the rest of this section it changed the
   registry tool itself, because the filter has to run before the tool's `limit`.
