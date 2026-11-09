@@ -432,6 +432,43 @@ railway variables --service backend-django \
 > `COLLAB_INTERNAL_URL` set and no secret, and a mismatch only shows up as
 > `collab body push failed ... 401` in the api log.
 
+**Live task comments from the agent / MCP (MIP-1336).** A comment typed in the
+app is announced to the project's other members by the sockets server, so it
+shows on their open task at once. A comment written any other way (the agent's
+and MCP's `add_comment` / `update_comment` / `delete_comment`, undo, a plain REST
+client) never went through sockets, so it showed only after the task was
+reopened. Once the genos-sockets change (MIP-1347) and the genos-api change
+(MIP-1348) are deployed, the api tells sockets after such a write commits, and
+sockets announces it. It is inert until configured. The push is signed with its
+own `SOCKETS_INTERNAL_SECRET` (HMAC-SHA256, over a timestamp and the body; the
+same value on both services, **different from `JWT_SECRET_KEY` and
+`COLLAB_INTERNAL_SECRET`**). Use **https** on the public domain, like the collab
+push above:
+
+```bash
+SOCKETS_SECRET=$(openssl rand -hex 32)
+railway variables --service backend-sockets \
+  --set "SOCKETS_INTERNAL_SECRET=$SOCKETS_SECRET"
+railway variables --service backend-django \
+  --set "SOCKETS_INTERNAL_SECRET=$SOCKETS_SECRET" \
+  --set "SOCKETS_INTERNAL_URL=https://\${{backend-sockets.RAILWAY_PUBLIC_DOMAIN}}"
+```
+
+> **Not the private network yet.** `app.py` binds `0.0.0.0` (IPv4 only), and
+> Railway's private network is IPv6-only on legacy environments, so
+> `http://backend-sockets.railway.internal:<PORT>` may be refused. The public
+> `https` form needs no change: the route is signed, answers `401` to anything
+> unsigned or older than a minute, and `503` while no secret is set. Moving the
+> hop to the private network means binding sockets on `::` first (not done).
+
+Check it: with a task open in a browser, leave a comment on it through MCP; it
+should appear within a second, without a reload. The api refuses to boot with the
+URL set and no secret, or a secret equal to the JWT or collab one; a secret that
+differs between the two services shows up as `sockets task-comment push refused
+... status=401` in the api log. The sockets server keeps no message queue, so
+the broadcast only reaches sockets held by the instance that received it: run
+`backend-sockets` as a **single instance** (as today).
+
 > `DJANGO_BASE_URL` is read by `backend_collab/server.js` for the note
 > role-check gate in `onLoadDocument` (it fetches `<DJANGO_BASE_URL>/note/role/check/`).
 > If it is unset the server falls back to the compose-only host
