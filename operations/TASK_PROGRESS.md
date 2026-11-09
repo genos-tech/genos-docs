@@ -1,7 +1,8 @@
 # Task progress — `last_progress_at` and `TaskProgressFact`
 
 **Status:** MIP-1351. genos-api #692 (data layer), #693 (readers and the stale-task
-rule), genos-frontend #835 (column, sort, milestone card). Built from Ken's three
+rule), #694 (the progress endpoint), genos-frontend #835 (column, sort, milestone card) and
+#836 (the "Under it" view). Built from Ken's three
 decisions on the task, written down in §2.
 
 "Is this milestone moving?" used to need every child task's history collected by
@@ -78,6 +79,8 @@ missing task would fail the foreign key at COMMIT, past any savepoint.
 | MCP | `last_progress_at` on `get_task`, `list_tasks`, `list_milestones` and `get_milestone_summary`; `get_stale_tasks` (below); and `get_progress_history`. |
 | Table | A **Last Progress** column (an age, "3 days ago"; the exact time on hover; "-" when none) and a sort choice of the same name. Visible by default. |
 | Milestone card | "Last progress 3 days ago" under the progress bar. |
+| Progress endpoint | `GET /api/v2/task/progress/?task_id=&min_depth=&since=&limit=&cursor=` (MIP-1365): what changed at or under a task or milestone, newest first. Each entry is the activity row exactly as `GET /api/v2/task/activity/` serialises it, plus `factId`, `depth` and `sourceTask` (`id`, `displayId`, `title`, `isMilestone`, `isDeleted`); `nextCursor` is an opaque (time, id) pair, and a made-up one is the first page. Project membership is required, and a missing, deleted or unreadable task is the same 404. |
+| Activity tab | A task or milestone that has sub-tasks gets **Own changes / Under it** at the top of its Activity tab (MIP-1366). "Under it" lists the changes below it, each headed by the task it happened to (a link, or just the name for a deleted one), drawn by the same feed as the task's own history, with Load more. It reads again whenever the item's `lastProgressAt` moves, so a sub-task change shows up without reopening. |
 
 `get_progress_history(task_id, since?, limit?)` is **MCP-only**: what changed at or
 under a task or milestone, newest first (which task, `depth`, kind of change, who,
@@ -126,6 +129,7 @@ written after is exact.
 ## 7. Known limits
 
 - `get_progress_history` has no cursor: `since` and `limit` page it by time.
-- There is no progress feed in the app yet: the facts are readable over MCP, but no
-  REST endpoint serves them to the web client (MIP-1365 adds the endpoint, MIP-1366
-  the feed in the milestone and task previews).
+- The "Under it" view is offered only for an item that has sub-tasks in the loaded
+  project list: for a leaf task it would only repeat the task's own history.
+- A progress entry is the activity row of the CHILD, so a restore of a replaced
+  description is not offered from the parent's feed: open the sub-task for that.
