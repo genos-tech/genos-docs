@@ -199,7 +199,8 @@ gcloud beta run domain-mappings describe --domain api.gcp.genosai.dev \
 - **JWT**: within an environment, `JWT_SECRET_KEY` (api) and `JWT_SECRET`
   (collab) must share one value. sockets has none since MIP-621 (it forwards
   tokens to the api). `COLLAB_INTERNAL_SECRET` (api + collab) is a second
-  shared value, never equal to the JWT one. The two environments may use
+  shared value, never equal to the JWT one. `SOCKETS_INTERNAL_SECRET` (api +
+  sockets, MIP-1336) is a third, equal to neither. The two environments may use
   *different* values — that's fine; each is internally consistent.
 - **Data**: separate Postgres + OpenSearch per environment. No live sync.
 - **Cost**: GCP ≈ $150/mo vs Railway (see `GCP_MIGRATION.md`); keep the GCP
