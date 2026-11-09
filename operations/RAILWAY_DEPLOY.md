@@ -447,16 +447,16 @@ push above:
 
 ```bash
 SOCKETS_SECRET=$(openssl rand -hex 32)
-railway variables --service backend-sockets \
+railway variables --service backend-flask \
   --set "SOCKETS_INTERNAL_SECRET=$SOCKETS_SECRET"
 railway variables --service backend-django \
   --set "SOCKETS_INTERNAL_SECRET=$SOCKETS_SECRET" \
-  --set "SOCKETS_INTERNAL_URL=https://\${{backend-sockets.RAILWAY_PUBLIC_DOMAIN}}"
+  --set "SOCKETS_INTERNAL_URL=https://\${{backend-flask.RAILWAY_PUBLIC_DOMAIN}}"
 ```
 
 > **Not the private network yet.** `app.py` binds `0.0.0.0` (IPv4 only), and
 > Railway's private network is IPv6-only on legacy environments, so
-> `http://backend-sockets.railway.internal:<PORT>` may be refused. The public
+> `http://backend-flask.railway.internal:<PORT>` may be refused. The public
 > `https` form needs no change: the route is signed, answers `401` to anything
 > unsigned or older than a minute, and `503` while no secret is set. Moving the
 > hop to the private network means binding sockets on `::` first (not done).
@@ -467,7 +467,7 @@ URL set and no secret, or a secret equal to the JWT or collab one; a secret that
 differs between the two services shows up as `sockets task-comment push refused
 ... status=401` in the api log. The sockets server keeps no message queue, so
 the broadcast only reaches sockets held by the instance that received it: run
-`backend-sockets` as a **single instance** (as today).
+`backend-flask` as a **single instance** (as today).
 
 > `DJANGO_BASE_URL` is read by `backend_collab/server.js` for the note
 > role-check gate in `onLoadDocument` (it fetches `<DJANGO_BASE_URL>/note/role/check/`).
