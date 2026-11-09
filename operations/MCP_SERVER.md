@@ -11,7 +11,7 @@ managing and deleting sprints, 68 tools in all — §3.1, §3.2, §3.3, §3.7); 
 (projects and their members, note folders and favorites, deleting, sharing, and
 restoring notes, 78 tools in all — §3.1, §3.2, §3.3); #547–#549 (project tags
 and labels, answering a project join request, and a project delete that is in the
-app only, 82 tools in all — §3.1, §3.2, §3.3, §7); #618 (the comment threads
+app only, 82 tools in all — §3.1, §3.2, §3.3, §7); #692 and #693 (`last_progress_at` on task and milestone reads, `get_progress_history`, and a stale-task rule that counts progress under a task — §3.16); #618 (the comment threads
 of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 and
 #622 (a registry for tools that exist on MCP only, the member's private worklog
 (removed again by MIP-1170) and the briefing, 87 tools in all at the time — §3.1, §3.2,
@@ -127,6 +127,7 @@ says why.
 | `list_milestones` | Milestones in a project, with progress, each one's folder, sprint and assignees, and the project's milestone `folders`. For the milestones you are on, pass your own id from `get_current_user` as `assignee_id` |
 | `get_milestone_summary` | One milestone in depth — its tasks and what remains |
 | `get_task_blockers` | What one task is waiting on |
+| `get_progress_history` | What changed at or under one task or milestone, newest first: which task, how far below (`depth`), what kind of change, who, when, `via`. Needs project membership. MCP only (§3.16) |
 | `get_task_history` | One task's change history, newest first — what changed, who, when, and `via` (how it arrived; see §3.7). A `description_edited` entry whose `restorable` is true carries the `activity_id` that `restore_task_body` takes |
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
@@ -155,7 +156,7 @@ says why.
 | `get_workload_distribution` | Open work per assignee, with what is overdue |
 | `get_top_task_closers` | Who closed the most tasks in a period |
 | `get_task_throughput_stats` | Tasks created and closed over a period, optionally by day or week |
-| `get_stale_tasks` | Open tasks nobody has touched for a while |
+| `get_stale_tasks` | Open tasks nobody has touched for a while — neither the task itself nor anything under it, so a milestone whose sub-tasks are moving is not listed (§3.16). Rows carry `last_progress_at` |
 | `get_team_task_summary` | A task rollup across every project you are in |
 | `get_project_activity_ranking` | Your projects ranked by tasks, open tasks or task notes |
 | `get_milestone_assignee_counts` | How many milestones each person is assigned to |
@@ -1303,6 +1304,31 @@ count): enough to say it in another language.
 new `SecurityAction` (a migration).
 
 ---
+
+### 3.16 Progress: `last_progress_at` and `get_progress_history` (MIP-1351)
+
+`last_progress_at` is when a task, or anything under it, last had real progress. It
+moves when a *sub-task* changes, which the task's own history does not show, so
+"is this milestone moving?" is one field. Design and rules:
+[`TASK_PROGRESS.md`](TASK_PROGRESS.md).
+
+- **On existing tools.** `get_task`, `list_tasks`, `list_milestones` and
+  `get_milestone_summary` return `last_progress_at` (ISO 8601, or `null` until
+  recorded; a milestone's is its backing task's). It is added after the registry tool
+  runs (`McpTool.augment`), so the access check has already decided what is shown and
+  the in-app agent, which shares those tools, sees none of it.
+- **`get_progress_history`** (`task_id`, `since`, `limit`) lists what changed at or
+  under a task or a milestone's own task row, newest first. Each entry has the
+  changed task (`task_id`, `display_id`, `title`), `depth` (0 its own change, 1 a
+  direct child's), `action_type` and `field`, `actor`, `ts` and `via`. `since` is an
+  ISO date or datetime, `limit` 1-100 (default 30), `has_more` says whether older
+  entries remain. It is **MCP-only** and needs **project membership**: stricter than
+  `get_task`, which also admits the assignee and reporter, because this tool names
+  tasks other than the one asked about. Bulk moves (a milestone or project move) and
+  automatic Blocked/Open flips are not listed: they are not progress.
+- **`get_stale_tasks`** now counts progress under a task: a milestone or parent whose
+  sub-tasks are moving is not stale. Unlike the rest of this section it changed the
+  registry tool itself, because the filter has to run before the tool's `limit`.
 
 ## 5. Protocol notes
 

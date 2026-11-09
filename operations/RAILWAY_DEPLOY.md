@@ -2263,6 +2263,44 @@ checked=N still_open=N closed_on_github=N tasks_closed=0`, plus a
 `[dry-run] owner/repo#N is merged on GitHub` line for each PR it would apply.
 A real run prints the same without the prefix, with `tasks_closed` filled in.
 
+### 4.23 backend-django — task progress backfill (one-off, MIP-1351)
+
+genos-api #692 adds `TaskMaster.last_progress_at` and the `TaskProgressFact` table
+(migration `0238_task_progress`: a nullable column and a new table, so the migration
+itself is cheap). The new writer only sees changes made after it ships, so existing
+tasks have no value until this runs once. Design, rules and costs:
+[`TASK_PROGRESS.md`](TASK_PROGRESS.md).
+
+After the deploy, on the container (never `railway run`, §Topology):
+
+```bash
+# 1. What it would do. Writes nothing; safe to repeat.
+railway ssh --service backend-django \
+  "python manage.py backfill_task_progress --dry-run"
+
+# 2. The real run. Idempotent, so a rerun after a failure is safe.
+railway ssh --service backend-django \
+  "python manage.py backfill_task_progress"
+
+# Or one team first:
+railway ssh --service backend-django \
+  "python manage.py backfill_task_progress --team <team_id>"
+```
+
+Expected: one summary line, `added N progress fact(s); moved last_progress_at on N
+task(s).` (`would add` / `would move` with `--dry-run`). A second real run prints
+`added 0 ... moved ... on 0 task(s)`, which is how to tell it finished.
+
+- It reads the tree **as it is today**, so history from before the release is
+  attributed to a task's current ancestors. It is approximate wherever a task has
+  moved; everything after is exact.
+- It only raises `last_progress_at`, never lowers it, and never writes
+  `ts_updated_at` (no browser is told to refetch every task).
+- Until it has run, the Last Progress column shows "-" and the milestone card shows
+  nothing, for tasks nobody has changed since the release. That is expected, not a bug.
+- No rollback is needed for the data: the column and table are additive. To roll the
+  release back, `python manage.py migrate origin 0237` drops both.
+
 ---
 
 ## 5. Point each service at its Root Directory (one-time, dashboard)
