@@ -2651,6 +2651,16 @@ railway open
 
 ## Troubleshooting
 
+### Deploy fails with `Conflicting migrations detected; multiple leaf nodes`
+
+Two PRs added a migration off the same parent and both merged. `manage.py migrate`
+refuses to run, the deploy fails loudly, and production stays on the last good build.
+Fix it with a merge migration, not a rename; the steps, and why a rename is wrong, are
+in [`MCP_SERVER.md` §6.3](MCP_SERVER.md). Since MIP-1098 the second PR is flagged
+red (`migration-leaf` status) before it can merge, as long as `migration-leaf` is in
+the api branch ruleset's required checks. To see where the graph stands without Django:
+`python3 scripts/check_migration_leaves.py .` in a genos-api checkout.
+
 ### `ModuleNotFoundError: No module named 'opensearchpy'` (or similar AI packages)
 
 The root `Pipfile.lock` is stale and missing the AI/search packages. The `backend_django/Dockerfile` installs them directly with `pip install` after `pipenv sync`. If you see this error, verify the Dockerfile contains:
