@@ -11,11 +11,11 @@ The role vocabulary is `genos-api/origin/services/member_roles.py`; the removal 
 One rule for all three places, `can_remove_member(actor, target)`, on resolved roles (the owner's
 stored column value is `viewer`, so a role is always read through `resolve_*_role`):
 
-| The actor is | May remove |
-| --- | --- |
-| Owner | anyone except the owner |
-| Editor | viewers and guests only |
-| Viewer or guest | no one |
+| The actor is    | May remove              |
+| --------------- | ----------------------- |
+| Owner           | anyone except the owner |
+| Editor          | viewers and guests only |
+| Viewer or guest | no one                  |
 
 Nobody removes **themselves** this way (that is **Leave**), and the owner can be neither removed nor
 leave: transfer ownership first. The reason an editor cannot remove another editor is the same one
@@ -23,12 +23,12 @@ that kept team API keys owner-only: it is a dispute between peers with nobody ab
 to. A request the caller may not make is answered like one about something that does not exist
 (404), so a member learns nothing about people they may not remove.
 
-| Where | Endpoint | Notes |
-| --- | --- | --- |
-| Team | `POST /api/v2/team/member/remove/` `{team_id, user_id, unassign_open_tasks}` | `GET` with the same ids returns `openWork` for the confirm dialog |
-| Project | `POST /api/v2/project/member/remove/` `{project_id, user_id, unassign_open_tasks}` | same `GET`; counts the work **in that project** |
-| Group chat | `DELETE /api/v3/channels/{id}/members/{user}/` | existed; now follows the same rule. The channel owner cannot leave either. A manager's removal is recorded |
-| Project, from an AI app | `manage_project_members` `action: "remove"` | the same service; destructive on MCP, so it needs the key's opt-in |
+| Where                   | Endpoint                                                                           | Notes                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Team                    | `POST /api/v2/team/member/remove/` `{team_id, user_id, unassign_open_tasks}`       | `GET` with the same ids returns `openWork` for the confirm dialog                                          |
+| Project                 | `POST /api/v2/project/member/remove/` `{project_id, user_id, unassign_open_tasks}` | same `GET`; counts the work **in that project**                                                            |
+| Group chat              | `DELETE /api/v3/channels/{id}/members/{user}/`                                     | existed; now follows the same rule. The channel owner cannot leave either. A manager's removal is recorded |
+| Project, from an AI app | `manage_project_members` `action: "remove"`                                        | the same service; destructive on MCP, so it needs the key's opt-in                                         |
 
 `unassign_open_tasks` is read as a literal `true` only. The app ticks it by default.
 
@@ -75,12 +75,12 @@ are working in is the one they lost it forgets the saved team and reloads. See
 
 ## 4. Integrations: what the team can see and end
 
-| Integration | Seen by | Ended by |
-| --- | --- | --- |
-| Team API keys (`GET/DELETE /api/v2/team/api-keys/`) | owner and editors; each row says `revocable` | the owner any key; an editor a viewer's or their own |
-| Connected AI apps (`GET/DELETE /api/v2/team/mcp-connections/`) | owner and editors | the same rule. Ending removes **only this team** from the app: the person's other teams keep working, and an app left with no team ends |
-| Pending invites (`GET /api/v2/team/invites/`, `POST /api/v2/team/invite/revoke/`) | owner and editors | owner, editors, or the person who sent that invite; the link stops working at once |
-| Personal API tokens, Google and GitHub accounts | the person only | the person only (they span their other teams) |
+| Integration                                                                       | Seen by                                      | Ended by                                                                                                                                |
+| --------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Team API keys (`GET/DELETE /api/v2/team/api-keys/`)                               | owner and editors; each row says `revocable` | the owner any key; an editor a viewer's or their own                                                                                    |
+| Connected AI apps (`GET/DELETE /api/v2/team/mcp-connections/`)                    | owner and editors                            | the same rule. Ending removes **only this team** from the app: the person's other teams keep working, and an app left with no team ends |
+| Pending invites (`GET /api/v2/team/invites/`, `POST /api/v2/team/invite/revoke/`) | owner and editors                            | owner, editors, or the person who sent that invite; the link stops working at once                                                      |
+| Personal API tokens, Google and GitHub accounts                                   | the person only                              | the person only (they span their other teams)                                                                                           |
 
 The security log stays owner-only. A removed member's **personal** tokens are not revoked: each request
 re-checks team membership, so they stop working for this team on their own. If the person who
