@@ -117,6 +117,8 @@ import { g, type, focusRing } from "../theme/tokens";
 | `text-disabled` | Disabled controls only |
 | `accent`, `accent-hover`, `accent-fg` | Solid accent fill and the text on it |
 | `accent-text` | Links, selected labels, accent icons (AA on every surface and on its own selected tint) |
+| `link`, `link-visited`, `link-hover` | Links, quote bars and code ink inside chat bubbles and comments (MIP-1317). Dark 9.5:1 or more, light AA, on every bubble fill, per theme |
+| `text-quote` | Quoted text in a bubble: dimmer than `text`, 7:1 (light) / 9.5:1 (dark) on every bubble fill |
 | `accent-subtle`, `accent-border` | Selected row or nav item |
 | `focus` | The focus ring (`focusRing`) |
 | `brand-gradient` | Primary button and Genos moments only |
