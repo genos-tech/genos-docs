@@ -1563,11 +1563,29 @@ migration, written meanwhile on `0220_worklog`, had to be renumbered `0222`.
   both or neither, where renaming breaks one that recorded the old name. Check it
   with the real `migrate` on a fresh database, on one at production's state (only
   one of the two applied) and on one with only the other applied.
-- CI's `makemigrations --check` flags the conflict only on the run after the
-  second merge: the run on that merge commit failed at its "Migration drift check"
-  step, but a failed CI run on `main` is not what stops a deploy. Two settings would
-  catch it earlier and are Ken's to decide: requiring branches to be up to date
-  before merging, and holding a deploy until CI passes on `main`.
+- **The guard (MIP-1098).** CI's `makemigrations --check` tests a PR merged with the
+  `main` of the moment it ran, so the second PR's green check was stale once the first
+  merged, and the failure showed only on the run after the second merge, which does not
+  stop a deploy. Since MIP-1098 `.github/workflows/migration-guard.yml` posts a commit
+  status, `migration-leaf`, on a PR's head: when the PR is opened or updated (the PR
+  merged with its base must have exactly one leaf migration per app), and again for
+  every **open PR that touches a migrations folder** each time `main` changes. So when
+  PR A merges, PR B turns red within about a minute, **before** B is merged, and no
+  other PR is re-run or has to be updated. The check is
+  `scripts/check_migration_leaves.py` (standard library only, about a second, also the
+  first step of CI). It fails on any app with more than one leaf, names the files, and
+  exits 2, never a pass, when nothing could be read. `migration-leaf` is a required
+  check in the api branch ruleset. A red one means: rebase onto `main` and renumber, or
+  add a merge migration (the next bullet decides which).
+- Why not "require branches to be up to date": it applies to every required check, so
+  after each merge every other open PR would have to be updated and run its full CI
+  (about 10 to 15 minutes) before it could merge, and a batch of five becomes an hour
+  of waiting. The guard does the one check that has this failure mode and nothing else.
+- The guard can be exercised without touching `main`: run the workflow on a scratch
+  base branch (it re-tests the branch that was pushed, or the `base` input of a manual
+  run), with two PRs that add the same number. That is how it was proven on
+  2026-11-10: PR B was green alone, turned red 90 seconds after A merged into the
+  scratch base, and went green again once renumbered.
 - A rebase needs a force-push, which the tooling guards; merging `main` into the
   branch and adding a commit that renumbers the migration is an ordinary push.
 
