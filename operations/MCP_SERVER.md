@@ -335,6 +335,24 @@ read as "no move", because a to-do's day can't be cleared. `delete_todo_item`
 deletes the to-do, its sub-items and their reminders. Someone else's to-do is
 answered "Todo item N not found.", the same as one that does not exist.
 
+**To-do notes are markdown** (MIP-1334). A to-do's notes are a BlockNote document,
+edited in the app by the same editor family as a task body. `create_todo_item` and
+`update_todo_item` take them as `notes_text` in **markdown**, parsed by the converter
+task bodies use: links, **bold**, *italic*, `code`, bullet, numbered and `- [ ]`
+check lists, code fences, tables, and the `@`/`#` chips (`[@Ken](user:<uuid>)`,
+`#PRJ-123`). One difference from a task body: each line of running text stays its
+own line (a single newline is not joined into one paragraph), so a plain-text note
+looks as it did before this change. A chip shows the person or object and notifies
+nobody, which is true of every to-do. `notes_text: ""` clears the notes, and
+leaving it out leaves them. `update_todo_item` **replaces** the whole body, so read
+it first: `list_today_todos` and `list_uncompleted_todos` return `notes_markdown`
+for a to-do that has notes (and omit the field for one that has none), and what
+they return can be sent back as `notes_text` without losing the links and lists a
+person typed in the editor. In the app the notes editor has the task body's tools
+(the `/` menu, the drag handle, the link toolbar, tables, headings, quotes), minus
+media: a to-do has nowhere to upload a file to, so there is no image, video, audio,
+file or GIF.
+
 **Comments and descriptions** (MIP-880). `update_comment` and `delete_comment`
 act on the caller's **own** comments. `comment_id` and each comment's `sender_id`
 come from `get_task`, and someone else's comment is answered like a missing one.
