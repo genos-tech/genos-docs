@@ -1566,17 +1566,22 @@ migration, written meanwhile on `0220_worklog`, had to be renumbered `0222`.
 - **The guard (MIP-1098).** CI's `makemigrations --check` tests a PR merged with the
   `main` of the moment it ran, so the second PR's green check was stale once the first
   merged, and the failure showed only on the run after the second merge, which does not
-  stop a deploy. Since MIP-1098 `.github/workflows/migration-guard.yml` posts a commit
-  status, `migration-leaf`, on a PR's head: when the PR is opened or updated (the PR
-  merged with its base must have exactly one leaf migration per app), and again for
-  every **open PR that touches a migrations folder** each time `main` changes. So when
-  PR A merges, PR B turns red within about a minute, **before** B is merged, and no
-  other PR is re-run or has to be updated. The check is
-  `scripts/check_migration_leaves.py` (standard library only, about a second, also the
-  first step of CI). It fails on any app with more than one leaf, names the files, and
-  exits 2, never a pass, when nothing could be read. `migration-leaf` is a required
-  check in the api branch ruleset. A red one means: rebase onto `main` and renumber, or
-  add a merge migration (the next bullet decides which).
+  stop a deploy. Since MIP-1098 the commit status `migration-leaf` on a PR's head is a
+  **required check** on the api branch ruleset, and it is posted two ways:
+  - when a PR is opened or updated, `.github/workflows/migration-guard.yml` merges it with its
+    base and checks that each app has exactly one leaf migration. That job only **runs** the
+    check, with no write access, and `migration-guard-report.yml` (a `workflow_run`) posts the
+    status from the result, because a Dependabot or fork PR gets a read-only token and
+    could not post it, which would leave the PR "Expected" and blocked forever;
+  - each time `main` changes, every **open PR** is tested again against it and gets a status
+    from the push run. A PR that touches migrations is merged into `main` and checked, so when
+    PR A merges, PR B turns red within about a minute, **before** B is merged; one that
+    touches none is posted green, which also covers a PR opened before the guard existed.
+  The check is `scripts/check_migration_leaves.py` (standard library only, about a second,
+  also the first step of CI). It fails on any app with more than one leaf, names the files,
+  and exits 2, never a pass, when nothing could be read. A red one means: rebase onto `main`
+  and renumber, or add a merge migration (the next bullet decides which). A PR stuck on
+  "Expected" for `migration-leaf` has no status yet: push to it, or run the workflow by hand.
 - Why not "require branches to be up to date": it applies to every required check, so
   after each merge every other open PR would have to be updated and run its full CI
   (about 10 to 15 minutes) before it could merge, and a batch of five becomes an hour
