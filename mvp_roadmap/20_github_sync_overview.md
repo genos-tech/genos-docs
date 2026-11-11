@@ -195,9 +195,10 @@ This means the server-side staleness ceiling is **~0 seconds** after a GitHub st
 Two layers:
 
 - **`prStatusCache`** — module-scoped 60s TTL keyed by PR URL ([`genos-frontend/src/features/integrations/services/prStatusCache.ts`](../genos-frontend/src/features/integrations/services/prStatusCache.ts)). Used by both the PR column badge and the LinkedPrCard.
+- **PR column re-sync** (MIP-1409) — after its first load, the task table's PR column asks again when [`prResync`](../genos-frontend/src/features/integrations/services/prResync.ts) says so: the header's **Refresh tasks** click (every row, with `?fresh=1`, and each shown PR's detail past the cache) and a poll about once a minute (only rows that show an **open or draft** PR, without `?fresh=1`). The poll is deliberately narrow: a server miss is one GitHub call per matching branch, the server TTL (60s) equals the poll interval so every poll is a miss, and the table mounts a cell per row. It runs only while a PR cell is mounted, skips a tick while the tab is hidden or offline, and backs off (2 / 4 / 8 min) after failed polls. A failed re-sync, or a poll that answers "no PRs" for a row that had some, leaves the chips as they were.
 - **TaskMainBlock window-focus listeners** — added for the Branches and Links sections so a user who alt-tabs from GitHub back to the app gets a refetch without changing tasks. Listeners are server-cache-respecting (60s); the `?fresh=1` bypass only fires from the manual refresh icons.
 
-There's no push channel from backend → frontend for invalidation. End-to-end staleness for the PR badge is **0–60 seconds** after the webhook fires (server cache: 0s, frontend cache: up to 60s). The TaskMainBlock surfaces narrow that further via focus refetch + manual refresh.
+There's no push channel from backend → frontend for invalidation. End-to-end staleness for the PR badge's **state** is about **one minute** while the table is open and the PR is open or draft (server cache: 0s after the webhook; the poll picks it up on its next tick), and a **Refresh tasks** click shows it at once. A **finished** PR (merged or closed) and a row with no PR are not polled: they update on a click or when the table is re-opened. The CI dot has no webhook (GitHub sends none for CI finishing) and the PR detail route has no `fresh` option, so after a click it can still be up to 60s old. The TaskMainBlock surfaces narrow that further via focus refetch + manual refresh.
 
 ### 5.4 Refresh behaviors (no real-time push)
 
@@ -205,12 +206,12 @@ There's no push channel from backend → frontend for invalidation. End-to-end s
 |---|---|
 | Branch chips (TaskMainBlock) | Task open · window focus · "Refresh branches" icon (server-cache bypass) |
 | Links / auto-linked PR cards (TaskMainBlock) | Task open · window focus · "Refresh linked PRs" icon (server-cache bypass) |
-| PR badge (task table column) | Table mount / cell first paint (then 60s frontend cache) |
+| PR badge (task table column) | Table mount / cell first paint (then 60s frontend cache) · **Refresh tasks** click (every row, server-cache bypass) · about once a minute while mounted (open / draft PRs only) |
 | PR-card hover details | Card mount (then 60s frontend cache) |
 | Activity feed (incl. PR comments) | Task open / Activity tab open |
 | Auto-closed task status | Next task list fetch / task open |
 
-Webhook events do not trigger a UI re-render — the UI relies on natural re-fetch cadence, focus events, and the manual refresh icons.
+Webhook events do not trigger a UI re-render — the UI relies on natural re-fetch cadence, the PR column's once-a-minute poll, focus events, and the manual refresh icons.
 
 ### 5.5 Manual refresh icons & cache bypass
 
