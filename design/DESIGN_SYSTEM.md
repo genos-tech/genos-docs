@@ -297,15 +297,24 @@ A sweep PR (or any PR that removes old patterns) does:
 1. Replace the literals with roles / shared components.
 2. `npm run ratchet:update` in `genos-frontend`. It rewrites the baseline with the
    current counts, prints the new totals, and **refuses to raise any number**.
-3. Commit `scripts/design-ratchet-baseline.json` with the sweep.
+3. Commit `scripts/design-ratchet-baseline.json` with the sweep, **unless** another open
+   PR lowers the same area (see below).
 
 The file is built for parallel PRs: sorted keys, one `"<area>:<metric>": count` per
 line, zeros omitted (absent means 0), no totals or dates. Two sweeps lowering different
-lines merge cleanly. If two PRs touch neighbouring lines and git conflicts, take either
-side and run `npm run ratchet:update` again.
+lines merge cleanly.
 
-If you forget step 2 nothing breaks: the guard passes with the old, higher baseline. It
-only means the slack is not locked in, so a later PR could spend it. Run the update.
+Two sweeps lowering the **same** line (a big area such as `features/tasks`) cannot merge
+textually: each says "787 -> N", and the right answer is a third number (MIP-1303 and
+MIP-1329 met on exactly this). Then take either side and run `npm run ratchet:update` on
+the merged tree: it measures the real counts and refuses to raise any.
+
+**Committing the lowered baseline is optional.** The guard only fails when a count
+*rises*, so if you skip step 3 (or step 2) nothing breaks: it passes against the old,
+higher baseline. It only means the slack is not locked in, so a later PR could spend it.
+`npm run ratchet:slack` lists exactly what is unlocked (read-only, exit 0), and CI's
+report-only `frontend-quality` job prints the same on every run. Lock it in with
+`npm run ratchet:update` in a commit of its own, or with the next sweep.
 
 ### How to read a failure
 
@@ -333,3 +342,4 @@ Design ratchet: the old design patterns may only decrease, and these went up.
 - Moving a file from one area to another shows up as a rise in the destination and
   needs `--allow-raise` once.
 - `npm run ratchet:update -- --report` prints the current totals and writes nothing.
+- `npm run ratchet:slack` lists the counts below the baseline (unlocked progress) and writes nothing.
