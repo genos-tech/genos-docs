@@ -111,12 +111,15 @@ import { g, type, focusRing } from "../theme/tokens";
 | `surface-raised` | Menus, popovers, modals |
 | `hover`, `active` | Hovered and pressed items (translucent) |
 | `border-subtle`, `border`, `border-strong` | Row dividers; inputs, cards, chips; hovered inputs |
-| `text` | Titles, body (AA) |
+| `text` | Titles, body (AA). Dark lightness 0.97 since MIP-1388 (was 0.955), so the received dark bubble's body text can read as it did on its old hex |
 | `text-secondary` | Labels, descriptions (AA) |
 | `text-tertiary` | IDs, timestamps, placeholders. 3:1, so it never carries the only copy of anything |
 | `text-disabled` | Disabled controls only |
 | `accent`, `accent-hover`, `accent-fg` | Solid accent fill and the text on it |
 | `accent-text` | Links, selected labels, accent icons (AA on every surface and on its own selected tint) |
+| `link`, `link-visited`, `link-hover` | Links, quote bars and code ink inside chat bubbles and comments (MIP-1317). Dark 9.5:1 or more, light AA, on every bubble fill, per theme |
+| `text-quote` | Quoted text in a bubble: dimmer than `text`, 7:1 (light) / 9.5:1 (dark) on every bubble fill |
+| `text-code` | Inline code in a chat bubble, over the `active` wash (MIP-1388). Dark: the warning amber lightened until 7.4:1 on every bubble fill; light: `warning-text` |
 | `accent-subtle`, `accent-border` | Selected row or nav item |
 | `focus` | The focus ring (`focusRing`) |
 | `brand-gradient` | Primary button and Genos moments only |
