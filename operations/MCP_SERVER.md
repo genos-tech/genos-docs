@@ -168,6 +168,7 @@ says why.
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone, dependency neighbours and subtasks |
+| `list_my_unread` | **MCP only** (§3.17). What you have **not read**, as raw data plus counts, for "what happened while I was away": chats, threads, task comments, mentions and note comments grouped by item, and stats that cover everything while the items are capped. Read only; it marks nothing read and summarizes nothing |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused, the AI effort of one that uses AI) and the jobs a schedule can run, with their parameters, whether they use AI, their default effort and an estimate of what a run costs at each level |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -762,6 +763,7 @@ view and nobody else's.
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
 | `get_item_line` | read | One task's line, §3.12 |
+| `list_my_unread` | read | What the member has not read, §3.17 |
 
 **`get_my_briefing`** answers "catch me up" and "plan my day" from what
 already exists, for the person asking. Arguments: `window` (`since_last`, the
@@ -1348,6 +1350,75 @@ moves when a *sub-task* changes, which the task's own history does not show, so
 - **`get_stale_tasks`** now counts progress under a task: a milestone or parent whose
   sub-tasks are moving is not stale. Unlike the rest of this section it changed the
   registry tool itself, because the filter has to run before the tool's `limit`.
+
+### 3.17 What you have not read: `list_my_unread` (MIP-1375)
+
+**Status:** genos-api #710.
+
+"What happened in Genos while I was away" cannot be answered by reading every chat and task
+comment: that is slow, and expensive for a model. Genos already knows what a person has not
+read, so `list_my_unread` hands that over as **data** and leaves the summary to the model that
+asked (Claude over MCP; the in-app agent and a "while you were away" screen are the intended
+next readers). It summarizes nothing, ranks nothing and **marks nothing read**. MCP only (§8)
+for now, and the member's own view. The same answer is `GET /api/v3/activities/unread/?team_id=`
+(`since`, `limit`, `kinds` comma-separated, `chat_id`, `task_id`), one service behind both:
+`origin/services/unread_digest.py`; the tool is
+`origin/views/public/mcp/secretary/list_my_unread.py`.
+
+**Where "unread" comes from.** The member's own `Activity` rows with `is_read=false` in the
+team (the rows the app's Activity sidebar shows): a message in a DM, group or multi-person
+chat; a reply in a thread they are in; an @mention in a chat, a task comment, a task
+description or a note; a comment on a task or note they hold; a reaction on their message. The
+chat read cursor clears a chat's rows as it moves, so for chats this is the cursor's view. Plain
+messages in a **project chat** that mention nobody write no row and are not included (Ken,
+2026-11-12); a mention or reply there is. The inbox is only **counted** (`stats.inbox`); read it
+with `list_my_inbox`.
+
+**Arguments.** `since` (an ISO time, in the member's zone if it has no offset; default the last
+30 days, at most 31), `limit` (events across all items, default 100, at most 300), `kinds` (any
+of `dm`, `gm`, `mdm`, `pm`, `task`, `note`), and one of `chat_id` or `task_id` (a display id,
+URL or number) to read **everything** unread in that one chat or task. `kinds`, `chat_id` and
+`task_id` narrow the items; `stats` always describes everything.
+
+**What comes back.**
+
+| Part | What it is |
+| --- | --- |
+| `stats` | `unread` (rows), `items`, `by_place` (dm, gm, mdm, pm, task, note), `by_reason` (message, reply, mention, comment, reaction, assigned), `inbox` (`unread`, `requests`), `possibly_seen`, `hidden`, and `complete` |
+| `items` | Chats, threads, tasks and notes with unread, **newest first**, 50 at most. Each has its `unread` count, `by_reason`, `people`, `first_at`, `latest_at`, what it is (a task has `display_id`, `title`, `status`, `project`; a note `title` and `note_type`; a thread its `thread_root`, the message it answers) and its newest `events` (8, or up to `limit` when one chat or task is asked for) **oldest to newest**, so an item reads as one story. `events_omitted` says how many it left out |
+| `events` | `at`, `reason`, `by`, `text` (the full text, up to 2,000 characters), `in` (`comment` or `body` for a mention or comment inside a task or note), `message_id` for chat events, and `opened_since` (below) |
+| `returned`, `truncated` | What this response holds, and how many items and events it left out |
+
+A task comment is an event **on its task**, not on the project chat it is mirrored into. A
+reaction is counted (`by_reason`, an item's `reactions`) but is not an event.
+
+**The numbers are complete; the data is capped.** `stats` counts every unread row that passed the
+access check, so a reader can tell "this is everything" from "this is the first 60 of 400" and
+say which. `stats.complete` is `false` only when even the pool of rows looked at (2,000, newest
+first) overflowed.
+
+**Access is decided now.** An unread row can outlive the member's access: they left the chat,
+lost the project, or the note was unshared after they were notified. Every item is re-checked
+with the rule of the read tools (`readable_chats_qs`, `LabelAccess.tasks`,
+`LabelAccess.note_title`), and one the member cannot open is **absent from the data and from
+every number**; only `stats.hidden` counts it (`no_access`, `deleted`, `unrecognised`, and
+`not_checked`: notes beyond the 60 checked per call, which are not handed over unchecked). Not
+even a title is given. Names stay `someone` for a person the member may not see
+(`get_team_members`' rule). All text and names are fenced (`wrap_workspace_content`).
+
+**`opened_since` is a hint, never a filter.** A task or note the member opened *after* an event
+may have shown them that event, but opening a page is not reading a comment. The event is kept,
+flagged `opened_since`, and counted in `stats.possibly_seen`; the model says "possibly seen". A
+digest that guesses silence loses exactly what it exists to catch. (Opening a task should itself
+mark its activity read: MIP-1421.)
+
+**Cost.** A fixed number of queries however large the account (the pool, chats, tasks, the two
+"opened at" lists, names, message text, the inbox counts), plus a few per **distinct** note,
+capped. A test holds the count flat as chats and tasks grow. No model is called.
+
+**Not in the in-app agent yet.** It lives in `secretary/`, outside `origin/search_engine/`, on
+purpose: registering a tool the in-app model sees changes what it sees and runs the billed
+`agent-evals`. That is its own task.
 
 ## 5. Protocol notes
 
