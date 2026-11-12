@@ -369,3 +369,12 @@ revalidation should have run on becoming visible.
 - Horizon is one year (`MAX_HORIZON`).
 - Snooze is "set another time" — there is no one-tap snooze on the
   delivered notification yet.
+
+## Task comments
+
+A task comment is also written as a v3 `Message` (a thread reply under the PM task header, id
+`uuid5(NS, "{task_id}-{comment_id}")`, `metadata.taskCommentId` set). A comment's flag and reminder are the
+message ones on that row, so everything above applies unchanged. `GET /api/v2/task/comment/` returns the mirror's
+`messageId` (null when it is missing). The inbox card for such a message links to the Comments tab,
+`/workspace/chat/pm/<channel>/thread/<task id>/comment/<comment id>`, which highlights the comment; the generic
+`thread/<root>/message/<seq>` link opens the right task but cannot pick the comment (MIP-1437).
