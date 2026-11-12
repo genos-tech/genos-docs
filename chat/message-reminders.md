@@ -378,3 +378,20 @@ message ones on that row, so everything above applies unchanged. `GET /api/v2/ta
 `messageId` (null when it is missing). The inbox card for such a message links to the Comments tab,
 `/workspace/chat/pm/<channel>/thread/<task id>/comment/<comment id>`, which highlights the comment; the generic
 `thread/<root>/message/<seq>` link opens the right task but cannot pick the comment (MIP-1437).
+
+### A comment with no mirror
+
+The mirror is written right after the comment is saved, best-effort: a failure is logged and swallowed, because the
+comment must never be undone by an observer. A comment left without its mirror cannot be flagged or reminded (its
+`messageId` is null, so the menu does not offer either), and it raised no mention activity. There is no background job
+that notices (the "drift cron" mentioned in old code comments does not exist). Run, from the API:
+
+```
+python manage.py repair_task_comment_mirrors            # report only
+python manage.py repair_task_comment_mirrors --apply    # write the missing mirrors
+```
+
+The report counts the live comments as `mirrored`, `missing` (what `--apply` writes), `unmirrorable` (the task has no
+project or the project has no PM channel, so fix that first) and `tombstoned` (mirror deleted while the comment is live;
+left alone). `--task-id`, `--project-id` and `--limit` narrow it. A repaired mirror keeps the comment's sent time and
+raises no activity or push. It is idempotent. (MIP-1440)
