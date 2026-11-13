@@ -2,6 +2,20 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## genos-workflow and genos-product-team
+
+### v0.2 (2026-11-14)
+Added: **when you finish a task, leave one completion comment, always in the same shape.**
+Real situation: an assistant prepared several PRs for one task and left separate comments, some
+helpful and some not; a reader who saw one PR could merge it although it should not go in alone,
+and had to piece together the order, what the merge would close, and what was still theirs to do.
+- `genos-workflow`: the completion comment (ready or not, every deliverable and whether it is safe
+  alone, the order, what the user does, what happens by itself, what is still open), and marking a
+  not-ready deliverable where the user will meet it (draft state, title, top of the description).
+- `genos-product-team`: the "Ready to merge" comment for a task's PRs (table with merge order, CI,
+  and "safe alone / only after / must not be merged alone"), PRs not ready are drafts, and
+  templates for both.
+
 ## genos-product-team
 
 ### v0.1 (2026-11-13)

@@ -81,6 +81,27 @@ Before you stop, or when the user says "wrap up": leave the task in a state some
 resume from. Status set honestly, one closing comment with the next step, and the open
 questions listed. Templates are in `references/templates.md`.
 
+**When you finish a task, leave a completion comment, every time.** If the user has to do
+something with what you made (review, merge, approve, publish), this comment is how they know
+the work is ready and what to do. People act on the first thing they see: if a task has three
+deliverables and one is visible on its own, they may use that one, even when it is harmful or
+useless without the others. So do not leave readiness to be guessed from scattered comments.
+Write one comment, always in the same shape, that says:
+
+1. **Ready or not ready**, in the first line ("Ready for you" / "Not ready: waiting on X").
+2. **Every deliverable, with a link**, and for each one: ready, on hold, or **must not be used
+   on its own** (and why).
+3. **The order** the user should act in.
+4. **What the user has to do**, as numbered steps, and what you will do after.
+5. **What happens by itself** (for example a merge that closes the task) and what you will fix
+   afterwards.
+6. **What is still open and who has it**, and what you checked and did not check.
+
+Where a deliverable must not be used alone, also say so **where the user will meet it**, not
+only in the task: its title or the top of its description, or a "draft" state. A single
+deliverable that is safe on its own still gets the comment ("Ready for you: one document, safe
+on its own, nothing else needed"). The template is in `references/templates.md`.
+
 ## What goes where
 
 | It is... | Put it in | Why |
