@@ -187,3 +187,10 @@ Delivery: `add_task_delivery`, `find_task_by_delivery`. Recover: `restore_task_b
 authority on parameters; this skill is about judgment, not syntax.
 
 See `references/templates.md` for comment and note templates.
+
+## Role skills
+
+This skill is for everyone. If the user's work is software, product or data science work,
+also use `genos-product-team`, which adds how tasks and GitHub branches and pull requests
+stay linked, what to check before closing, and when to stop before merging or deploying. It
+builds on this skill and does not repeat it.

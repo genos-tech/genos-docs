@@ -2,6 +2,28 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## genos-product-team
+
+### v0.1 (2026-11-13)
+First role skill, layered on `genos-workflow`, for people who ship software (engineers, product
+managers, designers, QA, data scientists). It exists because a lot of Genos work is tied to
+GitHub, and the base skill deliberately says nothing about code:
+
+- A task and its branch/PR stay linked (display id in the branch name, `add_task_delivery`,
+  `find_task_by_delivery`, `get_pr` before closing), because a merge can close a task that is
+  only partly done and a reader cannot see what shipped.
+- Check the main branch before filing or fixing a bug (it may already be fixed), and
+  reproduce first, because a bug filed from stale information had to be deleted.
+- Run the whole test suite before a PR and report evidence, not belief, because shared
+  behaviour is pinned by tests in modules that look unrelated.
+- Merging, deploying, migrations and production changes are the user's decision.
+- Planning and reporting (milestones with an order of work, sprint summaries built from the
+  data), data science (an experiment record that makes a result repeatable), QA, design and
+  releases, each short, with templates in `references/`.
+
+Open questions: should engineers and product managers be two skills? Which GitHub-related
+rules need a per-team override (some teams let the assistant merge)?
+
 ## genos-workflow
 
 ### v0.1 (2026-11-13)

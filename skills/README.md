@@ -7,25 +7,66 @@ syntax comes from the tool descriptions the connector already publishes.
 
 These skills are written for **any Genos user**. They must stay general: no names, no
 project or ticket ids of a particular workspace, no internal system details, no assumptions
-about a company's process. Use `PRJ-123`-style placeholders in examples.
+about one company's process. Use `PRJ-123`-style placeholders in examples.
+
+## How the skills fit together
+
+Two layers:
+
+1. **The base skill, for everyone:** [`genos-workflow`](genos-workflow/SKILL.md). The working
+   loop, what goes where, statuses, when to ask. Every user installs it.
+2. **Role skills, one per kind of work:** they **add to** the base skill and never repeat it.
+   A role skill covers what is specific to a job: its vocabulary, its usual artifacts, the
+   Genos features that job leans on, and the questions the assistant must ask first.
+
+A role skill starts by saying "read `genos-workflow` first" and links to it. If a rule is
+useful to everyone, it belongs in the base skill, not in a role skill.
+
+### Naming
+
+- The base skill is `genos-workflow`.
+- A role skill is `genos-<group>`, where `<group>` is a **general name for a kind of team or
+  work**, not one job title (`genos-product-team`, not `genos-backend-engineer`). People
+  with different titles who work together share a skill; one person can use several.
+- Keep the description specific enough that the assistant loads it only when the work
+  matches (words a user of that job would say), and says "use together with genos-workflow".
+
+### Adding a role skill
+
+1. Interview or observe real users of that job: what they track in Genos, what they get wrong,
+   what they ask the assistant to do each week.
+2. Write `genos-<group>/SKILL.md` (short; judgment, not syntax) and put detail in
+   `references/` (templates, one page per Genos feature the job leans on).
+3. Grep it for names, ids and internal details. Keep examples generic.
+4. Add a row below and a line to [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Skills
 
-| Skill | What it covers | Status |
-| --- | --- | --- |
-| [`genos-workflow`](genos-workflow/SKILL.md) | Day-to-day work: orient, plan, do, record, hand off. What goes in a task, a comment or a note; when to create a task; statuses; when to ask the user first. | v0.1, first draft |
+| Skill | Layer | For | Status |
+| --- | --- | --- | --- |
+| [`genos-workflow`](genos-workflow/SKILL.md) | base | Everyone: orient, plan, do, record, hand off; what goes in a task, comment or note; statuses; when to ask first | v0.1 |
+| [`genos-product-team`](genos-product-team/SKILL.md) | role | Software engineers, product managers, designers, QA, data scientists: tasks and GitHub branches/PRs, bugs, sprints and milestones, releases, experiments | v0.1 |
 
-Planned (not written yet):
+Ideas for more role skills, in no order, **not written yet** (each needs the interview step
+above before it is written):
 
-- `genos-setup`: first-time setup (account and team come from the user; then the connector,
-  projects, group chats, tags), and what the assistant may and may not set up on its own.
-- A planning skill: breaking a goal into a milestone and tasks with an order of work.
-- A weekly/daily review skill: the briefing, what changed, what to do next, wrap-up.
+| Possible skill | For |
+| --- | --- |
+| `genos-marketing-team` | Marketing, content, communications: campaigns, content calendars, launches, publishing checklists, approvals |
+| `genos-research-team` | Scientists and researchers: literature, experiments, protocols, results, reproducibility |
+| `genos-sales-team` | Sales, customer success, account teams: accounts, deals, follow-ups, customer requests |
+| `genos-operations-team` | Operations, support, finance, HR: recurring processes, checklists, requests, handovers |
+| `genos-student` | Students and learners: courses, assignments, study plans, project work |
+| `genos-founder` | Founders and small teams doing several jobs: weekly planning, priorities, investor and customer updates |
+
+Other setup-type skills (also not written): first-time setup of a workspace, and a daily and
+weekly review.
 
 ## Using a skill
 
 - **Claude Code:** copy the skill folder (for example `genos-workflow/`) into a
   `.claude/skills/` folder of your project, or into `~/.claude/skills/` for all projects.
+  Install `genos-workflow` plus the role skills that match your work.
 - **Claude (web/desktop):** zip the skill folder (the folder itself at the top of the zip,
   containing `SKILL.md`) and add it under Settings, Skills.
 - Connect the Genos connector first; the skill only helps when the tools are there.

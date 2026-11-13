@@ -71,10 +71,12 @@ stay at the root.
   sample-data spec, what blocks submitting and what OpenAI's review is likely to
   reject (the package itself is `chatgpt-plugin/` in genos-platform).
 - **Skills for AI assistants** → `skills/`: shareable skills that teach an assistant to
-  work well in a Genos workspace through the connector (`genos-workflow` first: what goes in
-  a task, comment or note, when to create a task, when to ask first). They are written for
-  any user, so they stay general (no names, ids or internal details); `skills/README.md`
-  says how to use and improve them and `skills/CHANGELOG.md` keeps the history.
+  work well in a Genos workspace through the connector. A base skill for everyone
+  (`genos-workflow`: what goes in a task, comment or note, when to create a task, when to ask
+  first) plus role skills layered on it (`genos-product-team` for software and product work;
+  more job types are listed as ideas). They are written for any user, so they stay general (no
+  names, ids or internal details); `skills/README.md` explains the layering, how to add a role
+  skill and how to improve one, and `skills/CHANGELOG.md` keeps the history.
 - **Chat system** → `chat/`.
 - **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
   the web client (MIP-1106): the decisions, color roles, the type, radius,
