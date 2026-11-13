@@ -342,13 +342,16 @@ the app. A task assigned to **yourself** gets the card but no sidebar row of its
 (your own AI-app notice, MIP-1432, already tells you, and a plan assigns every task to
 its maker).
 
-**Reassigning tells the new assignee** (MIP-1461). `assign_task`, an `assignee_id` in
-`update_tasks_bulk`, and a reassignment in the app all tell the person who was handed an
+**Reassigning tells the new assignee** (MIP-1461, MIP-1464). `assign_task`, an `assignee_id`
+in `update_tasks_bulk`, and a reassignment in the app all tell the person who was handed an
 existing task: a mention-type activity on the task's card, with a push that reads
-"<name> assigned you a task", plus the email and the live toast. Not told: whoever made
-the change, an unassignment, an unchanged assignee, someone who cannot open the chat or
-is reading it right now, and a milestone's backing task. A task with no card in the chat
-is given one first.
+"<name> assigned you a task", plus the email and the live toast. A milestone does the same
+for each person **added** to its assignees later (`manage_milestone` update, or the app), on
+the milestone's card; creating a milestone does not, because its card already mentions
+everyone on it. Not told: whoever made the change, an unassignment or a removal, an
+unchanged assignee, someone who cannot open the chat or is reading it right now. A task or
+milestone with no card in the chat is given one first; for a milestone that card then tells
+everyone on it, since with no card nobody was ever told.
 
 **The card stays current** (MIP-1460). An edit with no browser behind it (MCP, the
 in-app agent, a PR merge closing the task, the Blocked rule) rewrites the card when a
@@ -357,9 +360,6 @@ milestone also its sprint and assignees), and an open chat sees the change at on
 edit made in the app is left to the browser, which rewrites the card itself in the
 viewer's language. A card the server writes or rewrites is in English until someone
 saves the task in the app.
-
-**Not covered**: adding someone to an existing milestone's assignees does not tell them
-(MIP-1464).
 
 **To-do reminders and deletes** (MIP-884). `create_todo_item` and
 `update_todo_item` take `remind_at` — a date-time in the caller's own time zone
