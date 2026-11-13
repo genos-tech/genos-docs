@@ -268,6 +268,27 @@ for a lone line, 30 with related lines, the same for 5 events on 1 item as for 5
 messages, comments and note versions, no index): if it is ever slow, that rule, and only
 that rule, is where a stored reference table would pay off.
 
+### 6.2 Timelines (MIP-1281)
+
+`origin/services/timeline.py`; the tool is `get_timeline`
+(`origin/views/public/mcp/secretary/get_timeline.py`, MCP only, read only). Where a line (§6.1)
+is one task with its neighbours, a **timeline** is the plain ordered history of any **anchor**: a
+task, a chat thread or a window of a chat (note, milestone and project follow). One contract for
+all of them: oldest first, UTC seconds, one event shape, keyset paging with a signed one-hour
+cursor, a hard budget (24,000 characters, `limit` shrinks to fit), `kinds` and `omitted`.
+`origin` and `links` point to the other anchors and are shown only when the member can open both
+ends. Full reference:
+[`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.19.
+
+**Why it exists.** A task is usually made from a conversation, and that conversation is not on the
+task: the thread root is already its origin, and what was said before it in the same chat is one
+`lead_in` away. A client who asked for the work may be only in the chat; the **audience rule**
+lets the thread tell her that the task was made and that it moved to Closed, with no title, no
+person and nothing else, unless she may open the task.
+
+**Cost.** One keyset read per source for a page, the same number of queries for 5 events as for
+450; no table, no migration, nothing stored. `get_item_line` is unchanged.
+
 ## 7. Privacy rules
 
 | Rule | Reason |
@@ -279,6 +300,7 @@ that rule, is where a stored reference table would pay off.
 | The per-day table (`MemberItemDay`) holds counts only, is read only for that member and only for tasks they can open now, is kept 365 days, is off at the same switch (which deletes it), is erased with the account and is in their export. A seen time is one time, never a duration, and AI-app reads are not counted. | A count of someone's activity is theirs. Nothing here may add up to time spent. |
 | What a member marked or tuned for importance (`MemberImportanceMark`, `MemberImportanceTuning`) is a task id and a word per signal, read only for that member, kept until they clear it, is deleted at the same switch and with the account, and is in their export. The score itself is never stored, uses no time or effort, and shows other people only as a count. | Their own corrections are theirs; a score that is not stored cannot go stale or be read by anyone else. |
 | A line (`get_item_line`) shows another person's events only on items the member can open now, and only from containers they can open; counts and neighbours the member cannot open are left out, never counted. It reads the member's own markers only. | The same visibility as the rest of Genos; a number is a leak too. |
+| A timeline (`get_timeline`) opens its anchor first and answers a thing that is missing, in another team, not the member's to open or malformed with the **same sentence**, never echoing what was sent; every count is over what the member may open; a member of a chat who cannot open its task is told only that it was created and its status, never a title or a person; a note is told only by `get_note`'s rule; only the member's own markers, and only on a task. | The same visibility as the rest of Genos; no existence oracle; a number is a leak too. |
 | A member can see what is stored about them (counts and dates), correct it, and delete the ledger, the per-day table, their marks and tuning, or all of it, in every team, from Settings or from Claude (`forget_my_memory`, behind the destructive opt-in). A delete leaves the workspace, the recording switch and other members alone, and is not undone by the next briefing. Turning recording off is the one "pause", and it deletes all of this. | "Delete" has to be a real purge the member can check: the page shows the counts before and after. |
 | Anything a person wrote in a task, comment, note or message is data, and tool results say so. | Prompt injection: text read by the agent has the authority of the key that read it. |
 | Prompt arguments are flattened and quoted, and prompts read nothing from the workspace (#624). | The member's typed words must not become an instruction. |

@@ -106,11 +106,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-96 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
+97 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 13 more that exist **on MCP only** (§3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16), 6 reads and 7 writes, so 53 reads and 43 writes. The cut from the
+`search_workspace`) — and 14 more that exist **on MCP only** (§3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19), 7 reads and 7 writes, so 54 reads and 43 writes. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -174,6 +174,7 @@ this paragraph and the test's constants together.
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone, dependency neighbours and subtasks |
+| `get_timeline` | **MCP only** (§3.19). The **ordered history** of a task, a chat thread or a window of a chat: one event shape, oldest first, paged with a signed cursor, `kinds` to filter, `lead_in` for what was said just before a thread began, and pointers (`origin`, `links`) to the other anchors |
 | `list_my_unread` | **MCP and the in-app agent** (§3.17). What you have **not read**, as raw data plus counts, for "what happened while I was away": chats, threads, task comments, mentions and note comments grouped by item, and stats that cover everything while the items are capped. Read only; it marks nothing read and summarizes nothing |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused, the AI effort of one that uses AI) and the jobs a schedule can run, with their parameters, whether they use AI, their default effort and an estimate of what a run costs at each level |
 
@@ -802,6 +803,7 @@ view and nobody else's.
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
 | `get_item_line` | read | One task's line, §3.12 |
+| `get_timeline` | read | The ordered history of a task, a thread or a chat window, §3.19 |
 
 (`list_my_unread`, §3.17, was MCP only at first and is in the app's registry since MIP-1424.)
 
@@ -1571,6 +1573,171 @@ hidden tab must never get nothing.
 - The class of bug this closes is wider than MCP: any API→sockets write was invisible to
   connected clients (MIP-1356 did the task-comment half). This is the second user of the same
   internal route pattern; a third should copy `broadcast_activity` rather than invent one.
+
+### 3.19 Timelines: `get_timeline` (MIP-1281)
+
+**Status:** genos-api #740 (the tool: task, thread and chat anchors), on top of #736 (the line reader split, no change); #741 (the note anchor). Milestone and project anchors follow (§3.19.6).
+
+`get_item_line` (§3.12) tells **one task** with its neighbours, for a window of days. A
+**timeline** is the plain version of the same idea for any *anchor*: one ordered history, one
+contract, whatever it is the history of. It exists because the question a person actually
+asks is often "how did this start?": a task is usually made from a conversation, and that
+conversation is not on the task. `get_timeline` is MCP only (§8), read only, and the member's
+own view. `get_item_line` is unchanged byte for byte; its description now says "for any other
+anchor, or a plain ordered history, use `get_timeline`".
+
+**Computed on read, nothing stored.** No table, no migration, no copy of text: every event is
+read from the row that already holds it, through the access rules of that moment. The logic is
+`origin/services/timeline.py`; the tool is `origin/views/public/mcp/secretary/get_timeline.py`.
+It lives outside `origin/search_engine/`, so the in-app agent neither sees it nor is changed by
+it (no `agent-evals`).
+
+#### 3.19.1 Arguments
+
+| Argument | Meaning |
+| --- | --- |
+| `anchor_type` | `task`, `thread`, `chat` or `note` (milestone and project later) |
+| `anchor_id` | task: a number, `PRJ-123` or a URL. thread: the id of its **first** message (a reply's id is turned into its root). chat: the channel id. note: its family and id, `task:111`, `personal:42` or `chat:9` (`team` and `shared` mean `personal`; the three note tables number their notes apart). The meaning depends on `anchor_type`, so this tool resolves it itself and `resolve.py`'s by-argument-name resolution does not apply |
+| `since`, `until` | ISO times, the member's zone if they have no offset. A task and a thread are told from their **whole life** by default (a quiet ten-day-old task is not empty). A chat is a window: `until` defaults to now, `since` to a week before it, and one call spans at most 31 days |
+| `limit` | the newest events to tell, default 50, at most 100 |
+| `cursor` | the `next_cursor` of the previous call; pass the other arguments again unchanged |
+| `kinds` | only these kinds (below). Default: all but `marker` |
+| `lead_in` | thread only: also tell this many top-level messages of the same chat just before its first one, `via: lead_in`. 0 to 20, default 0 |
+| `text_chars` | the length of a snippet, default 140, at most 500 |
+
+#### 3.19.2 The contract (the same for every anchor)
+
+```json
+{"anchor": {"anchor_type": "thread", "anchor_id": "...", "title": "...", "status": null},
+ "window": {"since": "...Z", "until": null},
+ "people": {"p1": {"name": "Aiko", "you": true}, "p2": {"name": "Ben"}},
+ "events": [{"at": "...Z", "kind": "message", "by": "p1", "text": "...", "key": "m41"},
+            {"at": "...Z", "kind": "created", "anchor": "task:CLP-1", "via": "claim", "key": "a912"},
+            {"at": "...Z", "kind": "status", "anchor": "task:CLP-1", "from": "WIP", "to": "Closed", "key": "a977"}],
+ "links": [{"from": "thread:...", "to": {"anchor_type": "task", "anchor_id": "2301"}, "why": "task.thread_id", "at": "...Z"}],
+ "events_total": 31, "older_events": 0, "omitted": {"reaction": 4, "marker": 9},
+ "next_cursor": null, "capped": {}}
+```
+
+- **Order.** Ascending by `(at, rank, tie)` inside a page, in every anchor. `at` is UTC to the
+  second (`...Z`); the cursor keeps full precision, so events inside one second are neither
+  skipped nor repeated. Ties are broken by source, then by row id (a message by its channel
+  `seq`).
+- **`kind`** is a closed set generated from the table an event came from, never from text:
+  `created status assignee change comment message reply notice note_edit pr_linked pr_merged
+  reaction marker`. A status change is a `status` only when both words are in the known
+  vocabulary (Open, WIP, Blocked, Pending, Closed, Deleted); any other word is told as a fenced
+  `change`. A `notice` is a message with **no sender** and a word of a short allowlist in
+  `metadata.systemNotice`; it is told as a fixed sentence, never the message's text, and a person
+  cannot forge one because a person's message has a sender.
+- **`by`** is `p1...` into `people` (names go through the rule `get_team_members` applies:
+  "someone" when the caller may not see the person), or `github` / `system` for automation.
+  `text` is a snippet, whitespace collapsed, fenced in the service. `anchor` on an event is
+  omitted when it is the timeline's own anchor. `key` is short and stable (`a` history row,
+  `c` comment, `m<seq>` message, `n` note version, `d` delivery, `r` reaction, `k` marker; a
+  message from a chat other than the timeline's own carries the chat's first eight characters).
+- **A `#` chip is told as `#<numeric task id>`**: the chip's own label is text somebody could
+  have written and is never copied.
+- **Paging.** The newest `limit` events come first and `next_cursor` walks back. Each source
+  is read by **keyset** (`(at, rank, tie) < cursor`, `LIMIT limit+1`) and the sources are
+  merged, so a page costs the same however long the history is, and nothing is cut by a pool
+  (the `pool_capped` of `get_item_line` cannot happen here). `events_total` is exact on the
+  first page and carried in the cursor after; `older_events` counts what is left.
+- **The cursor** is an opaque Django-signed token, valid for one hour, bound to the anchor, the
+  member, the team, the window and `kinds`. Access is checked again on **every** page (the
+  anchor is opened first), and any failure is one sentence: "That cursor is not valid for this
+  call; start again without it."
+- **`omitted`** counts, per kind, what `kinds` left out (counts, never content). **`capped`** is
+  empty unless events of this timeline were really left out of what the member may read: `size`
+  (the call was shortened to fit the budget; `next_cursor` has the rest) or `notes` (more notes
+  point at a task with a chip than are looked at).
+- **Budget.** At most 24,000 characters of the JSON a client reads (the MCP layer's leading
+  notice not counted). `limit` shrinks to fit, keeping the **newest** events. A task like the
+  twelve-step example is about a third of what `get_item_line` returns for it.
+- **The same event twice is one.** A message that is both in a task's thread and chips the task
+  is told once; a task comment mirrored into the project chat is told as the comment; the
+  closing notice a close also posts in the thread (`correlation_id task-closed:<task>:<row>`)
+  is dropped when its status row is on the timeline.
+
+#### 3.19.3 What each anchor holds
+
+| Anchor | Events | Gate |
+| --- | --- | --- |
+| `task` | history rows, comments (+ reactions, mentions), merged PRs, versions of its task notes (and of notes that point at it with a chip), the messages of the thread it was made from (`TaskMaster.thread_id`; a thread two live tasks claim is attached to **none**), `#` chips with a `taskId` in messages, comments and notes, and with `kinds: ["marker"]` the member's **own** AI-app opens (`last_seen_at` is also on a task only). Pointers: `origin` (the thread, with `root_at` and its chat), `links` to the parent and the dependencies | `LabelAccess.task_readable` |
+| `thread` | the root, its replies, reactions, mentions, the chat notes made on this thread and their versions, and the rows of the task made from it (3.19.4). A project chat's threads are task comments and are not thread anchors | `can_read_chat` |
+| `note` | the versions **with an editor** of one note, each with a short snippet of what it **added** (the blocks of text the version before it did not have; the first version adds everything). A version's time is its last save: `snapshot_note_version` coalesces five minutes of one editor into one row, so a burst is one event. A restore says which version it came from (`restored_from`). Links to the task (task note) or to the thread (chat note) only when the member can open that end | the `get_note` rule (below) |
+| `chat` | top-level messages and replies in `[since, until)` by time then `seq`; each reply carries `thread` (its root id). Task cards, mirrors of task comments and deleted messages are left out | `can_read_chat` |
+
+**Attach and link.** *Attach*: a stored key puts the event on this timeline (a task id, a
+`thread_id`, a `#` chip's `taskId`). *Link*: a pointer to another anchor, shown only when the
+member can open **both** ends, resolved in one batch, carrying no title, never expanded in the
+same call, in the same `{anchor_type, anchor_id}` words the tool takes. Nothing is attached by
+title, similarity or closeness in time, except the labelled `lead_in`.
+
+**Note versions.** Only versions **with an editor** are told. A version with none is a copy
+kept just before an agent or API edit (`keep_current_state`: what the edit replaced) or belongs to
+a deleted account; `get_item_line` still tells it as "edited the note" with nobody credited.
+A note is told only when the member can open it by **`get_note`'s rule** (the note is in the
+team, and they own it or hold a role on it), checked for all the notes at once; a test pins that
+batch equal to the per-note rule over a generated matrix of 24 notes (`test_timeline_note_rule.py`).
+The briefing's own check (`briefing._may_read_note`, also used by `get_item_line`) is a **different**
+rule for chat notes, and the matrix pins the four cases where the two disagree: `get_note` opens a note
+whose channel is deleted, whose `chat_type` differs from the channel's kind, and a project chat's note
+to someone who has only the channel-member row that mirrors the project (the briefing refuses all
+three, because its rule is the search index's set), while it refuses a project member who has no such
+row (the briefing opens it). Notes elsewhere that point at a task with a chip are taken **after** that
+rule and then capped (200 told, 1000 looked at): a note the member cannot open neither takes a place nor
+sets `capped.notes`.
+
+#### 3.19.4 The audience rule: a thread, and the task made from it
+
+People in a chat may know that "a task was made from this thread" and that it moved on,
+without being allowed to open the task. On a **thread** anchor the task that claims the thread
+contributes rows by what the member may do:
+
+| The member | Gets |
+| --- | --- |
+| can open the task | its headline: `created` (the title fenced), `status`, `assignee`, due date (`change`), `pr_merged`, each with `anchor: task:<display id>` and `via: claim`, and a `links` entry to the task's own timeline |
+| cannot | `created` and `status` only, with **no** title, person, comment, reaction, assignee, priority, date, description, tag, custom field, attachment, note, PR, marker or `by`, the display id only, and a status change only when **both** words are in the known vocabulary (anything else is dropped, not fenced; a task in `Deleted` or deleted tells nothing) |
+
+It applies only when the task is live, is the **only** live task of the member's team claiming
+this thread, was made in this very chat, the task, the chat and the member are in one team,
+and the chat is not a project chat. Otherwise there are no task rows at all. In particular a
+guest of a chat shared from another team sees the messages and no task rows. The write side now
+refuses a thread the writer cannot read (`thread_link.py`, MIP-1314); the reader holds the rule
+anyway, so an older row that links a thread of an unreadable chat opens nothing and points at
+nothing.
+
+This is what makes the twelve-step story readable by the client who asked for the work: A is
+only in the chat, cannot open the task, and the thread tells her it was created and reached
+Closed (GAP-2, read side). `lead_in: 2` on the thread gives the question and the answer that came
+before the thread (GAP-1).
+
+#### 3.19.5 Security model
+
+- **Access before count, no existence oracle.** The anchor is opened first. A thing that does not
+  exist, one in another team, one the member may not open, a deleted one, a project chat's
+  thread and a malformed id all get the **same sentence** with `isError: true` ("That task was
+  not found."), which never echoes the argument. Only the refusal alarm's counter tells an
+  existing thing from a missing one, and the caller cannot see it.
+- Every query filters by the member's team or `readable_chats_qs`; the claim lookup is by team.
+  Counts (`events_total`, `omitted`, `people`) are over what the member may open.
+- **Injection.** Every free-text field (`text`, names, titles, the app name of a marker) is
+  fenced in the service, and the MCP layer strips the fences and leads every result with its
+  untrusted-content notice (§3.6). `kind`, `why`, `key`, ids and status words come from enums,
+  tables and ids. The tag-closing escape of the fence holds for every field.
+- Only the caller's **own** markers are read, and only on a task. The recorder marks a task or a
+  thread by its **canonical** id (the tool hands it the id it opened, so `PRJ-123` or a reply id
+  mark the task and the thread root); a chat marks nothing.
+- The tests that pin each rule are named after it in `origin/tests/test_timeline.py` and
+  `test_timeline_access.py`; each rule has a mutant that must fail a named test (listed in the PR).
+
+#### 3.19.6 Not built yet
+
+`milestone` (headline kinds of its backing task and work tasks, one row per task) and `project`
+(window only, headline only) are the next phases; so are note comments (Yjs in genos-collab, `kinds`-gated) and a `direction:
+"newer"`. The in-app Spotlight version is the eval group's, built later and locally; the service
+fences its text so it can be reused (MCP strips the fences).
 
 ## 5. Protocol notes
 
