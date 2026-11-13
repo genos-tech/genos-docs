@@ -29,6 +29,18 @@ was not here. Use absolute dates. Replace the examples with your own words.
 > `@name` **Question:** should overdue tasks under a closed milestone still be listed?
 > My recommendation: no, they read as done. Say "yes" or "no" and I will apply it everywhere.
 
+### Ready for you (the completion comment, every finished task)
+> **Ready for you.**  (or: **Not ready:** waiting on <what>)
+> **Deliverables**
+> 1. <link>: ready, safe on its own.
+> 2. <link>: ready, but **only after 1**.
+> 3. <link>: **on hold, do not use yet** (<why>).
+> **Do this:** (1) review and approve <1>; (2) then <2>. I will <what I do next>.
+> **What happens by itself:** approving <1> closes this task; I will reopen it because <3> is
+> still open.
+> **Still open:** <what, and whose it is>.
+> **Checked / not checked:** <evidence>; <what I could not check>.
+
 ### Hand-off (end of a session)
 > **State at 2026-03-04 17:40.** Status WIP.
 > - Done: parser rewritten and tested.

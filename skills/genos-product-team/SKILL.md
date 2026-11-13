@@ -73,6 +73,30 @@ last.
 8. Leave a result comment on the task (template in `references/templates.md`), set the
    status honestly, and file any follow-ups you found.
 
+### Finish with a "Ready to merge" comment on the task
+
+When **all the PRs of a task are prepared** (code, frontend, docs, config), leave one comment on
+the task, in the same shape every time, so the person who merges knows what is safe. Do this for a
+task with one PR too. A task with several PRs is where it matters most: someone who sees one of
+them may merge it even when it must not go in alone (a docs PR that describes code not yet
+merged, a config change that depends on another PR, a stack where the order matters).
+
+The first line says **Ready to merge** or **Not ready to merge**. Then:
+
+- **A table of every PR:** link, repository, merge order, CI state (say what was actually
+  checked, and what is still running), and one of: *safe alone*, *only after #N*, *must not be
+  merged alone* (why), *hold*.
+- **What each merge does to the task:** the first merge usually closes it automatically; say
+  whether it is really done then, or that you will reopen it.
+- **What the person has to do after merging**, as numbered steps, including anything that is
+  not a merge (a production config apply, a flag, a deploy), and which of those you will do
+  once they say go.
+- **What is not covered**: the check that needs the real environment, the follow-ups filed.
+
+Before that comment exists, a PR that must not be merged yet is opened as a **draft** or says
+"do not merge yet, see PRJ-42" at the top of its description. When the set is complete, mark
+the drafts ready and post the comment. Template in `references/templates.md`.
+
 ### Code review and summaries
 
 To summarize or review a PR for a task: `get_pr` (state, size, description), `list_pr_files`,

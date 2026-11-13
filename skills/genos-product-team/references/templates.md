@@ -34,6 +34,27 @@ Migrations, flags, merge order with other PRs, how to undo.
 > Merge order / notes: merge after PRJ-41's PR. Merging closes this task; I will set it back
 > to WIP if anything is left.
 
+## Task comment when all PRs are ready ("Ready to merge")
+
+```
+**Ready to merge.**   (or: **Not ready to merge:** <what is missing>)
+
+| PR | Repo | Order | CI | Merge it |
+| --- | --- | --- | --- | --- |
+| <link> | api | 1 | all required checks passed | safe alone |
+| <link> | frontend | 2 | passed; one report-only check red (also red on main) | only after 1 |
+| <link> | docs | 3 | passed | **must not be merged alone**: it describes the code in 1 |
+
+**What merging does:** the first merge closes PRJ-42 automatically; it is NOT done yet
+(<what is left>), so I will set it back to WIP.
+**After merging, you:** 1. say "apply" (the production config change in 1 needs it);
+2. look at <where> on <date>. **I then:** run the plan, apply, and check <what>.
+**Not covered:** <what needs the real environment>. **Follow-ups filed:** PRJ-57, PRJ-58.
+```
+
+A task with a single PR gets the same comment in one line: **Ready to merge:** <link>, safe
+alone, checks passed, nothing else needed.
+
 ## Task comment after the merge
 
 > **Merged <date>.** Acceptance: met / not met (still open: ...). Status set to Closed /
