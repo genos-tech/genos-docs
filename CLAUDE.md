@@ -70,6 +70,11 @@ stay at the root.
   checklist in order, the eight review test cases, release notes, the reviewer
   sample-data spec, what blocks submitting and what OpenAI's review is likely to
   reject (the package itself is `chatgpt-plugin/` in genos-platform).
+- **Skills for AI assistants** → `skills/`: shareable skills that teach an assistant to
+  work well in a Genos workspace through the connector (`genos-workflow` first: what goes in
+  a task, comment or note, when to create a task, when to ask first). They are written for
+  any user, so they stay general (no names, ids or internal details); `skills/README.md`
+  says how to use and improve them and `skills/CHANGELOG.md` keeps the history.
 - **Chat system** → `chat/`.
 - **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
   the web client (MIP-1106): the decisions, color roles, the type, radius,
