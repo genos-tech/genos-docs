@@ -1450,7 +1450,8 @@ the person who acted, so what an AI app did while its owner was not watching tol
 owner gets one notice for it, like the one they would get for a teammate's action.
 
 **Which writes.** Creates (task, task plan, milestone, note, comment, to-do), status changes
-(a task or milestone, closing and deleting included) and the deletes of those kinds. Small edits
+(a task or milestone, closing and deleting included), note edits (off until the member opts in)
+and the deletes of those kinds. Small edits
 (tags, links, deliveries, dependencies, assignments, folders, favourites, calendar, project
 settings) stay silent, because the point is to know what **changed in the work**, not to log every
 call. The whole list is `RULES` in `origin/services/mcp_notice.py`; a test requires every write
@@ -1477,32 +1478,62 @@ for the audit line, which a person does not need).
 | Email | **Never** |
 | `list_my_unread` | **Excluded**: an AI app must not read its own actions back as news (§3.17) |
 
-**One switch.** *Settings > Notifications > What my AI apps do*, one for every app, **on by
-default** (`NotificationPreference.category_settings["ai_app"]`). It is in the Inbox group, so the
-Inbox switch above it is a master for it too. Off means the notice is **never made** (no row, no
-toast, no push), and it is read by the API, not just hidden by the client, so a second device
-cannot show what the first switched off. The write itself is never affected.
+**The switches (MIP-1452).** *Settings > Notifications > What my AI apps do* is a group of its own,
+for every app: a master (`NotificationPreference.enable_ai_apps`, **on by default**) over one
+switch per **action**, so a member can mute "task created" and keep "task commented". Each switch
+is a key in `category_settings`; the table is `origin/services/ai_app_switches.py` (the client
+mirrors it in `categories.ts` and `aiAppNotice.ts`):
+
+| Switch | Key | Default |
+| --- | --- | --- |
+| Task created | `ai_app_task_created` | on |
+| Task status changed (closing and deleting included) | `ai_app_task_status` | on |
+| Task commented | `ai_app_task_commented` | on |
+| Task comment deleted | `ai_app_comment_deleted` | on |
+| Milestone created | `ai_app_milestone_created` | on |
+| Milestone status changed | `ai_app_milestone_status` | on |
+| Milestone deleted | `ai_app_milestone_deleted` | on |
+| Note created | `ai_app_note_created` | on |
+| **Note edited** | `ai_app_note_edited` | **off** |
+| Note deleted | `ai_app_note_deleted` | on |
+| To-do added | `ai_app_todo_created` | on |
+| To-do deleted | `ai_app_todo_deleted` | on |
+
+**Note edited is new and starts off.** `update_note` was silent before MIP-1452. An AI app can
+edit one note dozens of times in a row and every call is its own notice, so the member opts in
+(the row says why). It notifies only when the title or body changed: filing a note into a folder
+does not. Marking a to-do done, editing a task's other fields and restoring a note version are
+still silent.
+
+There is no "chats" switch: no MCP write tool posts to a chat. Off (the master, or the action's
+switch) means the notice is **never made** (no row, no toast, no push). It is read by the API
+(`mcp_notice._enabled` reads the master and the action's key; `webpush_gating` the same keys), not
+just hidden by the client, so a second device cannot show what the first switched off. The Inbox
+group is **not** a master for it. The write itself is never affected. (MIP-1432 shipped one
+switch, `category_settings["ai_app"]`, in the Inbox group; migration `0241` carries an "off" over
+as every switch off, and the old key is no longer read.)
 
 **How it is built.** `views/public/mcp/tools.py::call()` takes a `notify` hook that runs after a
 write tool **succeeded**, wired in `views.py::_call_tool` beside `record_use`; the hook never
 raises (two layers swallow errors, and a test breaks the rule and the insert) so a notice can
 never fail the write it is about. The producer files an `Activity` with
 `activity_type = AI_APP (6)`, no channel or message, `surface_type = 10`, and **facts, not
-sentences** in `meta`: `verb` (`created`, `status`, `commented`, `deleted`), `kind`, `count`,
+sentences** in `meta`: `verb` (`created`, `status`, `commented`, `edited`, `deleted`), `kind`, `count`,
 `status`, `items` (id, display id, title, url), `app`, `url`. Each client words it in the member's
 own language (`aiAppNotice.ts`); the English push text comes from `mcp_notice.sentence`. After the
 transaction commits, `realtime_push.push_activity` posts the serialized activity to
 genos-sockets `/internal/broadcast/activity` (HMAC-signed like the task-comment push), which emits
 `activity.created` on the owner's `user:{id}` room; it is a no-op without `SOCKETS_INTERNAL_URL`
 and an outage costs only the live update (the row and the push are already made). The toast
-reuses the push's tag (`ai_app:<activity id>`) so a push that also arrives replaces the card
+reuses the push's tag (`<the action's switch key>:<activity id>`) so a push that also arrives replaces the card
 instead of stacking a second one; like `agent_run_done`, it is not in the client's
 `PUSH_COVERED_CATEGORIES`, because the server's presence rule is invisible to the page and a
 hidden tab must never get nothing.
 
 **Gotchas.**
 
-- Migration `0240` only changes the `activity_type` choices (no schema change).
+- Migration `0240` only changes the `activity_type` choices (no schema change); `0241` adds the
+  `enable_ai_apps` column and carries the old switch over.
 - Older clients that do not know surface 10 ignore the row: they have no chat or message to
   render it from, so it is safe to deploy the API first.
 - The class of bug this closes is wider than MCP: any API→sockets write was invisible to
