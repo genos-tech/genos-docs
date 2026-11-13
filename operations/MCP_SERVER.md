@@ -1477,11 +1477,23 @@ for the audit line, which a person does not need).
 | Email | **Never** |
 | `list_my_unread` | **Excluded**: an AI app must not read its own actions back as news (§3.17) |
 
-**One switch.** *Settings > Notifications > What my AI apps do*, one for every app, **on by
-default** (`NotificationPreference.category_settings["ai_app"]`). It is in the Inbox group, so the
-Inbox switch above it is a master for it too. Off means the notice is **never made** (no row, no
-toast, no push), and it is read by the API, not just hidden by the client, so a second device
-cannot show what the first switched off. The write itself is never affected.
+**The switches (MIP-1452).** *Settings > Notifications > What my AI apps do* is a group of its own,
+one for every app, **on by default**: a master (`NotificationPreference.enable_ai_apps`) over a
+switch per kind of work, kept in `category_settings`:
+
+| Switch | Key | Covers |
+| --- | --- | --- |
+| Tasks | `ai_app_tasks` | tasks, milestones and task comments (create, status change, delete) |
+| Notes | `ai_app_notes` | notes (create, delete) |
+| To-dos | `ai_app_todos` | to-dos (add, delete) |
+
+So "task updates only" is Notes and To-dos off. There is no "chats" switch: no MCP write tool
+posts to a chat. Off means the notice is **never made** (no row, no toast, no push), and it is
+read by the API (`mcp_notice._enabled` reads the master and the kind's key), not just hidden by
+the client, so a second device cannot show what the first switched off. The Inbox group is **not**
+a master for it. The write itself is never affected. (MIP-1432 shipped one switch,
+`category_settings["ai_app"]`, in the Inbox group; migration `0241` carries an "off" over as all
+three kinds off and the old key is no longer read.)
 
 **How it is built.** `views/public/mcp/tools.py::call()` takes a `notify` hook that runs after a
 write tool **succeeded**, wired in `views.py::_call_tool` beside `record_use`; the hook never
@@ -1495,14 +1507,15 @@ transaction commits, `realtime_push.push_activity` posts the serialized activity
 genos-sockets `/internal/broadcast/activity` (HMAC-signed like the task-comment push), which emits
 `activity.created` on the owner's `user:{id}` room; it is a no-op without `SOCKETS_INTERNAL_URL`
 and an outage costs only the live update (the row and the push are already made). The toast
-reuses the push's tag (`ai_app:<activity id>`) so a push that also arrives replaces the card
+reuses the push's tag (`ai_app_<kind>:<activity id>`) so a push that also arrives replaces the card
 instead of stacking a second one; like `agent_run_done`, it is not in the client's
 `PUSH_COVERED_CATEGORIES`, because the server's presence rule is invisible to the page and a
 hidden tab must never get nothing.
 
 **Gotchas.**
 
-- Migration `0240` only changes the `activity_type` choices (no schema change).
+- Migration `0240` only changes the `activity_type` choices (no schema change); `0241` adds the
+  `enable_ai_apps` column and carries the old switch over.
 - Older clients that do not know surface 10 ignore the row: they have no chat or message to
   render it from, so it is safe to deploy the API first.
 - The class of bug this closes is wider than MCP: any API→sockets write was invisible to
