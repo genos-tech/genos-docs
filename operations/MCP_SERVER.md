@@ -329,6 +329,38 @@ milestone can't be moved to another project, and its status can't be set to
 the milestone's tasks in the project, outside any milestone. Every action checks
 everything before it writes, so a refused call changes nothing.
 
+**The project chat sees what you create** (MIP-1450). In the app, saving a new task
+or milestone is followed by the browser posting a "created" card into the project's
+chat, and that card is what lists the task there and tells its assignee (it
+@-mentions them, so they get the mention, the push and the email). MCP has no
+browser, so `create_task`, `create_task_plan` (the milestone's card, then one per
+task in plan order), `manage_milestone` `create`, and the public REST API's task
+create (MIP-1462) post the same card from the server, sent as the key's owner, and the
+assignee is told the same way. A colleague who already has that chat open sees the card
+at once (MIP-1459); an assignee who is not in the project's chat is not pinged, as in
+the app. A task assigned to **yourself** gets the card but no sidebar row of its own
+(your own AI-app notice, MIP-1432, already tells you, and a plan assigns every task to
+its maker).
+
+**Reassigning tells the new assignee** (MIP-1461). `assign_task`, an `assignee_id` in
+`update_tasks_bulk`, and a reassignment in the app all tell the person who was handed an
+existing task: a mention-type activity on the task's card, with a push that reads
+"<name> assigned you a task", plus the email and the live toast. Not told: whoever made
+the change, an unassignment, an unchanged assignee, someone who cannot open the chat or
+is reading it right now, and a milestone's backing task. A task with no card in the chat
+is given one first.
+
+**The card stays current** (MIP-1460). An edit with no browser behind it (MCP, the
+in-app agent, a PR merge closing the task, the Blocked rule) rewrites the card when a
+field it shows changes (title, status, priority, effort, assignee, due date; for a
+milestone also its sprint and assignees), and an open chat sees the change at once. An
+edit made in the app is left to the browser, which rewrites the card itself in the
+viewer's language. A card the server writes or rewrites is in English until someone
+saves the task in the app.
+
+**Not covered**: adding someone to an existing milestone's assignees does not tell them
+(MIP-1464).
+
 **To-do reminders and deletes** (MIP-884). `create_todo_item` and
 `update_todo_item` take `remind_at` — a date-time in the caller's own time zone
 (`2026-11-06T09:00`; a bare date means 09:00) or an ISO time that carries its own
