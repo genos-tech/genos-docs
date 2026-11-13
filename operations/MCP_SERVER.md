@@ -329,6 +329,23 @@ milestone can't be moved to another project, and its status can't be set to
 the milestone's tasks in the project, outside any milestone. Every action checks
 everything before it writes, so a refused call changes nothing.
 
+**The project chat sees what you create** (MIP-1450). In the app, saving a new task
+or milestone is followed by the browser posting a "created" card into the project's
+chat, and that card is what lists the task there and tells its assignee (it
+@-mentions them, so they get the mention, the push and the email). MCP has no
+browser, so `create_task`, `create_task_plan` (the milestone's card, then one per
+task in plan order) and `manage_milestone` `create` post the same card from the
+server, sent as the key's owner, and the assignee is told the same way. Differences
+from the app, on purpose: a task assigned to **yourself** gets the card but no
+sidebar row of its own (your own AI-app notice, MIP-1432, already tells you, and a
+plan assigns every task to its maker); the card is in English until the next time
+someone saves the task in the app, which rewrites it in their language; and a
+colleague who already has that project chat open sees the card on its next sync,
+not at once (the assignee's bell and push are live). An assignee who is not in the
+project's chat is not pinged, as in the app. **Not covered**: `assign_task` and other
+later edits (the card is not refreshed and a new assignee is not told), and the
+public REST API's task create.
+
 **To-do reminders and deletes** (MIP-884). `create_todo_item` and
 `update_todo_item` take `remind_at` — a date-time in the caller's own time zone
 (`2026-11-06T09:00`; a bare date means 09:00) or an ISO time that carries its own
