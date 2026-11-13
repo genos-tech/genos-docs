@@ -168,7 +168,7 @@ says why.
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
 | `get_item_line` | **MCP only** (§3.12). One task's **line**: its events from every source in time order (history, comments, replies in the linked chat thread, `#` chips that point at it, task-note edits, merged PRs, your own AI-app markers) and the lines of its parent, milestone, dependency neighbours and subtasks |
-| `list_my_unread` | **MCP only** (§3.17). What you have **not read**, as raw data plus counts, for "what happened while I was away": chats, threads, task comments, mentions and note comments grouped by item, and stats that cover everything while the items are capped. Read only; it marks nothing read and summarizes nothing |
+| `list_my_unread` | **MCP and the in-app agent** (§3.17). What you have **not read**, as raw data plus counts, for "what happened while I was away": chats, threads, task comments, mentions and note comments grouped by item, and stats that cover everything while the items are capped. Read only; it marks nothing read and summarizes nothing |
 | `list_my_schedules` | **MCP only** (§3.10). Your own schedules (when each runs, next and last run in your time zone, why one is paused, the AI effort of one that uses AI) and the jobs a schedule can run, with their parameters, whether they use AI, their default effort and an estimate of what a run costs at each level |
 
 The twelve from `get_my_blockers` to `get_my_task_summary` answer
@@ -763,7 +763,8 @@ view and nobody else's.
 | --- | --- | --- |
 | `get_my_briefing` | read | The briefing, below |
 | `get_item_line` | read | One task's line, §3.12 |
-| `list_my_unread` | read | What the member has not read, §3.17 |
+
+(`list_my_unread`, §3.17, was MCP only at first and is in the app's registry since MIP-1424.)
 
 **`get_my_briefing`** answers "catch me up" and "plan my day" from what
 already exists, for the person asking. Arguments: `window` (`since_last`, the
@@ -1358,12 +1359,23 @@ moves when a *sub-task* changes, which the task's own history does not show, so
 "What happened in Genos while I was away" cannot be answered by reading every chat and task
 comment: that is slow, and expensive for a model. Genos already knows what a person has not
 read, so `list_my_unread` hands that over as **data** and leaves the summary to the model that
-asked (Claude over MCP; the in-app agent and a "while you were away" screen are the intended
-next readers). It summarizes nothing, ranks nothing and **marks nothing read**. MCP only (§8)
-for now, and the member's own view. The same answer is `GET /api/v3/activities/unread/?team_id=`
-(`since`, `limit`, `kinds` comma-separated, `chat_id`, `task_id`), one service behind both:
+asked (Claude over MCP, and the in-app agent since MIP-1424; a "while you were away" screen is
+the intended next reader). It summarizes nothing, ranks nothing and **marks nothing read**, and
+it is the member's own view. The same answer is `GET /api/v3/activities/unread/?team_id=`
+(`since`, `limit`, `kinds` comma-separated, `chat_id`, `task_id`), one service behind all three:
 `origin/services/unread_digest.py`; the tool is
-`origin/views/public/mcp/secretary/list_my_unread.py`.
+`origin/search_engine/agent/tools/list_my_unread.py`.
+
+**In the app (MIP-1424).** It started MCP only, on purpose (§8): a tool the in-app model sees
+changes what it sees. It is now in `REGISTRY`, so the MCP catalog and the app run the **same
+tool object**, and the catalog keeps its own, longer description. The app's description is
+shorter and written for routing (what to use it for, that it returns no summary, say so when
+`truncated`, `list_my_inbox` is the notification inbox). It adds 1,339 characters to the prefix
+every model call pays for (134,315 in all; `BUDGET_CHARS` is 137,000), sits in the `me` category,
+and has two routing intents in English and Japanese plus a behaviour case. The existing routing
+cases for the inbox ("Any notifications for me?") and for catching up on one named chat must
+not move to it; that is what `agent_eval_routing` is run for before a release. The agent's
+progress strip labels it "Checking what you haven't read" (7 locales).
 
 **Where "unread" comes from.** The member's own `Activity` rows with `is_read=false` in the
 team (the rows the app's Activity sidebar shows): a message in a DM, group or multi-person
