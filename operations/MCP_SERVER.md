@@ -106,15 +106,21 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-89 in all: 82 of the 87 in the agent registry — 46 reads and 36 writes,
-**every write tool the registry has except one**, plus 46 of its 50 reads —
-and 7 more that exist **on MCP only** (§3.9, §3.10, §3.12), 3 reads and 4 writes, so 49
-reads and 40 writes. The cut from the registry is still
+96 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
+**every write tool the registry has except one**, plus 47 of its 51 reads, a few
+under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
+`search_workspace`) — and 13 more that exist **on MCP only** (§3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16), 6 reads and 7 writes, so 53 reads and 43 writes. The cut from the
+registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
 people put to a connected agent otherwise has no direct tool. The 5 left
 out are 4 reads and `delete_project`, a write that is in the app only; §7
 says why.
+
+These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
+it fails when a tool is added, removed or moved, and the change that makes it fail updates
+this paragraph and the test's constants together.
 
 ### 3.1 Reading
 
