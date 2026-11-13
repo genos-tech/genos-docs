@@ -10,8 +10,7 @@ tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Sche
 (MIP-1150, "The REST API"), two more jobs (MIP-1152, "The jobs"), the two suggested schedules
 (MIP-1152), created for every member without being asked (MIP-1178, "Suggested schedules"), and
 retention for reports (MIP-1159). Scheduled reports are **Core and up** (MIP-1213, 2026-11-08, "Plans"). Until the `schedule-tick` Railway service has its
-variables and a first heartbeat, a schedule is saved but nothing runs it (see "The Railway
-service Ken must apply").
+variables and a first heartbeat, a schedule is saved but nothing runs it (see "Running the scheduler on Railway").
 
 ## What a schedule is
 
@@ -225,7 +224,7 @@ deletes nothing.
 own one kind of data (the security audit log, OAuth clients, demo users) and
 `retention-purge` is not deployed and keeps everything until an environment variable sets a
 period. Like any new cron it needs `railway config apply` and then the 8 variables set by
-hand (see "The Railway service Ken must apply"); a run that never happened shows in the
+hand (see "Running the scheduler on Railway"); a run that never happened shows in the
 ops mail as `Cron schedule-report-prune has never succeeded`. Until it runs, nothing is
 lost and nothing breaks: reports just stay.
 
@@ -549,7 +548,7 @@ agent evals).
   call**; set it on the API service only after the real-call measurement is approved, and "false" or
   unset turns it off again without a code deploy), the cost meter is on, and the model's credentials
   exist there. The API service has the meter and the Vertex credentials, so **"Run now" there is the
-  first thing to make real calls once the switch is on**. See "The Railway service Ken must apply".
+  first thing to make real calls once the switch is on**. See "Running the scheduler on Railway".
 - **Spend survives a failed delivery.** The runner runs the job and the delivery as two savepoints, so a
   delivery that raises after a paid call does not roll back its `AiSpendEvent` / `AiRequestCost` rows
   (a test pins it).
@@ -806,50 +805,68 @@ in use (MIP-1201).
   seeding marker (the account is soft-deleted, so no foreign-key cascade fires and the purge
   is explicit), and the data export includes them.
 
-## The Railway service Ken must apply
+## Running the scheduler on Railway: the `schedule-tick` service
 
-**AI schedules need more than this on `schedule-tick` (MIP-1210).** The service as defined in
-`.railway/railway.ts` has 8 variables and no model credentials, no `AI_COST_METER`, and its start
-command does not decode `GEMINI_SA_BASE64` (only `railway-agent-digest-entrypoint.sh` does). So **an
-AI report from the tick is a plain report** until this is applied: the run says
-`last_result.ai_skipped = "cost_meter_off"` or `"model_unavailable"` and never fails or spends. "Run
-now" runs in the API service, which has the credentials, so it works there. What Ken must change for
-the tick to write AI sentences (not done by code, because new variables on a Railway service are his):
+**Where a report runs decides what it can do.**
 
-0. `REPORT_AI_SENTENCES=true` on every service that should write them (the API service for "Run now",
-   `schedule-tick` for scheduled runs). It is off everywhere until then.
-1. Give `schedule-tick` the variables the `agent-digest` service has for the model and the meter:
+| Where | Which process | What it has |
+| --- | --- | --- |
+| **"Run now"** (the button) | the API service (`backend-django`) | everything the API has: model credentials, the cost meter |
+| **A scheduled run** (for example "Morning plan" at 09:00) | the `schedule-tick` cron service, every 5 minutes | only the variables it was given (listed below) |
+
+`schedule-tick` is a small separate copy of the app, so it only knows what is set on that Railway
+service. This matters in two places: a member's Google calendar (the report's "On your calendar"
+section needs the Google OAuth client to refresh the member's token, MIP-1333) and the AI sentences
+(needs the model's credentials, see the next section).
+
+### What the service is and what it needs
+
+- **Definition:** `.railway/railway.ts`, service `schedule-tick`, cron `*/5 * * * *`, start command
+  `python /app/manage.py schedule_tick --heartbeat schedule-tick`, 0.5 CPU, 500 MB, restart policy
+  `NEVER`. Merging the code does not create or change the service: after the change is on `main`, from
+  the genos-api checkout run `railway config plan`, review it, then `railway config apply` (see
+  `.railway/README.md`, "Adding a cron").
+- **Variables it has:** the eight every Django cron needs (`ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`,
+  `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`,
+  `LOG_FORMAT`; without the two encryption key sets a member's data cannot be read) plus
+  `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (the calendar).
+- **How to add a variable to a cron (the rules that are easy to get wrong):**
+  1. **Set it on the service as a reference** to the API service's value, so no secret is copied:
+     `railway variables --service schedule-tick --set 'NAME=${{backend-django.NAME}}' --skip-deploys`.
+     Check it by name and length only; never print values.
+  2. **List it in `.railway/railway.ts`** with `preserve()`. `preserve()` keeps a variable that already
+     exists; it cannot create one, which is why step 1 comes first. A **new** service therefore starts
+     with no variables at all: its build shows SUCCESS and it never runs. Give it the same variables,
+     and judge it by a heartbeat row (see "Reading the heartbeat"), never by the deploy status.
+  3. **Plan before you apply.** The file is "omit means delete": a variable that is on the service but
+     not in the file is removed by the next `railway config apply`. Run `railway config plan` and read
+     the lines; a `Delete variable ...` line means the file is missing something. Never apply a trimmed
+     copy of the file.
+
+### Turning on AI sentences for scheduled runs (optional, spends AI credits)
+
+Today the AI step is off everywhere: reports say "No AI used" and nothing is spent. A scheduled
+(tick) run that would use AI is a plain report and records why in `last_result.ai_skipped`
+(`cost_meter_off` or `model_unavailable`); it never fails and never spends. Turning it on is a decision
+to spend, so it is made on purpose, after the cost measurement is approved (MIP-1210). To make the tick
+write AI sentences:
+
+0. Set `REPORT_AI_SENTENCES=true` on every service that should write them: the API service (for "Run
+   now") and `schedule-tick` (for scheduled runs).
+1. Give `schedule-tick` the model and meter variables the `agent-digest` service already has:
    `AI_COST_METER=true`, `GEMINI_USE_VERTEX`, `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
    `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE` (and `GEMINI_API_KEY` if that path is used), as
-   references, as `new-railway-cron-needs-variables` says.
-2. Change its start command to an entrypoint that decodes `GEMINI_SA_BASE64` to the file first (copy
-   `railway-agent-digest-entrypoint.sh` without the digest's `exec`, ending in
-   `exec python /app/manage.py schedule_tick "$@"`), or route AI-flagged schedules to a separate
-   service. Without the file, Vertex is not reachable and the check says `model_unavailable`.
-3. Check the first run: `last_result` has no `ai_skipped` and the Inbox item has the cost block.
-
-Merging the code does not create the cron. After the genos-api change is on
-`main`, from the genos-api checkout: `railway config plan`, review, then
-`railway config apply` (see `.railway/README.md`, "Adding a cron"). The service is
-`schedule-tick`, cron `*/5 * * * *`, start command
-`python /app/manage.py schedule_tick --heartbeat schedule-tick`, 0.5 CPU and
-500 MB, restart policy `NEVER`.
-
-`preserve()` keeps variables that already exist and cannot create them, so a
-**new** service starts without any. Give it the same variables as
-`oauth-client-prune`: the allowed hosts, the database URL, debug flag, Django
-key, both encryption key sets (`FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`),
-the JWT key and `LOG_FORMAT` (see
-[`ALERTS.md`](ALERTS.md#cron-failed-or-missed), "Variables missing on the
-cron"). Without the encryption keys the member's data cannot be read.
-
-Nothing depends on the cron running until a job and a way to create schedules
-exist, so applying it late costs nothing today.
-
-The `schedule-report-prune` service (MIP-1159, see "Retention of reports") is applied the
-same way and takes the same 8 variables. Its command is
-`python /app/manage.py prune_schedule_reports --heartbeat schedule-report-prune`, cron
-`15 4 * * *`.
+   references, following the rules above.
+2. **Change its start command to decode the model key first.** A Railway variable cannot hold a file,
+   so the Google (Vertex) service-account key is stored as text in `GEMINI_SA_BASE64`, while the code
+   needs a real file at the path in `GEMINI_SERVICE_ACCOUNT_FILE`. The digest service starts through
+   a small script, `railway-agent-digest-entrypoint.sh`, which writes the file and then starts the
+   digest. `schedule-tick` starts the scheduler directly, so no file exists and the model is
+   unreachable (`model_unavailable`). Give it an entrypoint that does the same decode and ends with
+   `exec python /app/manage.py schedule_tick "$@"` (copy the digest's script without its own `exec`),
+   or run the AI schedules in a separate service.
+3. Check the first scheduled run: `last_result` has no `ai_skipped`, and the Inbox item carries the
+   cost block.
 
 ## Reading the heartbeat
 
