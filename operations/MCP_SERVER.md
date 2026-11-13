@@ -16,7 +16,7 @@ of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 an
 #622 (a registry for tools that exist on MCP only, the member's private worklog
 (removed again by MIP-1170) and the briefing, 87 tools in all at the time — §3.1, §3.2,
 §3.9, §8); #624 (the prompts —
-§3.9, §5.4; merged).
+§3.9, §5.4; merged); genos-api #723, genos-sockets #42 and genos-frontend #928 (a notice to the key's owner for what their AI app did — §3.18).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -512,7 +512,8 @@ cannot be undone from the app.
 Two consequences worth knowing before you mint a write key:
 
 - **A published write runs the moment it is called.** The mitigation is
-  that most of them are recoverable in the UI — note edits are
+  that most of them are recoverable in the UI — the key's owner is told what
+  was done (§3.18), note edits are
   version-snapshotted, task changes are in the activity feed with your
   name on them, and `update_tasks_bulk` records a `rationale` per change.
   A rewritten task **description** is recoverable too (MIP-738):
@@ -1438,6 +1439,76 @@ capped. A test holds the count flat as chats and tasks grow. No model is called.
 purpose: registering a tool the in-app model sees changes what it sees and runs the billed
 `agent-evals`. That is its own task.
 
+### 3.18 Telling the owner what their AI app did (MIP-1432)
+
+**Status:** genos-api #723 (the notice and the Web Push), genos-sockets #42 (the live relay),
+genos-frontend #928 (the Activity row, the toast and the Settings switch), the in-app text in 7
+locales.
+
+An MCP write runs **as** the key's owner, and every notification producer in Genos leaves out
+the person who acted, so what an AI app did while its owner was not watching told nobody. Now the
+owner gets one notice for it, like the one they would get for a teammate's action.
+
+**Which writes.** Creates (task, task plan, milestone, note, comment, to-do), status changes
+(a task or milestone, closing and deleting included) and the deletes of those kinds. Small edits
+(tags, links, deliveries, dependencies, assignments, folders, favourites, calendar, project
+settings) stay silent, because the point is to know what **changed in the work**, not to log every
+call. The whole list is `RULES` in `origin/services/mcp_notice.py`; a test requires every write
+tool in the catalog to be either a rule or in an explicit silent list, so a new write tool forces
+the decision (§8, step 8).
+
+**One notice per call, not per row.** A plan of 15 tasks is one notice with `count: 15` and up
+to 5 items named; `update_tasks_bulk` is one notice that names the status when every row got the
+same one. A failed call, and a call that changed nothing, make none.
+
+**Who gets it.** Only the key's owner (actor = recipient), and only for a connected app or API
+key over MCP. **Not** the in-app agent (every one of its writes already pauses on a card the
+member answers) and **not** a plain REST API-key call (there is no app to name). The app's name is
+the connected app's name, or the name the member gave the key (the key's *label* adds its prefix
+for the audit line, which a person does not need).
+
+**Where it shows.**
+
+| Where | What |
+| --- | --- |
+| Activity feed (Chats > Activity) | A row with the app's name and what it did ("created task QR-7 Fix login", "set 3 tasks to Closed" with the first ids below it); a click opens the item and marks the row read. Its own "AI app" chip; not counted under the Tasks filter |
+| Toast | The same sentence, while the app is open and visible |
+| Web Push | When the member is away from a device (presence scope "device"), in English like every other push |
+| Email | **Never** |
+| `list_my_unread` | **Excluded**: an AI app must not read its own actions back as news (§3.17) |
+
+**One switch.** *Settings > Notifications > What my AI apps do*, one for every app, **on by
+default** (`NotificationPreference.category_settings["ai_app"]`). It is in the Inbox group, so the
+Inbox switch above it is a master for it too. Off means the notice is **never made** (no row, no
+toast, no push), and it is read by the API, not just hidden by the client, so a second device
+cannot show what the first switched off. The write itself is never affected.
+
+**How it is built.** `views/public/mcp/tools.py::call()` takes a `notify` hook that runs after a
+write tool **succeeded**, wired in `views.py::_call_tool` beside `record_use`; the hook never
+raises (two layers swallow errors, and a test breaks the rule and the insert) so a notice can
+never fail the write it is about. The producer files an `Activity` with
+`activity_type = AI_APP (6)`, no channel or message, `surface_type = 10`, and **facts, not
+sentences** in `meta`: `verb` (`created`, `status`, `commented`, `deleted`), `kind`, `count`,
+`status`, `items` (id, display id, title, url), `app`, `url`. Each client words it in the member's
+own language (`aiAppNotice.ts`); the English push text comes from `mcp_notice.sentence`. After the
+transaction commits, `realtime_push.push_activity` posts the serialized activity to
+genos-sockets `/internal/broadcast/activity` (HMAC-signed like the task-comment push), which emits
+`activity.created` on the owner's `user:{id}` room; it is a no-op without `SOCKETS_INTERNAL_URL`
+and an outage costs only the live update (the row and the push are already made). The toast
+reuses the push's tag (`ai_app:<activity id>`) so a push that also arrives replaces the card
+instead of stacking a second one; like `agent_run_done`, it is not in the client's
+`PUSH_COVERED_CATEGORIES`, because the server's presence rule is invisible to the page and a
+hidden tab must never get nothing.
+
+**Gotchas.**
+
+- Migration `0240` only changes the `activity_type` choices (no schema change).
+- Older clients that do not know surface 10 ignore the row: they have no chat or message to
+  render it from, so it is safe to deploy the API first.
+- The class of bug this closes is wider than MCP: any API→sockets write was invisible to
+  connected clients (MIP-1356 did the task-comment half). This is the second user of the same
+  internal route pattern; a third should copy `broadcast_activity` rather than invent one.
+
 ## 5. Protocol notes
 
 Worth recording, because the spec moved recently and the shape here is
@@ -1833,12 +1904,15 @@ the in-app agent can do neither.
    and a stranger's id is "not found". If it links to workspace objects, link only
    to what the member can open. Write the tests that prove it, then break the code
    on purpose (drop the author filter, drop the access check) and watch them fail.
-8. **Run the wide suite**, not only your tests: every `test_(agent_|mcp_|reach_gate|
+8. **A write tool also decides whether it notifies the owner** (§3.18): add a rule
+   to `mcp_notice.RULES` when the change is one the member would want to hear about,
+   or name it in the silent list. `EveryWriteToolIsDecidedTests` fails until you do.
+9. **Run the wide suite**, not only your tests: every `test_(agent_|mcp_|reach_gate|
    account_|…)` module, about 3,000 tests, in a container with its **own test
    database** (`DJANGO_TEST_DB_NAME=test_origin_<task>`, which `apis/settings_test.py`
    honors) and `--keepdb --parallel 1`. Never run two test runs against the same
    test database: each drops it. It takes a few minutes; run it in the background.
-9. **After the merge**: cancel the push-to-main `agent-evals` run if one started
+10. **After the merge**: cancel the push-to-main `agent-evals` run if one started
    (§6.2), and check the API deploy reaches SUCCESS (§6.3, §6.4).
 
 `AGENT_DISABLED_TOOLS` switches an MCP-only tool off like any other (§6).
