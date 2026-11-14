@@ -178,8 +178,9 @@ profile table that a member must fill in.
 `origin/services/briefing.py`; the tool is
 `origin/views/public/mcp/secretary/get_my_briefing.py`.
 
-**Sections:** `changed_for_me`, `waiting_on_me`, `waiting_on_others`,
-`agenda`, `stale_mine`, `what_you_did`, `suggested_next`.
+**Sections:** `changed_for_me` (with `chat_answers`), `waiting_on_me`, `waiting_on_others`
+(with `delegated`), `agenda`, `stale_mine`, `what_you_did`, `suggested_next`. The
+`catch_me_up` and `plan_my_day` prompts name both new keys.
 
 **Access.** Where an existing tool already answers a part (mentions, the
 inbox, blockers, to-dos, the calendar), the briefing **calls that tool**
