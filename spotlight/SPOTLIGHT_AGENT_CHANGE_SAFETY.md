@@ -110,7 +110,14 @@ A checklist in the tools README / PR template. Every new tool ships with:
 - [ ] **Injection boundary** — if it returns user-authored free text, it wraps it
   in `wrap_workspace_content(...)`. Assert the wrap. Forgetting it silently
   reopens the prompt-injection hole. Text fetched from the internet uses
-  `wrap_web_content(...)` instead (MIP-723).
+  `wrap_web_content(...)` instead (MIP-723). The same holds for a *per-ask block*
+  (not a tool result) that puts someone's words in the prompt, such as a chat
+  message or a selected passage (MIP-1058, `agent/ask_refs.py`): clean the text,
+  cut it, then fence it with `fence.wrap`, in that order; put what the server says
+  (ids, enums, a "cut" notice) outside the fence; keep it out of the
+  `USER-PROVIDED REFERENCES` block, which a resumed run replays as sent with no
+  access check; and test that a message the asker cannot read reads exactly like
+  one that does not exist (same prompt, same stream, same queries, same log lines).
 - [ ] **Egress** — if any argument leaves Genos (a third-party query, a URL
   fetched), it goes through the `agent/egress.py` check the way `search_web`
   does. Retrieved text can steer the model into putting private data in
