@@ -248,7 +248,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **Behind `AGENT_PARITY_TOOLS` (§3.2):** each task takes `status` and `template` |
-| `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders |
+| `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `action: "convert"` turns a root task (`task_id`) into a milestone and a milestone (`milestone_id`) back into a task, and `update` with `project_id` moves the milestone to another project |
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
 | `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -472,10 +472,122 @@ each on the team or the project; `[]` clears), and `milestone_folder_id` and
 milestone: they become unfiled, and are not put back if a folder of that name is
 created again. Read `list_milestones` first — it returns the ids, each
 milestone's folder, sprint and assignees, and the project's `folders`. A
-milestone can't be moved to another project, and its status can't be set to
+milestone can't be moved to another project (the app can, and over MCP so can this
+tool while `AGENT_PARITY_TOOLS` is on: see the next section), and its status can't be set to
 `Deleted` (`update_task` refuses that too): use `delete_milestone`, which keeps
 the milestone's tasks in the project, outside any milestone. Every action checks
 everything before it writes, so a refused call changes nothing.
+
+**What the milestone page's "Convert" and project field do, over MCP** (MIP-1564, MIP-578
+parity). In the app a root task can be turned into a milestone and a milestone back into a task
+(the "…" menu, MIP-1042), and the milestone page's project field moves a milestone to another
+project. Both are now parts of `manage_milestone`, **behind `AGENT_PARITY_TOOLS`, the flag the
+fields above share (off until measured; rollback `AGENT_PARITY_TOOLS=false`)**. With the flag off
+the tool is what it was, word for word: `convert` is "`action` must be one of [...]", `task_id` is
+an argument the catalog does not define, and a `project_id` on `update` is refused with the old
+"can't be moved" sentence. **Milestone favourites stay in the app** (MIP-1052 recorded that as
+agreed): no tool was added for them, and the eval cases hold that a request to favourite a milestone
+ends in words and no write.
+
+*Why an action and not a tool.* `manage_milestone` already takes an `action`; a second tool would
+put one more whole declaration in every model call, and a convert is the same kind of thing as the
+other actions (a change to a milestone, approved by the person).
+
+- **`action: "convert"` takes exactly one of `task_id` or `milestone_id`**, and the direction
+  follows the id: `task_id` (a display id, URL or number, as on the other task tools) turns that
+  **root task** into a milestone; `milestone_id` (the number, or the milestone's display id) turns
+  that milestone into a task. Both, or neither, is refused before anything is read. **The rules are
+  the app's, because both call one service** (`services/task_milestone_conversion`, which
+  `POST /task/convert-to-milestone/` and `POST /milestone/convert-to-task/` call): the item must be
+  a root task (no parent, not in a milestone, not already a milestone, saved, not deleted); the
+  caller must be a member of its project (the app's bar for creating or deleting a milestone: an
+  assignee or reporter who is not on the project can open the task but cannot convert it); and, as
+  on every tool, the run's team must be the task's team.
+- **What it leaves is what the app leaves:** the task row is kept, so the display id, body,
+  comments, notes, attachments, history, dependencies, custom fields and collaborators stay. Task
+  to milestone: the task's assignee becomes the milestone's first assignee, and its sub-tasks (at
+  every depth) join the new milestone, still under the same row. Milestone to task: the first
+  assignee becomes the task's assignee and the others its collaborators (added, never replacing);
+  **the folder and the sprint are dropped**; the milestone's tasks stay under the row as ordinary
+  sub-tasks, out of the milestone and its sprint; the retired milestone remembers the task, so an
+  old milestone link redirects (the app's 410 names the task, or the new milestone if the task
+  became one again). Nothing is deleted for good.
+- **The refusal sentences** are built from the server's code and message (`ConversionRefused`),
+  not from the app's strings, plus what to try next, and every one ends "Nothing was changed.":
+
+  | Code | What the model reads (after the server's own message) |
+  | --- | --- |
+  | `not_a_root_task` | Take it out from under its parent first (`update_task` with `parent_task_id` `''`), or convert the top-level task it hangs under. |
+  | `task_in_milestone` | Take it out of the milestone first (`update_task` with `milestone_id` `''`), then convert it. |
+  | `already_a_milestone` | Call `convert` with its `milestone_id` instead (`list_milestones` shows it). |
+  | `task_not_saved` | It is an empty draft, not a task yet; pick a saved task with `list_tasks`. |
+  | `task_deleted`, `task_not_found`, `milestone_not_found`, `milestone_row_deleted` | Nothing to convert; where to look it up. |
+
+  A deleted task, and a milestone that does not exist or was deleted, are refused by the tool's own
+  lookup first ("has been deleted", "not found"). A milestone that was **already converted** says so
+  and says where it went ("... was already converted to the task WRD-12 (task_id 4021)", or "...
+  which is a milestone again: milestone 88"), to the people who could open the task, as the app's
+  410 does. The two `update_task` next steps are not promises in the air: a test follows each one
+  and then converts.
+- **`update` with `project_id` moves the milestone**, through the code the app's PATCH runs
+  (`update_milestone(project_move=...)`, extracted from the view so the two cannot differ; the
+  existing REST tests pass untouched). The milestone's own row, the tasks filed in it (by the
+  milestone link or by hanging under its row) and every sub-task below them move, with their notes
+  and dependency edges, and each gets a **new display id** in the destination. **Cleared by the
+  move, on the milestone and on every task that goes with it: the sprint** (sprints belong to a
+  project), **the folder** (so does a folder) **and the tags** (tags are a project's labels). The
+  assignees stay. The destination must be a live project the caller is a member of **and in the
+  caller's own team**: that is stricter than the PATCH (it has no team in the request, so a person
+  on two projects of different teams may move a milestone between them there) and the same as
+  `update_task`'s own move, so a project of another team is "not found". The project the milestone
+  is already in is not a move. A call that moves **may not also send** `sprint_id`,
+  `milestone_folder_id` or `tags` (they would be cleared at once: refused with "move it first, then
+  set them with a second `update` in <project>"); `title`, `status`, the dates, `priority`,
+  `effort_level`, `description_markdown` and `assignee_ids` may ride along, and the people are
+  judged against the destination as the PATCH does. The result says what happened (`moved`: the
+  project it left, how many tasks went, what was cleared, that the display ids changed) so a model
+  does not have to guess. `update_task` on a milestone's own row, which used to say "move it from the
+  milestone's own menu in the app", says how to move it with `manage_milestone` while the flag is on.
+- **The approval card** in the app says, before the person approves, what is converted (the
+  title and display id) and what comes along or is lost: for a task, how many sub-tasks join; for a
+  milestone, how many tasks stay as sub-tasks, who stays the assignee, who becomes a collaborator,
+  and the folder and sprint that are dropped; for a move, the project it leaves and the one it
+  goes to, how many tasks go with it, the sprint, folder and tags that are cleared, and that the
+  display ids change. All of it is read for what the approver may read; for anything else the card
+  shows what the model sent. It says "can't be undone" (below). After an approved one the browser
+  drops its copy of the converted row and re-reads the projects it touched.
+- **Not destructive on MCP, decided from the code.** Nothing is deleted for good: the convert keeps
+  the row and every part of it; what it drops (the milestone's folder and sprint, the tasks' sprint)
+  is a grouping a person puts back in one edit, and the history of every task row keeps what changed
+  (the sprint, the milestone link). A move clears the tags, the sprint and the folder, and the task
+  history records the old tag and sprint values of every row it touches; the display ids are new, and
+  a person who typed an old one in a comment finds it points at nothing. Both are the same edits the app makes
+  from a menu with no confirmation, and the in-app `update_task` move (which clears tags and the
+  milestone of the moved task) is not destructive either. So `manage_milestone` stays a write tool
+  that a key with write scope may call (announced `destructiveHint: true`, as every overwrite is),
+  and no argument-level opt-in was added. **One thing a move does that nothing records:** a task note's
+  author who is not a member of the destination project loses their Owner role on it
+  (`revoke_task_roles_on_move`, MIP-1493), as with the app's move; the note stays. This is the
+  place to decide differently if the owner wants a move to need the key's opt-in.
+- **Not undoable, with the reason.** The undo map says `none` / `no_snapshot` for `manage_milestone`
+  (it already did): neither action stores an old value. A convert back would restore the row's kind
+  but not the folder, the sprint, the tasks' sprint or the several assignees; a move back would not
+  restore the sprint, folder, tags or old display ids. The card says "can't be undone" before the
+  person approves; no snapshot is cheap here.
+- **What it does is what the app does** (a test runs the app's endpoints and the tool on twin
+  worlds, each a task or milestone with sub-tasks, people and its card in the project chat, and
+  compares the rows, the history of every task, the chat cards and live pushes, every way the app
+  tells a person something, the search index, the change feed and a row count of every table). **The
+  one difference:** the app's conversion leaves the project chat card as it was (its browser never
+  rewrites it), and a write with no browser gets its card rewritten by the server (MIP-1460), so a
+  convert to a milestone leaves the card edited and one live push more. A second test runs the same
+  roles (member, owner, assignee or reporter off the project, team member on no project, a removed
+  member, another team) through both with the same allow or deny, and a project of another team is
+  the one asserted difference.
+- **Notices and markers.** A convert or a move is a small edit, which MIP-1432 keeps silent: no
+  "your AI app did this" notice and no new switch (**a decision for the owner**; a notice would need
+  a new verb and wording in the app's feed first). The use marker ("changed in your AI app") names
+  the converted task, or the milestone.
 
 **The project chat sees what you create** (MIP-1450). In the app, saving a new task
 or milestone is followed by the browser posting a "created" card into the project's
@@ -2333,5 +2445,15 @@ the in-app agent can do neither.
 5. Raise `BUDGET_CHARS` and `ALL_ON_BUDGET_CHARS` in the same change (the declaration is model-visible),
    add the grouped-eval cases under the flag's arm, and decide the owner notice (`mcp_notice.RULES`
    or its silent list) and the use marker (`member_events.SUBJECTS`) for the tool.
+
+**An action or a parameter behind a flag on a tool that exists** (MIP-1564). `tool_flag_params`
+also appends enum values (`manage_milestone`'s `convert`) and re-words an existing property
+(`project_id`), always on a copy; the registry's schema is never edited, and with the flag off every
+declaration is its own text, byte for byte. A sentence the flag makes untrue (the tool said a move
+is "not supported") is swapped in place (`tool_flag_text.REPLACEMENTS`, and `MCP_REPLACEMENTS` for the
+catalog's wording) and the guidance takes its place, so nothing contradicts it. A task reference that
+exists only with the flag (`McpTool.parity_task_ref_args`) is resolved only while the flag is on, so
+with it off a value reaches the tool untouched and is refused in the tool's own words. The tool applies the same
+gate in its body (`parity_on()`): with the flag off `convert` is no action and `task_id` does not apply.
 
 `AGENT_DISABLED_TOOLS` switches an MCP-only tool off like any other (§6).

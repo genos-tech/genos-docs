@@ -379,7 +379,7 @@ means each call is judged from its arguments, `none` means never.
 | `create_calendar_event` | nothing | none | `notified_people`: the guests are invited by the calendar |
 | `update_calendar_event` | nothing | none | `no_snapshot`: the event is not read before it is changed |
 | `delete_calendar_event` | nothing | none | `irreversible_delete`: the calendar deletes the event for good |
-| `manage_milestone` | nothing | none | `no_snapshot`: the milestone's old values are not kept |
+| `manage_milestone` | nothing | none | `no_snapshot`: the milestone's old values are not kept. Covers every action, including the two behind `AGENT_PARITY_TOOLS` (MIP-1564): a `convert` drops the milestone's folder and sprint (and its tasks' sprint) and a move to another project clears its sprint, folder and tags and renumbers its tasks, none of which a stored value could put back; the opposite call would not either |
 | `delete_milestone` | nothing | none | `irreversible_delete`: it detaches its tasks and removes it |
 | `manage_sprint` | nothing | none | `no_snapshot`: the sprint's old values are not kept |
 | `delete_sprint` | nothing | none | `irreversible_delete`: it removes the sprint and detaches its tasks |
