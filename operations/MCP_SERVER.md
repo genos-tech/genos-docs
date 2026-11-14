@@ -230,18 +230,18 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `links` (the full set; `[]` clears) and `reporter_id` |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2) |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
-| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation |
+| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
-| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call |
+| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **Behind `AGENT_PARITY_TOOLS` (§3.2):** each task takes `status` and `template` |
 | `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders |
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
@@ -311,6 +311,46 @@ date field `YYYY-MM-DD`, a member field someone on the team or the project.
 call. A task has no sprint of its own; it is in its milestone's, so a sprint
 changes through `manage_milestone`. `update_tasks_bulk` takes `start_date` and
 `tags` per entry, all-or-nothing like the rest of it.
+
+**What the create form and the task page set, over MCP** (MIP-1561, MIP-578 parity). A
+person creating or editing a task in the app can also choose its starting status, its
+reporter, its links and a body template. Four parameters on the tools above do the same, so
+"create a task for this" looks like a task made in the app. **They are published only while
+`AGENT_PARITY_TOOLS` is on, and it ships off** (the declarations grow on every call, so the
+change is measured in one grouped run first). With the flag off a client that sends one is
+refused as it would be for any argument the tool does not define, and the in-app agent ignores
+it. Rollback: `AGENT_PARITY_TOOLS=false`.
+
+- `status` on `create_task` and on each `create_task_plan` task: `Open` (the default), `WIP`,
+  `Blocked`, `Pending` or `Closed`. `Deleted` is refused (create it, then `update_task`).
+  A plan keeps the app's rule: a task that has an open blocker once the plan's dependencies
+  exist is `Blocked` if it was `Open`, `WIP` or `Pending`, and a `Closed` one stays `Closed`.
+- `reporter_id` on `create_task` and `update_task`: a user id, under `assign_task`'s rule (a
+  member of the team, or someone the task's own access already covers; another team's id is
+  refused in the words of a missing user). `create_task` defaults to the caller. A task always
+  has a reporter, so there is no clearing it; sending the reporter it already has is a no-op.
+- `links` on `create_task` and `update_task`: `[{url, title}]`, the **full** set as the task
+  page's link list saves it. `update_task` replaces the set (`get_task` shows it, so send the
+  ones you keep; sending it back unchanged writes nothing), `[]` clears. Only absolute `http`
+  and `https` URLs are accepted, a title left out is the URL (the server does not fetch the
+  page), a key other than `url` and `title` is refused, at most 50 links. A PR the task page
+  found by itself (`isAutoLinked`) is kept even when the set leaves it out: the app's own list
+  cannot remove it either. A link to a GitHub PR asks for the repo's webhook as the app's save
+  does, best effort.
+- `template` on `create_task` and on each plan task: `default`, `bug`, `spike`, `milestone`
+  (also by their labels: "Bug report") or the name of one of the project's own templates; the
+  project's own wins when a name is both. It fills the body **when none is sent** (sending both
+  is refused: the template is the body): the template's headings with the task's title under the
+  first. A task sent with no body and no template gets the project's default template, or a
+  built-in the project made its default, or the one-line `### Summary` and the title (what a
+  plan's task has had since MIP-1510). The built-in templates live in the app's browser code
+  (`taskTemplates.ts`); the server keeps only their section headings, and not their grey
+  prompts.
+
+`update_task` with `links` or `reporter_id` cannot be undone from the approval card (it says so
+before approval), and `create_task` with any of the four still can. The approval card shows
+each new field, and the body the template fills in; `status` is the one of the four a person
+may edit before approving.
 
 **Milestones** (MIP-879). `manage_milestone` is one tool with an `action`.
 `create` makes a milestone with no tasks (`project_id`, `title`); for a milestone
