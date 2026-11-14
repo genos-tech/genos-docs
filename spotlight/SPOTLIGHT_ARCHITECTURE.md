@@ -444,9 +444,19 @@ is looked up for it:
   The account is the member's connected Google account (a UUID); the token has no calendar id because
   a calendar's id carries `@`, `.` and `#`, which a citation token cannot hold, and tokens are lower-cased
   in places, so **the app opens an event from the chip's plain fields and never by parsing the token**:
-  `account_id`, `calendar_id`, `event_id`, `event_start`, `event_end`, `event_all_day`, and `title` (the
+  `account_id`, `calendar_id`, `event_id`, `event_start`, `event_end`, `event_all_day`, `deleted` and `title` (the
   summary, unfenced). The same event id on a second account is a second chip; the same event reached
   through two calendars of one account is one (the first read wins, as for every source).
+- **`calendar_id` is what the call used, and can be the literal `primary`.** It is the Google alias for the
+  account's own calendar (omitted in a call means `primary`), not the calendar's real id. A client whose
+  calendar grid keys its sources by the account's address maps `primary` to that account's own calendar: in
+  its calendar list (`GET /calendar/list/`) the entry of this `account_id` with `primary: true`, and use that
+  entry's `id`. Every calendar endpoint of the app accepts `primary` directly, so a client that opens the
+  event by `GET /calendar/events/<event_id>/?account_id=&calendar_id=primary` needs no mapping.
+- **`deleted: true`** is on the chip of an approved delete that Google confirmed (not on an "already gone",
+  which can be the wrong account), so a chip whose title and times came from an earlier read can say it was
+  deleted. History merges it onto the earlier read's chip like `operated`; the live stream sends it on the
+  resumed leg's chip and the client folds it in.
 - **Where it comes from.** `list_calendar_events`, `get_calendar_event` and the three writes. A result
   carries `account_id` only while the flag is on and only for an account the tool resolved as the member's
   own, and the chip is keyed on that field, so a run recorded with the flag off keeps showing nothing and

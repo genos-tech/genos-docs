@@ -193,9 +193,19 @@ language, so no English copy lives on the server: the MIP-929 rule) to the card'
 | `account_label` | The address of the Google account the write goes to (the default one when `account` is not given), or `null` when `account` is not one of the member's accounts (the tool will refuse it) |
 | `account_default` | `true` when the call names no account |
 | `account_count` | How many Google accounts the member has: show the account line when it is above one |
-| `member_time_zone` | The member's IANA zone. The times the model proposes carry no offset, and this is the zone to read them in when `time_zone` is not given |
+| `member_time_zone` | The member's IANA zone (the server's `TIME_ZONE` when they have set none). The times the model proposes are naive (no offset), and this is the zone they are read in when `time_zone` is not given: **it is also the `timeZone` the tool sends for such a time** (see below) |
 | `current` | Update and delete only: the event as Google has it *now* (`summary`, `start_iso`, `end_iso`, `all_day`, `time_zone`, `location`, `description` (cut at 1,000 characters), `attendees` (addresses, at most 50), `add_meet`), keyed by the argument names a change uses so the card can diff old and new. Left off when Google could not be read |
 | `event_found` | `false` when Google says there is no such event on that account and calendar (a delete or an update on the wrong account); then there is no `current` |
+
+**The zone a naive time is sent in** (flag on). Google's rule (events.insert / patch, `start.dateTime`): "A time
+zone offset is required unless a time zone is explicitly specified in `timeZone`". The tools used to send a naive
+"YYYY-MM-DDTHH:MM:SS" with neither when the model gave no `time_zone`, which Google rejects (HTTP 400), so the
+card's "read in `member_time_zone`" was a promise the request did not keep. While the flag is on the tool sends
+`timeZone` = the model's `time_zone`, else the member's zone, for a timed value with no offset (create, and an
+update that moves an event); a value with an offset, an all-day date and a zone the model named are left as they
+are. The app has nothing to mirror: its form turns the local time into an instant (`toISOString()`), so its body
+always carries a `Z`. With the flag off the request is what it always was. Compare `current.start_iso` (offset)
+with the proposed time as instants, the proposed one read in `time_zone` or `member_time_zone`.
 
 `current` is read **once, at the pause** (`_friendly_arguments(card=True)`), not for the start event after an
 approval or a rejection, which is built from the same arguments, and it is best effort: a slow answer, an
