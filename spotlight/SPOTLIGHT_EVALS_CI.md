@@ -13,11 +13,11 @@ improving the agent.
   fixture; a merge to `main` deploys to Cloud Run **only if the quality gate
   passes**.
 
-> **Status as of 2026-11-14 (MIP-1537, genos-api #857 and #858): this page describes the
-> original design; four things changed.** Read the sections below with these in mind.
+> **Status as of 2026-11-14 (MIP-1527 with genos-api #803, and MIP-1537 with #857 and #858): this
+> page describes the original design; four things changed.** Read the sections below with these in mind.
 >
-> 1. **No deploy job, no push trigger.** The Cloud Run `deploy` job described in section 3 is gone
->    (the GCP environment was destroyed on 2026-07-30; production deploys from Railway on merge), and
+> 1. **No deploy job, no push trigger** (#803 removed the push trigger and the smoke; #857 the deploy
+>    job). The Cloud Run `deploy` job described in section 3 is gone (the GCP environment was destroyed on 2026-07-30; production deploys from Railway on merge), and
 >    the workflow no longer runs on a push to `main`: it runs on a PR that changes a retrieval
 >    file or the workflow, weekly on `main`, by hand, or on a PR labelled `run-evals`
 >    (`skip-evals` forces the skip). The one-case behaviour-and-judge smoke of section 3 step 4
@@ -41,9 +41,10 @@ improving the agent.
 >    now 58 of 70 passed, mrr 0.78, recall 0.84**, not the `45 / 0.65 / 0.65` of section 3 and
 >    section 6; the margin over the observed minimum (62 passed) is still four cases, which a
 >    Vertex 429 burst on the rewriter or embeddings can eat.
-> 4. **No schedule.** `agent-evals-nightly.yml` and `agent-trajectory-diff.yml` (both disabled by
+> 4. **No nightly or trajectory run.** `agent-evals-nightly.yml` and `agent-trajectory-diff.yml` (both disabled by
 >    hand for months) and the nightly trend script are deleted; the "trended on a schedule" parts
->    of this page are a plan, not something that runs. `trajectory_baseline.json` and the
+>    of this page are a plan, not something that runs (the one schedule left is the weekly
+>    retrieval run on `main`). `trajectory_baseline.json` and the
 >    `agent_eval_trajectory` command stay as code. Which checks block a merge: see
 >    [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4 (the branch ruleset is
 >    active; `agent-evals` is not a required check).

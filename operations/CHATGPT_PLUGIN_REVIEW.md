@@ -115,7 +115,7 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
 12. Authorize the account the portal connects with. **Decision to make, unverified:**
     Genos lists tools by what the connection was allowed, and OpenAI says new tools
     stay unavailable until approved. A connection without changes or without deleting
-    would never show 43 (no changes) or 12 (no deleting) of the tools to the scan. Connect this one (Ken's own
+    would never show 43 (no changes; 45 once genos-api #863 merges) or 12 (no deleting) of the tools to the scan. Connect this one (Ken's own
     account, not the reviewer's) with changes **and** deleting ticked, so the scan sees
     all 97. The reviewer's own connection, in section 6, leaves deleting off.
 13. Wait for the tool scan; read **Issues**; fix server-side findings; **Rescan**.

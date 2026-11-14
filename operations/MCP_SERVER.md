@@ -349,7 +349,9 @@ task's side panel changes, with the same rules. `start_date` is `YYYY-MM-DD` and
 `''` clears it; nothing checks it against the due date. `collaborators` and
 `tags` **replace** the whole set, so send the ones you are keeping too
 (`get_task` lists them), and `[]` clears. Anyone new has to be on the team or the
-project, and a tag has to be one the project already has (`list_project_tags`; `add_project_tag` adds one).
+project (**from genos-api #861, open when this was written, a collaborator has to be a member
+or owner of the project, or the task's assignee or reporter, because anyone else could not open
+the task; a teammate who is only on the team is refused with the reason**), and a tag has to be one the project already has (`list_project_tags`; `add_project_tag` adds one).
 `custom_fields` is a list of `{name, value}`, or `{name, values}` for a tag field,
 naming the project's own fields: only the fields named change, `value: ''` clears
 one, and a value has to fit its field — a tag field takes one of its options, a
@@ -1972,9 +1974,11 @@ tooltip names the app (the member's own name for it) to the owner only. **Not ye
 row and the mirrored message of a task comment (MIP-1570: `message.metadata` has no `via`; adding it
 means stamping the mirror message and reducing per viewer, since messages are broadcast to the whole
 channel), inbox cards, note history and to-do rows, and Settings' connected-apps list. The two
-artwork files are community traces of the vendors' marks (Simple Icons, CC0 for the drawing, the marks
-remain the vendors' trademarks), not files from their brand pages; swap in the official ones if
-exact artwork is required (genos-frontend #967).
+artwork files are 24x24 round plates with the vendor's mark in white (Simple Icons, CC0 for the
+drawing; the marks remain the vendors' trademarks). The Claude drawing is the one Anthropic's own Claude
+Code extension ships, but its brand page was not read; the ChatGPT one is a **community trace** of the
+OpenAI mark, not the file from openai.com/brand, so swap in the official download if exact artwork is
+required (genos-frontend #967).
 
 **Nothing is planted by a client.** `item_optionals` (inbox) and `meta` (surface mentions) are
 client-writable bodies, so a `via` in client input is dropped (`InboxItemsSerializer`, the two
