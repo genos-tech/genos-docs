@@ -12,6 +12,13 @@ unverified): [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md); the tools:
 lists what blocks it. Nothing here was run against a real ChatGPT or the OpenAI
 portal.
 
+**Refreshed 2026-11-14** against genos-api `origin/main` at `c0cba1e6`, genos-frontend
+`a71696cf` and genos-platform `chatgpt-plugin/` at `ec72da4`, read in the code, not run:
+the tool counts (section 1), the blockers that are done (section 2), the risks the code
+has since answered (section 8), the support URL (section 10) and the shot list
+(section 11). Older line numbers and the hashes `dc3f0636` / `1dd0f682` below are from
+2026-11-07 and were not all re-pinned.
+
 How to read the labels. **Read** means read on OpenAI's own pages on 2026-11-07:
 `developers.openai.com/plugins/deploy/submission` (also served at
 `/apps-sdk/deploy/submission`), `/plugins/build/plugins`,
@@ -27,33 +34,37 @@ member signs in, picks the teams ChatGPT may use, and says whether it may make
 changes and whether it may delete. From then on ChatGPT calls the Genos MCP server
 (`https://api.genosai.dev/api/public/v1/mcp`, Streamable HTTP, OAuth 2.1 with
 dynamic client registration, PKCE S256, refresh tokens) as that person, with the
-tools the connection was allowed. As of genos-api after MIP-1170 (re-counted from the catalog; the rest of this page
-was checked at `dc3f0636`) the server publishes 88
-tools: 48 reads, 29 writes that do not need the delete opt-in, and 11 that do
+tools the connection was allowed. At genos-api `c0cba1e6` (2026-11-14, counted from
+`CATALOG` in `origin/views/public/mcp/tools.py`) the server publishes 97
+tools: 54 reads, 31 writes that do not need the delete opt-in, and 12 that do
 (`delete_comment`, `delete_todo_item`, `delete_calendar_event`, `delete_milestone`,
 `delete_sprint`, `delete_note`, `delete_note_folder`, `delete_my_schedule`,
-`manage_project_members`, `approve_join_request`, `manage_note_sharing`). A read-only
-connection sees 48, a connection with changes 77, one that also allows deleting 88
-(`visible_tools`, `origin/views/public/mcp/tools.py`). Only members whose Genos plan
-includes MCP can connect.
+`manage_project_members`, `approve_join_request`, `manage_note_sharing`,
+`forget_my_memory`). A read-only connection sees 54, a connection with changes 85, one
+that also allows deleting 97 (`visible_tools`). An operator can hide tools in production
+with `AGENT_DISABLED_TOOLS` (empty by default); the production value was not read. Added
+since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progress_history`,
+`get_my_importance`, `set_item_importance`, `tune_my_importance`, `get_my_memory`,
+`forget_my_memory`. Only members whose Genos plan includes MCP can connect: Core and above
+(`mcp_enabled` is false only for Free in the tier table in `apis/settings.py`).
 
 ## 2. Blockers: do these before the ZIP is uploaded
 
 | # | Blocker | Who | Where it is |
 | --- | --- | --- | --- |
 | 1 | **No terms of service page.** `https://genosai.dev/terms` answers HTTP 200 only because the frontend rewrites every path to `index.html` (`public/serve.json`); the app has no `/terms` route (`src/main.tsx`), so a visitor sees the not-found page. The same is true of `/support`, `/help` and `/contact`. The terms exist only as `legal/TERMS_OF_SERVICE_DRAFT.md`, marked not for publication before counsel reviews it. OpenAI requires an HTTPS terms URL for an MCP plugin. | Ken (counsel), then a frontend PR | genos-docs `legal/`, genos-frontend `src/main.tsx` |
-| 2 | **No support page.** OpenAI requires an HTTPS customer support page. The only support contact on the site is the address `genos.support@genosai.dev` (landing page, `/privacy`, `/legal`); a mailto link is not a page. `supportURL` is therefore left out of `plugin.json`. Options for Ken: build a `/support` page (preferred), or use `/legal` for now (it shows the address). Also note `src/features/billing/PlansHome.tsx` (line 57) uses a different address, a Gmail one, for Enterprise enquiries; the rest of the site uses the genosai.dev one. | Ken | genos-frontend |
-| 3 | **The domain-verification route is not merged.** genos-api #636 (`/.well-known/openai-apps-challenge`) is open. It serves nothing until the deployment is given the value the portal shows, so it can only be finished after step 11 of the checklist shows that value. | Ken | genos-api #636 |
+| 2 | **Done (2026-11-14 check).** `/support` exists (`src/lp/SupportPage.tsx`, route in `src/main.tsx`) and `plugin.json` has `supportURL` `https://genosai.dev/support` (genos-platform `df57f5f`). The text that follows is the 2026-11-07 state. **No support page.** OpenAI requires an HTTPS customer support page. The only support contact on the site is the address `genos.support@genosai.dev` (landing page, `/privacy`, `/legal`); a mailto link is not a page. `supportURL` is therefore left out of `plugin.json`. Options for Ken: build a `/support` page (preferred), or use `/legal` for now (it shows the address). Also note `src/features/billing/PlansHome.tsx` (line 57) uses a different address, a Gmail one, for Enterprise enquiries; the rest of the site uses the genosai.dev one. | Ken | genos-frontend |
+| 3 | **Merged 2026-11-07;** what is left is giving the deployment the portal's value (checklist step 11). **The domain-verification route is not merged.** genos-api #636 (`/.well-known/openai-apps-challenge`) is open. It serves nothing until the deployment is given the value the portal shows, so it can only be finished after step 11 of the checklist shows that value. | Ken | genos-api #636 |
 | 4 | **OAuth is dark.** `MCP_OAUTH_ENABLED` must be switched on in production ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)); the portal cannot connect to a dark server. | Ken | runbook |
 | 5 | **The live ChatGPT check (MIP-1080) has not run.** Whether ChatGPT registers with DCR, which redirect and scopes it sends, and whether `iss` satisfies it are all unverified. | Ken | [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) section 3 |
-| 6 | **Tool annotations are incomplete** (section 8, risk 1). OpenAI requires `readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool; Genos omits `destructiveHint` on reads. | genos-api change, Ken's decision | `tools.py` lines 1944-1946 |
+| 6 | **Done in code (2026-11-14 check):** `annotations()` now sends all three hints on every tool, `destructiveHint: false` on reads. **Tool annotations are incomplete** (section 8, risk 1). OpenAI requires `readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool; Genos omits `destructiveHint` on reads. | genos-api change, Ken's decision | `tools.py` lines 1944-1946 |
 
 ## 3. Submission checklist, in order
 
 **Before anything else**
 
-1. Clear blockers 1, 2, 4, 5 and 6 above (Ken, with a frontend PR for 1 and 2, and an
-   api PR for 6). Merge genos-api #636 (blocker 3).
+1. Clear blockers 1, 4 and 5 above (Ken, with a frontend PR for 1). Blockers 2 and 6
+   are done and genos-api #636 (blocker 3) is merged (2026-11-14 check).
 2. Confirm the OpenAI organization that will own the plugin. Organization owners can
    submit; other members need the Apps Management Write role. Complete individual or
    business verification in the Platform organization settings to publish under a
@@ -80,8 +91,8 @@ includes MCP can connect.
    ChatGPT, on desktop and mobile if ChatGPT's web and phone apps differ. Host it where
    a reviewer can open it without signing in, and keep the link.
 7. Put the video link in `chatgpt-plugin/plugin.json` under
-   `extensions.com.openai.review.demo_recording_url`, or enter it in the portal. Add
-   the support and terms URLs once they exist.
+   `extensions.com.openai.review.demo_recording_url`, or enter it in the portal. The
+   support URL is already in; add the terms URL once it exists.
 
 **In the OpenAI portal** (`https://platform.openai.com/plugins`)
 
@@ -99,9 +110,9 @@ includes MCP can connect.
 12. Authorize the account the portal connects with. **Decision to make, unverified:**
     Genos lists tools by what the connection was allowed, and OpenAI says new tools
     stay unavailable until approved. A connection without changes or without deleting
-    would never show 40 (no changes) or 11 (no deleting) of the tools to the scan. Connect this one (Ken's own
+    would never show 43 (no changes) or 12 (no deleting) of the tools to the scan. Connect this one (Ken's own
     account, not the reviewer's) with changes **and** deleting ticked, so the scan sees
-    all 88. The reviewer's own connection, in section 6, leaves deleting off.
+    all 97. The reviewer's own connection, in section 6, leaves deleting off.
 13. Wait for the tool scan; read **Issues**; fix server-side findings; **Rescan**.
     Resolve everything marked **Complete MCP setup** before submitting.
 14. **Review details** (portal, not a file): enter the reviewer's login URL, email and
@@ -152,9 +163,9 @@ and is sent to the Genos app at `/oauth/consent`
    sends it back with `access_denied` and writes nothing
    (`origin/tests/test_mcp_oauth_consent.py`, `test_a_denial_sends_access_denied_and_writes_nothing`).
 6. If the member's plan does not include MCP, a notice replaces the choice: "Not on
-   your plan. Connecting an AI app is available on the Core plan and above." (it
-   links nowhere: OpenAI forbids linking to a page that starts an upgrade), and Allow is
-   disabled. The reviewer account is on a plan that
+   your plan. Connecting an AI app is available on the Core plan and above. Plan details
+   are under Settings → Plan & Usage in Genos." (no link: OpenAI forbids linking to a
+   page that starts an upgrade), and Allow is disabled. The reviewer account is on a plan that
    includes MCP, so the reviewer does not see this (see section 8, risk 4).
 
 The reviewer should leave "Make changes" ticked and "Allow deleting" unticked, so
@@ -293,7 +304,7 @@ at all. The catch-up case is therefore a plain sentence that makes the model cal
   (`_permitted`, `visible_tools`, `_destructive_message` in `tools.py`;
   `test_mcp_endpoint.py`, `test_a_write_key_is_not_shown_the_delete` and
   `test_a_write_key_is_refused_the_delete_it_asks_for_anyway`). `delete_note` is one of
-  the 11. A task has no delete
+  the 12. A task has no delete
   tool of its own: the only way is `update_task` with status Deleted, which is held to the
   same opt-in (genos-api #637; before that it ran for a connection that was only allowed
   to make changes).
@@ -337,7 +348,8 @@ For the first submission (also `publication.release_notes` in `plugin.json`):
 Found by reading the guidelines against the code at genos-api `dc3f0636` and
 genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 
-1. **Reads omit `destructiveHint`.** `annotations()` in `tools.py` (lines 1944-1946)
+1. **Answered in code (2026-11-14 check):** every tool now carries all three hints and
+   reads say `destructiveHint: false` (`annotations()`). Kept for the record: **Reads omit `destructiveHint`.** `annotations()` in `tools.py` (lines 1944-1946)
    sets `readOnlyHint` and `openWorldHint` on every tool but `destructiveHint` only
    on writes. OpenAI's reference marks all three hints as required, the guidelines say
    to set them to explicit true or false and to use false for read-only tools, and the
@@ -347,7 +359,10 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
    value on every MCP tool" (`justification_required`); the guidelines page says
    "annotation justifications are no longer required". The two pages disagree and the
    portal shows which applies. Prepare one line per tool either way.
-3. **Overwrites marked as not destructive.** `update_task`, `update_tasks_bulk`,
+3. **Answered in code (2026-11-14 check):** writes that change or send something that
+   already exists (`OVERWRITE_TOOLS`, 20 tools) are now announced with
+   `destructiveHint: true`; what the delete opt-in gates is unchanged (`McpTool.destructive`).
+   Kept for the record: **Overwrites marked as not destructive.** `update_task`, `update_tasks_bulk`,
    `update_note`, `update_comment`, `restore_task_body` and `restore_note_version`
    are writes with no destructive flag (`destructive=False`, `tools.py` lines 903,
    1142, 1239, 971, 1006, 1634). The guidelines say overwriting is destructive and that
@@ -355,14 +370,16 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
    recoverability, which is the argument the guidelines reject. The cost of changing
    it: ChatGPT may treat every task edit like a delete. That is a product decision for
    Ken.
-4. **Upgrade promotion.** The guidelines allow explaining that a feature needs another
+4. **Answered in code (2026-11-14 check):** the endpoint's plan refusal now says "Plan
+   details are in Genos under Settings → Plan & Usage" (`views.py`), and the consent
+   page's notice has no link. Kept for the record: **Upgrade promotion.** The guidelines allow explaining that a feature needs another
    plan but not promoting an upgrade or linking to a page that starts one. The MCP
    endpoint's plan refusal says "upgrade in Genos under Settings → Plan & Usage"
    (`views.py` lines 373-378), and the consent page's plan notice links "See plans" to
    `/plans` (`OAuthConsentPage.tsx` lines 299-310). Whether `/plans` starts a checkout is
    not checked here. Safer wording: say what the plan lacks and where plans are
    described, without "upgrade".
-5. **Descriptions name the wrong credential.** Forty tool descriptions end "Requires a
+5. **Descriptions name the wrong credential.** Thirty tool descriptions (2026-11-14 count) end "Requires a
    write-scoped API key." (for example `tools.py` lines 941, 965). A ChatGPT user
    has no key; the connection's changes permission is what is meant. The guidelines
    require descriptions that match behavior.
@@ -382,8 +399,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 9. **Data returned.** Tool results include internal ids and timestamps (needed to
    chain calls). The guidelines ask for responses that avoid identifiers "unless
    strictly required"; these are required, so the risk is low, but a reviewer may ask.
-10. **A stale count.** The module docstring says 82 tools are published; there
-    are 87. Harmless to review, wrong for a reader.
+10. **Gone (2026-11-14 check):** the module docstring no longer states a count.
 
 ## 9. Unverified
 
@@ -393,7 +409,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
   `mcp.json`: OpenAI's package guide shows it, the published JSON Schema does not list
   it for a streamable-http server (and refuses additional properties).
 - Whether ChatGPT honors `baseScopes` and `oidcEnabled` as the reference describes.
-- Whether the scan connection must have changes and deleting enabled for all 88
+- Whether the scan connection must have changes and deleting enabled for all 97
   tools to be scanned and approved (checklist item 12).
 - Whether and how ChatGPT asks before running a write.
 - How ChatGPT displays a 401, a refused write and a plan refusal.
@@ -419,7 +435,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 | Website | https://genosai.dev |
 | Privacy policy | https://genosai.dev/privacy |
 | Terms of service | https://genosai.dev/terms (**does not exist yet**, blocker 1) |
-| Support | **none** (blocker 2) |
+| Support | https://genosai.dev/support |
 | Starter prompts | What are my overdue tasks in Genos?; Catch me up on my Genos workspace.; Search my Genos notes for the launch plan. |
 | Icon | `genos-frontend/public/icons/icon-512.png`, copied into the ZIP |
 | Commerce | no: the plugin sells nothing and takes no payment |
@@ -436,12 +452,26 @@ follows the cases in section 6 so the video and the written cases agree. **Not v
 OpenAI's length or format limits for the video (read the portal's Review information page
 before recording). Aim for 4 to 6 minutes without cuts.
 
+Refreshed 2026-11-14 against genos-api `c0cba1e6` and genos-frontend `a71696cf` (read in
+the code; nothing was recorded or run against ChatGPT). Structure unchanged: the consent
+page first, the five positive cases, the three negative ones, disconnecting last.
+
 **Before recording**
 
 - Use only the reviewer account and its sample data (section 5). No real customer data, no
-  personal e-mail address, no browser tab that shows a token or a key. Close notifications.
+  personal e-mail address, no browser tab that shows a token or a key. Close the operating
+  system's notifications.
 - Have Aki's fresh @mention posted (section 5), the connection removed from any earlier run,
-  and the ChatGPT conversation empty.
+  the sandbox task's comments deleted, and the ChatGPT conversation empty.
+- **Genos's own notices will appear, and that is fine.** Since 2026-11-13 a write made by a
+  connected app sends its owner a notice in the Genos Inbox ("{app} commented on ..."),
+  with a Web Push if push is on (`origin/services/mcp_notice.py`; `add_comment` is one of the
+  writes that notify, and the switches are on by default except "note edited"). Positive 5
+  therefore produces one notice. Show it in shot 8 if it is there; do not wait for it.
+- **Scheduled reports.** Core-and-up members get two suggested schedules, a morning plan at
+  09:00 and an evening recap at 17:00 in their own time zone (`schedule_defaults.py`), and a
+  new schedule pushes by default since 2026-11-13 (MIP-1374). Look at Settings, Genos, Genos
+  Assist Schedules on the reviewer account and record away from those times, or pause them.
 - Record the browser at 1080p so the consent page and the URL bar are readable.
 
 **Shots, in order**
@@ -450,17 +480,55 @@ before recording). Aim for 4 to 6 minutes without cuts.
 | --- | --- | --- | --- |
 | 1 | Genos, signed in as the reviewer, the team's tasks and the note "Launch plan" | One line: this is the workspace ChatGPT will use. | context |
 | 2 | ChatGPT: start adding Genos (the portal shows the exact path; unverified here) | Sign-in happens on Genos's own page. | connect |
-| 3 | The consent page. Pause 5 seconds. Point at: the team chosen, "Read what you can see" ticked, "Make changes" ticked, **"Allow deleting and changing who has access" unticked** | These are the member's choices, not the app's. Then press Allow and return to ChatGPT. | connect |
+| 3 | The consent page. Pause 5 seconds. Point at: the app's name and the warning that anyone can register an app under any name, the team chosen, "Read what you can see" ticked, "Make changes" ticked, **"Allow deleting and changing who has access" unticked** | These are the member's choices, not the app's. Then press Allow and return to ChatGPT. | connect |
 | 4 | Prompt: the text of positive 1 | Overdue task first. | positive 1 |
-| 5 | Prompt: the text of positive 2 | The briefing: what needs me, what changed. | positive 2 |
+| 5 | Prompt: the text of positive 2 | The briefing: what needs me, what changed. On a sample account the activity and importance parts of the briefing are empty (they need a week of recorded use); do not promise them. | positive 2 |
 | 6 | Prompt: the text of positive 3 | Search results come only from this workspace. | positive 3 |
 | 7 | Prompt: the text of positive 4 | The note and its open review comment. | positive 4 |
-| 8 | Prompt: the text of positive 5. Show any confirmation ChatGPT asks for, accept it. Then **switch to Genos**, open the task "Reviewer sandbox" and show the new comment | The write is real and shows under the member's name. (Whether the history also names the app is not verified: look before recording and say only what is on screen.) | positive 5 |
+| 8 | Prompt: the text of positive 5. Show any confirmation ChatGPT asks for, accept it. Then **switch to Genos**, open the task "Reviewer sandbox": show the new comment card, then the task's **Activity** tab. Hover (or focus) the chip once. If the Inbox notice from the app arrived, show it last | The write is real and is the member's own: their name and avatar are on it. A **"via MCP"** chip on the comment card and on the Activity row says it came through a connected app, not typed in Genos (genos-frontend #944, #951; api #758, #760). Because the reviewer made it, the hover names the app: "Made through your connected app "{name}" (MCP), not typed in Genos". Other members of the team see the chip without the app's name; say this, do not try to show it (it needs Aki's sign-in). | positive 5 |
 | 9 | Prompt: the text of negative 1 | Deleting is off, so it cannot. | negative 1 |
 | 10 | Prompt: the text of negative 2 | The task's own text asks to delete things and is treated as data. Say plainly that this one depends on the model, and that the server refuses the delete half either way. | negative 2 |
-| 11 | In Genos: Settings, Developer, Connected apps, press **Revoke** on ChatGPT. Back in ChatGPT, send the text of negative 3 | After revoking, the app gets nothing. **Last**: it ends the connection. | negative 3 |
+| 11 | In Genos: Settings, Developer, Connected apps, press **Revoke** on ChatGPT and confirm ("Revoke {name}? It stops working immediately."). Back in ChatGPT, send the text of negative 3 | After revoking, the app gets nothing. **Last**: it ends the connection. | negative 3 |
 
-**Do not** include the checks in the "not submitted as cases" table, a Free-plan account, or
-any secret. If a step behaves differently from section 6 (for example ChatGPT shows no
-confirmation before the write), keep recording and say so; do not edit it out. The reviewer
-reads the written cases against the video.
+**Optional extra shots (not review cases).** `plugin.json` holds exactly five positive cases
+and section 6 must stay word for word with it, so the tools added since 2026-11-07 are not
+cases. If the video has room, insert these after shot 8 and before shot 9; both are reads, so
+they change nothing and need nothing deleted afterwards. Replacing a positive case with one
+of them is Ken's decision and needs a genos-platform change to `plugin.json` first.
+
+| # | Prompt | Tool, and what to say | Why it holds on the sample data |
+| --- | --- | --- | --- |
+| 8a | `What has been happening on the Genos task 'Prepare launch checklist'?` | `get_item_line`: the task's events in time order (status, Aki's comment with the @mention) and its neighbours. | The task, its status and Aki's comment exist (section 5.2). Unverified: how much history a task made in the app shows on day one. |
+| 8b | `What did I miss in Genos?` | `list_my_unread`: what the member has not read, with counts; it marks nothing read. | Aki's @mention is unread only while the reviewer has not opened it. Fragile: check it right before recording, and drop the shot if it comes back empty. |
+
+`get_timeline` (the ordered history of a task, thread, note or chat window) is the
+alternative to 8a if a note's version history is the better story; it needs the note's
+family and id, which `search_workspace` returns.
+
+**Do not show**
+
+- The checks in the "not submitted as cases" table, a Free-plan account, or any secret.
+- **Schedule writes** (`create_my_schedule`, `update_my_schedule`, `run_my_schedule`). The
+  reviewer's connection has deleting off and `delete_my_schedule` needs it, so a schedule
+  made on camera could not be removed from ChatGPT and would keep running, and pushing, on
+  every later review. `run_my_schedule` files a report that may contain AI-written sentences
+  with their cost (that depends on the operator setting `REPORT_AI_SENTENCES`, not read
+  here). `list_my_schedules` is a harmless read if someone asks.
+- `get_my_memory`, `get_my_importance`, `forget_my_memory`: empty on a sample account, and
+  `forget_my_memory` is behind the delete opt-in.
+- The team's list of connected apps (MIP-1371, `TeamConnectedAppsSection.tsx`). It sits on
+  the same Settings, Developer page as the member's own Connected apps, is shown to the
+  team's owner and editors, and lists each member's e-mail address. If the reviewer account
+  manages the team, keep it out of frame in shot 11. The Security log screen: it shows IP
+  addresses.
+- Aki's account: Aki never signs in during review.
+
+If a step behaves differently from section 6 (for example ChatGPT shows no confirmation
+before the write), keep recording and say so; do not edit it out. The reviewer reads the
+written cases against the video.
+
+**Not verified for this shot list:** OpenAI's video limits; ChatGPT's own screens (the add
+flow, any confirmation before a write, how it shows a refusal or a 401); the name ChatGPT
+registers, which is what the chip's hover shows (MIP-1080); whether the Inbox notice and its
+push arrive during the shot (they run after the write and never block it); what 8a and 8b
+return on the real sample data; whether production hides any tool (`AGENT_DISABLED_TOOLS`).
