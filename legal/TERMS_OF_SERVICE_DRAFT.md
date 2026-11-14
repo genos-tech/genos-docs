@@ -11,7 +11,8 @@
 >
 > **Grounding note for reviewers (refreshed 2026-11-14, task MIP-1117).**
 > Checked against the code on `origin/main` (genos-api `c0cba1e6`,
-> genos-frontend `a71696cf`), not against production settings:
+> genos-frontend `a71696cf`; re-read at genos-api `9d34c831` and genos-frontend `836e5dac`
+> for the owner's decisions of 2026-11-14, see below), not against production settings:
 > Stripe-hosted payment (the only payment route) with tiers Free, Core,
 > Pro, Max and Enterprise (Enterprise set by hand); per-plan AI limits
 > (daily ask counts are enforced; monthly AI credits exist in the code
@@ -32,7 +33,14 @@
 > as true as each vendor's business terms; no contract was read.** If the
 > product changes, change the terms.
 >
-> **Proposed additions of 2026-11-14** (5-4, 9-4, 9-5, 第9条の3, 10-3,
+> **Owner decisions of 2026-11-14, shipped in the code** (genos-api #821, #823, #825, #826,
+> #827; genos-frontend #955): sign-up now asks for an explicit consent checkbox and records
+> it (proposed 3-4); a password reset ends connected apps and API keys and a team's owner
+> alone sees a member's email in the connected-apps list (both in the proposed 第9条の2 in
+> the counsel brief); the vendors in 9-2 are named "for example" with the complete list in
+> the privacy policy. Nothing here is approved by counsel.
+>
+> **Proposed additions of 2026-11-14** (3-4, 5-4, 9-4, 9-5, 第9条の3, 10-3,
 > 13-2 to 13-5) are marked 【弁護士確認】: each is a proposal for counsel
 > to rewrite or reject, not approved text. The connected-apps article
 > (第9条の2) is proposed in
@@ -75,6 +83,16 @@
    します。
 3. 当社は、登録申請者が本規約に違反したことがある場合その他当社が
    不適当と判断した場合、登録を拒否することがあります。
+4. 登録申請者は、アカウントの登録に際し、本規約及びプライバシーポリシーに
+   同意する旨を、本サービス所定の画面において明示的に表示するものとし、
+   同意の表示がない場合、アカウントは登録されません。当社は、同意の日時及び
+   同意の対象となった本規約等の版を、利用者のアカウントに紐づけて記録します。
+   【弁護士確認：2026-11-14 提案。現在の製品では、登録画面の必須チェック
+   ボックス「利用規約及びプライバシーポリシーに同意します」により、メール
+   登録及び Google・GitHub による新規登録の双方で同意を取得し、同意の日時と
+   版の名称（現在は「2026-11-draft」）を記録します。この機能の導入前に登録
+   された利用者には記録がありません。本規約の公開後は、版の名称及び利用規約
+   へのリンク先（現在は /legal）を更新します】
 
 ### 第4条（アカウントの管理）
 
@@ -152,7 +170,8 @@
    ポリシーに記載します。）により処理されることがあります。当社と当該事業者
    との契約条件上、これらの事業者は当該データをモデルの学習に使用しません。
    詳細はプライバシーポリシーによります。【弁護士確認：2026-11-14 提案。
-   事業者を列挙するか「例えば」とするか、学習に関する表現】
+   事業者は「例えば」とし、完全な一覧をプライバシーポリシーに記載することを
+   オーナーが2026-11-14に決定しました。学習に関する表現は弁護士確認が必要です】
 3. AI機能の仕様・提供範囲・利用量は、プラン及び当社の運用方針により
    変更されることがあります。
 4. AI機能が本サービス上の情報の作成・変更等の操作を提案した場合、当該操作
@@ -273,7 +292,9 @@ provided for convenience; if they differ, the Japanese text governs.*
   commercial disclosure page.
 - **Accounts.** Register with accurate information, keep your
   credentials to yourself, and tell us immediately about unauthorized
-  use. Minors need parental consent.
+  use. Minors need parental consent. *(Proposed 3-4, for counsel:)* sign-up
+  needs an explicit tick of "I agree to the Terms of Service and the Privacy
+  Policy", and Genos records when you agreed and to which version.
 - **Teams and roles.** Access to content follows the roles configured in
   the product (owner / editor / viewer at team, project, and channel
   level). Disputes inside a team are the team's to resolve; an absent
@@ -339,16 +360,20 @@ provided for convenience; if they differ, the Japanese text governs.*
 2. Counsel review of: the Article 12 liability cap (12-month fees),
    the Article 15 変更条項 (民法548条の4), and whether an EU/US user
    base requires a separate consumer-carve-out clause.
-3. Decide whether signup requires an explicit checkbox ("I agree to the
-   Terms and Privacy Policy") or link-plus-notice; the fe signup form
-   still has neither (re-checked 2026-11-14, `SignUpForm.tsx`). Stripe
-   Checkout can show a terms checkbox, but `STRIPE_TOS_CONSENT` defaults
-   to off. The /terms page PR should add the footer link and the signup
-   link at minimum. `/support` now exists; `/terms` still has no route.
+3. **Decided and shipped 2026-11-14:** signup requires an explicit checkbox ("I
+   agree to the Terms of Service and the Privacy Policy"), and the server
+   records the time and a version label (`TERMS_VERSION = "2026-11-draft"`)
+   (genos-api #826, genos-frontend #955). Its Terms link opens `/legal` until
+   `/terms` exists. Left: counsel's wording of 3-4; the /terms page PR must
+   add the footer link, point the signup link (`TERMS_PATH`) at `/terms` and
+   change the version label. Accounts made before this have no record (the
+   owner's pre-launch testers consented to him directly). Stripe Checkout can
+   also show a terms checkbox, but `STRIPE_TOS_CONSENT` defaults to off.
+   `/support` now exists; `/terms` still has no route.
 4. Cross-check the pricing/cancellation references against the current
    `/legal` wording (they are referenced, not restated, on purpose).
 5. (2026-11-14) Counsel to accept, rewrite or drop each proposed
-   addition marked 【弁護士確認】 (5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to
+   addition marked 【弁護士確認】 (3-4, 5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to
    13-5) and the connected-apps article 第9条の2 in the counsel brief.
 6. (2026-11-14) Before publishing, re-check against production settings
    that the code facts in the grounding note hold: which AI vendors are

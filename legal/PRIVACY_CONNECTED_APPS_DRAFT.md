@@ -38,6 +38,17 @@ section 3.3), notices of what an app did (MIP-1432, section 3.5), the tool count
 section 3.1), and a proposed section on Genos's assistant features (section 2.2, facts in
 section 3.9). The publication status is unchanged: this is still a draft for counsel.
 
+**Updated 2026-11-14, later the same day** (task MIP-1117) for the owner's decisions of that
+day and the code that shipped for them, read on genos-api `origin/main` at `9d34c831` and
+genos-frontend `origin/main` at `836e5dac` (genos-api #821, #823, #825, #826, #827 and
+genos-frontend #955, all merged; read in the code and the PR bodies, not run): a password
+reset ends connected apps and API keys (sections 2.1, 3.7); a team's connected-apps list
+shows the member's email to the owner only (sections 2.1, 3.3); sign-up asks for explicit
+consent and records it (sections 2.4, 3.10); notices of what an app did are kept 90 days,
+deleted with the account and exported (sections 2.1, 3.5; question 15 is answered); a
+complete list of the companies that process data is proposed (sections 2.3, 3.11; new
+question 16). Nothing here is approved by counsel.
+
 ---
 
 ## 1. Where this would go, and what it has to sit beside
@@ -99,12 +110,18 @@ with it:
 > people see only the mark.
 >
 > **What your team's managers see.** The owner and the editors of a team can see which
-> connected apps can work in that team: who connected each one (name and email address),
-> the app's name, what it may do and when it was last used. The owner, and an editor for
-> some members, can end an app's access to their team; your other teams are not affected. The team's owner can also read the
+> connected apps can work in that team: who connected each one (name), the app's name, what
+> it may do and when it was last used. Only the team's owner also sees the connecting
+> member's email address. The owner, and an editor for some members, can end an app's access
+> to their team; your other teams are not affected. The team's owner can also read the
 > security log entries described below for that team, including the internet address and
-> browser string. [Ken, 2026-11-07: the owner reading the log is intended. The managers'
-> list was added on 2026-11-10 (MIP-1371). Counsel to confirm the wording, questions 3 and 6.]
+> browser string. The same rule applies to the list of a team's API keys: the key owner's
+> email address is shown to the team's owner only. [Ken, 2026-11-07: the owner reading the
+> log is intended. The managers' list was added on 2026-11-10 (MIP-1371). Ken, 2026-11-14:
+> the email is for the owner only; the connected-apps list shipped that way (genos-api #825);
+> the same change for the API-keys list is decided and in progress (not on `main` when this
+> was written, so the API-keys sentence above is not yet true of the code). Counsel to
+> confirm the wording, questions 3 and 6.]
 >
 > **Where your content goes.** Genos sends the app what it asks for, within what you
 > allowed. The app is operated by someone else, and the AI provider behind it (for
@@ -152,9 +169,11 @@ with it:
 > and by a push notification if you have them on. The notice names the app and up to five of
 > the items, with their titles. Only you receive it. You can turn these notices off, all of
 > them or one kind at a time, in your notification settings; the one for an edited note is
-> off unless you turn it on. [Added 2026-11-14, MIP-1432. Retention: the code has no job that
-> deletes these notices, and deleting the account does not delete them. Ken to decide,
-> question 15.]
+> off unless you turn it on. Notices are kept for 90 days and then deleted. They are deleted
+> straight away when you delete your account, and they are included if you export your data.
+> [Added 2026-11-14, MIP-1432. Ken decided 90 days on 2026-11-14 (MIP-1541, genos-api #821,
+> #827); counsel to confirm the wording, question 15. The deletion job is in `main` but its
+> first production run is not confirmed (section 3.5).]
 >
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
@@ -167,7 +186,10 @@ with it:
 > change what an app may do there (**Change**): turn changes or deleting on or off, and add
 > or remove one of your teams. Disconnecting does not delete what
 > the app already received. If you delete your Genos account, your connected apps and
-> their credentials are removed.
+> their credentials are removed. If you reset your password, Genos also ends every connected
+> app and revokes every API key on your account, and you reconnect or create new ones
+> afterwards. The email that sends the reset link says so. [Ken decided this on 2026-11-14
+> (genos-api #823); counsel to confirm the wording.]
 >
 > **Plans.** Connecting an AI app is available on the Core plan and above.
 
@@ -210,6 +232,60 @@ facts are in section 3.9; the open points are question 14.
 > within a limit), are deleted with your account and are included in your data export.
 > [Counsel and Ken: whether AI sentences are on in production depends on an operator
 > setting not read here; whether they use the member's AI credits was not established.]
+
+### 2.3 Who processes your data: the complete list (proposed 2026-11-14)
+
+Ken decided on 2026-11-14 that the terms say "for example" when they name AI companies
+(`TERMS_OF_SERVICE_DRAFT.md` article 9-2) and that **this policy carries the complete list**.
+The live page already has a list (`src/lp/privacyProcessors.ts`, 14 rows); the facts are in
+section 3.11, and the differences from the live list are marked there. The English below is
+for counsel to edit; each row says what the company receives.
+
+> ### Companies that process your data for us
+>
+> - **Railway**: hosting and storage. All service data, including account details and your
+>   content, is stored there.
+> - **Google (Gemini)**: Genos's AI features (search, summaries, the assistant). Your question
+>   and conversation, and the workspace content retrieved to answer it, are sent. It is the
+>   default model.
+> - **Anthropic (Claude) and OpenAI**: the same AI features, if you pick one of their models in
+>   Settings. They then receive the same content as Google.
+> - **OpenAI**: search. The text of chat messages, tasks and notes that is indexed for
+>   search, and the search terms you type, are sent to make search embeddings.
+> - **Cohere**: re-ranking of search results, only if Genos is set up to use it. The search
+>   query and each candidate's title and a short excerpt are sent.
+> - **Tavily**: the AI's web search, only for members who turned web search on. The query
+>   the AI writes is sent as written.
+> - **Stripe**: payments and billing. Your email address, username, internal IDs and plan
+>   are sent (and, for team billing, the team's name and email). Card numbers go to Stripe
+>   directly. Deleting your account does not delete your customer record at Stripe.
+> - **Resend**: email (verification, password reset, invitations, notifications, digests).
+>   The address, subject and body are sent; notification emails can include excerpts.
+> - **PostHog**: product analytics (user ID, team ID, role, page paths, demo events), on by
+>   default, and you can stop it for that browser in Settings.
+> - **GIPHY**: the GIF picker. Your search term is sent; your browser loads the GIFs from
+>   GIPHY directly.
+> - **Google (sign-in, calendar)** and **GitHub (sign-in, repositories)**: only if you use
+>   them.
+> - **Browser push services (Apple, Google, Mozilla)**: notification delivery.
+>
+> **AI apps you connect yourself** are not on this list: they are chosen by you and handled
+> under their own terms (section 2.1, "Where your content goes").
+
+[Counsel and Ken: the live page says Anthropic is used "when configured" and lists OpenAI for
+search only; the code lets a member pick Claude and OpenAI chat models (section 3.11), so this
+proposal says so. Whether Gemini runs on Google's API or on Vertex AI, and which vendors are
+switched on in production, was not read from production. Question 16.]
+
+### 2.4 Agreeing to the terms when you sign up (proposed 2026-11-14)
+
+> When you create an account you tick a box saying you agree to the Terms of Service and the
+> Privacy Policy; you cannot sign up without it. Genos keeps the time you agreed and the
+> version of the text you agreed to with your account, and includes both in the data export
+> you can download at any time. Accounts created before 2026-11-14 have no such record.
+
+[Added 2026-11-14 (genos-api #826, genos-frontend #955). Counsel to confirm the wording.
+Facts and limits are in section 3.10.]
 
 ---
 
@@ -280,13 +356,22 @@ full scope set, so widening is possible, not only narrowing). Logged as `mcp.upd
 
 **A team's managers (MIP-1371, 2026-11-10).** The owner and editors of a team can list every
 live connection that can work in that team (`GET /api/v2/team/mcp-connections/`, shown on
-the Settings → Developer page as `TeamConnectedAppsSection`): the member's name and
-**email**, the app, the scope, whether deleting is allowed, whether this is the default team,
-how many other teams, last used and created. They can end the app's access to **their**
+the Settings → Developer page as `TeamConnectedAppsSection`): the member's name, the app,
+the scope, whether deleting is allowed, whether this is the default team,
+how many other teams, last used and created. **Since 2026-11-14 (genos-api #825, merged) the
+member's `userEmail` is in a row for the team's owner only**: for an editor the key is absent
+(not null, not empty), including for the editor's own row; `userName`, `userId`, the app, the
+scope and the ability to end an app's access are unchanged. A viewer or a non-member still
+gets 404, and the team security log (with IP address and user agent) stays owner-only. They
+can end the app's access to **their**
 team only (`drop_team`): the owner for anyone, an editor for a viewer or guest and for
 themselves. The member's other teams keep working; a connection left with no team ends.
 Logged as `mcp.updated` with reason `removed_by_team`, with the manager as the actor (the
 request's user; read, not run). Nobody can forbid connected apps for a team in advance.
+**The team's API-keys list** (`GET /api/v2/team/api-keys/`, `TeamApiKeyListView`) still
+returns the key owner's `userEmail` to editors on `main` at `9d34c831`. Ken decided on
+2026-11-14 that it becomes owner-only too; that change is in progress on a genos-api branch
+(`team-api-keys-email-owner-only`) and is **not on `main` yet**.
 
 ### 3.4 Where the content goes
 
@@ -456,9 +541,22 @@ the task, not the comment's text). Unlike the markers above, these rows hold tit
 Switches: `NotificationPreference.enable_ai_apps` (on by default) and one key per action, all
 on except "note edited" (`origin/services/ai_app_switches.py`). Not emailed, and left out of
 `list_my_unread`. API-key calls over plain REST and the in-app agent do not create these.
-**Retention:** no job deletes them, and `account_deletion.py` does not delete `Activity`
-rows (the account is soft-deleted, so no cascade runs); they are not in the data export
-(`account_export.py`). Question 15.
+**Retention (Ken, 2026-11-14: 90 days; MIP-1541, genos-api #821 and #827, merged).** The
+constant `AI_APP_NOTICE_RETENTION_DAYS = 90` (`origin/services/ai_app_notice_retention.py`)
+and the command `prune_ai_app_notices` delete `AI_APP` notices older than 90 days, read or
+unread, for every member (a notice exactly 90 days old stays); only `AI_APP` rows are
+selected. The command is a dry run unless `--apply` is given. It runs from a daily Railway
+cron service `ai-app-notice-prune` at 04:30 UTC (`.railway/railway.ts`, with a 26-hour
+heartbeat in `ops_alerts.py`), so a notice past the window can still show, and be held, for
+up to about a day. There is no deletion on read. `_delete_personal_data` in
+`account_deletion.py` now deletes the member's `AI_APP` notices (and no other `Activity`
+row). The export (`account_export.py`) has a key `ai_app_notices` (and `counts.ai_app_notices`):
+per notice the team id, whether it was read, when it was made and the stored facts (app,
+tool, verb, kind, count, status and the named items with their titles), oldest first, only
+those addressed to the member. **Not confirmed:** that the cron service exists in production.
+`config apply` creates a cron with no variables, which has to be set by hand; until a
+`CronHeartbeat` row `ai-app-notice-prune` shows a success, nothing in production deletes
+notices (`#827` description; question 15).
 
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
@@ -501,9 +599,27 @@ applies to the next call without waiting for a token to expire (section 4 of tha
 - **Account deletion** deletes the member's connections, grants, access tokens and
   refresh tokens (`_delete_personal_data` in `origin/services/account_deletion.py`;
   `MCP_OAUTH.md` section 5.9). Security log rows stay (section 3.5).
-- **A password reset does not end connections** (`MCP_OAUTH.md` section 6, same as API
-  keys). Worth knowing before telling members that resetting a password is enough
-  after a suspected compromise.
+- **A password reset ends every connected app and every API key** (Ken, 2026-11-14;
+  genos-api #823, merged; replaces the earlier statement that it did not). On
+  `POST /api/v2/user/password-reset/confirm/`, after the token, the sign-in-provider check
+  and the password validator have passed, one transaction sets the new password and calls
+  `end_all_credentials(user, by="password_reset")`
+  (`origin/services/credential_revocation.py`): each live connection goes through
+  `revoke_connection` (the same `mcp.disconnected` row as a member's Revoke, with
+  `by = password_reset`), every access token, refresh token and pending code of the member
+  is deleted (also those of an app with no live connection), and every live API key,
+  personal or team, is revoked (`api_key.revoked`, `by = password_reset`, written by the
+  `revoke_api_key` function the key screens use too). The `password.reset` row carries the
+  two counts, `connections_ended` and `api_keys_revoked`, and the 200 response is those two
+  counts and nothing else. Something already revoked is not counted or logged again. Only
+  the **confirm** step ends anything: asking for a reset ends nothing; a reset refused
+  (bad or expired token, an OAuth-only account, a rejected password) changes nothing. Browser
+  sessions already ended on a reset (the token is bound to the password hash, api #207). The
+  email that carries the reset link warns, **before** the reset, that it ends all connected AI
+  apps and API keys. **Not shipped:** a notice in the web app after the reset (the form
+  ignores the response body; the string is a follow-up listed in #823), and a "change
+  password while signed in" endpoint does not exist, so nothing else ends credentials; when
+  one is added it should call the same function.
 
 ### 3.8 Plans
 
@@ -556,6 +672,50 @@ Read at genos-api `c0cba1e6`, not run.
   `agent_history_retention_days` by tier) belongs to the existing "how we use it" section of
   the live page; whether that retention deletes or only hides conversations was not checked.
 
+### 3.10 Consent at sign-up (Ken, 2026-11-14; genos-api #826, genos-frontend #955, both merged)
+
+- **The box.** The sign-up form has a required checkbox, unchecked by default, "I agree to
+  the Terms of Service and the Privacy Policy" (7 languages). The Terms link opens `/legal`
+  (the constant `TERMS_PATH`) because no `/terms` page exists; the Privacy link opens `/privacy`.
+  Both open in a new tab. Unticked, the form shows an error and sends nothing.
+- **Email sign-up** (`POST /api/v2/user/signup/`, invite sign-up included): refused with 400
+  `{"code": "terms_not_accepted"}` unless `accepted_terms` is explicitly true, checked before
+  anything else is validated or written.
+- **OAuth sign-up** (Google, GitHub): the box on the sign-up screen must be ticked before the
+  provider buttons work; the consent rides through the provider round trip in the signed
+  `state`, with the time and version fixed when it was given. A new account without it is not
+  created: the callback redirects to `/oauth/success?error=terms_required` and records a
+  `signin.failed` row with `reason = terms_not_accepted`. The sign-in page's own "Continue with
+  Google / GitHub" carries no consent, so a **brand-new** person who uses it is refused with
+  that message and sent to the sign-up page; existing accounts sign in as before. Ken accepts
+  this (2026-11-14).
+- **What is stored.** `CustomUser.terms_accepted_at` (time, set by the server) and
+  `CustomUser.terms_version` (a server constant, `TERMS_VERSION = "2026-11-draft"`, which is a
+  label for a draft: no approved terms exist), written in the same insert as the account.
+  Migration `0243` adds the two nullable columns without backfill. Both are in the data export
+  under `account`. A client cannot choose the time or the version.
+- **Existing accounts have `NULL`** (no record). Ken's decision of 2026-11-14: this is accepted
+  because the people who used the product before sign-up consent existed were testers he
+  asked, who agreed with him directly. The demo visitor, project system users and accounts
+  made by management commands carry no record either and need none.
+- **Limits.** The server records what the client says was ticked; it cannot prove the box was
+  shown. When approved terms are published at `/terms`, `TERMS_VERSION` has to be changed and
+  the Terms link changed from `/legal`. Not run against a live Google or GitHub round trip (the
+  PR bodies say so).
+
+### 3.11 The companies that process data (facts behind section 2.3)
+
+Read from `src/lp/privacyProcessors.ts` at genos-frontend `836e5dac` (14 rows: Railway, Google
+Gemini, Anthropic Claude, OpenAI, Cohere, Tavily, Stripe, Resend, PostHog, GIPHY, Google
+sign-in and calendar, GitHub, browser push services; the file says its source is
+`operations/THIRD_PARTY_REVIEW.md`, MIP-729) and from the model catalog `apis/llm_models.yaml`
+at genos-api `9d34c831`, which has three provider sections for chat models (`gemini`,
+`claude`, `openai`) that a member can choose from in Settings, plus embedding models. The live
+list says Anthropic is used "when configured" and names OpenAI for search embeddings only;
+the catalog shows the member can pick either as the chat model, so section 2.3 says that.
+Production settings (which vendors are enabled, whether Gemini runs through Vertex AI) were
+not read, and no vendor contract was read.
+
 ---
 
 ## 4. Questions for counsel
@@ -582,11 +742,12 @@ settled from the code.
    owner, Genos, the AI provider? Genos is the sole source of the content; the app is
    chosen by one member, not by the team. Does a team owner need a way to forbid
    connected apps for their team? Since 2026-11-10 (MIP-1371) a team's owner and editors
-   can see every connected app that works in the team, with the member's name and email,
-   and end its access to the team, after the fact; nobody can forbid connecting in
-   advance (a member can connect any team they belong to, if their plan allows). Is
-   showing a member's email and app to the team's editors, not only its owner, acceptable,
-   and does the member need to be told at consent?
+   can see every connected app that works in the team, with the member's name, and end its
+   access to the team, after the fact; since 2026-11-14 only the owner also sees the member's
+   email (decided by Ken, genos-api #825; the API-keys list follows). Nobody can forbid
+   connecting in advance (a member can connect any team they belong to, if their plan
+   allows). Is showing a member's name and app to the team's editors, and the email to the
+   owner, acceptable, and does the member need to be told at consent?
 4. **Pre-ticked "Make changes".** On a new connection the box is ticked from the start
    if the app asked for write access (section 3.1); only deleting starts unticked. Is a
    pre-ticked permission acceptable as the member's choice, or should it start unticked?
@@ -641,12 +802,18 @@ settled from the code.
     launch? Which lawful basis or purpose statement covers on-by-default activity
     records, and is an off switch that deletes everything enough? Do the stated
     retention periods (180 days, 365 days, 30 days) belong in the policy?
-15. **Notices of what an app did hold titles and are never deleted.** These rows
-    (section 3.5) hold up to five item titles per notice, have no deletion job, are not
-    deleted when the account is deleted, and are not in the data export. Is that
-    acceptable under the deletion and access promises on the live page ("Settings →
-    Account → Delete account", "Export your data")? Ken must decide a retention period
-    and whether account deletion and export should cover them (a code change).
+15. **Notices of what an app did hold titles. Answered by Ken on 2026-11-14.** These rows
+    (section 3.5) hold up to five item titles per notice. Decided and shipped (genos-api
+    #821, #827): kept 90 days, then deleted by a daily job (about a day's delay at most);
+    deleted at once with the account; included in the data export as `ai_app_notices`. What
+    remains for counsel is only whether 90 days is acceptable to state, and the wording in
+    section 2.1. The production job's first run is not confirmed.
+16. **Vendor list** (section 2.3). Ken decided that the terms say "for example" and this
+    policy lists every company. Is the list as drafted complete and worded as counsel
+    wants? In particular, the live page says Anthropic is used "when configured" and lists
+    OpenAI for search only, while a member can pick either as the chat model (section 3.11);
+    and is the sentence in the terms (articles 8-3, 9-2) that these companies do not train on
+    the data safe, given that no vendor contract was read? (Also the terms draft, 9-2.)
 
 ## 5. What was not verified, and assumptions in this draft
 
@@ -659,6 +826,15 @@ settled from the code.
 - **The 97-tool count and the list of 12 delete-gated tools** were counted statically
   from `CATALOG` at genos-api `c0cba1e6` (2026-11-14), not from a running server. An
   operator can hide tools with `AGENT_DISABLED_TOOLS`; the production value was not read.
+- **2026-11-14 decisions, not run:** the password reset, the owner-only email, the sign-up
+  consent, the 90-day notices and their export were read in the code at `9d34c831` and
+  `836e5dac` and in the merged PR bodies, not run against production or a browser. Not
+  confirmed: that the `ai-app-notice-prune` cron exists and has run in production (it needs
+  `railway config apply` and eight variables set by hand); that the sign-up checkbox is
+  live in production (the frontend deploy was not checked); that the reset email, with its
+  warning, is what Resend delivers; a real Google or GitHub sign-up round trip. The notice
+  in the web app after a reset, the owner-only API-keys email and `/terms` are **not
+  shipped**.
 - **2026-11-14 refresh, not run:** the "via MCP" chip, the team managers' list, the
   notices of what an app did and the assistant features were read in the code and the
   merged PRs, not exercised in a browser or against a live API. Whether report AI

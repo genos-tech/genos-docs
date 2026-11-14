@@ -1564,6 +1564,22 @@ instead of stacking a second one; like `agent_run_done`, it is not in the client
 `PUSH_COVERED_CATEGORIES`, because the server's presence rule is invisible to the page and a
 hidden tab must never get nothing.
 
+**Retention, deletion and export (MIP-1541, genos-api #821 and #827; Ken, 2026-11-14).** A
+notice is kept **90 days**: `AI_APP_NOTICE_RETENTION_DAYS` in
+`origin/services/ai_app_notice_retention.py` is the one place the number lives (a notice exactly
+90 days old stays). `python manage.py prune_ai_app_notices` deletes older `AI_APP` rows, read or
+unread, for every member, in batches of 1000; only `AI_APP` rows are ever selected, and it is a
+**dry run unless `--apply` is given** (output is counts only). It runs daily at 04:30 UTC from
+the Railway cron service `ai-app-notice-prune` (`.railway/railway.ts`; heartbeat in
+`CRON_SCHEDULES`, 26 hours), so a notice past the window can show, and be held, for up to about
+a day: nothing is deleted on read. Like any new cron it needs `railway config apply` and then the
+8 variables set by hand; **whether it exists and has run in production was not checked** (verify a
+`CronHeartbeat` row `ai-app-notice-prune`). Deleting the account deletes the member's `AI_APP`
+notices and no other `Activity` row (`_delete_personal_data`). The data export carries them under
+`ai_app_notices` (and `counts.ai_app_notices`): per notice `team_id`, `is_read`, `created_at` and
+`notice` (the stored facts above, with the item titles), oldest first, only rows addressed to
+the member.
+
 **Gotchas.**
 
 - Migration `0240` only changes the `activity_type` choices (no schema change); `0241` adds the

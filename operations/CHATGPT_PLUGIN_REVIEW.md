@@ -52,7 +52,7 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
 
 | # | Blocker | Who | Where it is |
 | --- | --- | --- | --- |
-| 1 | **No terms of service page.** `https://genosai.dev/terms` answers HTTP 200 only because the frontend rewrites every path to `index.html` (`public/serve.json`); the app has no `/terms` route (`src/main.tsx`), so a visitor sees the not-found page. The same is true of `/support`, `/help` and `/contact`. The terms exist only as `legal/TERMS_OF_SERVICE_DRAFT.md`, marked not for publication before counsel reviews it. OpenAI requires an HTTPS terms URL for an MCP plugin. | Ken (counsel), then a frontend PR | genos-docs `legal/`, genos-frontend `src/main.tsx` |
+| 1 | **No terms of service page.** `https://genosai.dev/terms` answers HTTP 200 only because the frontend rewrites every path to `index.html` (`public/serve.json`); the app has no `/terms` route (`src/main.tsx`), so a visitor sees the not-found page. The same is true of `/support`, `/help` and `/contact`. The terms exist only as `legal/TERMS_OF_SERVICE_DRAFT.md`, marked not for publication before counsel reviews it. OpenAI requires an HTTPS terms URL for an MCP plugin. Since 2026-11-14 the sign-up form's consent checkbox links its "Terms of Service" to `/legal` until a `/terms` page exists (genos-frontend #955, constant `TERMS_PATH`); that constant changes with the page. | Ken (counsel), then a frontend PR | genos-docs `legal/`, genos-frontend `src/main.tsx` |
 | 2 | **Done (2026-11-14 check).** `/support` exists (`src/lp/SupportPage.tsx`, route in `src/main.tsx`) and `plugin.json` has `supportURL` `https://genosai.dev/support` (genos-platform `df57f5f`). The text that follows is the 2026-11-07 state. **No support page.** OpenAI requires an HTTPS customer support page. The only support contact on the site is the address `genos.support@genosai.dev` (landing page, `/privacy`, `/legal`); a mailto link is not a page. `supportURL` is therefore left out of `plugin.json`. Options for Ken: build a `/support` page (preferred), or use `/legal` for now (it shows the address). Also note `src/features/billing/PlansHome.tsx` (line 57) uses a different address, a Gmail one, for Enterprise enquiries; the rest of the site uses the genosai.dev one. | Ken | genos-frontend |
 | 3 | **Merged 2026-11-07;** what is left is giving the deployment the portal's value (checklist step 11). **The domain-verification route is not merged.** genos-api #636 (`/.well-known/openai-apps-challenge`) is open. It serves nothing until the deployment is given the value the portal shows, so it can only be finished after step 11 of the checklist shows that value. | Ken | genos-api #636 |
 | 4 | **OAuth is dark.** `MCP_OAUTH_ENABLED` must be switched on in production ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)); the portal cannot connect to a dark server. | Ken | runbook |
@@ -518,8 +518,14 @@ family and id, which `search_workspace` returns.
   `forget_my_memory` is behind the delete opt-in.
 - The team's list of connected apps (MIP-1371, `TeamConnectedAppsSection.tsx`). It sits on
   the same Settings, Developer page as the member's own Connected apps, is shown to the
-  team's owner and editors, and lists each member's e-mail address. If the reviewer account
-  manages the team, keep it out of frame in shot 11. The Security log screen: it shows IP
+  team's owner and editors, and lists each member's name; the member's e-mail address is
+  shown to the team's owner only since 2026-11-14 (genos-api #825). If the reviewer account
+  manages the team, keep it out of frame in shot 11. The team's API-keys list on the same page
+  still shows editors the key owner's e-mail until the owner-only change (decided 2026-11-14,
+  in progress) is merged.
+- **Resetting the review account's password.** It ends every connected app and API key of
+  that account (genos-api #823), so the ChatGPT connection made for the review would stop
+  working. Do not reset it between connecting and recording; if it is reset, connect again. The Security log screen: it shows IP
   addresses.
 - Aki's account: Aki never signs in during review.
 

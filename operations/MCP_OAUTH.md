@@ -318,8 +318,18 @@ implicit and password grants are off; a token never travels in a URL.
   replayed refresh token; a client should keep the newer token.
 - **Authorization codes are stored in plaintext** in the library's `Grant` table
   (60 s, single use); **access and refresh tokens are hashed** (looked up by checksum).
-- **A password reset does not end connections** (the same as API keys): disconnect, or
-  deactivate the person.
+- **A password reset ends every connection and every API key** of the member (Ken,
+  2026-11-14; genos-api #823; before that it ended neither). `PasswordResetConfirmView`
+  calls `end_all_credentials(user, by="password_reset")`
+  (`origin/services/credential_revocation.py`) in the same transaction as the new password:
+  each live connection goes through `revoke_connection` (the `mcp.disconnected` row, with
+  `by = password_reset`), all of the member's tokens and pending codes are deleted, and each
+  live API key is revoked (`api_key.revoked`, `by = password_reset`). The `password.reset`
+  row carries `connections_ended` and `api_keys_revoked`; the response is those two counts.
+  Only confirming a reset does this (requesting one ends nothing; a refused reset changes
+  nothing), and the email with the reset link warns about it. Open: no notice in the web
+  app after the reset yet, and no "change password while signed in" endpoint exists (when one
+  is added it should call the same function).
 - **The consent page must not be framed.** Genos relies on the frontend's `serve.json`
   (`frame-ancestors`) to stop the SPA being embedded; the runbook asks to verify it
   after the deploy.
