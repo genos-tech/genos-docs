@@ -560,19 +560,32 @@ other actions (a change to a milestone, approved by the person).
   display ids change. All of it is read for what the approver may read; for anything else the card
   shows what the model sent. It says "can't be undone" (below). After an approved one the browser
   drops its copy of the converted row and re-reads the projects it touched.
-- **Not destructive on MCP, decided from the code.** Nothing is deleted for good: the convert keeps
-  the row and every part of it; what it drops (the milestone's folder and sprint, the tasks' sprint)
-  is a grouping a person puts back in one edit, and the history of every task row keeps what changed
-  (the sprint, the milestone link). A move clears the tags, the sprint and the folder, and the task
-  history records the old tag and sprint values of every row it touches; the display ids are new, and
-  a person who typed an old one in a comment finds it points at nothing. Both are the same edits the app makes
-  from a menu with no confirmation, and the in-app `update_task` move (which clears tags and the
-  milestone of the moved task) is not destructive either. So `manage_milestone` stays a write tool
-  that a key with write scope may call (announced `destructiveHint: true`, as every overwrite is),
-  and no argument-level opt-in was added. **One thing a move does that nothing records:** a task note's
-  author who is not a member of the destination project loses their Owner role on it
-  (`revoke_task_roles_on_move`, MIP-1493), as with the app's move; the note stays. This is the
-  place to decide differently if the owner wants a move to need the key's opt-in.
+- **Two of the three need the key's "can't be undone" opt-in (§3.3), decided from the code.** The
+  rule: a call that drops something no undo can bring back is held like a delete, even though it
+  deletes no row for good. **A milestone converted to a task** drops the milestone's folder (kept
+  nowhere), its sprint and its tasks' sprint, and retires the milestone out of the search index.
+  **A move to another project** clears the folder, the sprint and the tags, replaces the display
+  ids, and takes the Owner role away from a task note's author who is not a member of the
+  destination (`revoke_task_roles_on_move`, MIP-1493: kept nowhere, not given back by moving
+  back; the note stays). Nothing about what each one dropped is stored for putting it back, and
+  the history that does keep the old sprint and tag values of the task rows does not keep the folder
+  or the role. **A task converted to a milestone drops nothing and is not held.** The tool as a
+  whole is not `destructive` (create and update are not), so a key without the opt-in still sees
+  `manage_milestone`, creates and edits milestones, and turns a task into a milestone; a call that
+  converts a milestone (`action: "convert"` with `milestone_id`) or names a `project_id` on an
+  `update` is refused before it runs ("... drops what can't be put back, and this API key wasn't
+  opted into destructive tools"), writes the MIP-1140 `mcp.destructive` security-log row like any
+  held call (outcome `refused`, then `done` or `failed` for a key that has the opt-in; ids and the
+  action only), and changes nothing. The gate reads the call and not the row (`mcp.tools.dropping_call`,
+  beside `DELETING_ARGUMENTS`, which holds one `field=value` per tool and cannot say this), so an
+  `update` that names the milestone's own project is held too. It exists only while the flag is on:
+  with it off `convert` and `project_id` are refused as before and nothing here moves. The MCP
+  description says it ("also need a write-scoped API key that its owner also opted into destructive
+  tools"); the in-app text does not, because the app asks the person on the card instead (below).
+  `destructiveHint: true` was already announced for `manage_milestone`, as for every overwrite.
+  The in-app `update_task` project move, which also clears tags and the milestone of the moved
+  task, is not held; that is the existing precedent this decision does not follow, because a
+  milestone move carries a whole set of tasks and the folder.
 - **Not undoable, with the reason.** The undo map says `none` / `no_snapshot` for `manage_milestone`
   (it already did): neither action stores an old value. A convert back would restore the row's kind
   but not the folder, the sprint, the tasks' sprint or the several assignees; a move back would not
@@ -824,7 +837,8 @@ Two consequences worth knowing before you mint a write key:
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`,
-  `delete_task_attachment` (MIP-1563, offered only while `AGENT_PARITY_TOOLS` is on) and
+  `delete_task_attachment` (MIP-1563, offered only while `AGENT_PARITY_TOOLS` is on) and, per call and also only while
+  that flag is on, `manage_milestone` when it converts a milestone to a task or moves one (MIP-1564), and
   `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) and `forget_my_memory` (MIP-1088, MCP only: what Genos stored about the member from their activity, the same delete as the Settings page) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`

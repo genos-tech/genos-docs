@@ -403,8 +403,10 @@ another person, is not something undo should pretend to take back.
 `destructive=True`, and a key needs `allow_destructive` to call them. The two lists answer
 different questions and overlap only partly: `delete_comment` is destructive on MCP and
 `not_yet` here; `restore_note_version` is not destructive on MCP and is `full` here;
-`update_tasks_bulk`, `create_calendar_event` and `manage_milestone` are not destructive on
-MCP and have no undo here.
+`update_tasks_bulk` and `create_calendar_event` are not destructive on MCP and have no undo here;
+`manage_milestone` is not destructive as a tool and has no undo here, but, behind `AGENT_PARITY_TOOLS`
+(MIP-1564), a call that converts a milestone to a task or moves a milestone to another project is held
+like a delete over MCP (it drops what no undo returns).
 
 **What each undo does, and when it refuses (`origin/search_engine/agent/undo_apply.py`):**
 
