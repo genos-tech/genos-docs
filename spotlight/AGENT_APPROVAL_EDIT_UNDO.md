@@ -7,12 +7,21 @@ chip). Checked against genos-api `main` at `a89531c1` and genos-frontend `main` 
 `c7103e42`, by reading the code and its tests. Nobody has driven the two features by hand
 in a browser for this doc.
 
-**Not built, and this doc does not imply otherwise:** a **reason on reject** (no code path
-exists: `/decide/` takes none, nothing stores one, the model is not told one); **telling
-the model** that a write was edited or undone; **undo for 30 of the 37 write tools**, among
-them bulk updates, plans, to-dos, the calendar and every delete (§3.3 says, tool by tool,
-why). The first two change what the model sees, so they wait for an eval, and the eval
-budget is December 2026 (§6).
+**Updated 2026-11-14 (MIP-889 closes):** two things this doc first listed as not built are
+built and on. A **reason on reject** (§2.5): `/decide/` takes an optional `reason`, the step
+stores it, and the model is told it behind `AGENT_REJECT_REASON`; the approval card sends one
+since genos-frontend #964. **Telling the model about an undo** (§3.6), behind
+`AGENT_TELL_MODEL_UNDO`. Both were built in genos-api #757 behind default-off flags and turned
+on by default in #772 (MIP-1089, the grouped eval of 2026-11-14); the env value `false` on
+either is the rollback. **Telling the model what an edit applied** was built too and then
+dropped, by Ken's decision on 2026-11-13: the write tool's own result already carries the
+values that ran.
+§2.5 and §3.6 were checked against genos-api `main` at `75bb4f28` by reading the code and
+its tests.
+
+**Not built, and this doc does not imply otherwise:** **undo for 30 of the 37 write tools**,
+among them bulk updates, plans, to-dos, the calendar and every delete (§3.3 says, tool by
+tool, why).
 
 **Read with:** [`SPOTLIGHT_ARCHITECTURE.md`](./SPOTLIGHT_ARCHITECTURE.md) §6 (the pause and
 resume protocol this extends), [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_AGENT_CHANGE_SAFETY.md)
@@ -35,9 +44,13 @@ resume protocol this extends), [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_
   **before** the person approves ("Can't be undone", with a reason).
 - **Undo is state-based.** It is offered for a window, and then only while nothing has
   changed since. A field someone else changed is left alone and reported.
-- **Neither feature tells the model anything.** An edit does not rewrite the model's own
-  call, and an undo is not reported to it. That is a deliberate boundary (it would change
-  the prompt, which needs an eval) and also the main known limitation (§6).
+- **What the model is told.** An edit does not rewrite the model's own call; the write
+  tool's result carries the values that ran, and nothing more is added (a separate edit
+  note was dropped on 2026-11-13). An **undo is reported** to the model on its next look at
+  that run or conversation (§3.6, `AGENT_TELL_MODEL_UNDO`). A **reject can carry the
+  person's reason**, which the model gets with the rejection and may answer with one
+  corrected proposal (§2.5, `AGENT_REJECT_REASON`). Both flags are on by default since
+  2026-11-14.
 - **Both are app-only.** MCP has no approval card and keeps no pre-image: `capture_undo`
   is set on the approve path alone.
 
@@ -48,9 +61,10 @@ resume protocol this extends), [`SPOTLIGHT_AGENT_CHANGE_SAFETY.md`](./SPOTLIGHT_
    tool_call_pending_approval
      { arguments, editable: [paths], undoable, undo_reason?, approval_token, run_id }
           │
-   card:  [Approve]  [Edit]  [Reject]            "Can't be undone" chip if undoable=false
+   card:  [Approve]  [Edit]  [Reject]  [Reject with a reason]   "Can't be undone" chip if undoable=false
           │
    POST /decide/  { run_id, approval_token, decision: "approve", edited_args?: {path: value} }
+              or  { run_id, approval_token, decision: "reject", reason?: "their words" }  (§2.5)
           │
           ├─ the edit is checked against the paused step  ──►  422 { error, field_errors }
           │                                                    (token NOT spent, card still works)
@@ -87,7 +101,7 @@ arguments and not "send the new arguments".
 
 | Status | When |
 | --- | --- |
-| 400 | `run_id` or `approval_token` missing, or any of `run_id` / `approval_token` / `decision` not text; `decision` not `approve` / `reject`; `edited_args` on a **reject**; `edited_args` not an object. None of these spends anything. |
+| 400 | `run_id` or `approval_token` missing, or any of `run_id` / `approval_token` / `decision` / `reason` not text; `decision` not `approve` / `reject`; `edited_args` on a **reject**; `edited_args` not an object; a `reason` on an **approve**; a `reason` over 500 characters after trimming (§2.5). None of these spends anything. |
 | 403 | The caller did not start the run; the token does not match |
 | 404 | No such run, or a `run_id` that is not a UUID (the same answer; it was a 500 until MIP-986) |
 | 409 | The run is not awaiting approval; there is no pending step to edit; or another request spent the token first |
@@ -191,6 +205,50 @@ state, `approval/ApprovalEditFields.tsx` the editors.
   in that alert.
 - **After the write**, the tool strip shows an "Edited" mark with what ran, from
   `edited_arguments`.
+
+### 2.5 A reason on reject
+
+Built in genos-api #757, on by default since #772 (2026-11-14); the card sends one since
+genos-frontend #964.
+
+**Request.** `POST /api/v2/agent/decide/` takes an optional `reason` with `decision:
+"reject"`: the person's own words. Absent, `null` or `""` is a plain reject. It is text or a
+400; with an approve it is a 400; over **500 characters after trimming**
+(`approval_reason.MAX_CHARS`) it is a 400, not a silent cut, so the card can say so. On the
+way in it is cleaned (`approval_reason.clean`): tabs and newlines become one space, other
+control characters and the bidirectional overrides are dropped, it is trimmed and capped.
+
+**Stored** on the step as `AgentStep.decision_reason` (migration `0033`), whatever the flag
+says, and never in `result_json` or `error` (those are replayed to the model on every later
+leg).
+
+**What the model sees** (`agent/approval_reason.py`, behind `AGENT_REJECT_REASON`, default
+**on**; `false` is the rollback):
+
+- on: the rejected call's result is `{"error": "user_rejected", "reason": "<their words>"}`,
+  cleaned and capped again on the way out, so a row written by any other path cannot hand
+  the model more. The `error` key stays exact (the prompt, the UI and the evals match it).
+  System-prompt rule 7 gains one line: a `user_rejected` result that carries a `reason` is
+  the person's own explanation, and the model may propose **one** corrected call that
+  answers it. A later leg's replay of the rejection carries the same reason.
+- off: the result is `{"error": "user_rejected"}` and the prompt is byte-identical to
+  before (pinned by golden hashes in `test_agent_reject_reason.py`).
+
+The reason is **not** wrapped as workspace content: it is the person's own text, typed on
+their own card.
+
+**The UI** (`ApprovalCard.tsx`, `src/services/agentRejectReason.ts`). Reject stays one click and
+sends what it always sent. Beside it, a small plain "Reject with a reason" opens a text
+field (Approve and Edit step aside: the person is rejecting); that field's Reject sends
+the reason trimmed, or a plain reject when nothing was typed, and Back closes it. Edit mode
+and the reason field never show together: in edit mode Reject is the plain one. The field
+holds the 500 cap itself (it counts UTF-16 units, the server code points, so the client is
+never the looser of the two) and shows a counter near it. Keys follow edit mode: Escape
+closes the field and does not close the Spotlight overlay or a modal, Enter is a new line
+and never rejects, and keys during an IME composition are left to the IME. The same card
+on all four hosts (the Spotlight overlay, the Genos page, the thread and note Ask modals),
+through the one `decide` in `useAgentQA`, which also refuses a second decision on the same
+approval token. Copy in seven locales (`agentApproval.rejectReason`).
 
 ## 3. Undo
 
@@ -402,6 +460,31 @@ an undo too. A restored body does not re-notify the people it mentions.
 - **Seven locales** (`ar`, `en`, `es`, `fr`, `hi`, `ja`, `zh`) carry the copy
   (`agentApproval.edit` and `agentApproval.undo`).
 
+### 3.6 Telling the model about an undo
+
+Built in genos-api #757, on by default since #772 (2026-11-14), behind
+`AGENT_TELL_MODEL_UNDO` (`agent/approval_notes.py`; `false` is the rollback).
+
+The problem it fixes: after an undo, the next turn's context still held the answer that
+described the write as done, and a replay of the run still showed its result, so the model
+could speak as if the write stood. Now the undo's outcome is stored on the step
+(`AgentStep.undo_outcome_json`: `{action, restored, skipped}`, migration `0034`, written in
+the same transaction as `undone_at`, whatever the flag says), and with the flag on:
+
+- a **replayed result** of an undone write carries `undone_by_user`: `{restored: [fields],
+  not_restored: [{field, reason}]}`, plus `what_was_created_is_deleted: true` when the undo
+  deleted what the write created;
+- the **earlier answer** in the next ask's conversation ends with one bracketed note, e.g.
+  `[Note: after this answer the person undid update_task (step 2): put back title, due_date.]`
+  (after the prior-answer cap, so it is not cut).
+
+Only system data: tool names, field names and reason codes, no text of the workspace, and
+no instruction to the model. Off, the replay is exactly what it was.
+
+**An edit is not reported separately.** A version that also told the model what an approval
+edit applied was built and dropped (Ken, 2026-11-13): the write tool's own result already
+echoes the values that ran.
+
 ## 4. Adding a write tool
 
 A new approval-gated tool cannot merge without deciding two things. Both maps are held to
@@ -456,17 +539,12 @@ the registry **in both directions** by a test, in the style of `tools/categories
 
 ## 6. Known gaps and open items
 
-- **No reason on reject.** Not built. `/decide/` has no field for it, nothing stores it,
-  the model is not told. It changes what the model sees (so it can correct itself), which
-  needs an eval. MIP-889 closes with this one unbuilt.
-- **The model is not told about an edit or an undo.** After an edit, the model's replay shows
-  its original call beside the result of what ran, so its final answer can describe the
-  proposal rather than the edit. After an undo, the next turn's context still holds the
-  earlier answer that describes the write as done (`agent/undo.py` says the replay "still
-  shows the write as done"), so the model may speak as if it stands. The session's tool
-  cache is cleared on an undo, so what the model *reads* next is fresh; what it *remembers*
-  is not corrected. Fixing either changes the prompt the model sees and needs an eval first;
-  the budget for it is December 2026.
+- **The reason on reject and the undo note are built and on** (§2.5, §3.6; MIP-1089 turned
+  both flags on after the grouped eval of 2026-11-14). What is left is by decision: **an
+  edit is not reported to the model** beyond the write tool's own result (the model's
+  replay shows its original call beside the result of what ran), and the dedicated edit note
+  was dropped on 2026-11-13.
+- **The reason never reaches MCP.** There is no card over MCP, so there is no reason to give.
 - **Undo coverage is 7 of 37.** The `not_yet` rows in §3.3 are restorable in principle and
   not built, bulk updates and task plans among them (a follow-up in the code's own words,
   with no date). Deletes are `irreversible_delete` by design.
@@ -488,10 +566,12 @@ the registry **in both directions** by a test, in the style of `tools/categories
 | Where the edit is applied and re-checked, `capture_undo` set, `undo_json` stored, the events built | genos-api `origin/search_engine/agent/controller.py` (`resume_agent`, and the pause in the main loop) |
 | The undo map, reasons, window, what is stored, the capture helpers | genos-api `origin/search_engine/agent/undo.py` |
 | Doing an undo: guards, handlers, the lock and claim | genos-api `origin/search_engine/agent/undo_apply.py` |
-| Columns `edited_arguments_json`, `decision`, `decided_at`, `undo_json`, `undone_at` | genos-api `origin/search_engine/models.py` (`AgentStep`), migrations `0030` and `0031` |
+| Columns `edited_arguments_json`, `decision`, `decided_at`, `undo_json`, `undone_at`, `decision_reason`, `undo_outcome_json` | genos-api `origin/search_engine/models.py` (`AgentStep`), migrations `0030`, `0031`, `0033` and `0034` |
+| The reason on reject: cleaning, the cap, what the model gets; rule 7's extra line | genos-api `origin/search_engine/agent/approval_reason.py`, `agent/prompts.py` (`agent_system_prompt`), flag `AGENT_REJECT_REASON` in `apis/settings.py` |
+| Telling the model about an undo | genos-api `origin/search_engine/agent/approval_notes.py`, flag `AGENT_TELL_MODEL_UNDO` in `apis/settings.py` |
 | The `via` stamp | genos-api `origin/middleware/current_user.py` (`via_override`) |
 | The throttle | genos-api `origin/services/throttles.py` (`AgentUndoThrottle`), `apis/settings.py` (`agent_undo`) |
-| Tests | genos-api `origin/tests/test_agent_approval_edits.py`, `test_agent_decide_edits.py`, `test_agent_undo_map.py`, `test_agent_undo_capture.py`, `test_agent_undo_endpoint.py` |
-| The editors, the 422 round trip, the edited mark | genos-frontend `src/features/agentQA/ApprovalCard.tsx`, `approval/editableFields.ts`, `approval/useApprovalEdit.ts`, `approval/ApprovalEditFields.tsx`, `ToolProgressList.tsx`, `src/services/agentApi.ts` (`decideAgent`) |
+| Tests | genos-api `origin/tests/test_agent_approval_edits.py`, `test_agent_decide_edits.py`, `test_agent_undo_map.py`, `test_agent_undo_capture.py`, `test_agent_undo_endpoint.py`, `test_agent_reject_reason.py`, `test_agent_tell_model_undo.py` |
+| The editors, the 422 round trip, the edited mark, the reason on reject | genos-frontend `src/features/agentQA/ApprovalCard.tsx`, `approval/editableFields.ts`, `approval/useApprovalEdit.ts`, `approval/ApprovalEditFields.tsx`, `ToolProgressList.tsx`, `src/services/agentApi.ts` (`decideAgent`), `src/services/agentRejectReason.ts` |
 | The Undo control, store, refresh, chip, copy | genos-frontend `src/features/agentQA/UndoControls.tsx`, `undoStore.ts`, `undoSteps.ts`, `undoRefresh.ts`, `undoCopy.ts`, `approval/UndoChip.tsx`, `src/services/agentApi.ts` (`undoAgentStep`) |
-| Tests | genos-frontend `src/__tests__/ApprovalCardEdit.test.tsx`, `approvalEditFields.test.ts`, `decideEditsClient.test.ts`, `AgentTurnUndo.test.tsx`, `undoStore.test.ts`, `undoClient.test.ts`, `ApprovalCardUndoChip.test.tsx` |
+| Tests | genos-frontend `src/__tests__/ApprovalCardEdit.test.tsx`, `approvalEditFields.test.ts`, `decideEditsClient.test.ts`, `AgentTurnUndo.test.tsx`, `undoStore.test.ts`, `undoClient.test.ts`, `ApprovalCardUndoChip.test.tsx`, `ApprovalCardRejectReason.test.tsx`, `AgentQARejectReason.test.tsx`, `agentRejectReasonLocales.test.tsx`, `ApprovalEditContainers.test.tsx` (every host) |

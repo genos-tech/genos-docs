@@ -45,8 +45,9 @@ stay at the root.
   and the privacy rules.
   `AGENT_APPROVAL_EDIT_UNDO.md` is how a person edits a proposed write before
   approving it and undoes an approved one: the `/decide/` and undo contracts, a
-  per-tool table of what is editable and undoable, how to add a write tool, and
-  what is not built (a reason on reject).
+  per-tool table of what is editable and undoable, how to add a write tool, the
+  reason on reject and what the model is told about an undo (both on since
+  2026-11-14), and what is not built (undo for most write tools).
 - **Search engine** → `search/`: `OPENSEARCH_SYSTEM_OVERVIEW.md`,
   `OPENSEARCH_COMMANDS.md`, the hybrid-search appendix, `GRAPH_RAG.md`
   (relational recall / dependency-graph fusion). (The MVP search-engine

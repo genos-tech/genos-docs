@@ -7,14 +7,18 @@ frontend #464/#465/#466.
 analysis around them is still August's.** The agent has **87 tools (50 read, 37
 write), 82 of them over MCP**, and can change tasks, milestones, sprints,
 projects, comments, notes, to-dos and the calendar. Still open: initiative (§5),
-files (§4.3), meeting prep (§4.2), the reason on reject (§6.5) and entry
-points (§6.2). The memory UI shipped (MIP-891, §6.6). Chat stays read-only by
+files (§4.3), meeting prep (§4.2) and entry points (§6.2) (the reason on
+reject, open here on 2026-11-03, is built: §6.5). The memory UI shipped (MIP-891, §6.6). Chat stays read-only by
 decision (§4.4).
 **Updated 2026-11-04 (MIP-889): edit-before-approve and undo shipped** (genos-api
 #570–#572, genos-frontend #652–#653; §6.5, and
 [`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) for the contracts and the
-limits). Undo covers 7 of the 37 write tools. A **reason on reject** and telling the
-model about an edit or an undo are not built.
+limits). Undo covers 7 of the 37 write tools.
+**Updated 2026-11-14 (MIP-889 closes): a reason on reject and telling the model about an
+undo are built and on** (genos-api #757, on by default since #772 after the grouped eval
+of MIP-1089; genos-frontend #964 sends the reason from the card). Telling the model what
+an edit applied was dropped by decision on 2026-11-13: the write tool's result already
+carries it.
 Each open item has a task under MIP-578 on the Genos board.
 **Question this answers:** _"Genos can already answer almost anything about
 your workspace. What can't it **do** — and which of those actually matter?"_
@@ -103,7 +107,7 @@ days, **M** = one to two weeks, **L** = three weeks or more.
 renumbered because later sections cite these numbers. The live queue starts at
 **#6**. Since then (MIP-578, 2026-11): **#8 shipped**, the reminder half of
 **#10** shipped, **#11** is mostly done, **#15** was decided read-only, **#7** was
-built and then made demo-only, **#14** shipped (MIP-889; the reject reason is not built),
+built and then made demo-only, **#14** shipped (MIP-889, including the reason on reject since 2026-11-14),
 **#18** shipped (MIP-891), and **#19** was measured
 and its plan changed (§7). Each row that is still open names its task.
 
@@ -122,7 +126,7 @@ and its plan changed (§7). Each row that is still open names its task.
 | 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; none for calendar events yet | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
 | 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
-| 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject is not built | 3 | **M** | Approve was one-way; the only options were yes and no |
+| 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject and telling the model about an undo since 2026-11-14 (api #757/#772, frontend #964) | 3 | **M** | Approve was one-way; the only options were yes and no |
 | 15 | [Act in chat](#44-act-in-chat--the-gap-we-chose-not-to-close-yet) **DECIDED: read-only for now (MIP-885)** | 1 | **L** | Genos cannot send, reply or react — in a chat product. It can now read chats and threads |
 | 16 | [Event triggers](#52-event-triggers) **(open: MIP-886)** | 2 | **M** | "Tell me when this is blocked" — needs #6 first |
 | 17 | [Custom digests](#53-digests-people-actually-want) **(open: MIP-598, MIP-628)** | 2 | **S**\* | One fixed 8am prompt today; \*small once #6 exists |
@@ -658,8 +662,8 @@ account parameter and a get-event tool first, MIP-890 step 9), and
 
 ### 6.5 Make approval feel safe, not heavy
 
-**Mostly shipped (MIP-889): genos-api #570, #571 and #572, genos-frontend #652 and
-#653.** Contracts, the per-tool table, how to add a tool and the limits are in
+**Shipped (MIP-889): genos-api #570, #571, #572, #757 and #772, genos-frontend #652,
+#653 and #964.** Contracts, the per-tool table, how to add a tool and the limits are in
 [`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md). In short:
 
 - **Edit before approving** shipped for 9 of the 37 write tools: plain values only (text,
@@ -670,11 +674,15 @@ account parameter and a get-event tool first, MIP-890 step 9), and
   `restore_note_version`), for 7 days and only while nothing has changed since. The other
   30 say "Can't be undone" on the card before the person approves. **App only:** a write
   over MCP keeps no pre-image.
-- **Not built:** a **reason on reject**, so the model still cannot self-correct from a
-  rejection; **telling the model** that a write was edited or undone (after either, its
-  context still describes the write as proposed or as done); and undo for bulk updates,
-  plans and everything marked `not_yet` in that doc's table. The first two change what
-  the model sees and wait for an eval.
+- **A reason on reject** shipped on 2026-11-14: "Reject with a reason" beside Reject on the
+  card, and the model gets `{"error": "user_rejected", "reason": ...}` and may propose one
+  corrected call (`AGENT_REJECT_REASON`, on by default after the MIP-1089 grouped eval).
+- **The model is told about an undo** (`AGENT_TELL_MODEL_UNDO`, on by default the same
+  day): a replayed result carries `undone_by_user`, and the earlier answer ends with a
+  short factual note. An edit is not reported separately (dropped by decision on
+  2026-11-13: the write tool's own result echoes what ran).
+- **Not built:** undo for bulk updates, plans and everything marked `not_yet` in that
+  doc's table.
 
 The text below is August's problem statement, kept as written.
 

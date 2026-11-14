@@ -159,9 +159,11 @@ in `search_engine/agent/tools/`):
   afterwards.** Edit before approving covers plain values on 9 of the 37 write
   tools; Undo covers 7 of them (5 fully, 2 partly), for 7 days and only while
   nothing has changed since. Every other write says "Can't be undone" on the
-  card before it is approved. There is **no reason field on reject**, and the model
-  is **not told** about an edit or an undo
-  ([`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) §6).
+  card before it is approved. A reject can carry the person's **reason**, which the
+  model is given (`AGENT_REJECT_REASON`), and the model is **told about an undo**
+  (`AGENT_TELL_MODEL_UNDO`); both on by default since 2026-11-14. An edit is not
+  reported to the model beyond the write tool's own result
+  ([`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) §2.5, §3.6, §6).
 - **Everything is ACL-filtered to the requesting user.** The agent can only
   read or write what that user can access — a task in a project they're not a
   member of is invisible to it, even when another entity references it. Graph
