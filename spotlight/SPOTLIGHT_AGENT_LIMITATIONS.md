@@ -121,7 +121,7 @@ in `search_engine/agent/tools/`):
 | create / update **todo** | **delete** todo |
 | add **comment** (plain text) | comment with **@mentions** or rich formatting |
 | assign task | — |
-| create / update / **delete** calendar event | — |
+| create / update / **delete** calendar event (the first connected Google account; any account behind `AGENT_PARITY_TOOLS`, MIP-1059) | — |
 | — | create **project / milestone / sprint** (the containers) |
 | — | **post a chat message** (no send-to-chat tool at all) |
 

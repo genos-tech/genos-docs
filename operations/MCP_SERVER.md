@@ -118,10 +118,11 @@ people put to a connected agent otherwise has no direct tool. The 5 left
 out are 4 reads and `delete_project`, a write that is in the app only; §7
 says why.
 
-One more tool, `delete_task_attachment` (MIP-1563), is in the catalog but **not offered**
-until `AGENT_PARITY_TOOLS` is switched on (§3.2): it is a write, so the flag cannot lay it
-over another tool as a parameter, and with the flag off it is absent from `tools/list` and a call
-is answered as for a name nobody published. It is not in the 97 until then (98, 44 writes, with it).
+Two more tools are in the catalog but **not offered** until `AGENT_PARITY_TOOLS` is switched on
+(§3.2): `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read.
+A whole tool cannot be laid over another as a parameter, so with the flag off each is absent from
+`tools/list` and a call is answered as for a name nobody published. Neither is in the 97 until then
+(99 with both: 55 reads and 44 writes).
 
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
 it fails when a tool is added, removed or moved, and the change that makes it fail updates
@@ -159,8 +160,9 @@ this paragraph and the test's constants together.
 | `list_channel_members` | Who is in one chat |
 | `list_uncompleted_todos` | Your open to-dos, each with any pending reminder |
 | `list_today_todos` | Your to-dos for today, each with any pending reminder |
-| `list_calendars` | Your Google Calendars |
-| `list_calendar_events` | Your Google Calendar events in a date range |
+| `list_calendars` | Your Google Calendars. **Behind `AGENT_PARITY_TOOLS` (§3.2):** every connected Google account's calendars, each tagged with its `account_id`, and an `accounts` list (the address of each); `account` limits it to one |
+| `list_calendar_events` | Your Google Calendar events in a date range. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` reads another connected Google account (omitted: the default, the first), and the result says which account it read |
+| `get_calendar_event` | **Behind `AGENT_PARITY_TOOLS` (§3.2): not offered while it is off.** One Google Calendar event by its `event_id` (with the `calendar_id` and `account` it was listed with): title, description, start and end, attendees, links |
 | `get_my_blockers` | What blocks you, and who you are holding up |
 | `list_my_inbox` | Your inbox: notifications, and the requests waiting on you |
 | `get_my_throughput` | How many tasks you created and closed lately |
@@ -269,9 +271,9 @@ all, and is refused with an actionable message if it asks for one anyway
 | `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `task_id` and `comment_id` link it back to a task or one of its comments, as the app's Add to To-Do does |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
 | `delete_todo_item` | Delete one of the caller's to-dos with its sub-items and their reminders — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `create_calendar_event` | Put an event on the caller's Google Calendar |
-| `update_calendar_event` | Change an existing event |
-| `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `create_calendar_event` | Put an event on the caller's Google Calendar. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` puts it on another connected Google account |
+| `update_calendar_event` | Change an existing event. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` |
+| `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` |
 | `create_my_schedule` | **MCP only** (§3.10). Create a schedule: run a job at a time you choose, the report goes to your Inbox |
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
 | `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
@@ -605,6 +607,65 @@ other actions (a change to a milestone, approved by the person).
   "your AI app did this" notice and no new switch (**a decision for the owner**; a notice would need
   a new verb and wording in the app's feed first). The use marker ("changed in your AI app") names
   the converted task, or the milestone.
+
+**Several Google accounts, over MCP and in the app's agent** (MIP-1059, MIP-578 parity). The app lets a
+member connect several Google accounts (api #205) and addresses an event by the triple account /
+calendar / event. The calendar tools reached only the first account, so an event on the second was
+unreachable. With **`AGENT_PARITY_TOOLS` on (off until measured; rollback `AGENT_PARITY_TOOLS=false`)**:
+
+- **`account` on all five calendar tools**, and a sixth, read-only tool, `get_calendar_event` (the
+  name the other surface uses too: one capability, one name). `account` is **the `account_id` that
+  `list_calendars` returns**, a UUID: stable, and not an address, so no e-mail address is typed
+  into a log or an argument. Omitted, it is exactly what it always was: **the default account**, the
+  one the app's own endpoints call the default (the login identity, else the oldest connection). It is
+  never required, and a member with one account never needs it.
+- **The guard is the app's: the member's own accounts only.** The id is looked up among the
+  caller's own Google accounts (`accounts_for`, the lookup the calendar endpoints resolve through), so
+  an account id that belongs to someone else finds nothing. The value is parsed as a UUID before any
+  query (an address copied from the member's words never reaches the database, where a UUID column
+  would quote it in an error that gets logged). **One sentence answers every "no"**: a made-up id,
+  another member's id, a non-Google row and a value that is not an id at all read the same ("`account`
+  is not one of this member's connected Google accounts. Call `list_calendars` and pass an
+  `account_id` it lists, or leave `account` out for the default account."), with nothing of the value
+  echoed. Only the error class differs: another member's id is a refusal the MCP alarm counts
+  (MIP-744), as for every "found but not yours". A member with no Google account is told that, not
+  that the id is wrong. A named account has the same scope check and reauth message as the default.
+- **`list_calendars`** lists **every** connected account's calendars while the flag is on (each calendar
+  carries its `account_id`; `accounts` lists `account_id`, `label` (the address, the member's own) and
+  which is the `default`). One account that cannot be read (its Google sign-in expired, Calendar was
+  never granted, Google answered an error) is listed under `failed_accounts` and does not hide the
+  others, as in the app's picker; all of them failing is an error. With the flag off it lists the first
+  account's calendars, as it did.
+- **A read covers one account, and says so.** `list_calendar_events` and `get_calendar_event` carry
+  `account_id` and `account_label` (once per call); a call that took the default says `other_accounts`
+  (how many more the member has), so "what is on my calendar" is not silently half an answer. Merging
+  every account into one list is not done here (the app's aggregate does that for its own UI).
+- **A write names its account in its result** (`account_id`), and a delete on the wrong account reads
+  as "already gone", because the app's own delete treats Google's 404 as success: the description says
+  to check the account first, and the result names the one it checked.
+- **A write that arrives naming an account while the flag is OFF is refused, not dropped.** An approval
+  paused with the flag on says "personal account" on its card; dropping the argument would put the
+  event on the default account when it is approved after the flag went off. A read that carries one
+  anyway ignores it, as an unknown argument always was; over MCP it is refused as unknown.
+- **Event ids are percent-encoded as the app does** (`calendar_views._cal`). The tools used to
+  put a calendar id into the path as it was: a Japanese holiday calendar
+  (`en.japanese#holiday@group.v.calendar.google.com`) was cut at its `#`, and a model-written id with a
+  `/` or a `?` reached another endpoint with the member's token. A value that is only dots is refused.
+  This applies with the flag off too (it is a bug fix; the request for an ordinary id is the same).
+- **`cite` is in-app only.** The app's agent cites an event as `[prose](calendar_event:<account_id>:<event_id>)`
+  (the `cite` on each event row, and a chip in the app, see `SPOTLIGHT_ARCHITECTURE.md`); MCP has no
+  citation grammar, so an MCP client is not given the field.
+- **What it does is what the app does** (a test runs the app's `/api/v2/calendar/events/` endpoints and
+  the three write tools on twin events of the second account, with Google replaced by a recorder, and
+  compares every call made to Google with the token of the account it was made with, the event Google
+  is left holding, a row count of every model and every way the app tells a person something). **The
+  one difference:** the tool takes a `location`, which the app's create endpoint does not.
+- **Not undoable, with the reason**, unchanged: `create_` is `notified_people` (the calendar invites the
+  guests), `update_` is `no_snapshot`, `delete_` is `irreversible_delete`. The card says "can't be
+  undone" before the person approves (`AGENT_APPROVAL_EDIT_UNDO.md`).
+- **Nothing is stored.** Google stays the source of truth: no event is in our database, no title or
+  guest list is indexed, and **an answer built on a calendar event is never collected** for the shared
+  typeahead, not even for its asker.
 
 **The project chat sees what you create** (MIP-1450). In the app, saving a new task
 or milestone is followed by the browser posting a "created" card into the project's
@@ -2463,6 +2524,19 @@ the in-app agent can do neither.
 5. Raise `BUDGET_CHARS` and `ALL_ON_BUDGET_CHARS` in the same change (the declaration is model-visible),
    add the grouped-eval cases under the flag's arm, and decide the owner notice (`mcp_notice.RULES`
    or its silent list) and the use marker (`member_events.SUBJECTS`) for the tool.
+
+**A READ tool behind a flag** (MIP-1059, `get_calendar_event`). Filed like the write: `register_flagged_tool(TOOL,
+FLAG)` and a catalog entry with `flag=FLAG`; `get_app_tool` finds it for the loop only while the flag
+is on. What a read has to be in besides: its integration's reach list (`INTEGRATION_TOOLS["google_calendar"]`,
+or a Free member would be declared a tool that always errors), the fence map (`FENCED_KEYS_BY_TOOL`:
+the attendee names Google lets anyone write), `categories.TOOL_CATEGORY` is for registered tools only,
+and the parity gate's list of flagged names (`test_agent_parity_gate`, `test_agent_all_flags_on`,
+`test_agent_flagged_write_tools`, `test_mcp_tool_counts`). A parameter that exists on more than one
+tool (`account`) is one `ParamAddition` row per tool, each with the same property dict. A sentence in
+the in-app SYSTEM PROMPT, when a tool's description cannot do the job (the event's citation shape: the
+prompt says "cite ONLY the id shapes shown above"), goes through `agent_system_prompt()` behind the
+same flag, with an anchor check like `_with_reject_reason_rule`; the prefix budget test measures that
+function, not the constant.
 
 **An action or a parameter behind a flag on a tool that exists** (MIP-1564). `tool_flag_params`
 also appends enum values (`manage_milestone`'s `convert`) and re-words an existing property
