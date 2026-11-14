@@ -93,6 +93,9 @@ stay at the root.
   `PRIVACY_CONNECTED_APPS_DRAFT.md` is a proposed
   privacy section on connected AI apps (what an app can read and do, what Genos
   records, token lifetimes, disconnecting) with the questions counsel must answer.
+  `COUNSEL_REQUEST_SHEET.md` is the one complete request to counsel (Japanese, with
+  our proposed answer pre-filled per item and an answer column) and
+  `COUNSEL_REQUEST_COVER_MESSAGE.md` is the message that sends it.
 - **Launch content drafts** → `marketing/`: platform-native founder posts
   (Reddit, Medium, note, Zenn, Show HN) + publishing tracker in its README.
   Content drafts, not system documentation — see the guardrails there before
