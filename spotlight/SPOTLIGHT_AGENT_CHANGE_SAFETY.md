@@ -172,7 +172,9 @@ invariant in `runNdjsonStream` depends on knowing every terminal event).
 > added (`editable`, `undoable`, `undo_reason` on the pending approval; `edited`,
 > `edited_arguments`, `undo` on the result) are exactly that kind, and so is the
 > undo route, so nothing cross-checks them. Treat it as a
-> tripwire for the event vocabulary, not a full schema contract. A shared typed
+> tripwire for the event vocabulary, not a full schema contract. (Fields the server adds to `done` without a new
+> event: `session_id`, `run_id`, `elapsed_ms`, `model_fallback`, and `dropped_references`, MIP-1058: the kinds an ask pointed
+> at that were not used, only while `AGENT_PARITY_TOOLS` is on.) A shared typed
 > schema (JSON Schema / codegen) is the LATER version (§7).
 
 ### 4.4 Per-tool dark-launch flag — **fail-open**

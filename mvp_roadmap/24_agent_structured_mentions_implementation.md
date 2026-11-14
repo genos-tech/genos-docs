@@ -33,7 +33,11 @@ the client POSTs a `mentions` array on `/api/v2/agent/ask/`:
 {"type": "project", "project_id": 7,                      "label": "Website Redesign"}
 {"type": "group",   "group_id": 3,                        "label": "design-crew"}
 {"type": "todo",    "item_id": 55,                         "label": "Ship hero handoff"}
+{"type": "message", "message_id": "<uuid>",               "label": "Alice: can we ship"}
 ```
+
+(`calendar_event`, MIP-1059, and `message`, MIP-1058, are accepted only while
+`AGENT_PARITY_TOOLS` is on; with it off they are dropped as unknown kinds, as before.)
 
 **Trust model (load-bearing):** the client `label` is **advisory only and never
 reaches the prompt**. Every mention is re-resolved against the DB (canonical
@@ -48,6 +52,14 @@ int→label conversion.
 Backend module: `origin/search_engine/agent/mentions.py` (parse → resolve →
 build). Resolved mentions persist on `AgentRun.mentions` (JSON column, migration
 0014) so the approval-resume path can rehydrate them.
+
+A `message` is the one kind whose CONTENT the server reads: it checks the asker's chat
+access (`readable_chats_qs`, not deleted, inside the viewer's history window), and the text goes
+into a fenced block of its own, not into the `USER-PROVIDED REFERENCES` block (which a resumed run
+replays as sent and so must hold no content). Selected text rides two separate request fields,
+`selected_text` and `selected_from`, not `mentions`: it has no id to resolve. The block, the
+cap, the fence, what is kept on the run row and what the UI is told when something is dropped are
+in `spotlight/SPOTLIGHT_ARCHITECTURE.md` ("A chat message and a selected passage").
 
 ---
 

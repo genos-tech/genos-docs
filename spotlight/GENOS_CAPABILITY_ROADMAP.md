@@ -121,7 +121,7 @@ and its plan changed (§7). Each row that is still open names its task.
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
-| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); calendar, chat message and selected text wait for the December eval (steps 7–9)** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); calendar, chat message and selected text are built behind `AGENT_PARITY_TOOLS` and wait for the grouped run (steps 8, 9: MIP-1058, MIP-1059); the app's side is not built** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
 | 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
 | 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; calendar events built behind `AGENT_PARITY_TOOLS` (MIP-1059), unmeasured | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
@@ -617,10 +617,15 @@ not inside the link-preview modal (a Joy Modal traps focus, so the overlay openi
 above it would not get the keyboard), and not for a task still being created;
 offering it inside the modal needs a way to close the host modal first.
 
-Still absent: an **individual chat message** (only the thread _header_ has one) and
-**selected text**. Those change what the model sees (a new `message` reference the server
-reads with the chat ACL, and client-supplied text), so they wait for the December eval:
-MIP-890 steps 8 and 9. **Calendar events (step 9) are built on the server, behind
+Still absent in the app: an **individual chat message** (only the thread _header_ has one) and
+**selected text**. **Built on the server, behind `AGENT_PARITY_TOOLS` and unmeasured (MIP-1058,
+step 8):** a `message` mention the server reads with the chat ACL (the text fenced as workspace
+content, in a block of its own), and `selected_text`, client-supplied and so cleaned, capped at
+4,000 characters and fenced, never trusted. A message the asker cannot read is dropped exactly as
+one that does not exist, and a run that carries a selection is never collected into the shared
+"Previous answer" lane. The app's side (an "Ask Genos" item on the message menu and on a text
+selection, through the same hand-off as a task) is the frontend's, after the grouped run, which
+also decides the model-visible part (MIP-890 steps 8 and 9). **Calendar events (step 9) are built on the server, behind
 `AGENT_PARITY_TOOLS` and unmeasured** (MIP-1059): the calendar tools take an `account` (any
 connected Google account), a `get_calendar_event` tool reads one event, an event is a source
 type (a chip, and `[prose](calendar_event:<account_id>:<event_id>)` as its citation), the three
@@ -929,7 +934,7 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
    built (MIP-598).** Reminders for people shipped without it (MIP-884);
    recurring briefs, triggers and deadline nudges still wait on it.
 4. **Converge the two renderers** (§6 prerequisite), then **entry points**
-   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 7–9) wait for the December eval. **Close the loop after a write** (§6.4) is done except for calendar events.
+   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 8, 9) are built on the server behind `AGENT_PARITY_TOOLS` and wait for the grouped run, with the app's side still to build; per-object sessions (step 7) are not built. **Close the loop after a write** (§6.4) is done except for calendar events.
 5. ~~**Organize my stuff** (§4.1)~~ **✅ Shipped (MIP-877–883, 899)** as
    consolidated `manage_*` tools. The subsetting flag was not fixed but retired
    (MIP-881, §7).
