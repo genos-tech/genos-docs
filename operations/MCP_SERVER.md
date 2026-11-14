@@ -232,7 +232,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | --- | --- |
 | `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `links` (the full set; `[]` clears) and `reporter_id` |
 | `add_comment` | Comment on a task — how the agent reports back |
-| `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2) |
+| `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
@@ -260,7 +260,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3) |
 | `manage_note_sharing` | One tool, an `action`: `share` a note with a teammate as `editor` or `viewer`, or `unshare`. Only the note's owner; the person is not notified. Also needs the opt-in (§3.3) |
-| `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`) |
+| `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `task_id` and `comment_id` link it back to a task or one of its comments, as the app's Add to To-Do does |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
 | `delete_todo_item` | Delete one of the caller's to-dos with its sub-items and their reminders — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `create_calendar_event` | Put an event on the caller's Google Calendar |
@@ -351,6 +351,59 @@ it. Rollback: `AGENT_PARITY_TOOLS=false`.
 before approval), and `create_task` with any of the four still can. The approval card shows
 each new field, and the body the template fills in; `status` is the one of the four a person
 may edit before approving.
+
+**What the comment bubble does, over MCP** (MIP-1562, MIP-578 parity). In the app a task
+comment can be reacted to, flagged for later (and the flag marked done or removed), and added to
+the to-do list. Two existing tools take the same actions as parameters, so no tool is added. **They
+are published only while `AGENT_PARITY_TOOLS` is on, the flag the task fields above share, and it
+ships off.** With the flag off a client that sends one is refused as for any argument the tool does
+not define, and the in-app agent ignores it. Rollback: `AGENT_PARITY_TOOLS=false`.
+
+`update_comment` takes one of `body_text` (the edit above, still **own comments only**), `reaction`
+or `flag` per call; `body_text` is no longer required while the flag is on. `reaction` and `flag`
+work on **any** live comment of a task the caller can open (the page's rule, a member of the
+project or the task's assignee or reporter); a comment of another team, a deleted one and an
+unknown number are all answered "not found", and the comment itself is never touched: no edit row
+in the task's history, no "edited" label, nobody mentioned.
+
+- `reaction` is an emoji (`👍`, a joined or skin-toned one, a keycap) or a `:name:` the team's
+  custom emoji catalog has (the global defaults count). Text, spaces and anything over 64
+  characters are refused: the app only sends emoji, and its reaction column has no bound of its
+  own. A person has one reaction of an emoji on a comment, so a second identical call changes
+  nothing and tells nobody; `remove_reaction: true` takes the caller's own back (it is not an error
+  that it was not there). The result says `changed`.
+- What a reaction tells people is what the app's does, because both go through the same service
+  (`task_comment_reactions`): the comment's author gets one feed row and one Web Push, unless they
+  reacted to their own comment or are reading the task at that moment; a removal tells nobody. It
+  sends no chat message, mention, e-mail, webhook or inbox item, and it makes no "your AI app did
+  this" notice (reactions are among the small edits that stay silent, `mcp_notice`). Other
+  people's open task is asked to refresh, as the sockets handler asks it, so the chip appears
+  without a reload. The one live part not reproduced is the legacy "X reacted to your comment"
+  toast the sockets handler also sends to the project room; the author's feed row and push are
+  there regardless.
+- `flag` is `flag` (Flag for later), `unflag` (Remove flag) or `done` (Mark done), on the comment's
+  copy in the project chat, as the app does. It is the caller's own bookmark and nobody is told.
+  Flagging a done flag reopens it; `done` and `unflag` also retire a pending reminder on the
+  comment; `unflag` on a comment that is not flagged, `flag` on one that is, and `done` on one that
+  is done or was never flagged are not errors and change nothing. The app offers the flag only to
+  a member of that chat, and so does the tool: a task's assignee or reporter who is not on the
+  project can react but is told the comment "can't be flagged", and so is a comment whose chat
+  copy is missing. The caller's other open tabs show the flag after a refresh: the app's own
+  `flag.added` push to the person's tabs is sent only by its socket handler.
+- Neither can be undone from the approval card (it says so before approval); the opposite call does
+  it (`remove_reaction`, `flag: "unflag"`). The approval card for either names the comment's
+  author and its first line, for a task the approver can read.
+
+`create_todo_item` takes `task_id` (a display id, URL or number, as on the other task tools) and
+`comment_id`: the to-do's notes then open with the line the app writes, an italic "From task
+comment: " and the link to that comment (`/workspace/tasks/project/<project>/task/<task>/comment/<n>`
+on the app's address), or "From task: " and the task's link when only `task_id` is sent. Notes the
+caller also sends follow that line. The task and comment are checked like `update_comment`'s, and a
+call that names one the caller cannot open leaves no to-do behind. The label is English: the app
+words it in the viewer's language as it makes the to-do, and this is stored text. The comment's
+own text is never copied in; `title` is the caller's. **Remind me** on a comment (the app sets a
+reminder on the comment's chat copy) is not a parameter: `create_todo_item` with `task_id`,
+`comment_id` and `remind_at` makes a linked to-do that reminds.
 
 **Milestones** (MIP-879). `manage_milestone` is one tool with an `action`.
 `create` makes a milestone with no tasks (`project_id`, `title`); for a milestone
