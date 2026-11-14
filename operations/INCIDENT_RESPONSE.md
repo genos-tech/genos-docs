@@ -280,7 +280,9 @@ Other levers on one user:
 
 - **Force a sign-out without deactivating:** a password reset (tokens are
   bound to the password hash, `CHECK_REVOKE_TOKEN`). The user, or you through
-  the reset flow, can do it.
+  the reset flow, can do it. Since 2026-11-14 (api #823) the reset also ends every
+  connected AI app and revokes every API key of that person; they reconnect or create
+  new ones afterwards.
 - **Delete the account:** `origin/services/account_deletion.py` (soft-delete
   and anonymise; `AccountDeletionView`). Irreversible; for erasure requests,
   **not** for containment.
