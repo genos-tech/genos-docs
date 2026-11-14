@@ -119,7 +119,8 @@ import { g, type, focusRing } from "../theme/tokens";
 | `accent-text` | Links, selected labels, accent icons (AA on every surface and on its own selected tint) |
 | `link`, `link-visited`, `link-hover` | Links, quote bars and code ink inside chat bubbles and comments (MIP-1317). Dark 9.5:1 or more, light AA, on every bubble fill, per theme |
 | `text-quote` | Quoted text in a bubble: dimmer than `text`, 7:1 (light) / 9.5:1 (dark) on every bubble fill |
-| `text-code` | Inline code in a chat bubble, over the `active` wash (MIP-1388). Dark: the warning amber lightened until 7.4:1 on every bubble fill; light: `warning-text` |
+| `text-code` | Inline code in a chat bubble, inbox preview or comment, over the `active` wash (MIP-1388, MIP-1454). Dark: the warning amber lightened until 7.4:1 on every bubble fill; light: a pink walked darker until it reads 4.5:1 on every bubble fill, per theme (it was the hex `#be185d` in `App.css`) |
+| `text-code-sent` | Inline code in the viewer's own (sent) bubble (MIP-1454). Dark: `warning-text`; light: the accent family walked darker until it reads 4.5:1 on the chip over every bubble fill (it was 3.9-4.7:1 in purple, teal and emerald) |
 | `accent-subtle`, `accent-border` | Selected row or nav item |
 | `focus` | The focus ring (`focusRing`) |
 | `brand-gradient` | Primary button and Genos moments only |
