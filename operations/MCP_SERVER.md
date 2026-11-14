@@ -642,7 +642,9 @@ unreachable. With **`AGENT_PARITY_TOOLS` on (off until measured; rollback `AGENT
   every account into one list is not done here (the app's aggregate does that for its own UI).
 - **A write names its account in its result** (`account_id`), and a delete on the wrong account reads
   as "already gone", because the app's own delete treats Google's 404 as success: the description says
-  to check the account first, and the result names the one it checked.
+  to check the account first, the result names the one it checked, and a delete that finds nothing on
+  the default account of a member with other accounts adds a `note` saying it may be on another one
+  (`account`). An update that changes nothing still refuses an account that is not the member's.
 - **A write that arrives naming an account while the flag is OFF is refused, not dropped.** An approval
   paused with the flag on says "personal account" on its card; dropping the argument would put the
   event on the default account when it is approved after the flag went off. A read that carries one

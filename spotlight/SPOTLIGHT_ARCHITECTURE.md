@@ -457,6 +457,9 @@ is looked up for it:
   (`reconstruct_sources_for_run`), and the client folds a later copy into the one it holds field by field
   and never with less (`mergeSources.ts`: a blank never erases a value), so the live chip keeps its
   title too.
+- **Which ids get a token.** An event id in Google's own alphabet (letters, digits, and the `_` and
+  `T` / `Z` of a recurring instance's `abc123_20261201T010000Z`); anything else (a hyphen, a space) gets no
+  `cite` and no chip, because the answer scanner strips a token's trailing `-` and `:`.
 - **The model is given the token**, ready made, as `cite` on each event (in-app only; MCP has no citation
   grammar), and the system prompt lists the shape beside the others (`agent_system_prompt()`, flag-gated,
   one line). The post-answer resolver scans the token (so the chip ranking floats a cited event first) but
