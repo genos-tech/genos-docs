@@ -9,14 +9,35 @@
 > approved, this becomes `src/lp/TermsPage.tsx` at `/terms`, linked from
 > the landing footer and the signup form.
 >
-> **Grounding note for reviewers:** every operative claim below matches
-> the shipped product — Stripe-hosted payment with subscription tiers +
-> AI credits, team/project/channel roles (owner/editor/viewer), user
-> content in chat/tasks/notes, AI features via business-tier third-party
-> APIs (Gemini / Anthropic Claude; no training on customer data), web
-> search via Tavily, hosting on Railway / Google Cloud, transactional
-> and notification email via Resend. If the product changes, change the
-> terms.
+> **Grounding note for reviewers (refreshed 2026-11-14, task MIP-1117).**
+> Checked against the code on `origin/main` (genos-api `c0cba1e6`,
+> genos-frontend `a71696cf`), not against production settings:
+> Stripe-hosted payment (the only payment route) with tiers Free, Core,
+> Pro, Max and Enterprise (Enterprise set by hand); per-plan AI limits
+> (daily ask counts are enforced; monthly AI credits exist in the code
+> but are not enforced while `AI_CREDITS_SHADOW` and
+> `AI_CREDITS_AUTHORITATIVE` are off, their default; credit packs cannot
+> be bought yet); team roles owner / editor / viewer and a project
+> `guest` role; cross-team sharing of a group chat, project or note
+> folder; user content in chat, tasks and notes; AI features through
+> business APIs: Google Gemini (default model, through Google's API or
+> Vertex AI on Google Cloud), Anthropic Claude and OpenAI models a member
+> can pick in Settings, OpenAI embeddings for search (on by default),
+> Cohere re-ranking only if configured, Tavily web search only for
+> members who turn it on; hosting on Railway (all service data); email
+> through Resend; analytics through PostHog; GIF search through GIPHY;
+> Google sign-in and Calendar and GitHub as optional integrations;
+> browser push services. The live list is `src/lp/privacyProcessors.ts`
+> (the privacy page). **The "no training" sentences (8-3, 9-2) are only
+> as true as each vendor's business terms; no contract was read.** If the
+> product changes, change the terms.
+>
+> **Proposed additions of 2026-11-14** (5-4, 9-4, 9-5, 第9条の3, 10-3,
+> 13-2 to 13-5) are marked 【弁護士確認】: each is a proposal for counsel
+> to rewrite or reject, not approved text. The connected-apps article
+> (第9条の2) is proposed in
+> [`COUNSEL_BRIEF_TERMS_AND_CONNECTED_APPS.md`](COUNSEL_BRIEF_TERMS_AND_CONNECTED_APPS.md)
+> section 4 and is not repeated here.
 
 ---
 
@@ -43,8 +64,9 @@
    作成される単位をいいます。
 3. 「ユーザーコンテンツ」とは、利用者が本サービスに投稿・保存する
    メッセージ、タスク、ノート、ファイルその他一切のデータをいいます。
-4. 「AI機能」とは、本サービスに含まれる検索・要約・エージェント等の
-   人工知能を用いた機能をいいます。
+4. 「AI機能」とは、本サービスに含まれる検索・要約・エージェント・
+   ブリーフィング・定期レポート等の人工知能を用いた機能をいいます。
+   【弁護士確認：2026-11-14 提案。「ブリーフィング・定期レポート」を追加】
 
 ### 第3条（アカウント登録）
 
@@ -73,6 +95,13 @@
    チーム内部の紛争について関与する義務を負いません。
 3. オーナーが長期間応答しない場合の権限移転（オーナーシップクレーム）は、
    本サービス所定の手続によります。
+4. チームは、本サービス所定の手続により、他のチームとの間でグループチャット、
+   プロジェクト又はノートフォルダを共有することができます。共有を申し出た
+   チームのオーナー又はエディターは、共有先のチームの利用者が、設定された権限
+   の範囲内で当該情報を閲覧し、又は編集できることについて責任を負います。共有は、
+   いずれのチームのオーナー又はエディターもいつでも終了することができます。
+   【弁護士確認：2026-11-14 提案。共有先の利用者の行為についての責任分担、
+   共有元チームの他の参加者の情報が開示されることの扱い】
 
 ### 第6条（料金および支払い）
 
@@ -81,8 +110,11 @@
 2. 有料プランの決済は、当社が利用する決済代行事業者（Stripe）を通じて
    行われ、購読期間ごとに自動更新されます。解約・返金の条件は特定商取引法
    に基づく表記によります。
-3. AI機能の利用量（クレジット等）はプランごとに定められ、当社は公正な
-   利用の範囲を超える利用を制限することがあります。
+3. AI機能の利用量（1日あたりの利用回数、クレジット等）はプランごとに
+   定められ、当社は公正な利用の範囲を超える利用を制限することがあります。
+   【弁護士確認：2026-11-14 提案。現在はクレジットの消費は適用されておらず、
+   1日あたりの回数が実際の上限です。クレジットの追加購入はまだ提供されて
+   いません】
 4. 当社は、料金体系を変更する場合、相当な予告期間をもって通知します。
 
 ### 第7条（禁止事項）
@@ -106,6 +138,8 @@
    コンテンツを使用する非独占的な権利を許諾します。
 3. 当社は、ユーザーコンテンツを本サービスの提供目的以外に使用せず、
    AIモデルの学習（トレーニング）に使用しません。
+   【弁護士確認：委託先AI事業者による学習の有無は、各事業者との契約条件に
+   依存します（第9条第2項）】
 
 ### 第9条（AI機能）
 
@@ -113,11 +147,45 @@
    有用性を保証しません。利用者は自己の判断と責任において出力を利用する
    ものとします。
 2. AI機能の提供にあたり、ユーザーコンテンツの一部が当社の委託先である
-   AI事業者（Google Gemini、Anthropic Claude 等の法人向けAPI）により
-   処理されることがあります。これらの事業者は当該データをモデルの学習に
-   使用しません。詳細はプライバシーポリシーによります。
+   AI事業者（例えば Google Gemini、Anthropic Claude、OpenAI の法人向け
+   API。利用者が選択したモデル及び機能によります。委託先の一覧はプライバシー
+   ポリシーに記載します。）により処理されることがあります。当社と当該事業者
+   との契約条件上、これらの事業者は当該データをモデルの学習に使用しません。
+   詳細はプライバシーポリシーによります。【弁護士確認：2026-11-14 提案。
+   事業者を列挙するか「例えば」とするか、学習に関する表現】
 3. AI機能の仕様・提供範囲・利用量は、プラン及び当社の運用方針により
    変更されることがあります。
+4. AI機能が本サービス上の情報の作成・変更等の操作を提案した場合、当該操作
+   は利用者が承認したときに限り実行され、利用者が承認した操作は利用者自身の
+   操作として扱われます。当社は、一定の期間及び条件の下で実行済みの操作を
+   取り消す機能を提供することがありますが、取り消しができること及びその
+   結果を保証しません。既に送信された通知、メールその他外部への送信は取り
+   消されません。【弁護士確認：2026-11-14 提案。現在の製品では取り消しは
+   7日以内かつその後に変更がない場合に限られ、取り消しできない操作は承認前
+   に表示されます】
+5. 利用者は、本サービス所定の設定により、AI機能が利用者の指定した日時に
+   自動で作成するレポート（以下「定期レポート」）を受け取ることができます。
+   定期レポートの作成にAI機能が用いられる場合、その利用量は当該レポートに
+   表示され、プランに定める利用量の対象となることがあります。定期レポート
+   は利用者がいつでも変更、停止又は削除できます。【弁護士確認：2026-11-14
+   提案。現在、定期レポートは Core 以上のプランで提供され、初期状態で朝と
+   夕方の2件が作成されます。クレジットの消費の有無は未確認です】
+
+### 第9条の3（外部サービスとの連携）
+
+1. 利用者は、本サービス所定の方法により、Google（カレンダー等）、GitHub
+   その他の外部サービスのアカウントを本サービスに連携することができます。
+   連携に伴い、当社は利用者が許可した範囲で当該外部サービスの情報を取得し、
+   又は利用者若しくは利用者の承認したAI機能若しくは連携アプリの指示に基づき
+   当該外部サービス上の情報を作成、変更又は削除することがあります。
+2. 外部サービスの利用は、当該外部サービスの利用規約及びプライバシーポリシー
+   に従います。当社は、外部サービスの提供、内容及び変更について責任を負い
+   ません。
+3. 利用者は、本サービス所定の方法により、いつでも連携を解除することができ
+   ます。
+【弁護士確認：2026-11-14 提案。GitHub 連携は非公開リポジトリを含む repo
+権限を求め、Webhook を登録します。カレンダーの予定は保存せず都度取得します
+（AI機能の実行記録に残るツール結果を除く）】
 
 ### 第10条（サービスの変更・中断・終了）
 
@@ -126,6 +194,10 @@
 2. 当社は、本サービスの全部又は一部の提供を終了する場合、相当な予告期間
    をもって通知し、利用者がユーザーコンテンツをエクスポートできる合理的な
    機会を提供するよう努めます。
+3. 利用者は、本サービス所定の方法により、いつでも自己が作成したデータを
+   エクスポートすることができます。【弁護士確認：2026-11-14 提案。現在の
+   製品では「設定」の「アカウント」から JSON 形式でダウンロードでき、他の
+   利用者が作成したチーム内のコンテンツは含まれません】
 
 ### 第11条（保証の否認）
 
@@ -148,8 +220,22 @@
 1. 当社は、利用者が本規約に違反した場合その他本サービスの運営上不適切と
    判断した場合、事前通知なく、当該利用者による本サービスの利用を停止し、
    又はアカウントを抹消することがあります。
-2. 利用者は、本サービス所定の方法により、いつでも自己のアカウントを
-   解約できます。
+2. 利用者は、本サービス所定の方法により、いつでも有料プランを解約し、
+   又は自己のアカウントを削除することができます。【弁護士確認：2026-11-14
+   提案。「解約」をプランの解約とアカウントの削除に分けました】
+3. 有料プランの解約は、当該購読期間の満了時に効力を生じ、以後は無料プラン
+   が適用されます。無料プランで表示されない過去のメッセージ等は削除されず、
+   有料プランへの変更により再び表示されます。【弁護士確認：2026-11-14 提案】
+4. アカウントを削除した場合、当社は、利用者の氏名、メールアドレス及び
+   プロフィールを匿名化し、利用者の個人的なノート、ToDo、定期レポート、AI
+   機能の履歴、外部サービス及び連携アプリとの連携その他本サービス所定の
+   データを削除します。他の利用者と共有されたチーム内のユーザーコンテンツは、
+   削除されたユーザーによるものとして残ります。他のメンバーがいるチームの
+   オーナーである利用者は、オーナー権限を移転した後でなければアカウントを
+   削除できません。【弁護士確認：2026-11-14 提案】
+5. アカウントの削除後も、セキュリティ監査の記録及び決済代行事業者が保持する
+   顧客情報・請求履歴は、プライバシーポリシーに定めるところにより保持される
+   ことがあります。【弁護士確認：2026-11-14 提案】
 
 ### 第14条（個人情報）
 
@@ -192,10 +278,14 @@ provided for convenience; if they differ, the Japanese text governs.*
   the product (owner / editor / viewer at team, project, and channel
   level). Disputes inside a team are the team's to resolve; an absent
   owner can be replaced through the in-product ownership-claim process.
+  *(Proposed 5-4, for counsel:)* a team can share a group chat, project
+  or note folder with another team; the sharing team's owner or editor
+  answers for what the guests can see and do within the permissions set;
+  either team can end the sharing.
 - **Fees.** Free and paid plans as shown on the pricing page. Paid plans
   renew automatically and are billed through Stripe; cancellation and
-  refunds follow the commercial disclosure page. AI usage (credits) is
-  plan-limited and subject to fair use.
+  refunds follow the commercial disclosure page. AI usage (daily asks,
+  credits) is plan-limited and subject to fair use.
 - **Prohibited conduct.** No illegal activity, infringement,
   impersonation, abuse of the infrastructure, reverse engineering,
   malware, spam, or using the AI features to generate or spread illegal
@@ -203,19 +293,37 @@ provided for convenience; if they differ, the Japanese text governs.*
 - **Your content.** You own your content. You grant us only the license
   needed to run, back up, index, and improve the service — including
   feeding it to the AI features you invoke. **We do not use your content
-  to train AI models**, and neither do the enterprise AI APIs we use
-  (Google Gemini, Anthropic Claude).
+  to train AI models**, and under our terms with them neither do the
+  business AI APIs we use (for example Google Gemini, Anthropic Claude,
+  OpenAI; the full list is in the Privacy Policy). *(Counsel: depends on
+  each vendor's terms.)*
 - **AI output.** AI-generated output is provided as-is and may be wrong;
   verify before relying on it.
+- *(Proposed 9-4, 9-5, 第9条の3, for counsel:)* **AI actions and
+  reports.** A change the AI proposes runs only if you approve it, and an
+  approved change is yours; undo may be offered for a limited time but is
+  not guaranteed, and notifications already sent cannot be recalled.
+  Scheduled reports you set up may use AI; the usage is shown on each
+  report and may count toward your plan's limits. **Integrations**
+  (Google, GitHub) follow those services' terms; Genos reads or changes
+  data there only as you or what you approved instruct; you can
+  disconnect at any time.
 - **Availability.** The service is provided as-is, without warranties;
   we may change or suspend it, and if we ever discontinue it we will
   give reasonable notice and a reasonable chance to export your data.
+  *(Proposed 10-3:)* you can export the data you created at any time.
 - **Liability.** Except in cases of willful misconduct or gross
   negligence, our liability is capped at the fees you paid us in the 12
   months before the damage arose, and excludes indirect and
   consequential damages.
 - **Termination.** We may suspend or delete accounts that violate these
-  terms; you may cancel your account at any time.
+  terms. *(Proposed 13-2 to 13-5, for counsel:)* you may cancel a paid
+  plan (effective at the end of the period, then the Free plan applies;
+  hidden history is not deleted) or delete your account at any time.
+  Deletion anonymizes you and deletes your private data; work shared with
+  teammates stays as "Deleted user"; a team owner with other members must
+  transfer ownership first; security audit records and the payment
+  provider's records may be kept as the Privacy Policy says.
 - **Changes.** We may amend these terms per Article 548-4 of the Civil
   Code of Japan, with notice and an effective date; material changes get
   reasonable advance notice.
@@ -233,7 +341,16 @@ provided for convenience; if they differ, the Japanese text governs.*
    base requires a separate consumer-carve-out clause.
 3. Decide whether signup requires an explicit checkbox ("I agree to the
    Terms and Privacy Policy") or link-plus-notice; the fe signup form
-   currently has neither. The /terms page PR should add the footer link
-   and the signup link at minimum.
+   still has neither (re-checked 2026-11-14, `SignUpForm.tsx`). Stripe
+   Checkout can show a terms checkbox, but `STRIPE_TOS_CONSENT` defaults
+   to off. The /terms page PR should add the footer link and the signup
+   link at minimum. `/support` now exists; `/terms` still has no route.
 4. Cross-check the pricing/cancellation references against the current
    `/legal` wording (they are referenced, not restated, on purpose).
+5. (2026-11-14) Counsel to accept, rewrite or drop each proposed
+   addition marked 【弁護士確認】 (5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to
+   13-5) and the connected-apps article 第9条の2 in the counsel brief.
+6. (2026-11-14) Before publishing, re-check against production settings
+   that the code facts in the grounding note hold: which AI vendors are
+   enabled, whether credits are enforced, whether report AI sentences
+   run (`REPORT_AI_SENTENCES`).

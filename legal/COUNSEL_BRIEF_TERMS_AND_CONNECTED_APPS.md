@@ -3,60 +3,145 @@
 > ⚠️ **DRAFT — 弁護士レビュー前。公開禁止。**
 > **DRAFT — NOT FOR PUBLICATION. A cover note for the lawyer, not legal advice.**
 > Prepared by Claude for Ken (the maintainer) on 2026-11-07, task MIP-1117 (parent
-> MIP-1108). It states facts about the product and asks questions. Every sentence of
-> proposed contract wording is a **proposal for counsel to rewrite or reject**, marked
-> 【弁護士確認】 where the point is a legal judgment. It changes no live page.
+> MIP-1108). Refreshed on 2026-11-14. It states facts about the product and asks questions.
+> Every sentence of proposed contract wording is a **proposal for counsel to rewrite or
+> reject**, marked 【弁護士確認】 where the point is a legal judgment. Nothing in it has been
+> approved by counsel. It changes no live page.
+
+## What changed since 2026-11-07 and why counsel should re-read
+
+Each row was read in the code on `origin/main` on 2026-11-14 (genos-api `c0cba1e6`,
+genos-frontend `a71696cf`, genos-platform `chatgpt-plugin/` at `ec72da4`), not run against
+production.
+
+| # | What changed | Why counsel should re-read | Where |
+| --- | --- | --- | --- |
+| 1 | **Core members may connect AI apps** (genos-api #639, merged 2026-11-07). Free is the only plan that cannot. | Brief section 2 said "shipping"; proposed article 9-2 already says Core and above. | Privacy draft 3.8 |
+| 2 | **Destructive calls by an app are logged** (MIP-1140, built): one security-log row per delete, with the tool's name and the identifiers only, never content or results. | The privacy draft states what is kept; check the wording. | Privacy draft 3.5 |
+| 3 | **Changes made through an app are marked "via MCP"** on a task's history and its comments (2026-11-13; notes and to-dos carry no mark). Other members see only the mark; the app's name is shown to its owner only. | The privacy text now tells members others can see that a change came through an app. | Privacy draft 2.1, 3.5 |
+| 4 | **A team's owner and editors see their members' connected apps** (name, **email**, app, permissions, last used) and can end an app's access to their team (2026-11-10). The security log, with IP address and user agent, stays owner only. Ken: the owner reading it is intended. | Changes privacy question 3 (a team now has an after-the-fact control) and adds a disclosure to editors. | Privacy draft 2.1, 3.3; questions 3, 6 |
+| 5 | **Notices of what an app did** (2026-11-13): an Inbox item, and a push, for the member, naming the app and up to five item titles. No deletion job; account deletion does not delete them; not in the export. | A store of titles that the live deletion and export promises do not cover. | Privacy draft 2.1, 3.5; question 15 |
+| 6 | **Genos as an assistant**: on-by-default activity records, learned importance, the briefing, scheduled reports (Core and up; two created for each member; new schedules push by default since 2026-11-13; AI sentences with their cost shown). The live privacy page mentions none of it. | New proposed privacy section and question. | Privacy draft 2.2, 3.9; question 14 |
+| 7 | **The private worklog was removed** (2026-11-07). | Nothing to disclose about it any more. | Privacy draft 3.2 |
+| 8 | **Vendors.** The terms named Gemini and Claude. The code also sends member content to OpenAI (search embeddings, on by default; chat models a member can pick) and, when a member picks it, Anthropic; web search through Tavily is per-member opt-in. | Article 9-2 and the "no training" sentences depend on each vendor's business terms. | Terms draft 8-3, 9-2; section 2 below |
+| 9 | **The in-app AI proposes writes that the member approves**, and an approved write can be undone for 7 days if nothing changed since. | The terms said only that AI output is not guaranteed. New proposed 9-4. | Terms draft 9-4 |
+| 10 | **Cross-team sharing** (a group chat, a project or a note folder lent to another team) and project guests exist. | Article 5 did not cover them. New proposed 5-4. | Terms draft 5-4 |
+| 11 | **Account deletion and data export are self-service** (immediate deletion with anonymization; JSON export at any time). | Articles 10-2 and 13-2 promised less, or something different. | Terms draft 10-2, 13 |
+| 12 | **The /support page exists**; there is still no `/terms` route and **signup still shows no consent checkbox or link**. A password reset ends other browser sessions but **still does not end connected apps or API keys**. | Unchanged open items, now confirmed. | Sections 2, 3 |
+| 13 | **Why now changed:** the ChatGPT listing is now the critical path of milestone MIP-1068, due 2026-11-30 (as stated by the lead session on 2026-11-14; the date was not read from the task tracker). | Time-sensitive. | Section 1 |
 
 ## 1. What we are asking for
 
 Review, and tell us what to change in, three documents, so that the terms can go live
-at `/terms` and the privacy policy can cover a new feature:
+at `/terms` and the privacy policy can cover the new features:
 
 | # | Document | Where | State |
 | --- | --- | --- | --- |
-| 1 | Terms of Service (Japanese operative text, English summary) | [`TERMS_OF_SERVICE_DRAFT.md`](TERMS_OF_SERVICE_DRAFT.md) | Draft, 16 articles, never reviewed |
-| 2 | A new privacy-policy section on connected AI apps | [`PRIVACY_CONNECTED_APPS_DRAFT.md`](PRIVACY_CONNECTED_APPS_DRAFT.md) | Draft with 13 questions for counsel (section 4 of that file) |
+| 1 | Terms of Service (Japanese operative text, English summary) | [`TERMS_OF_SERVICE_DRAFT.md`](TERMS_OF_SERVICE_DRAFT.md) | Draft, 16 articles plus proposed additions (5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to 13-5, plus 2-4 and wording in 6-3, 8-3, 9-2), refreshed 2026-11-14, never reviewed |
+| 2 | A new privacy-policy section on connected AI apps, and one on Genos as an assistant | [`PRIVACY_CONNECTED_APPS_DRAFT.md`](PRIVACY_CONNECTED_APPS_DRAFT.md) | Draft with 15 questions for counsel (section 4 of that file) |
 | 3 | The 特定商取引法 page | live at `https://genosai.dev/legal` | Live; the terms refer to it rather than restate it |
 
 **Why now:** the terms are a prerequisite for listing Genos in OpenAI's ChatGPT
-directory (which requires working terms, privacy and support URLs) and are needed for
-the paid product regardless. No submission date is set; this is not urgent, but it is
-the slowest step, so it should start early.
+directory (which requires working terms, privacy and support URLs; support now exists) and
+are needed for the paid product regardless. The listing is the critical path of milestone
+MIP-1068, due **2026-11-30**, so this review is now time-sensitive.
 
 **What we need back:** a marked-up Terms draft that is safe to publish; approved wording
-for the privacy section; an answer to each question below; and, if you want it, the
-clause in section 4 rewritten.
+for the privacy sections; an answer to each question below and in the privacy draft; and,
+if you want it, the clause in section 4 rewritten.
 
-## 2. The facts you need (as of 2026-11-07, from the code)
+## 2. The facts you need (as of 2026-11-14, from the code)
 
 - **The service.** Genos is a collaboration product (tasks, notes, chat) sold as
-  subscriptions through Stripe, with tiers Free, Core, Pro, Max and Enterprise. Operator
-  identity is on the `/legal` page.
+  subscriptions through Stripe (the only payment route in the code), with tiers Free,
+  Core, Pro, Max and Enterprise (Enterprise is set by hand, never sold self-serve).
+  Operator identity is on the `/legal` page.
+- **Limits and credits.** The Free plan's limits include 20 AI asks a day, 10 web
+  searches a day, 50 new tasks and 50 new notes a month, 180 days of visible chat history
+  (older messages are hidden, not deleted), 5 MB per upload, read-only AI tools, no
+  integrations, no connected AI apps and no schedules (`TIER_QUOTAS`, `apis/settings.py`).
+  Monthly AI credits exist in the code (Free 5, Core 30, Pro 70, Max 150) but are **not
+  enforced** today: both switches that would enforce them (`AI_CREDITS_SHADOW`,
+  `AI_CREDITS_AUTHORITATIVE`) default to off, so the daily ask count is the real limit.
+  Credit packs exist in the code but cannot be bought (they need credits to be enforced and
+  a Stripe price, which defaults to none). Production values of these switches were not
+  read.
 - **Genos's own AI.** Features that use AI send parts of the member's content to AI
-  vendors under business terms (Google Gemini, Anthropic Claude). Terms article 8-3 and
-  9-2 say content is not used for training.
-- **New: connected AI apps.** A member can connect an outside AI app (Claude, ChatGPT,
-  or a developer's own tool) to their Genos account. The app then works **as that
-  member**: it can read what the member can read, and, if the member allows it, make
-  changes, and, only if the member separately allows it, delete or change who has access.
-  The member approves each connection on a Genos consent page, chooses which of their
-  teams the app may use, and can narrow or revoke it at any time under
-  Settings → Developer → Connected apps. Revoking ends the app's access from its next
-  request.
+  vendors under business terms. The code, read on 2026-11-14 (production settings not
+  read):
+  - Google Gemini is the default model (through Google's API or Vertex AI on Google Cloud,
+    by a setting).
+  - A member can pick an Anthropic Claude or OpenAI model in Settings; the same content
+    then goes to that vendor.
+  - OpenAI also receives the text indexed for search and search queries, to make
+    embeddings (on by default).
+  - Cohere receives queries and short excerpts only if configured for re-ranking (off by
+    default).
+  - Tavily receives a web-search query the AI writes, only for members who turned web
+    search on (off by default).
+  - The live privacy page lists these, and also Railway, Stripe, Resend, PostHog, GIPHY,
+    Google sign-in and calendar, GitHub and browser push services
+    (`src/lp/privacyProcessors.ts`).
+  - Terms articles 8-3 and 9-2 say content is not used for training. That is true only as
+    far as each vendor's business terms say so; it was not checked against any contract.
+- **Genos's AI makes changes only with approval.** On Core and up the in-app AI can
+  propose a write (create or change a task, for example); the member approves or rejects
+  it on a card, and may give a reason. An approved write can be undone for 7 days, only
+  while nothing has changed since; some writes cannot be undone, and the card says so
+  before approval; notifications and emails already sent cannot be recalled
+  (`origin/search_engine/agent/undo.py`). The reject reason and telling the model about an
+  undo are both on by default (`AGENT_REJECT_REASON`, `AGENT_TELL_MODEL_UNDO`).
+- **Genos as an assistant.** Briefings, activity records, learned importance and
+  scheduled reports: see the privacy draft, section 2.2. Scheduled reports are Core and
+  up; each such member starts with a morning and an evening report; a schedule created
+  since 2026-11-13 sends a push by default (older ones keep their setting); a report may
+  carry AI-written sentences with their cost shown.
+- **Connected AI apps.** A member can connect an outside AI app (Claude, ChatGPT, or a
+  developer's own tool) to their Genos account. The app then works **as that member**: it
+  can read what the member can read, and, if the member allows it, make changes, and, only
+  if the member separately allows it, delete or change who has access. The member approves
+  each connection on a Genos consent page, chooses which of their teams the app may use,
+  and can change or revoke it at any time under Settings → Developer → Connected apps.
+  Revoking ends the app's access from its next request. Changes the app makes appear under
+  the member's name; on tasks and task comments they are marked "via MCP" (notes and
+  to-dos record no source, so they carry no mark).
 - **What the member's content does next.** Whatever the app reads is sent to that app's
   AI provider (for example Anthropic or OpenAI) because the member asked their app to
   look at it. From then on it is under **that provider's** terms, not Genos's.
 - **Who can connect.** Core, Pro, Max and Enterprise members; Free members cannot
-  (decision of 2026-11-07, shipping in genos-api #639).
+  (Ken's decision of 2026-11-07, shipped in genos-api #639).
 - **What Genos records about it.** A security-log row when a member connects, changes or
   disconnects an app, when an app is used (at most once per hour per connection and
-  address) and when it is refused; plus, once built (task MIP-1140), a row for each
-  destructive call (tool name and identifiers only, never content or results). Rows are
-  kept 365 days. The log shows the IP address and user agent, and **a team's owner can
-  read the connection rows of members of that team** (Ken: intended).
+  address), when it is refused, and for each destructive call (tool name and identifiers
+  only, never content or results; MIP-1140, built). Rows are kept 365 days (code default;
+  production value not read). The log shows the IP address and user agent, and **a team's
+  owner can read the connection rows of that team** (Ken: intended). Separately, a team's
+  owner **and editors** see which apps their members connected, with the member's email
+  (no IP address), and can end an app's access to their team.
+- **Cross-team sharing.** Two teams can agree to connect; the host team's owner or an
+  editor can then offer a group chat, a project or a private team note folder to the other
+  team, whose owner or editor accepts it for specific people, as viewers or editors up to a
+  ceiling the host sets. Either side can revoke; a person who leaves the guest team loses
+  access. Projects also have a `guest` role for an outside person
+  (`origin/services/external_grants.py`, `origin/services/member_roles.py`).
+- **Integrations.** Google sign-in and Google Calendar (several Google accounts per
+  member): Genos reads events live when asked and creates, updates or deletes events when
+  the member, the AI or a connected app does so; it stores the tokens and a task's link to
+  an event, not a copy of the calendar (one exception: the AI's step log keeps the result
+  of a calendar tool call). GitHub is an OAuth App with the `repo` scope (private
+  repositories included); Genos stores the token, registers webhooks on the repositories
+  involved, and keeps pull-request facts and short comment excerpts on tasks.
+- **Account deletion and export.** Self-service, immediate: the account is anonymized
+  ("Deleted user"), every session ends, private notes, to-dos, schedules, AI history,
+  connections and connected apps are deleted, and work shared with teammates stays. It is
+  refused while the member owns a team with other members. Security-log rows stay, and so
+  does the customer record at Stripe. The export is a JSON download, available at any time
+  from Settings → Account (`origin/services/account_deletion.py`, `account_export.py`).
+- **Cancelling a plan.** Takes effect at the end of the billing period; the account then
+  moves to Free.
 - **Lifetimes.** An app's access credential lasts one hour, its renewal credential 60
-  days, both stored hashed. A password reset does **not** currently end connections
-  (a known gap, not yet decided).
+  days, both stored hashed. A password reset ends other browser sessions but does **not**
+  end connected apps or API keys (re-read 2026-11-14; a known gap, not yet decided).
 
 ## 3. Open items already in the Terms draft
 
@@ -69,8 +154,12 @@ one list:
    change clause** (Civil Code 548-4), and whether an **EU or US user base** needs a
    separate consumer carve-out.
 3. Whether **signup** should require an explicit "I agree to the Terms and Privacy
-   Policy" checkbox or a link with a notice (the signup form has neither today).
+   Policy" checkbox or a link with a notice. Re-checked 2026-11-14: the signup form still
+   has neither. Stripe Checkout can require a terms checkbox, but that switch
+   (`STRIPE_TOS_CONSENT`) defaults to off.
 4. Cross-check the pricing and cancellation references against the `/legal` wording.
+5. **New (2026-11-14):** the proposed additions to the terms (5-4, 9-4, 9-5, 第9条の3, 10-3,
+   13-2 to 13-5, plus 2-4 and wording in 6-3, 8-3, 9-2), each marked 【弁護士確認】.
 
 ## 4. New: the terms say nothing about connected AI apps
 
@@ -91,14 +180,38 @@ member connects. Questions:
    abuse, security, a vendor's own breach) without notice, and how does that sit with
    Article 13?
 5. **Teams.** A team owner can read the connection log of the team's members, including
-   IP address and user agent. Does that need to be stated to members in the terms or in
-   the privacy policy, and in which?
+   IP address and user agent, and the team's owner and editors can see which apps members
+   connected, with their email, and end an app's access to the team. Does that need to be
+   stated to members in the terms or in the privacy policy, and in which?
 6. **Prohibited acts.** Does Article 7 reach what a member does through a connected app
    (for example mass automated actions, or an app that evades limits), or should that be
    explicit?
 7. **Plan and availability.** Is "available on the Core plan and above" best placed in
    the terms, or only in the product, given that article 9-3 already lets Genos change
    what each plan includes?
+
+### Further questions (added 2026-11-14)
+
+8. **Genos's own AI acting on approval** (proposed 9-4). Is "an operation the member
+   approved is the member's own, and undo is offered but not guaranteed" valid against a
+   consumer? Should the 7-day window be in the terms or only in the product?
+   【弁護士確認】
+9. **Vendor list** (9-2). Name every vendor, or say "for example" and point to the privacy
+   policy? The "no training" promise in 8-3 and 9-2 depends on each vendor's business terms
+   and on which model the member picked; is a flat promise safe, or should it be "under
+   the terms we have with them"? 【弁護士確認】
+10. **Cross-team sharing** (proposed 5-4). When a team lends a chat, project or folder to
+    another team, who is responsible for what the guests do and see, and is the lending
+    team's manager's decision enough to disclose its members' messages to guests?
+    【弁護士確認】
+11. **Scheduled reports and credits** (proposed 9-5). Reports are automated, may use AI,
+    and show their cost. Credits are not enforced today. Should the terms mention credits
+    for automated reports at all before they are charged?
+12. **Deletion and export** (proposed 10-3, 13-2 to 13-5). Do the anonymize-not-erase
+    design (shared work stays as "Deleted user"), kept security-log rows and the kept
+    Stripe record need to be in the terms, or only in the privacy policy?
+13. **Integrations** (proposed 第9条の3). Is one article that Google and GitHub connections are
+    under those services' terms, and that Genos acts on the member's instruction, enough?
 
 ### Proposed clause — a new article 9-2 (**for counsel to rewrite**)
 
@@ -127,6 +240,10 @@ member connects. Questions:
    【弁護士確認：第13条との関係】
 6. 連携アプリの利用には、第7条（禁止事項）が適用されます。
 7. 連携アプリを接続できるプランは、本サービス上に定めるところによります。
+8. チームのオーナー及びエディターは、当該チームで利用可能な連携アプリ（接続した
+   利用者の氏名及びメールアドレスを含みます。）を確認し、当該チームへのアクセスを
+   終了させることができます。【弁護士確認：2026-11-14 追加の提案。表示の要否と
+   プライバシーポリシーとの分担】
 
 **Article 9-2 (Connected AI apps) — English summary of the proposal**
 
@@ -149,6 +266,9 @@ member connects. Questions:
    for abuse prevention, security or operation. *(Counsel: relation to Article 13.)*
 6. Article 7 (prohibited acts) applies to use of connected apps.
 7. Which plans may connect apps is as stated on the service.
+8. A team's owner and editors can see the connected apps that can work in the team
+   (including the connecting member's name and email) and end their access to the team.
+   *(Counsel: proposed 2026-11-14; whether it belongs here or in the privacy policy.)*
 
 ## 5. What Ken fills in or decides
 
@@ -156,15 +276,21 @@ member connects. Questions:
 | --- | --- |
 | Operator name, court, effective date (the 【】 placeholders) | Ken, with counsel's advice on the court |
 | Checkbox at signup, or link with notice | Ken, on counsel's advice |
-| Whether a password reset should end connected-app connections | Ken (a product decision; counsel may have a view on the privacy side) |
-| Publishing: terms at `/terms`, footer link, signup link, privacy section | Claude builds it once counsel has approved the wording |
+| Whether a password reset should end connected-app connections (and API keys) | Ken (a product decision; counsel may have a view on the privacy side) |
+| Retention of the notices of what an app did, and whether account deletion and export cover them (privacy question 15; a code change) | Ken |
+| Whether the vendor list in 9-2 is complete or "for example" | Ken, on counsel's advice |
+| Whether the proposed terms additions (5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to 13-5, plus 2-4 and wording in 6-3, 8-3, 9-2) go to counsel as they are | Ken |
+| Publishing: terms at `/terms`, footer link, signup link, privacy sections | Claude builds it once counsel has approved the wording |
 
 ## 6. What this brief does not claim
 
-- Product facts above come from the code and docs at 2026-11-07 (genos-api `main`,
-  with #639 and the destructive-call log pending). Nothing was run against a live
-  ChatGPT. The live retention value and per-tier overrides were not read from
-  production.
-- Statements about Anthropic, OpenAI and Google are descriptions of how the product
-  sends data, not a reading of their contracts.
-- No part of the proposed clause has been reviewed by a lawyer.
+- Product facts above come from the code and docs at 2026-11-14 (genos-api `c0cba1e6`,
+  genos-frontend `a71696cf`). Nothing was run against a live ChatGPT. Production settings
+  (the retention value, per-tier overrides, which AI vendors are enabled, whether Gemini
+  runs on Vertex, the credit switches, `STRIPE_TOS_CONSENT`, `REPORT_AI_SENTENCES`) were
+  not read from production.
+- The milestone due date (2026-11-30) was given by the lead session, not read from the
+  task tracker.
+- Statements about Anthropic, OpenAI, Google and the other vendors are descriptions of how
+  the product sends data, not a reading of their contracts.
+- No part of the proposed clauses has been reviewed by a lawyer.

@@ -25,8 +25,18 @@ genos-api `origin/main` at `a8f9f250` (`apis/mcp_oauth_settings.py`,
 privacy page); and these docs, [`../operations/MCP_OAUTH.md`](../operations/MCP_OAUTH.md),
 [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) and
 `operations/CHATGPT_PLUGIN_REVIEW.md` from the open PR branch
-`MIP-1109-chatgpt-review-package` (the file is not on `main` at the time of writing,
-so it is cited by name only). What could **not** be checked is in section 5.
+`MIP-1109-chatgpt-review-package` (the file was not on `main` at the time of writing;
+it has been since 2026-11-07). What could **not** be checked is in section 5.
+
+**Refreshed 2026-11-14** (task MIP-1117) against genos-api `origin/main` at `c0cba1e6` and
+genos-frontend `origin/main` at `a71696cf`, read in the code, not run. It applies Ken's
+answers of 2026-11-07 (Core and up may connect; the security log is kept 365 days; a team's
+owner reading connected-app log rows, with IP address and user agent, is intended; read
+reaching direct messages is intended) and what shipped since: the "via MCP" mark on writes
+(section 3.5), a team's managers seeing and ending its members' connected apps (MIP-1371,
+section 3.3), notices of what an app did (MIP-1432, section 3.5), the tool count (97,
+section 3.1), and a proposed section on Genos's assistant features (section 2.2, facts in
+section 3.9). The publication status is unchanged: this is still a draft for counsel.
 
 ---
 
@@ -56,6 +66,8 @@ with it:
 
 ## 2. Proposed section (English), for counsel to edit
 
+### 2.1 Connected AI apps
+
 > ### Connected AI apps
 >
 > You can connect an AI app, such as Claude or ChatGPT, to your Genos account. When
@@ -78,8 +90,21 @@ with it:
 >   team. If you leave a team it is removed from the connection, and joining it again
 >   does not give the app access back.
 >
-> What you allowed is checked again on every request. If you narrow it or disconnect
+> What you allowed is checked again on every request. If you change it or disconnect
 > the app, the change applies to the app's next request.
+>
+> **How others see what the app did.** What an app creates or changes appears under your
+> name, as your own change. On a task's history and its comments it is marked "via MCP", so
+> people can tell it came through a connected app. Only you see which app it was; other
+> people see only the mark.
+>
+> **What your team's managers see.** The owner and the editors of a team can see which
+> connected apps can work in that team: who connected each one (name and email address),
+> the app's name, what it may do and when it was last used. The owner, and an editor for
+> some members, can end an app's access to their team; your other teams are not affected. The team's owner can also read the
+> security log entries described below for that team, including the internet address and
+> browser string. [Ken, 2026-11-07: the owner reading the log is intended. The managers'
+> list was added on 2026-11-10 (MIP-1371). Counsel to confirm the wording, questions 3 and 6.]
 >
 > **Where your content goes.** Genos sends the app what it asks for, within what you
 > allowed. The app is operated by someone else, and the AI provider behind it (for
@@ -104,8 +129,8 @@ with it:
 >
 > **What Genos notes about what your app opens.** Genos notes which items your connected
 > AI apps open or change, so that its summaries (for example, your daily briefing) can
-> include them. For each item it keeps the kind of item (a task, note, milestone or
-> project), its identifier, whether the app opened or changed it, when, and the app's name.
+> include them. For each item it keeps the kind of item (a task, note, milestone, project
+> or chat thread), its identifier, whether the app opened or changed it, when, and the app's name.
 > It does not keep the item's title or text, or anything the app sent or was sent. Only you
 > can see these notes: not your teammates, team owners or administrators. They are kept for
 > 180 days, deleted when you delete your account, and included if you export your data.
@@ -121,6 +146,16 @@ with it:
 > the changes just listed, this does not cover what you do in Genos itself, which Genos
 > already keeps as your task history, comments, messages, note versions and to-dos.
 >
+> **Notices of what your app did.** When a connected app creates a task, a task plan, a
+> milestone, a note, a comment or a to-do, changes the status of a task or a milestone, edits
+> a note, or deletes a comment, a note, a milestone or a to-do, Genos tells you in your Inbox,
+> and by a push notification if you have them on. The notice names the app and up to five of
+> the items, with their titles. Only you receive it. You can turn these notices off, all of
+> them or one kind at a time, in your notification settings; the one for an edited note is
+> off unless you turn it on. [Added 2026-11-14, MIP-1432. Retention: the code has no job that
+> deletes these notices, and deleting the account does not delete them. Ken to decide,
+> question 15.]
+>
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
 > an old renewal credential a second time ends the connection's credentials. Both are
@@ -129,11 +164,52 @@ with it:
 > **Disconnecting.** You can disconnect an app at any time in Genos under
 > Settings → Developer → Connected apps (**Revoke**). Disconnecting deletes the app's
 > credentials and the app can no longer use Genos from its next request. You can also
-> narrow what an app may do there (**Change**). Disconnecting does not delete what
+> change what an app may do there (**Change**): turn changes or deleting on or off, and add
+> or remove one of your teams. Disconnecting does not delete what
 > the app already received. If you delete your Genos account, your connected apps and
 > their credentials are removed.
 >
 > **Plans.** Connecting an AI app is available on the Core plan and above.
+
+### 2.2 Genos as your assistant (new, proposed 2026-11-14)
+
+The live privacy page mentions none of the following (checked in
+`genos-frontend/src/lp/PrivacyPage.tsx` and `privacyProcessors.ts` at `a71696cf`). The
+facts are in section 3.9; the open points are question 14.
+
+> ### Genos as your assistant
+>
+> Genos can catch you up, suggest what to do next and send you reports at times you choose.
+> To do that it uses what is already saved in your workspace, and a few records described
+> here. Genos never asks you to report what you did.
+>
+> **Your briefing.** When you ask for a briefing, Genos builds it at that moment from what is
+> saved: task history, comments, chat, notes, to-dos, your Inbox, your mentions and, if you
+> connected it, your Google Calendar (read at that moment, not kept). It stores only when you
+> last asked, so the next briefing can start from there.
+>
+> **What Genos notes about your work.** Described above under connected AI apps: which items
+> your AI apps opened or changed (kept 180 days) and a few changes you make yourself. From
+> these and what is already saved, Genos also keeps per-day counts of activity on each task
+> (counts only, no text, no time spent; kept 365 days). From those counts it works out which
+> tasks matter most to you; the result is not stored, only the choices you make about it (a
+> task you marked "not important", for example, or how much a signal should count). This is
+> on by default. You can see how much is stored and delete any part of it, or all of it, in
+> Settings → Genos → What Genos remembers, or by asking your AI app. Turning "What Genos
+> notes about your work" off deletes all of it at once; there is no pause that keeps it. All
+> of it is shown only to you, is deleted with your account and is included in your data
+> export.
+>
+> **Scheduled reports.** On the Core plan and above you can have Genos prepare reports at
+> times you choose (for example, what to do today, or what you did). Genos starts you with a
+> morning and an evening report, which you can change, pause or delete. Reports arrive in
+> your Inbox. A schedule created since 13 November 2026 also sends a push notification
+> unless you turn it off; older ones keep the setting they had. A report can include short
+> sentences written by AI about your tasks; such a report shows the AI cost on it and has a
+> switch to turn the AI part off. Reports are kept 30 days (unread ones are kept longer
+> within a limit), are deleted with your account and are included in your data export.
+> [Counsel and Ken: whether AI sentences are on in production depends on an operator
+> setting not read here; whether they use the member's AI credits was not established.]
 
 ---
 
@@ -157,12 +233,14 @@ on a new connection (`destructive: false`) and "stays off unless the member tick
 (review package). When the member allows an app they already connected, the boxes start
 from the existing connection's settings, not from the request. Deleting needs changes:
 the checkbox is disabled while "Make changes" is off, and turning changes off clears it.
-`CHATGPT_PLUGIN_REVIEW.md` counts the published tools as 88 (genos-api after MIP-1170):
-48 reads, 29 writes without the delete opt-in, 11 behind it. The 11 are
-`delete_comment`, `delete_todo_item`, `delete_calendar_event`, `delete_milestone`,
-`delete_sprint`, `delete_note`, `delete_note_folder`, `delete_my_schedule`,
-`manage_project_members`, `approve_join_request`, `manage_note_sharing`. That is why
-the checkbox says "deleting **and changing who has access**".
+The published tools, counted from `CATALOG` in `origin/views/public/mcp/tools.py` at
+`c0cba1e6` (2026-11-14): 97, of which 54 reads, 31 writes without the delete opt-in, 12
+behind it. The 12 are `delete_comment`, `delete_todo_item`, `delete_calendar_event`,
+`delete_milestone`, `delete_sprint`, `delete_note`, `delete_note_folder`,
+`delete_my_schedule`, `manage_project_members`, `approve_join_request`,
+`manage_note_sharing` and `forget_my_memory`. That is why the checkbox says "deleting **and
+changing who has access**". The same opt-in is also required for `update_task` with status
+Deleted (`DELETING_ARGUMENTS`).
 
 ### 3.2 What read reaches
 
@@ -174,6 +252,17 @@ chat and to-dos; `list_my_chats` and `get_chat_thread`, and it states that a rea
 member's own schedules (`list_my_schedules`, MCP only). A connected app uses the same
 tools by the same rules as an API key does.
 
+Reads added since 2026-11-07 (MCP only unless said): `list_my_unread` (what the member has
+not read, across direct messages, group chats, project chats, tasks and notes),
+`get_timeline` (the ordered history of a task, a thread, a note or a window of a chat),
+`get_item_line` (one task's events from every source), `get_progress_history`, and the
+member's own `get_my_importance` and `get_my_memory`. Each returns only what the member can
+open. **Ken, 2026-11-07:** read reaching direct messages is intended.
+
+**The private worklog no longer exists.** It was added on 2026-11-06 (MIP-1071) and removed
+on 2026-11-07 (MIP-1170; migration `0229_delete_worklog`); no model, service or tool for it
+is left on `main`. There is nothing of that name for an app to read.
+
 ### 3.3 Teams
 
 One connection per member per app, covering the teams picked at consent, with a
@@ -181,7 +270,23 @@ default team (Ken's decision of 2026-11-06, `MCP_OAUTH.md` section 4). A call wo
 one team (the default, or one it names), only inside the granted list, and only while
 the member is still in it, checked on each call. A team the member leaves is dropped
 from the connection for good (about once an hour, when the connection is used; logged
-as `mcp.updated` with reason `left_team`); rejoining does not restore it.
+as `mcp.updated` with reason `left_team`); rejoining does not restore it by itself, but the
+member can add it back in Settings.
+
+**Changing teams afterwards.** In Settings → Developer → Connected apps (**Change**) the
+member can add any team they belong to, remove one, pick the default, and turn "Make
+changes" and deleting on or off (`PATCH /api/v2/mcp/connections/<id>/`; the client sends the
+full scope set, so widening is possible, not only narrowing). Logged as `mcp.updated`.
+
+**A team's managers (MIP-1371, 2026-11-10).** The owner and editors of a team can list every
+live connection that can work in that team (`GET /api/v2/team/mcp-connections/`, shown on
+the Settings → Developer page as `TeamConnectedAppsSection`): the member's name and
+**email**, the app, the scope, whether deleting is allowed, whether this is the default team,
+how many other teams, last used and created. They can end the app's access to **their**
+team only (`drop_team`): the owner for anyone, an editor for a viewer or guest and for
+themselves. The member's other teams keep working; a connection left with no team ends.
+Logged as `mcp.updated` with reason `removed_by_team`, with the manager as the actor (the
+request's user; read, not run). Nobody can forbid connected apps for a team in advance.
 
 ### 3.4 Where the content goes
 
@@ -215,11 +320,11 @@ apps, and a sixth (`mcp.destructive`, MIP-1140) is written for API keys as well
 | Action | Written when | Extra details stored |
 | --- | --- | --- |
 | `mcp.connected` | the member allows an app (also when allowing again) | scope, whether deleting is allowed, number of teams, whether it was a re-consent |
-| `mcp.updated` | the member changes the connection, or a left team is dropped | scope, whether deleting is allowed, number of teams (or reason `left_team` and number of teams) |
+| `mcp.updated` | the member changes the connection, a left team is dropped, or a team's manager removes their team | scope, whether deleting is allowed, number of teams (or reason `left_team` or `removed_by_team`, and number of teams) |
 | `mcp.used` | an app makes a call, at most once per connection, address and hour | request path and method |
 | `mcp.rejected` | a credential Genos recognises is refused, at most once per connection, reason and hour | reason (`expired`, `scope`, `audience`, `connection_revoked`, `account_inactive`), path, method |
 | `mcp.disconnected` | the member disconnects the app | none |
-| `mcp.destructive` | an app (or an API key) calls a tool that deletes something or changes who has access, or does so by setting a task's status to Deleted; one row per call, except that a refusal repeated within the hour is one row | the **name of the tool**, the outcome (`done`, `failed` or `refused`), whether it was an app or a key, and the **identifiers** the call named (ids, plus the values of `action`, `status`, `note_type` and `role`) |
+| `mcp.destructive` | an app (or an API key) calls a tool that deletes something or changes who has access, or does so by setting a task's status to Deleted; one row per call, except that a refusal repeated within the hour is one row | the **name of the tool**, the outcome (`done`, `failed` or `refused`), whether it was an app or a key, and the **identifiers** the call named (ids, plus the values of `action`, `status`, `note_type`, `role` and `what`) |
 
 Every row, whatever the action, has these columns: time; the acting member's id; a
 label for them (their email **masked**, for example `k***@gmail.com`); the team id; a
@@ -249,10 +354,12 @@ run):
 
 `mcp.used` and `mcp.rejected` store the request path and HTTP method only, which is
 the same for every tool, so they do not say which tool was called. **The tool's name is
-stored for destructive calls only** (`mcp.destructive`): the eleven tools that need the
+stored for destructive calls only** (`mcp.destructive`): the twelve tools that need the
 delete opt-in, and `update_task` with status Deleted. Those rows also hold the identifiers
-the call named (ids, and the value of `action`, `status`, `note_type` and `role` when it is
-one of the values the tool lists), so that after a delete there is still a record of which
+the call named (ids, and the value of `action`, `status`, `note_type`, `role` and `what` when
+it is one of the values the tool lists; `what` is `forget_my_memory`'s word for which list
+was deleted), at most ten items per list and 80 characters per value
+(`destructive_arguments` in `origin/services/security_events.py`, checked at `c0cba1e6`), so that after a delete there is still a record of which
 app or key did it. **No other argument is stored** (not titles, comment text, note bodies,
 descriptions or addresses), and **what any tool returned is never stored**. A call to a
 read tool, or to a write tool that deletes nothing, leaves no such row. A refused
@@ -270,7 +377,10 @@ of the connection), in the team security log. Both through the API with a sessio
 sign-in, never with an API key or a connected app
 (`origin/views/common/security_event_views.py`). So a team owner can see that a member
 connected, used and disconnected an AI app for that team, with the IP address and user
-agent (question 6).
+agent (question 6). **Ken, 2026-11-07: intended.** Still owner only at `c0cba1e6`: MIP-1371
+widened the team's list of keys and connected apps to editors but left the security log on
+`_owned_team` (`origin/views/common/api_key_views.py`). The editors' list carries no IP
+address or user agent (section 3.3).
 
 **What an app opened (MIP-1143).** `MemberEvent` (table `origin_memberevent`, migration
 `0230_member_events`): one row per member, team, item, kind (`read` or `write`), app and ten-minute
@@ -322,9 +432,33 @@ delete is a real purge and the per-day counts are not rebuilt from before it. Tu
 off remains the one switch and deletes all three. A delete over MCP is written to the security log
 with the word that says which of the four it was, never any content.
 
-**Writes made through an app** appear in the workspace like any other change. A task's
-history records them as made through an OAuth credential, with the app's name
-(`MCP_OAUTH.md` section 6, last bullet).
+**Writes made through an app** appear in the workspace like any other change, under the
+member's name. Every task change stores `metadata.via`; for a connected app it is
+`{"kind": "oauth", "connection_id", "client_name"}` (`origin/services/mcp_credential.py`).
+Since 2026-11-13 the API gives the whole `via` only to the member who made the change and
+reduces it to its kind for everyone else (`via_for_viewer`,
+`origin/views/public/mcp/via_privacy.py`; task activity and progress feeds, api #758;
+the comment list, api #760; MCP `get_task_history` and `get_progress_history`). The web app
+shows a "via MCP" (or "via API key") chip on task Activity rows and comment cards, and names
+the app only in the owner's own hover text (genos-frontend #944, #951,
+`src/features/tasks/utils/viaSource.ts`). Notes and to-dos record no source, so they carry
+no mark. Ken's rule of 2026-11-13: a key's or app's name belongs to its owner.
+
+**Notices of what an app did (MIP-1432, 2026-11-13).** After an app's write succeeds, the
+member gets an `Activity` row in their own feed, with live push and Web Push
+(`origin/services/mcp_notice.py`). Which writes: the `RULES` table (`create_task`,
+`create_task_plan`, `update_task` and `update_tasks_bulk` when they change a status,
+`manage_milestone`, `add_comment`, `create_note`, `update_note`, `create_todo_item`,
+`delete_comment`, `delete_note`, `delete_milestone`, `delete_todo_item`). One row per call.
+It stores the app's name (at most 100 characters), the tool, the verb, the kind, a count and
+up to five items **with their titles** (at most 120 characters each; a comment notice names
+the task, not the comment's text). Unlike the markers above, these rows hold titles.
+Switches: `NotificationPreference.enable_ai_apps` (on by default) and one key per action, all
+on except "note edited" (`origin/services/ai_app_switches.py`). Not emailed, and left out of
+`list_my_unread`. API-key calls over plain REST and the in-app agent do not create these.
+**Retention:** no job deletes them, and `account_deletion.py` does not delete `Activity`
+rows (the account is soft-deleted, so no cascade runs); they are not in the data export
+(`account_export.py`). Question 15.
 
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
@@ -345,16 +479,19 @@ applies to the next call without waiting for a token to expire (section 4 of tha
 
 ### 3.7 Disconnecting, and deletion
 
+- **A team's manager** can end an app's access to that team only (section 3.3).
 - **Member:** Settings → Developer → Connected apps → **Revoke**, then confirm
   ("Revoke {name}? It stops working immediately."). The screen's own text: "Revoke one
   and it stops working on its next request." Server side, `revoke_connection` marks the
   connection revoked, **deletes** the member's refresh tokens, access tokens and
   pending codes for that app, and writes `mcp.disconnected`, in one transaction. The
   authenticator also refuses the credential at once because the connection is no
-  longer live. The same screen lets the member narrow an app (**Change**: untick
-  "Make changes" or "Allow deleting and changing who has access", remove a team, pick
-  the default team). Adding a team is a new decision and goes through the app's connect
-  flow again.
+  longer live. The same screen lets the member change an app (**Change**: tick or untick
+  "Make changes" and "Allow deleting and changing who has access", add or remove one of
+  their teams, pick the default team; section 3.3). (Corrected 2026-11-14: this draft
+  said adding a team needed the connect flow again. Adding a team in Settings shipped on
+  2026-11-07, genos-frontend `47b71d547`; the component's header comment still says
+  otherwise.)
 - **The app** can also revoke its own credential (`POST /oauth/revoke_token/`).
 - **Available even while connecting is switched off:** the list, change and disconnect
   endpoints stay on, so a member can always end what they connected
@@ -375,8 +512,49 @@ is false for Free and true for Core, Pro, Max and Enterprise. The consent page s
 in its own words, "Connecting an AI app is available on the Core plan and above." The
 check runs at consent (403 `plan_required`) and on every call. The value is read from
 configuration that an operator can override per tier (`TIER_QUOTAS_JSON`); the table
-was not checked against production. Note this differs from the shorthand "Free-plan
-members cannot connect": Core cannot either.
+was not checked against production. Free is the only tier that cannot connect (genos-api
+#639, MIP-1138, merged 2026-11-07; re-read at `c0cba1e6`). The endpoint's refusal and the
+consent notice both say where plan details are, without the word "upgrade".
+
+### 3.9 Genos as an assistant (facts behind section 2.2)
+
+Read at genos-api `c0cba1e6`, not run.
+
+- **Briefing** (`origin/services/briefing.py`): computed when asked, from saved task
+  history, comments, chat, notes, to-dos, the Inbox, mentions, the `MemberEvent` markers and
+  importance; Google Calendar is read live and not kept. Stored: `MemberBriefingState`
+  (`last_briefing_at`, `previous_briefing_at`), deleted with the account
+  (`account_deletion.py`), not in the export. Asking for a briefing also fills the per-day
+  counts up to yesterday when recording is on (`item_activity.fill_forward`).
+- **Markers, per-day counts, importance**: section 3.5 (`MemberEvent` 180 days,
+  `MemberItemDay` 365 days, marks and tuning until cleared). One switch,
+  `CustomUser.member_events_enabled`, **default true**; turning it off deletes all three in
+  one transaction. Importance only works while it is on (`importance.enabled`).
+- **What Genos remembers** (`origin/services/memory_control.py`, `origin/views/common/memory_views.py`,
+  MCP `get_my_memory` / `forget_my_memory`): see the amounts and dates, delete the markers,
+  the per-day counts, the marks and tuning, or everything, in every team. There is no pause
+  that keeps data: the Settings text says "Turn it off and everything noted is deleted"
+  (genos-frontend `settings.genosMemory.mcpUse`). A delete over MCP needs the delete opt-in and
+  is logged as `mcp.destructive` with `what`.
+- **Scheduled reports** (`MemberSchedule`; jobs `what_to_do_today`, `what_you_did`,
+  `what_is_left`, `milestone_updates`): Core and up (`schedules_enabled` false only for Free).
+  Two suggested schedules (09:00 morning plan, 17:00 evening recap) are created once for
+  Core-and-up members, in their earliest team, lazily or by the scheduler tick for members
+  signed in recently (`schedule_defaults.py`; a marker row keeps a deleted one from coming
+  back). Since 2026-11-13 a new schedule sends a Web Push by default (MIP-1374, commit
+  `872b2a9c`; existing schedules keep their stored value). Reports go to the member's Inbox
+  and are deleted after 30 days, or when below the newest 60 of a schedule unless unread
+  (`schedule_report_retention.py`). AI sentences in `what_to_do_today` are on by default per
+  schedule (`ai_sentences`) and the report carries a cost block with a one-click off; the
+  model is called only when the operator sets `REPORT_AI_SENTENCES` (`report_ai/llm.py`,
+  production value not read). `apis/credit_policy.yaml` lists only `ask`,
+  `thread_summary` and `note_summary` as billable surfaces, which suggests reports are not
+  charged, but this was not traced. Schedules and reports are deleted with the account and
+  included in the export.
+- **AI-app notices**: section 3.5.
+- **Not in this draft:** the in-app agent's own conversation memory (`agent_memory`,
+  `agent_history_retention_days` by tier) belongs to the existing "how we use it" section of
+  the live page; whether that retention deletes or only hides conversations was not checked.
 
 ---
 
@@ -403,8 +581,12 @@ settled from the code.
    assigned to others), who is responsible for that disclosure: the member, the team
    owner, Genos, the AI provider? Genos is the sole source of the content; the app is
    chosen by one member, not by the team. Does a team owner need a way to forbid
-   connected apps for their team? Today there is none (a member can connect any team
-   they belong to, if their plan allows).
+   connected apps for their team? Since 2026-11-10 (MIP-1371) a team's owner and editors
+   can see every connected app that works in the team, with the member's name and email,
+   and end its access to the team, after the fact; nobody can forbid connecting in
+   advance (a member can connect any team they belong to, if their plan allows). Is
+   showing a member's email and app to the team's editors, not only its owner, acceptable,
+   and does the member need to be told at consent?
 4. **Pre-ticked "Make changes".** On a new connection the box is ticked from the start
    if the app asked for write access (section 3.1); only deleting starts unticked. Is a
    pre-ticked permission acceptable as the member's choice, or should it start unticked?
@@ -416,9 +598,10 @@ settled from the code.
 6. **The team owner sees the log.** The security log rows for connected apps carry the
    connection's default team id (the team of the call, for `mcp.destructive`), so the owner
    of that team can read them (section 3.5),
-   including the IP address and user agent. Is that disclosure to the owner acceptable,
-   and should it be stated to the member at consent? A person-only log (no team id) is
-   technically possible but is not what the code does.
+   including the IP address and user agent. Ken decided on 2026-11-07 that this is
+   intended. Is that disclosure to the owner acceptable, and should it be stated to the
+   member at consent? A person-only log (no team id) is technically possible but is not
+   what the code does.
 7. **How to describe Genos's own providers and connected apps together.** The live
    page lists Anthropic and OpenAI as processors of Genos's own AI features and
    search. A member may connect Claude or ChatGPT, whose provider is then a third party
@@ -451,6 +634,19 @@ settled from the code.
     only. The Japanese wording of the permissions should use the words the app already
     shows (`接続済みアプリ`, `取り消す`, `削除可`, `あなたが見られる内容を読む`,
     `変更を行う`, `削除と、アクセスできる人の変更を許可する`).
+14. **Genos as an assistant (section 2.2).** The live privacy page mentions none of it:
+    the activity markers and per-day counts (on by default), learned importance, the
+    briefing state, scheduled reports (seeded for Core and up, new schedules push by default since
+    2026-11-13, AI sentences with their cost shown). Is a new section needed before
+    launch? Which lawful basis or purpose statement covers on-by-default activity
+    records, and is an off switch that deletes everything enough? Do the stated
+    retention periods (180 days, 365 days, 30 days) belong in the policy?
+15. **Notices of what an app did hold titles and are never deleted.** These rows
+    (section 3.5) hold up to five item titles per notice, have no deletion job, are not
+    deleted when the account is deleted, and are not in the data export. Is that
+    acceptable under the deletion and access promises on the live page ("Settings →
+    Account → Delete account", "Export your data")? Ken must decide a retention period
+    and whether account deletion and export should cover them (a code change).
 
 ## 5. What was not verified, and assumptions in this draft
 
@@ -460,9 +656,14 @@ settled from the code.
   production. The draft states the **code defaults** and the consent page text.
 - **Real clients.** Nothing was run against a real claude.ai, Claude Desktop or ChatGPT
   (`MCP_OAUTH_CLIENTS.md`). What those clients store or send is not known here.
-- **The 88-tool count and the list of 11 delete-gated tools** were counted from the
-  catalog on the genos-api MIP-1170 branch (the worklog tools removed), not from `main`
-  once that merged, and not run against a live server.
+- **The 97-tool count and the list of 12 delete-gated tools** were counted statically
+  from `CATALOG` at genos-api `c0cba1e6` (2026-11-14), not from a running server. An
+  operator can hide tools with `AGENT_DISABLED_TOOLS`; the production value was not read.
+- **2026-11-14 refresh, not run:** the "via MCP" chip, the team managers' list, the
+  notices of what an app did and the assistant features were read in the code and the
+  merged PRs, not exercised in a browser or against a live API. Whether report AI
+  sentences run in production (`REPORT_AI_SENTENCES`) and whether reports use credits
+  were not established.
 - **"Delete off by default"** rests on the consent page code and the review package, not
   on a run of the page.
 - **Host log retention** (Railway), backups of the database (and how long a deleted row
