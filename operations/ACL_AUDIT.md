@@ -175,6 +175,79 @@ counts ownership. It also deleted `GetAllTeamsView` (every team's name and
 email, to any caller) and `NotePermissionView`: unrouted and unreferenced,
 and one `path()` away from live.
 
+## 2026-11-14: the sidebar Activity feed follows access (MIP-1513, MIP-1560, MIP-1566)
+
+`GET /api/v3/activities/` is the member's own feed (always `recipient = request.user`), but a row
+was kept and served with its content after the member **lost** what it was about: it embedded the
+message (body, sender, attachments) of a chat the member had left or been removed from, and the
+`meta` (title, first line, display id, project id) of a task or note they could no longer open. The
+feed now judges every row against the access rule of the thing it is about, and tells the client
+which rows to forget.
+
+| Row | Judged by | Gone when |
+| --- | --- | --- |
+| Chat rows (`channel` set) | the chat-membership rule `chat_member_q` on a live chat (what `can_read_chat` applies; a project chat is the project's people, a stray channel-member row opens nothing) | the member left or was removed, the chat was deleted (api #846) |
+| Task body (surface 5) | `can_access_task` in batch form: project member or owner, assignee, reporter; **and the task is not soft-deleted** | the member is off the project, or the task is gone or soft-deleted (api #850, #855) |
+| Personal, task and chat notes (surfaces 6, 7, 8) | `get_effective_role` in batch form (`readable_note_ids`); a personal note's owner reads it | the grant was revoked, the chat was left or deleted, a team folder was made private, the note is gone (api #850) |
+| AI-app notice (surface 10) and other surfaces | never judged | - |
+
+A row naming no task or note id (or a non-numeric one) gets no benefit of the doubt: it is dropped.
+A soft-deleted task is unreadable **for the feed only**: `can_access_task` itself is unchanged, since
+about 50 callers use it and some already add their own `is_deleted` check; a restored task gets its
+rows back (api #855).
+
+**Tombstones.** A row that is simply left out would break incremental sync (the client stores
+`server_time` as its next `since` and never re-fetches an older row), so the first page of a sync
+(no `cursor`) also carries a top-level `tombstones`: the ids, and only the ids, of the caller's own
+rows they can no longer read, within the 30-day retention window (or back to `since` if older),
+newest first, at most 2,000, merged across chat and surface rows. A `cursor` page carries `[]`; so
+does an unparseable `team_id`; `?team_id=` narrows it as it narrows `activities`. It is a sibling
+key, not `{id, tombstone: true}` rows inside `activities`, because an old client maps every item
+through `v3ActivityToLegacy`, which would throw on a content-less stub and stop syncing for good.
+Rows of lost things no longer count toward the 200-row page. The cost is a fixed number of queries
+however many rows (one extra statement for the candidate surface rows, then a few per surface type, never
+per row), pinned by a test; it has not been measured on production-size data.
+
+The web client (genos-frontend #963, MIP-1559) reads `tombstones` on the first page only and removes
+each id from its local store on an incremental sync; a full reload clears the store anyway, and an older
+server without the key behaves as before. `create_task_assign_activity` now uses `can_read_chat`, so a
+member of a **deleted** chat no longer gets an assignment row (api #846). Nobody gains access from any
+of this: the cost is only that a person who lost a chat or task stops seeing it in their feed.
+
+## 2026-11-14: task collaborators must be able to open the task (MIP-1567)
+
+**Status:** genos-api #861 and genos-frontend #972, both open when this was written; merge the
+frontend PR first. A collaborator was never a reader: `can_access_task` lets in a project member or
+owner, the assignee and the reporter, and a collaborator who is none of those (a teammate who is only
+on the team) could not open the task. Yet every path that **added** collaborators accepted "a member of
+the project or of its team", and the two fan-outs that notify collaborators (a task comment, a task-body
+comment) did not re-check, so such a person was listed and told about a task they could not open.
+`can_access_task` and `task_acl_user_ids` are untouched (Ken's decision: a collaborator is not a reader).
+
+- **One write rule, `may_collaborate`** (`services/task_collaborators.py`): a member or owner of the
+  project, or one of the task's assignee or reporter. It applies to the task `POST` (a person who fails is
+  silently dropped, as before), the task `PUT`, milestone create and `PATCH` (both **refused with 400**, naming
+  why: "is not a member of this project, so they could not open the task. Add them to the project first"), the
+  MCP and in-app `create_task` and `update_task`, and the milestone-to-task conversion. `may_name_person`
+  ("team or project") is **not** tightened: assignee, reporter, milestone assignees and member custom fields keep it.
+- **A send-time filter**: `notifiable_collaborator_ids` keeps the collaborators that `task_reader_ids` (the batch
+  form of `can_access_task`, two queries however many people) says may open the task. Both fan-outs use it.
+- **A leave hook**: removing someone from a project (every path, including the team-departure cascade) takes them
+  off the collaborators of that project's tasks, unless they are the assignee or reporter or still a member;
+  rejoining does not restore them.
+- **The picker** (`MultiMemberPicker`, all three mounts: task preview, milestone preview, create form) offers only
+  the project's members, the owner, and the assignee and reporter the form holds, from
+  `GET /project/members/?project_id=` fetched when the list opens; while the roster is unknown it shows only the
+  assignee and reporter, and a failed request stays on that (fail closed). Collaborators already saved who would not
+  be admitted now stay visible as chips and removable, and cannot be added back. A save the server still refuses
+  (a stale roster) drops only the refused person and sends the rest, instead of throwing the edit away.
+- **Existing data is not rewritten.** An outside collaborator already on a task stays listed (and shows in
+  `get_task`) but is no longer notified; a dry-run-first cleanup needs Ken's go. Not changed: prior commenters who left
+  the project still get the comment fan-out; a task moved to another project keeps collaborators who are not on the
+  destination (silent, not pruned). The in-app tool declaration still says "on the team or project" (changing it moves
+  the model-visible goldens, so it waits for the grouped batch); the MCP-only descriptions say "a member of the project".
+- The activity feed (above) already hid such a task's rows from an outside collaborator.
+
 ## Scale
 
 **208 endpoints audited. 207 findings stand, 1 refuted by the adversarial pass.**

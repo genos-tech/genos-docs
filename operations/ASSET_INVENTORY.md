@@ -130,8 +130,29 @@ is Cloudflare. Confirm whether that is one login or two.
 | `genos-docs` | Private | This documentation | Ken |
 
 Per-repo hardening state (secret scanning, push protection, Dependabot,
-CodeQL, required checks) is console settings; the open steps are MIP-733 and
-MIP-753. GitHub org `genos-tech` MFA requirement: `TBD (operator)`.
+CodeQL) is console settings; the open steps are MIP-733 and MIP-753. GitHub
+org `genos-tech` MFA requirement: `TBD (operator)`.
+
+**Branch rulesets (read from the GitHub API on 2026-11-15).** The two public
+repos each have one ruleset, `genos-branch-rule`, **enforcement `active`** on the
+default branch (the older notes that call it `evaluate` mode, MIP-898, are out
+of date). It forbids deleting the branch and force-pushing, requires a pull
+request (0 approvals; the one bypass actor is the repository Admin role, "pull
+request" mode) and requires these status checks to pass:
+
+| Repo | Required checks |
+| --- | --- |
+| `genos-api` | `backend-django (required-first)`, `pip-audit (required)`, `gitleaks (required)`, `migration-leaf` |
+| `genos-frontend` | `frontend-test (required-first)`, `npm audit (required)`, `gitleaks (required)`, `frontend-build (required)` |
+
+Not required, so they report but never block: `agent-evals (quality gate)` and its
+`gate (which files changed)` job, `frontend-quality`, CodeQL. There is no classic
+branch protection on genos-api. The private repos (`genos-sockets`, `genos-collab`,
+`genos-platform`, `genos-docs`) have no ruleset: the API answers 403 "Upgrade to
+GitHub Pro or make this repository public", so a ruleset is not available to them on
+the current plan. The CI-side details of the evals are in
+[`MCP_SERVER.md` §6.2](MCP_SERVER.md) and
+[`../spotlight/SPOTLIGHT_EVALS_CI.md`](../spotlight/SPOTLIGHT_EVALS_CI.md).
 
 ---
 

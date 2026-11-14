@@ -529,6 +529,21 @@ the app only in the owner's own hover text (genos-frontend #944, #951,
 `src/features/tasks/utils/viaSource.ts`). Notes and to-dos record no source, so they carry
 no mark. Ken's rule of 2026-11-13: a key's or app's name belongs to its owner.
 
+*Implementation update, 2026-11-14 (facts only: the wording above and the counsel questions
+are unchanged and need Ken's approved text before they follow).* A reader other than the owner now
+also learns **which official AI product** a connected app is, `claude` or `chatgpt`, decided from
+how the client is registered and never from its name (genos-api #852, MIP-1568; one switch,
+`SHOW_OAUTH_APP_TO_EVERYONE`), and the web app draws that product's round mark in place of the
+generic chip (genos-frontend #967). The same reduced mark is on the requester's inbox item when a
+join request is answered through an app (api #856), and, in open PRs, on Activity cards and the
+"your AI app did X" notice (api #864, #865, frontend #973), and on note versions and to-dos
+(api #866, which therefore makes **notes and to-dos no longer markless**; their screens are not built
+yet). The app's name, the connection id and which of the member's apps it was still go to the owner
+only. Details: [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) §3.20. Wording that says
+"other people see only the mark" or "notes and to-dos carry no mark" (the blockquote "How others see
+what the app did" in this file, and `COUNSEL_BRIEF_TERMS_AND_CONNECTED_APPS.md` row 3 and its connected-apps clause) is
+now slightly behind: flagged for Ken and counsel, not edited.
+
 **Notices of what an app did (MIP-1432, 2026-11-13).** After an app's write succeeds, the
 member gets an `Activity` row in their own feed, with live push and Web Push
 (`origin/services/mcp_notice.py`). Which writes: the `RULES` table (`create_task`,

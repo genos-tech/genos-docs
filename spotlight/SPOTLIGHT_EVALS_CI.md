@@ -13,6 +13,41 @@ improving the agent.
   fixture; a merge to `main` deploys to Cloud Run **only if the quality gate
   passes**.
 
+> **Status as of 2026-11-14 (MIP-1537, genos-api #857 and #858): this page describes the
+> original design; four things changed.** Read the sections below with these in mind.
+>
+> 1. **No deploy job, no push trigger.** The Cloud Run `deploy` job described in section 3 is gone
+>    (the GCP environment was destroyed on 2026-07-30; production deploys from Railway on merge), and
+>    the workflow no longer runs on a push to `main`: it runs on a PR that changes a retrieval
+>    file or the workflow, weekly on `main`, by hand, or on a PR labelled `run-evals`
+>    (`skip-evals` forces the skip). The one-case behaviour-and-judge smoke of section 3 step 4
+>    is gone too: nothing in CI runs a live behaviour eval.
+> 2. **A file-list gate, not a model-surface hash.** The `surface` job and its hash are
+>    removed. The job `gate (which files changed)` reads the merge commit's changed files
+>    (`scripts/agent_eval_gate.py`, stdlib only, no secrets, fails open) and skips the billed
+>    steps unless a retrieval file changed; a PR that only edits the workflow itself skips
+>    them for free. What the model reads (prompts, tool declarations) is guarded instead by
+>    `origin.tests.test_agent_fingerprint_golden` in the normal required test run. Not covered
+>    by a free test any more: numeric `SEARCH_ENGINE` knobs (`AGENT_MAX_STEPS`,
+>    `GEMINI_MODEL`, `RAG_RERANK_INPUT_K`).
+> 3. **`documented_red`.** A case in `retrieval_cases.yaml` can carry `documented_red:
+>    "<evidence>"`: it still runs and shows `RED` (or `GRN!` when it passes, with a note to
+>    remove the mark) but cannot fail the run. Five carry it, each red in 88 to 99 of the 99
+>    successful runs of 2026-11-02..14: `graph_native_crosslingual_vector_entry`,
+>    `gibberish_returns_few_or_nothing`, `scope_website_redesign_top`, `mention_todo_boost`,
+>    `mention_entity_boost_control`. The summary prints `Gated (documented-red cases excluded)`
+>    lines, and `scripts/retrieval_gate.py` reads only those, refuses to pass when they are
+>    missing (an older harness), and fails when fewer than 70 cases are gated. **The floors are
+>    now 58 of 70 passed, mrr 0.78, recall 0.84**, not the `45 / 0.65 / 0.65` of section 3 and
+>    section 6; the margin over the observed minimum (62 passed) is still four cases, which a
+>    Vertex 429 burst on the rewriter or embeddings can eat.
+> 4. **No schedule.** `agent-evals-nightly.yml` and `agent-trajectory-diff.yml` (both disabled by
+>    hand for months) and the nightly trend script are deleted; the "trended on a schedule" parts
+>    of this page are a plan, not something that runs. `trajectory_baseline.json` and the
+>    `agent_eval_trajectory` command stay as code. Which checks block a merge: see
+>    [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4 (the branch ruleset is
+>    active; `agent-evals` is not a required check).
+
 ---
 
 ## 1. Why it exists

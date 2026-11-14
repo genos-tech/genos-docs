@@ -16,7 +16,9 @@ of a note in `get_note`, with genos-collab #27 and #28 — §3.1); #619, #620 an
 #622 (a registry for tools that exist on MCP only, the member's private worklog
 (removed again by MIP-1170) and the briefing, 87 tools in all at the time — §3.1, §3.2,
 §3.9, §8); #624 (the prompts —
-§3.9, §5.4; merged); genos-api #723, genos-sockets #42 and genos-frontend #928 (a notice to the key's owner for what their AI app did — §3.18).
+§3.9, §5.4; merged); #863 with genos-collab #29 (replying to and resolving a note's comment
+threads, 99 tools in all — §3.1, §3.2, §6.4); #852, #856, #864–#866 (which official AI app a
+change came through — §3.20); genos-api #723, genos-sockets #42 and genos-frontend #928 (a notice to the key's owner for what their AI app did — §3.18).
 Roadmap item **G4** in
 [`../spotlight/GENOS_CAPABILITY_ROADMAP.md`](../spotlight/GENOS_CAPABILITY_ROADMAP.md) §8.
 
@@ -106,11 +108,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-97 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
+99 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 14 more that exist **on MCP only** (§3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 7 writes, so 54 reads and 43 writes. The cut from the
+`search_workspace`) — and 16 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19), 7 reads and 9 writes, so 54 reads and 45 writes. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -219,8 +221,52 @@ This is **MCP only**: the registry tool the in-app agent shares is unchanged,
 because adding output there changes what the in-app model sees and so waits
 for the December eval. The catalog entry carries the extra argument
 (`mcp_only_args`) and the extra output (`augment`) instead
-(`origin/views/public/mcp/tools.py`). Replying to or resolving a comment over
-MCP is not built.
+(`origin/views/public/mcp/tools.py`).
+
+**Answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29). Two
+**MCP-only writes**, `reply_to_note_comment` and `resolve_note_comment` (§3.2), take the
+`thread_id` that `get_note`'s `comment_threads` gives. Both run the same access check as
+`get_note` first (a note the caller cannot read answers "not found" and collab is never
+asked), then call genos-collab's internal endpoints `POST /internal/documents/reply-thread`
+and `POST /internal/documents/resolve-thread`, which sit beside `replace-blocks` and
+`read-threads` (same internal token, same audience, `my-note:`, `task-note:` and `chat-note:`
+documents only). collab writes the reply or the resolve with BlockNote's **own**
+`YjsThreadStore` (`addComment`, `resolveThread`) on the live document inside one transaction,
+so an editor that has the note open receives it as an ordinary broadcast and the stored shape
+cannot drift from what the editor writes. Neither endpoint ever creates a document: a note
+nobody has opened answers 404. What is **not** offered: starting a new thread on a passage
+(it needs the anchor text found in the body and a `comment` mark written).
+
+- **Who may do what.** Anyone who can open the note may **reply**, a viewer included (in the
+  editor any reader can comment). **Resolve** needs the thread's author (the first comment's
+  user, kept even if that comment was later deleted) or the note's owner; anyone else is
+  refused with "Only the thread's author or the note's owner can resolve it. You can add a
+  reply instead". That is **narrower than the editor**, where any commenter can resolve any
+  thread (BlockNote 0.57's `canResolveThread` is always true): Ken's default for an agent
+  acting through a key. Resolving a resolved thread changes nothing (`already_resolved:
+  true`). The user id written into the document comes from the credential, never from an
+  argument.
+- **The reply** is plain text, at most 4,000 characters and 50 lines, one paragraph per line:
+  the editors' comment schema is paragraph-only, so there is no formatting and no @-mention, and
+  a reply notifies nobody (the app's comment notifications are emitted by the editor client,
+  not by the document). It carries `metadata.via` (§3.20): only the **reduced** form
+  `{kind, app?}` is written, because the whole Yjs document goes to every reader of the note;
+  a key's name, prefix or a connection id is never written, and collab refuses any other
+  `metadata`. The editor does not read comment `metadata`, so the mark is not drawn in the
+  comment sidebar today.
+- **Safe against an old collab.** An older collab answers any unknown path `200 OK` (plain
+  text), so the api does not take a 200 as success: it needs a JSON body with `ok: true` and
+  a `commentId` (reply) or `resolved` (resolve). Anything else is the tool error "Replying to
+  and resolving note comments is not available on this server yet ... Nothing was changed."
+  A collab that is down says "could not be reached. Nothing was changed". A reply whose answer
+  is lost (read timeout) is **never retried**, since a second POST is a second reply, and the
+  error says it may or may not have landed; a resolve says to try again.
+- **Registry and hints.** MCP-only (`origin/views/public/mcp/note_threads/`, filed in
+  `MCP_ONLY_REGISTRY`, nothing under `origin/search_engine/`). Reply is an additive write,
+  resolve an overwrite (the editor can reopen it), so `destructiveHint` is false for reply and
+  true for resolve; **neither needs the key's "can't be undone" opt-in**. Neither makes a
+  "changed in your AI app" notice (§3.18). Both mark the note as the item touched in the
+  member's own ledger (§3.11). **Deploy order: genos-collab #29 first, then genos-api #863.**
 
 ### 3.2 Writing
 
@@ -256,6 +302,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
+| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. Does not start a thread and notifies nobody (§3.1) |
+| `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved. Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3) |
@@ -803,6 +851,7 @@ arrived:
 | `app` | Someone signed in to the Genos UI. When the person clicked Undo on an agent's write it also carries `undo_of: {run_id, step}` (`step` is the step index in that run) |
 | `agent` | Genos's own assistant, after the user approved the write |
 | `api_key` | A public-API or MCP call. Also carries `key_id`, `key_name` and `key_prefix`, so a connected agent can tell its own writes from a UI edit by the same person |
+| `oauth` | A connected app (claude.ai, ChatGPT, Claude Desktop). Stored with `connection_id`, `client_name` and, for an official app, `app`. The in-app and MCP `get_task_history` still show it to the model as an API key, and never carry `app` (§3.20) |
 | `pr_merge` | Closed by a merged GitHub PR (`pr_url` says which). No actor — the webhook is unauthenticated |
 | `dependencies` | The automatic Open↔Blocked flip when a blocker opens or closes |
 | `github` | A linked PR or a PR comment arriving from GitHub |
@@ -1848,6 +1897,96 @@ before the thread (GAP-1).
 "newer"`. The in-app Spotlight version is the eval group's, built later and locally; the service
 fences its text so it can be reused (MCP strips the fences).
 
+### 3.20 Which app made a change: the source mark `via` (MIP-1376, MIP-1485, MIP-1568)
+
+**Status:** merged: genos-api #758, #760 (the reduced `via`), #852 (the official family),
+#856 (inbox items); genos-frontend #944, #951, #967. **Open when this was written:**
+genos-api #864 (Activity cards), #865 (the "your AI app did X" notice), #866 (note versions and
+to-dos), genos-frontend #973. Everything below describes their final behaviour.
+
+A change made through a key or a connected app appears under the member's own name. So that a
+reader can tell it was not typed in Genos, the write records a **source mark**, `via`.
+`via.kind` is the credential (`api_key`, `oauth`; the others of §3.7 are not MCP). The rule
+that decides who learns what is one function, `via_for_viewer`
+(`origin/views/public/mcp/via_privacy.py`):
+
+| Reader | Sees |
+| --- | --- |
+| The member whose key or app it was | The whole `via`: for an app `{kind: "oauth", connection_id, client_name, app?}`, for a key its id, name and prefix. The name is hover text only |
+| Anyone else | An API key: `{kind: "api_key"}`, nothing more. A connected app: `{kind: "oauth"}`, plus `app: "claude"` or `"chatgpt"` when it is an official one. Never a connection id, a client name or which of the member's apps it was |
+
+**The family `app` (MIP-1568).** Colleagues learn only the official AI product, a closed set
+(`claude`, `chatgpt`; any other stored value is dropped on read). It is **never** decided from
+the client's name, which is free text the registrant picks (registration is open), but by
+`origin/services/mcp_client_family.py::app_family`, from how the client is identified:
+
+- **A client identified by a metadata document** (its `client_id` is an https URL) is judged by
+  that URL alone, an exact match with the official documents (`https://claude.ai/oauth/mcp-oauth-client-metadata`,
+  seen in production; ChatGPT's `https://chatgpt.com/oauth/client.json` and
+  `.../oauth/{id}/client.json`, taken from documentation and not yet observed). Only the owner of
+  the host can serve a document there. Its redirect URIs are ignored on purpose: such a row is
+  rebuilt from the document, so a stranger could connect with a callback of its own and publish an
+  official-only document later.
+- **A client registered with a random `client_id`** earns a family only if **every** registered
+  redirect URI is an official callback of **one** family, by exact string match
+  (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`,
+  `https://chatgpt.com/connector_platform_oauth_redirect`, `https://chatgpt.com/connector/oauth/{id}`).
+  The authorization code goes to the registered redirect, so a stranger who lists only official
+  callbacks cannot read it and never gets a token. A client that adds its own address, or lists
+  two families, earns nothing.
+- **No icon on purpose** for Claude Code and any client with a loopback redirect (anything on the
+  machine can claim a loopback address), and for OpenAI's developer-console callback.
+- The family is stamped **at write time** (`McpOAuthCredential.via()`), so history keeps the family of
+  that moment; rows written before MIP-1568 have none and show the generic mark.
+- **One switch**: `SHOW_OAUTH_APP_TO_EVERYONE` in `via_privacy.py`. Set to `False`, colleagues
+  read `{kind: "oauth"}` again, including on rows already filed.
+- The `claude.com` callback and the ChatGPT per-server callback id's character set are assumptions
+  not checked against a real client.
+
+**Where it is recorded and read.**
+
+| Surface | Field | Status |
+| --- | --- | --- |
+| Task history and progress feeds | `GET /api/v2/task/activity/`, `/task/progress/`: `metadata.via` | merged (#758, #852) |
+| Task comments | `GET /api/v2/task/comment/`: `via` per comment | merged (#760, #852) |
+| Inbox items (a join-request answer given through an app, the one place an app's write files an inbox item) | `itemOptionals.via` = `{kind, app?}`, stored reduced | api merged (#856); no screen draws it yet |
+| Activity cards: mention, comment, assignment | `Activity.meta.via` = `{kind, app?}`, stored reduced; `GET /api/v3/activities/` and the `activity.created` push | api #864 and frontend #973 (open) |
+| The "your AI app did X" notice (surface 10), owner only | `meta.appFamily`: `claude` or `chatgpt`, absent otherwise; not subject to the switch, since only the owner gets the row | api #865 and frontend #973 (open) |
+| Note versions | `via` on each version: `GET /api/v2/note/version/all/` and `/version/`, and the restore answer | api #866 (open, migration `0244`); no screen yet |
+| To-do items | `via` on the item: `GET /api/v2/todo/groups/`, `POST /todo/items/`, `PATCH /todo/items/<id>/` | api #866 (open); no screen yet |
+
+For a note version, `via` is kept only for `api_key` and `oauth`, so the web app, the in-app Genos
+assistant, an Undo and a timer record nothing. An autosave only overwrites the newest version of the
+same editor (within 5 minutes) when that row's `via` equals the write's own, so a person's typing never
+lands on a row marked as an app's. A to-do has no per-write record, so its `via` is **how the last
+change to its content arrived** (title, notes, completion, tag or day; a person's own edit sets it
+back to none, a reorder leaves it). A reply to a note comment (§3.1) carries the same reduced form
+in its `metadata`.
+
+**What the web app draws.** Task history rows and comment cards: the official round mark for Claude
+or ChatGPT with the accessible name "via Claude" / "via ChatGPT"; anything else (an API key, another
+app, an older row) keeps the generic "via MCP" or "via API key" chip. On Activity cards the mark sits
+before the time, and an app without a family shows nothing extra (no generic chip on a card). On the
+notice row it replaces the robot icon. The toast and the Web Push for the notice stay plain text. The
+tooltip names the app (the member's own name for it) to the owner only. **Not yet:** the chat list
+row and the mirrored message of a task comment (MIP-1570: `message.metadata` has no `via`; adding it
+means stamping the mirror message and reducing per viewer, since messages are broadcast to the whole
+channel), inbox cards, note history and to-do rows, and Settings' connected-apps list. The two
+artwork files are community traces of the vendors' marks (Simple Icons, CC0 for the drawing, the marks
+remain the vendors' trademarks), not files from their brand pages; swap in the official ones if
+exact artwork is required (genos-frontend #967).
+
+**Nothing is planted by a client.** `item_optionals` (inbox) and `meta` (surface mentions) are
+client-writable bodies, so a `via` in client input is dropped (`InboxItemsSerializer`, the two
+surface producers), and the surface endpoints accept only surface types 5 (task body) and 6, 7, 8
+(notes): before api #865 any team member could post another type and file a forged "your AI app
+did X" notice in a colleague's feed. A `via` in a REST body for a note or a to-do is ignored.
+
+**Not model-visible.** The in-app and MCP `get_task_history` and `get_progress_history` rebuild a
+connected app's `via` as an API-key shape and never carry `app`, `list_my_inbox` and `list_my_unread`
+never read `via`, and `get_note_history`, `list_today_todos` and `list_uncompleted_todos` are
+byte-identical with a `via` set (all pinned by tests), so none of this moves a prompt or an eval.
+
 ## 5. Protocol notes
 
 Worth recording, because the spec moved recently and the shape here is
@@ -2024,11 +2163,14 @@ message lists the ones that exist.
 ### 6.2 The billed `agent-evals` run
 
 `.github/workflows/agent-evals.yml` in genos-api calls Vertex, so it costs money.
-It runs on a **pull request** that touches `origin/search_engine/**`,
-`apis/settings.py`, `Pipfile`, `Pipfile.lock` or the workflow itself (not
-`trajectory_baseline.json`), and on a **push to `main`**, where the billed steps
-are skipped when the merge changed nothing in the eval's dependency surface. Its
-retrieval suite is the hard gate on a deploy.
+It runs the **retrieval** suite only (about 5 minutes, a few cents) and starts on a
+**pull request** that changes a retrieval file (the list is `RETRIEVAL_PATHS` in
+`scripts/agent_eval_gate.py`: search, the rewriter, reranker, chunkers, embeddings,
+ingestion, the retrieval cases and runner, `Pipfile*`) or the workflow itself, **weekly on
+`main`**, by hand, or on a PR labelled `run-evals` (`skip-evals` forces the skip). It no
+longer runs on a push to `main`, and a change to the agent's prompts, tool declarations or
+tool results does not start it, since retrieval cannot see them. Since MIP-1537 (below) it
+is not a deploy gate either.
 
 The practice (Ken's standing rule): run it when a change can move what the model
 does, and **cancel** it (`gh run cancel <id>`) when it can't. A change to the
@@ -2036,11 +2178,26 @@ does, and **cancel** it (`gh run cancel <id>`) when it can't. A change to the
 registry, MIP-1070, is the example: it touched `agent/tools/base.py`, the
 tools `__init__` and the controller's kill-switch check) is shown to be
 non-visible by tests that compare the in-app declarations, prompt, tool directory
-and tiers with and without the change, and its run is cancelled on the PR and
-again on the merge to `main`. A cancelled run shows as cancelled, not green; the
+and tiers with and without the change, and its run is cancelled on the PR (before
+2026-11-14 also on the merge to `main`). A cancelled run shows as cancelled, not green; the
 branch ruleset was still in `evaluate` mode on 2026-11-06 (MIP-898), so it does not
 block the merge. **Keep MCP-only tools outside `origin/search_engine/`** (§8) and
 the run is never started at all.
+
+**What changed on 2026-11-14 (MIP-1537, genos-api #857 and #858).** The model-surface hash and
+its `surface` job are gone: that job is now `gate (which files changed)`, a stdlib-only script
+(`scripts/agent_eval_gate.py`) that reads the changed-file list and skips the billed steps unless
+a retrieval file changed (it fails open: an unreadable list runs the evals). What the model reads
+is guarded by `origin.tests.test_agent_fingerprint_golden`, a required test in the normal CI run,
+not by the eval. The inert Cloud Run `deploy` job, `agent-evals-nightly` and
+`agent-trajectory-diff` (both disabled by hand for months) were deleted. Five retrieval cases that
+were red in 88 to 99 of the 99 runs of 2026-11-02..14 carry `documented_red` in
+`retrieval_cases.yaml`: they still run and show as `RED`, but cannot fail the run, and the gate
+reads only the `Gated` summary lines (floors **58 of 70 cases, mrr 0.78, recall 0.84**, in
+`scripts/retrieval_gate.py`; it refuses to pass with fewer than 70 gated cases). The "ruleset still
+in `evaluate` mode" sentence in the practice above is out of date: the branch rulesets on genos-api
+and genos-frontend are **active**, with named required checks
+([`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4), and `agent-evals` is not one of them.
 
 ### 6.3 Two migrations with the same number break the deploy
 
@@ -2101,7 +2258,8 @@ read-comments endpoint of MIP-1064 added `threadsRead.js` and imported it from
 start with `ERR_MODULE_NOT_FOUND`, the health check failed and Railway kept the old
 deployment (genos-collab #28 added the file). Unit tests and `npm ci` can't see
 this. A new top-level module needs adding to the `COPY` line, and
-`dockerfile.test.js` now fails when a file the server imports isn't there. After
+`dockerfile.test.js` now fails when a file the server imports isn't there. The comment
+writes of MIP-1100 added `threadsWrite.js` to that list the same way (genos-collab #29). After
 merging anything to a service, check `railway deployment list --service <name>`
 reaches SUCCESS, and read a failed one with
 `railway logs --service <name> --deployment <id>`.
