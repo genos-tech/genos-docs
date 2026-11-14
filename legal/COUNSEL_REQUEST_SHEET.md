@@ -93,7 +93,7 @@ Brief §4 の第9条の2（第 1〜9 項）。先生の判断が最も必要な�
 | 項目 | 事実 | 出典 |
 | --- | --- | --- |
 | 本番の運用基盤 | **Railway のみ**（Cloudflare は DNS のみで通信は中継しない）。GCP は停止中（Vertex 利用時のサービスアカウントと、費用ダッシュボードのバケットのみ残存） | `/privacy`、`THIRD_PARTY_REVIEW.md` §2.2・§3.12、`SECRETS_INVENTORY.md` |
-| リージョン | **確認できず**。`railway.ts` に明記があるのは定期ジョブ群（`asia-southeast1-eqsg3a`）のみ。Web サービス・Postgres・メディアボリュームの地域は記録なし | `.railway/railway.ts`、`THIRD_PARTY_REVIEW.md` §2.1（`TBD (operator)`） |
+| リージョン | 本番のサービス定義（Railway）を 2026-11-14 に確認: 全サービスが `asia-southeast1`（シンガポール）。Postgres とメディアボリュームの地域は同じ Railway プロジェクト内だが個別には未確認 | `.railway/railway.ts`、Railway の稼働中デプロイ設定 |
 | バックアップ | Railway 上のバックアップの有無・保持・暗号化は確認できていない。**Railway 外のバックアップは存在しない**（MIP-773） | `BACKUP_RESTORE.md` §6、`ASSET_INVENTORY.md` |
 
 ### 3-3 委託先一覧（サブプロセッサ）
@@ -104,7 +104,7 @@ OpenAI・Anthropic・Tavily のページは開けず、PostHog は本文を読�
 | 委託先 | 目的 | 渡るデータ |
 | --- | --- | --- |
 | Railway | ホスティング・保管 | すべて（内容・アカウント情報・秘密変数） |
-| Google（Gemini） | AI 機能（既定モデル）。AI Studio か Vertex かは未確認で、適用規約が異なる | 質問・会話・取得したワークスペース内容 |
+| Google（Gemini） | AI 機能（既定モデル）。**本番は Vertex AI 経由**（`LLM_PROVIDER=gemini`、`GEMINI_USE_VERTEX=true`、埋め込みも `EMBEDDING_PROVIDER=vertex`。2026-11-14 に本番の設定値を確認）。AI Studio ではなく Google Cloud の規約が適用される | 質問・会話・取得したワークスペース内容 |
 | Anthropic / OpenAI（チャット） | 会員が設定で選んだ場合 | 同上 |
 | OpenAI（埋め込み） | 検索（**既定で有効**） | インデックス対象の全メッセージ・タスク・ノートの本文と検索語 |
 | Cohere | 検索の再順位付け（設定した場合のみ。既定は無効） | 検索語・候補の題名と抜粋 |
@@ -183,7 +183,8 @@ OpenAI・Anthropic・Tavily のページは開けず、PostHog は本文を読�
 
 ## 6. 未確認事項 (Not verified)
 
-- **本番の状態はすべて未確認**: 有効な AI 事業者と経路（Gemini が AI Studio か Vertex か）、`RAG_JUDGE_SAMPLE_RATE`・`REPORT_AI_SENTENCES`・`STRIPE_TOS_CONSENT`・セキュリティログ保持日数の本番値、クレジットの適用スイッチ、PostHog の送信先ホスト、登録チェックボックスが本番に反映済みか。
+- **本番で確認した設定（2026-11-14、変数名と非機密値のみ）**: Gemini は Vertex 経由、埋め込みも Vertex、`CLAUDE_API_KEY`・`OPENAI_API_KEY`・`TAVILY_API_KEY`・`RESEND_API_KEY`・`STRIPE_SECRET_KEY`・`GIPHY_API_KEY` が設定済み（Anthropic と OpenAI はメンバーが選べるモデルとして使用）、`REPORT_AI_SENTENCES=true`、`STRIPE_TOS_CONSENT=true`（Stripe Checkout の規約同意チェックは有効）、`RAG_JUDGE_SAMPLE_RATE` と `SECURITY_EVENT_RETENTION_DAYS` は未設定（コードの既定値 10% と 365 日が効く）、`agent-judge-sampler` サービスは存在し稼働中、登録の同意チェックボックスは反映済み（マイグレーション適用を確認）、`ai-app-notice-prune`（90 日削除）のジョブは作成・設定済み（初回実行は 2026-11-15 04:30 UTC）。
+- **本番で未確認**: PostHog の送信先ホスト、Postgres・メディアボリュームの地域、各社との契約と DPA の締結状況、DB バックアップの保持期間、クレジットの適用スイッチ。
 - **Railway**: Web サービス・Postgres・メディアボリュームの地域、保管時暗号化、バックアップの有無と保持、ホスト側ログの保持期間。
 - **各社との契約**: 学習・保持・所在地・本社所在地、DPA の締結状況（全社）。OpenAI・Anthropic・Tavily の DPA ページは 2026-11-01 時点で開けず、PostHog は本文未読。
 - **`ai-app-notice-prune` ジョブ**: 本番で作成済みか、初回実行したかは未確認（Railway の設定適用と変数の手動設定が必要）。
