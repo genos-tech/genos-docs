@@ -451,8 +451,12 @@ is looked up for it:
   carries `account_id` only while the flag is on and only for an account the tool resolved as the member's
   own, and the chip is keyed on that field, so a run recorded with the flag off keeps showing nothing and
   one recorded with it on keeps its chips after the flag is switched off. A delete has no title or time
-  (the tool does not read the event first, as the app's delete does not); the earlier read in the same run
-  usually supplies them (first read wins, and the `operated` mark merges in).
+  (the tool does not read the event first, as the app's delete does not; the chip's `title` is `""` and
+  its `event_start`, `event_end` and `event_all_day` are `null`), and the earlier read in the same run
+  usually supplies them: the server keeps the first copy of a source and merges the `operated` mark in
+  (`reconstruct_sources_for_run`), and the client folds a later copy into the one it holds field by field
+  and never with less (`mergeSources.ts`: a blank never erases a value), so the live chip keeps its
+  title too.
 - **The model is given the token**, ready made, as `cite` on each event (in-app only; MCP has no citation
   grammar), and the system prompt lists the shape beside the others (`agent_system_prompt()`, flag-gated,
   one line). The post-answer resolver scans the token (so the chip ranking floats a cited event first) but
