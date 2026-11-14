@@ -519,7 +519,7 @@ other actions (a change to a milestone, approved by the person).
   | --- | --- |
   | `not_a_root_task` | Take it out from under its parent first (`update_task` with `parent_task_id` `''`), or convert the top-level task it hangs under. |
   | `task_in_milestone` | Take it out of the milestone first (`update_task` with `milestone_id` `''`), then convert it. |
-  | `already_a_milestone` | Call `convert` with its `milestone_id` instead (`list_milestones` shows it). |
+  | `already_a_milestone` | Call `convert` with its `milestone_id` instead (the sentence names it: "it is milestone 88"). |
   | `task_not_saved` | It is an empty draft, not a task yet; pick a saved task with `list_tasks`. |
   | `task_deleted`, `task_not_found`, `milestone_not_found`, `milestone_row_deleted` | Nothing to convert; where to look it up. |
 
@@ -528,7 +528,8 @@ other actions (a change to a milestone, approved by the person).
   and says where it went ("... was already converted to the task WRD-12 (task_id 4021)", or "...
   which is a milestone again: milestone 88"), to the people who could open the task, as the app's
   410 does. The two `update_task` next steps are not promises in the air: a test follows each one
-  and then converts.
+  and then converts. An id that is a boolean or a fraction (`true`, `1.5`) is refused rather than read
+  as id 1, and an empty `task_id` beside a `milestone_id` counts as not sent.
 - **`update` with `project_id` moves the milestone**, through the code the app's PATCH runs
   (`update_milestone(project_move=...)`, extracted from the view so the two cannot differ; the
   existing REST tests pass untouched). The milestone's own row, the tasks filed in it (by the
@@ -544,9 +545,12 @@ other actions (a change to a milestone, approved by the person).
   `milestone_folder_id` or `tags` (they would be cleared at once: refused with "move it first, then
   set them with a second `update` in <project>"); `title`, `status`, the dates, `priority`,
   `effort_level`, `description_markdown` and `assignee_ids` may ride along, and the people are
-  judged against the destination as the PATCH does. The result says what happened (`moved`: the
-  project it left, how many tasks went, what was cleared, that the display ids changed) so a model
-  does not have to guess. `update_task` on a milestone's own row, which used to say "move it from the
+  judged against the destination as the PATCH does. The move **locks the milestone row** for its
+  transaction, so a convert or a second move that commits in between makes it refuse ("was changed
+  while this was being applied") instead of writing its stale copy of the row back over theirs (the
+  PATCH and the tool's other updates have no such lock: a follow-up). The result says what happened
+  (`moved`: the project it left, how many tasks went (the ones a person still sees: a deleted task
+  moves too), what was cleared, that the display ids changed) so a model does not have to guess. `update_task` on a milestone's own row, which used to say "move it from the
   milestone's own menu in the app", says how to move it with `manage_milestone` while the flag is on.
 - **The approval card** in the app says, before the person approves, what is converted (the
   title and display id) and what comes along or is lost: for a task, how many sub-tasks join; for a
