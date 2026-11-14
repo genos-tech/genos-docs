@@ -25,8 +25,8 @@ genos-api `origin/main` at `a8f9f250` (`apis/mcp_oauth_settings.py`,
 privacy page); and these docs, [`../operations/MCP_OAUTH.md`](../operations/MCP_OAUTH.md),
 [`../operations/MCP_SERVER.md`](../operations/MCP_SERVER.md) and
 `operations/CHATGPT_PLUGIN_REVIEW.md` from the open PR branch
-`MIP-1109-chatgpt-review-package` (the file is not on `main` at the time of writing,
-so it is cited by name only). What could **not** be checked is in section 5.
+`MIP-1109-chatgpt-review-package` (the file was not on `main` at the time of writing;
+it has been since 2026-11-07). What could **not** be checked is in section 5.
 
 **Refreshed 2026-11-14** (task MIP-1117) against genos-api `origin/main` at `c0cba1e6` and
 genos-frontend `origin/main` at `a71696cf`, read in the code, not run. It applies Ken's
@@ -100,8 +100,8 @@ with it:
 >
 > **What your team's managers see.** The owner and the editors of a team can see which
 > connected apps can work in that team: who connected each one (name and email address),
-> the app's name, what it may do and when it was last used. They can end an app's access to
-> their team; your other teams are not affected. The team's owner can also read the
+> the app's name, what it may do and when it was last used. The owner, and an editor for
+> some members, can end an app's access to their team; your other teams are not affected. The team's owner can also read the
 > security log entries described below for that team, including the internet address and
 > browser string. [Ken, 2026-11-07: the owner reading the log is intended. The managers'
 > list was added on 2026-11-10 (MIP-1371). Counsel to confirm the wording, questions 3 and 6.]
@@ -203,7 +203,8 @@ facts are in section 3.9; the open points are question 14.
 > **Scheduled reports.** On the Core plan and above you can have Genos prepare reports at
 > times you choose (for example, what to do today, or what you did). Genos starts you with a
 > morning and an evening report, which you can change, pause or delete. Reports arrive in
-> your Inbox, with a push notification unless you turn it off. A report can include short
+> your Inbox. A schedule created since 13 November 2026 also sends a push notification
+> unless you turn it off; older ones keep the setting they had. A report can include short
 > sentences written by AI about your tasks; such a report shows the AI cost on it and has a
 > switch to turn the AI part off. Reports are kept 30 days (unread ones are kept longer
 > within a limit), are deleted with your account and are included in your data export.
@@ -635,7 +636,7 @@ settled from the code.
     `変更を行う`, `削除と、アクセスできる人の変更を許可する`).
 14. **Genos as an assistant (section 2.2).** The live privacy page mentions none of it:
     the activity markers and per-day counts (on by default), learned importance, the
-    briefing state, scheduled reports (seeded for Core and up, push on by default since
+    briefing state, scheduled reports (seeded for Core and up, new schedules push by default since
     2026-11-13, AI sentences with their cost shown). Is a new section needed before
     launch? Which lawful basis or purpose statement covers on-by-default activity
     records, and is an off switch that deletes everything enough? Do the stated

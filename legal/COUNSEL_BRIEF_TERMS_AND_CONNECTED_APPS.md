@@ -21,7 +21,7 @@ production.
 | 3 | **Changes made through an app are marked "via MCP"** on a task's history and its comments (2026-11-13; notes and to-dos carry no mark). Other members see only the mark; the app's name is shown to its owner only. | The privacy text now tells members others can see that a change came through an app. | Privacy draft 2.1, 3.5 |
 | 4 | **A team's owner and editors see their members' connected apps** (name, **email**, app, permissions, last used) and can end an app's access to their team (2026-11-10). The security log, with IP address and user agent, stays owner only. Ken: the owner reading it is intended. | Changes privacy question 3 (a team now has an after-the-fact control) and adds a disclosure to editors. | Privacy draft 2.1, 3.3; questions 3, 6 |
 | 5 | **Notices of what an app did** (2026-11-13): an Inbox item, and a push, for the member, naming the app and up to five item titles. No deletion job; account deletion does not delete them; not in the export. | A store of titles that the live deletion and export promises do not cover. | Privacy draft 2.1, 3.5; question 15 |
-| 6 | **Genos as an assistant**: on-by-default activity records, learned importance, the briefing, scheduled reports (Core and up; two created for each member; push on by default since 2026-11-13; AI sentences with their cost shown). The live privacy page mentions none of it. | New proposed privacy section and question. | Privacy draft 2.2, 3.9; question 14 |
+| 6 | **Genos as an assistant**: on-by-default activity records, learned importance, the briefing, scheduled reports (Core and up; two created for each member; new schedules push by default since 2026-11-13; AI sentences with their cost shown). The live privacy page mentions none of it. | New proposed privacy section and question. | Privacy draft 2.2, 3.9; question 14 |
 | 7 | **The private worklog was removed** (2026-11-07). | Nothing to disclose about it any more. | Privacy draft 3.2 |
 | 8 | **Vendors.** The terms named Gemini and Claude. The code also sends member content to OpenAI (search embeddings, on by default; chat models a member can pick) and, when a member picks it, Anthropic; web search through Tavily is per-member opt-in. | Article 9-2 and the "no training" sentences depend on each vendor's business terms. | Terms draft 8-3, 9-2; section 2 below |
 | 9 | **The in-app AI proposes writes that the member approves**, and an approved write can be undone for 7 days if nothing changed since. | The terms said only that AI output is not guaranteed. New proposed 9-4. | Terms draft 9-4 |
@@ -93,8 +93,9 @@ if you want it, the clause in section 4 rewritten.
   undo are both on by default (`AGENT_REJECT_REASON`, `AGENT_TELL_MODEL_UNDO`).
 - **Genos as an assistant.** Briefings, activity records, learned importance and
   scheduled reports: see the privacy draft, section 2.2. Scheduled reports are Core and
-  up; each such member starts with a morning and an evening report; reports push by
-  default since 2026-11-13; a report may carry AI-written sentences with their cost shown.
+  up; each such member starts with a morning and an evening report; a schedule created
+  since 2026-11-13 sends a push by default (older ones keep their setting); a report may
+  carry AI-written sentences with their cost shown.
 - **Connected AI apps.** A member can connect an outside AI app (Claude, ChatGPT, or a
   developer's own tool) to their Genos account. The app then works **as that member**: it
   can read what the member can read, and, if the member allows it, make changes, and, only
