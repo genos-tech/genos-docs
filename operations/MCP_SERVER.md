@@ -118,6 +118,11 @@ people put to a connected agent otherwise has no direct tool. The 5 left
 out are 4 reads and `delete_project`, a write that is in the app only; §7
 says why.
 
+One more tool, `delete_task_attachment` (MIP-1563), is in the catalog but **not offered**
+until `AGENT_PARITY_TOOLS` is switched on (§3.2): it is a write, so the flag cannot lay it
+over another tool as a parameter, and with the flag off it is absent from `tools/list` and a call
+is answered as for a name nobody published. It is not in the 97 until then (98, 44 writes, with it).
+
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
 it fails when a tool is added, removed or moved, and the change that makes it fail updates
 this paragraph and the test's constants together.
@@ -126,7 +131,7 @@ this paragraph and the test's constants together.
 
 | Tool | Does |
 | --- | --- |
-| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need) |
+| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `attachments`, the task's files as metadata, which `delete_task_attachment` needs |
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
@@ -234,6 +239,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `delete_task_attachment` | **Behind `AGENT_PARITY_TOOLS` (§3.2): not offered while it is off.** Delete one file attached to a task, by its `attachment_id` from `get_task` — the file leaves the task and storage and **cannot be brought back from here**. Anyone who can open the task may, whoever added the file, as in the app. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
@@ -404,6 +410,54 @@ words it in the viewer's language as it makes the to-do, and this is stored text
 own text is never copied in; `title` is the caller's. **Remind me** on a comment (the app sets a
 reminder on the comment's chat copy) is not a parameter: `create_todo_item` with `task_id`,
 `comment_id` and `remind_at` makes a linked to-do that reminds.
+
+**What the Attachments tab does, over MCP** (MIP-1563, MIP-578 parity). In the app a task's files
+can be listed, downloaded and deleted. Over MCP two of the three exist now, **behind
+`AGENT_PARITY_TOOLS`, the flag the fields above share (off until measured; rollback
+`AGENT_PARITY_TOOLS=false`)**; uploading stays in the app (§7).
+
+- **Listing: `get_task` carries `attachments`** while the flag is on, one entry per file:
+  `attachment_id` (the task's own number for it, what the delete takes), `name`, `type`,
+  `size_bytes`, `uploaded_by` (`user_id`, `username`) and `uploaded_at`. **Never the file's bytes,
+  a link to them or a storage path**: a link in the model's context is a way to leak the file, and
+  a model cannot open one anyway. `name` and `type` are text a person typed, so they are fenced
+  like every other piece of workspace text (§3.6) and cut at 200 and 100 characters. `size_bytes`
+  is read from storage without opening the file, and is `null` when the file is gone. The row
+  records no uploader, so `uploaded_by` comes from the task's history (the `attachment_added` row
+  names who did it) and is `null` for a file older than the history; a number the task has reused
+  after its newest file was deleted is credited to the new file's own row, never the old one's. A
+  task with more than 50 files lists the first 50 and says `attachments_total`. With the flag off
+  there is no `attachments` key at all.
+- **Deleting: `delete_task_attachment`**, its own tool and not an argument of `update_task`, so the
+  destructive opt-in covers a delete and nothing else (the reasoning of `delete_comment`). `task_id`
+  (a display id, URL or number, as on the other task tools) and `attachment_id`; whole numbers only
+  (`true` and `1.5` are refused, not rounded). **The page's rule, no stricter and no looser:**
+  anyone who can open the task (a member of its project, its assignee or its reporter) may delete
+  any of its files, whoever added them. Two differences, both stricter: the tool is scoped to the
+  team the call runs in (the page's request names no team), and it refuses a deleted task (the
+  page's check never reads `is_deleted`). A number that exists only on another task, a task of
+  another team and one the caller cannot open are all "not found" (or "not authorized" for a task
+  in the caller's own team that they cannot open), and nothing is touched.
+- **What it does is what the page does, because both call one function**
+  (`services/task_attachment_manage.delete_attachment`): the file is removed from storage (a file
+  already gone does not keep the row alive), the row is deleted, and the task's history gets one
+  `attachment_removed` row with the person and how it arrived (`api_key` over MCP). It touches no
+  search index (a task's files are not indexed, so there is nothing to purge, and the page never
+  did), sends no notification, push, e-mail, webhook or live message, and does not touch the task's
+  own row. A test runs the page's `DELETE /api/v2/task/attachment/` and the tool on twin tasks and
+  compares the rows, the files left in storage, the history, every channel `watching_notices`
+  watches, the index, the change feed, the live pushes and a row count of every table.
+- **It is a hard delete with no copy**, so the in-app approval card says "can't be undone" before the
+  person approves (`undo.UNDO_SUPPORT`: `none`, reason `irreversible_delete`) and names the file, its
+  size and its type. Over MCP there is no card: the key's opt-in (§3.3) is the consent, every call
+  leaves the §3.3 security-log row, and the result says what went (`name`, `size_bytes`,
+  `files_left`; no link). Nothing tells the key's owner "your AI app did this" (§3.18): like the
+  other deletes of sprints, note folders and calendar events it is left out of `mcp_notice.RULES`
+  on purpose, because a new kind of notice needs wording in the app's feed first.
+- **One id-reuse race, not blocking.** A task numbers its files highest plus one, so after the newest
+  file is deleted the next upload takes its number. An approval that waits a long time can therefore
+  name a file that was replaced under the same number meanwhile; the card shows the file's name and
+  size as they are when the card is built, not when it is approved.
 
 **Milestones** (MIP-879). `manage_milestone` is one tool with an `action`.
 `create` makes a milestone with no tasks (`project_id`, `title`); for a milestone
@@ -653,7 +707,8 @@ Two consequences worth knowing before you mint a write key:
   `activity_id` to restore, but never returns the old text: it is a replaced
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
-  `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder` and
+  `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`,
+  `delete_task_attachment` (MIP-1563, offered only while `AGENT_PARITY_TOOLS` is on) and
   `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) and `forget_my_memory` (MIP-1088, MCP only: what Genos stored about the member from their activity, the same delete as the Settings page) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
@@ -2011,7 +2066,7 @@ message lists the ones that exist.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment` once `AGENT_PARITY_TOOLS` is on), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
@@ -2123,7 +2178,11 @@ reaches SUCCESS, and read a failed one with
   sends is planned, MIP-1092). Chat *notes* are writable since MIP-749: `create_note`
   and `update_note` cover every note family a member can edit in the UI.
 - **File uploads.** The registry's `Tool.run` contract is `dict → dict`,
-  so an attachment has nowhere to travel. Structural, not a cut.
+  so a file has nowhere to travel on its way **in**. Structural, not a cut, and it is the only part
+  of the Attachments tab that stays in the app: **listing and deleting a task's files are not
+  uploads, and are published** (`get_task`'s `attachments` and `delete_task_attachment`, §3.2,
+  behind `AGENT_PARITY_TOOLS`). That reason never covered them: neither moves bytes through a
+  tool, and the listing returns metadata only (no bytes, no link).
 - **The note and project tools are stricter than the app, on purpose** (MIP-883,
   MIP-882). Each of these is a choice and can be reversed on its own:
   - A new top-level Team Notes folder is private to its creator, and the tool has
@@ -2253,5 +2312,26 @@ the in-app agent can do neither.
    test database: each drops it. It takes a few minutes; run it in the background.
 10. **After the merge**: cancel the push-to-main `agent-evals` run if one started
    (§6.2), and check the API deploy reaches SUCCESS (§6.3, §6.4).
+
+**A write tool behind a flag** (MIP-1563). A parameter laid over an existing tool is gated by
+`tool_flag_params`; a whole new WRITE tool is gated by being filed as flag-gated:
+
+1. `register_flagged_tool(TOOL, FLAG)` in `agent/tools/__init__.py` (a write tool is accepted;
+   an MCP-only one is not). It is in `FLAGGED_REGISTRY`, not `REGISTRY`, so with the flag off every
+   reader of the registry (the declarations, the generated prompt, the fingerprint) sees what it saw.
+2. The readers that must know about it use `get_app_tool`, `_app_tool` and
+   **`app_write_tools()`**, never `REGISTRY` alone: the approve-and-run path, the "source chip" mark,
+   the cut-off check, and above all the gates that HIDE writes (the agency tier, the read-only
+   digest, the critique pass). A write outside those sets would be declared to a member on the read
+   tier. `test_agent_flagged_write_tools` holds each of them to it, flag on and off.
+3. The tool is also in the maps every write tool is in: `UNDO_SUPPORT` / `UNDO_REASONS`,
+   `EDITABLE_FIELDS`, `SINGLE_WRITE_TOOLS` and the source-chip table.
+4. For MCP, a catalog entry with `flag=FLAG` (`McpTool.flag`): `visible_tools` and `call` both check
+   `published(tool)` first, so with the flag off the tool is not listed and a call is "Unknown tool".
+   `get_mcp_tool` finds it either way (the catalog's contract tests read every entry); it is the
+   entry that gates. `test_mcp_tool_counts` keeps the flag-gated tools apart from the published count.
+5. Raise `BUDGET_CHARS` and `ALL_ON_BUDGET_CHARS` in the same change (the declaration is model-visible),
+   add the grouped-eval cases under the flag's arm, and decide the owner notice (`mcp_notice.RULES`
+   or its silent list) and the use marker (`member_events.SUBJECTS`) for the tool.
 
 `AGENT_DISABLED_TOOLS` switches an MCP-only tool off like any other (§6).

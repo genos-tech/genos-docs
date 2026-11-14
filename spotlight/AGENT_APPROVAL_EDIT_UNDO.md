@@ -358,6 +358,7 @@ means each call is judged from its arguments, `none` means never.
 | `add_comment` | `body_text` | **full** | |
 | `update_comment` | `body_text` | none | `no_snapshot`: the comment's previous text is not kept |
 | `delete_comment` | nothing | none | `not_yet`: a soft delete, so recoverable in principle; the restore is not built |
+| `delete_task_attachment` | nothing | none | `irreversible_delete`: a hard delete: the file leaves storage and the row goes, and no snapshot of either is kept; only the task's history records that the file was removed, by name. **Flag-gated** (`AGENT_PARITY_TOOLS`, MIP-1563): the tool exists only while the flag is on, and is in the map from the start so the card says "can't be undone" the day it is |
 | `update_tasks_bulk` | `updates[*].status`, `updates[*].priority`, `updates[*].effort_level`, `updates[*].due_date`, `updates[*].start_date` | none | `not_yet`: per-row undo of a bulk update is a follow-up |
 | `create_task_plan` | nothing | none | `not_yet`: undoing a milestone with its tasks as one step is a follow-up |
 | `assign_task` | nothing | none | `not_yet`: the assignee changes and nobody is told; putting the old assignee back is not built |
@@ -390,9 +391,10 @@ means each call is judged from its arguments, `none` means never.
 | `decline_join_request` | nothing | none | `notified_people`: the person is told no |
 | `delete_project` | nothing | none | `irreversible_delete`: it removes the project and everything in it |
 
-Reading the table: 37 tools, **9 editable, 7 undoable (5 full, 2 partial), 30 not**. The 30
+Reading the table: 38 tools (with the flag-gated `delete_task_attachment`), **9 editable, 7 undoable
+(5 full, 2 partial), 31 not**. The 31
 split by reason: `not_yet` 12 (restorable in principle, not built), `no_snapshot` 8 (the old
-values are not kept anywhere), `irreversible_delete` 7, `notified_people` 3 (the two
+values are not kept anywhere), `irreversible_delete` 8, `notified_people` 3 (the two
 join-request answers and a calendar invite). The two partial tools carry `unsupported_fields` for the calls they cannot cover. Only the `not_yet` and
 `no_snapshot` rows are gaps a later PR can close. A hard delete, or a write that tells
 another person, is not something undo should pretend to take back.
@@ -545,7 +547,7 @@ the registry **in both directions** by a test, in the style of `tools/categories
   replay shows its original call beside the result of what ran), and the dedicated edit note
   was dropped on 2026-11-13.
 - **The reason never reaches MCP.** There is no card over MCP, so there is no reason to give.
-- **Undo coverage is 7 of 37.** The `not_yet` rows in §3.3 are restorable in principle and
+- **Undo coverage is 7 of 38.** The `not_yet` rows in §3.3 are restorable in principle and
   not built, bulk updates and task plans among them (a follow-up in the code's own words,
   with no date). Deletes are `irreversible_delete` by design.
 - **`undoable` is a prediction.** Treat the result's `undo` as the truth.
