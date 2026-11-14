@@ -486,7 +486,7 @@ has no new field.
   `mentions` (so the step-5 hand-off and the draft's mention chip carry it as they carry a task). The id is the v3
   `Message.id` the chat UI already holds (`messageIdWithChatId`; `messageIdWithChatIdAndThreadId` for a thread reply),
   never the legacy per-chat `messageId`, which is the sequence number. It is unique across chats, so no chat id or type is
-  sent. At most 3 messages are read per ask (the first 3 distinct ones; the request cap of 20 mentions is unchanged). A
+  sent. At most 3 messages are read per ask (the first 3 distinct ones; the request cap of 20 mentions is unchanged), plus the one a `selected_from` may name. A
   selection is two optional top-level fields: `selected_text` (a string; a non-string is a 400 before anything is spent) and
   `selected_from`, one mention-shaped object of any kind (a message, a task, a note, a chat, ...) that says where the passage
   came from. The client's `label` and any title it sent never reach the prompt.
@@ -510,9 +510,13 @@ has no new field.
 - **The text is hostile by assumption.** It is cleaned first (control characters other than newline and tab; every Unicode
   format character except the two joiners emoji and several scripts need, which takes the zero-width characters, the
   bidirectional overrides and isolates and the invisible "tag" block; surrogates; private use; line separators become
-  newlines), then cut, then fenced by `fence.wrap`, which escapes anything readable as a fence tag. The order matters: a
-  closing tag spelled with a zero-width space inside it would otherwise pass the escape as inert text and be read through by
-  the model. **The cap is 4,000 characters for the selection and for each message** (about one printed page; a longer
+  newlines; the two joiners, the variation selectors, the combining grapheme joiner and the Hangul and braille blanks where
+  they sit between two ASCII characters, which is how a tag name is split; and text that only becomes a fence tag under
+  compatibility normalisation, a full-width `<`, is normalised, and no other text is), then cut, then fenced by
+  `fence.wrap`, which escapes anything readable as a fence tag. The order matters: a closing tag spelled with a
+  zero-width space inside it would otherwise pass the escape as inert text and be read through by the model. The sender's
+  name and the chat's name, which anyone in the chat chose, are cleaned the same way (one line, at most 300 characters)
+  before they go in the fence. **The cap is 4,000 characters for the selection and for each message** (about one printed page; a longer
   document is asked about by reference, where the read tools have their own caps), so no ask puts more than 4 x 4,000
   characters of anyone's words in the prompt. A cut text says so, as server text outside the fence (`[truncated]`), where
   the text cannot fake or hide it. `test_agent_ask_refs_text` holds that the block with its fence cut out is the same for
