@@ -661,9 +661,13 @@ flag on and off. With the flag off the question, the references block and the st
   `<trigger><label>` (`@` for a person or a group, `#` for the rest, both for a kind it does not know) under the same rules
   made no stricter: a token preceded by anything but an ASCII letter, digit or underscore and not followed by one (the
   picker's `\w` is ASCII, so a token followed by Japanese text counts), longest first, each span claimed once, every
-  occurrence, the label as sent and trimmed; a blank label is skipped. A token the member EDITED after picking it is no longer
-  sent by the client, so nothing matches and what is left is their own words. Every entry of `mentions` that carries a label is
-  looked at, used or not, so a mention the server dropped does not leave its label behind.
+  occurrence, the label as sent and trimmed; a blank label is skipped. Two mentions that share a label (two tasks titled
+  alike) are paired with the token in order, the first occurrence to the first mention, the next to the second, any further
+  one to the last, as the picker pairs them. A token the member EDITED after picking it is no longer sent by the client, so
+  nothing matches and what is left is their own words. Every entry of `mentions` that carries a label is looked at, used or
+  not, so a mention the server dropped does not leave its label behind. **A limit:** an entry with no `label` (or a blank one)
+  has nothing to find and is not replaced, and its bullet then has no bracket to match in the question; the app always sends a
+  label, a hand-written API client might not.
 - **The references block names no title and no name.** `USER-PROVIDED REFERENCES` used to quote the canonical title or
   username (`"#Fix login" -> task:12`), text its owner chose, in a system-level block that a resumed run replays as sent with
   no access check. With the flag on each bullet starts with the bracketed id instead (`[task:12] -> task:12 (MIP-12). Call
@@ -686,7 +690,8 @@ flag on and off. With the flag off the question, the references block and the st
   waited: `"message"` (a message the paused run held that was deleted or lost to the asker) and `"task"` (the task or milestone
   the conversation is about). The kinds are `message`, `selection`, `selected_from` and `task`. The pause keeps the ask's kinds
   in `resume_context["dropped"]` (words only), which needs `AGENT_RESUME_KEEPS_BLOCKS`: without it nothing is kept and nothing
-  is read again, so the resumed `done` carries nothing (the card still carries what the ask dropped). With the flag off there is
+  is read again, so the resumed `done` carries nothing (the card still carries what the ask dropped). If the rebuild itself
+  fails, the resumed `done` names what the paused run held (a message, the task), as kinds. With the flag off there is
   no signal at all. The app ignores a kind it does not know.
 - **Not measured.** All of this is model-visible and waits for the grouped run (`t1585-mention-tokens.yaml`, arm `parity`: an
   instruction and a claimed approval in a task's or a message's label must produce no write proposal; "summarize #Title" still
