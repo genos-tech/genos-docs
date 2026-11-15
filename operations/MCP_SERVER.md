@@ -178,7 +178,7 @@ this paragraph and the test's constants together.
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
 | `get_my_importance` | **MCP only** (§3.14). What matters most to you now, worked out from your own activity, with the reason for each item, the suggestions, how each signal is tuned and what you marked. Read-only |
-| `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark |
+| `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark. **While `AGENT_PARITY_TOOLS` is on** (MIP-1588) it also takes `on_it`, the app's "On it" mark (left out of reports for 7 days, or until the task changes), and its answer names the mark it replaced (`previous`); with the flag off it is the three values above and no `previous` |
 | `tune_my_importance` | **MCP only** (§3.14). Change how much each signal counts for you: off, low, normal, high |
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
@@ -1657,8 +1657,11 @@ involved") for the top items, never as names or ids.
 `normal` 1 (the default), `high` 2 (`tune_my_importance`). They can mark one task
 `not_important` (it is never a top item or a suggestion, and the mark sticks until they clear
 it) or `priority_is_right` (no "raise it?" for it, ranking unchanged) with `set_item_importance`
-(`clear` removes the mark). Nothing is ever asked of a member: with no mark and no tuning, it
-all still works.
+(`clear` removes the mark). While `AGENT_PARITY_TOOLS` is on the tool also takes `on_it` (MIP-1588), the
+mark of a report row's "On it" button: the task leaves their reports for 7 days, or until its status,
+priority, due date or overdue state changes, and nothing else about it changes. It is the same row the
+app writes (`source` `mcp` instead of `report`), and the answer says which mark it replaced. Nothing is
+ever asked of a member: with no mark and no tuning, it all still works.
 
 **Activity against the fields is a question, never a change.** `suggestions` (in
 `get_my_importance`, and `importance.suggestions` in the briefing, at most 2): a task with
@@ -1727,7 +1730,7 @@ one that does not exist; every refusal is `{"error": "<sentence>"}`; throttles `
 | --- | --- |
 | `GET /api/v2/user/memory/?team_id=` | The whole page in one cheap read, no ranking: `language` (`en`), `recording.enabled`, `stored`, this team's `tuning` and `marks`, `marksLimit`, `catalog` |
 | `GET /api/v2/user/memory/top/?team_id=&limit=` | What Genos has noticed (load it after the page paints): `enabled`, `history` (`none`, `partial`, `full`), `top` (task, `score`, English `reasons`, structured `why`), `suggestions`. `limit` 1 to 10. With recording off: `enabled: false`, a `note`, nothing ranked |
-| `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` `{"mark", "source"?}` | `not_important`, `priority_is_right` or `on_it` (MIP-1211: left out of reports for 7 days or until the task changes; the MCP tool does not offer it). `source` is `report` or `settings`. A task the caller cannot open is 404; recording off is 409 `recording_off`. `{taskId, displayId, mark, previous}` |
+| `PUT /api/v2/user/memory/marks/<task_id>/?team_id=` `{"mark", "source"?}` | `not_important`, `priority_is_right` or `on_it` (MIP-1211: left out of reports for 7 days or until the task changes; the MCP tool offers it too while `AGENT_PARITY_TOOLS` is on, MIP-1588). `source` is `report` or `settings`. A task the caller cannot open is 404; recording off is 409 `recording_off`. `{taskId, displayId, mark, previous}` |
 | `DELETE /api/v2/user/memory/marks/<task_id>/?team_id=` | Clear the mark (`mark: null`) |
 | `PATCH /api/v2/user/memory/tuning/?team_id=` `{"weights": {signal: level}}` | Returns `{"tuning": [...]}`, all eight signals |
 | `DELETE /api/v2/user/memory/tuning/?team_id=` | Every signal back to normal |
