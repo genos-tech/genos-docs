@@ -250,7 +250,7 @@ comment) did not re-check, so such a person was listed and told about a task the
 
 ## 2026-11-15: task attachment delete and comment reactions (MIP-1582)
 
-**Status:** genos-api, one PR (the number is on the MIP-1582 task). Found while building the agent
+**Status:** genos-api #878. Found while building the agent
 parity tools (MIP-1562, MIP-1563): those tools guarded these cases on their own path and the REST routes
 were left as they were. Nothing here was exploited (production has one user); it is correctness
 hardening, and nobody gains access.
