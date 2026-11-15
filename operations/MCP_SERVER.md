@@ -2535,7 +2535,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   `list_project_tags` (all four of its lists are paged together). A page that would not fit the cap is
   shorter than asked and its cursor follows what was shown, so no row is skipped. The notice says
   "Showing 1-100 of 847 projects. Pass cursor=<next_cursor> for the next page, or narrow with `name_filter`."
-  A list that fits adds nothing. The cursor is a signed token (`django.core.signing`) bound to the person,
+  A list that fits adds nothing. `omitted_items` counts the rows still to come after the page. A list the tool reads without an order (`list_project_members`, `list_channel_members`; `get_team_members` on a name tie) is ordered by name, then id, while it is paged, so two pages cannot overlap; a list that fits keeps the tool's order. A cursor older than the list (it shrank since) is refused: "That `cursor` is past the end ...". The cursor is a signed token (`django.core.signing`) bound to the person,
   the team, the tool and the call's other arguments, valid for an hour; any wrong one gets the same sentence,
   checked before the tool runs. It is an offset: a row added between two pages shifts the next by one.
 - **Not here:** dropping `indent=2` or the `structuredContent` copy, the weight of `tools/list`, tool groups,
