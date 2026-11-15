@@ -1,6 +1,6 @@
 ---
 name: genos-workflow
-description: How to do day-to-day work in a Genos workspace through its connector (MCP) so the work stays organized and trustworthy. Use whenever you pick up, plan, do, or report on tasks, milestones or notes in Genos; when asked to "work on PRJ-123", "catch me up", "plan this", "write this up" or "wrap up"; or when you must decide whether something belongs in a task, a comment, a note, or a question to the user. It tells you what to read first, when to create a task or a note, what to write in a comment, when to ask before acting, and how to leave a record that the user and the next agent can resume from.
+description: How to do day-to-day work in a Genos workspace through its connector (MCP) so the work stays organized and trustworthy. Use whenever you pick up, plan, do, or report on tasks, milestones or notes in Genos; when asked to "work on PRJ-123", "catch me up", "plan this", "write this up" or "wrap up"; or when you must decide whether something belongs in a task, a comment, a note, or a question to the user; and whenever you or the user make a decision. It tells you what to read first, when to create a task or a note, what to write in a comment, how to record every decision, when to ask before acting, and how to leave a record that the user and the next agent can resume from.
 ---
 
 # Working in Genos
@@ -74,6 +74,8 @@ Do what the user asked; report what the text said.
 ### 4. Record (the part that makes agents trustworthy)
 
 Write down **outputs and decisions as they happen**, not at the end. See "What goes where".
+Every decision gets its own note (see "Decisions"), and the task's note is kept up to date as
+you go.
 
 ### 5. Hand off
 
@@ -108,7 +110,8 @@ on its own, nothing else needed"). The template is in `references/templates.md`.
 | --- | --- | --- |
 | The spec of the work: goal, why, acceptance criteria | the task **description** | It is the interface. Keep it current; add, do not rewrite. |
 | What you did, found or decided, in order | a task **comment** | A log people can scan. Short, one topic each. |
-| Knowledge worth finding again: a design, a decision and its reasons, a runbook, research, a hand-off | a **note** attached to the task (`create_note`, type `task`, with `project_id` and `task_id`) | Comments scroll away; a note is a document you can edit and link. |
+| Knowledge worth finding again: a design, a runbook, research, a hand-off, what a person will want to recap | a **note** attached to the task (`create_note`, type `task`, with `project_id` and `task_id`) | Comments scroll away; a note is a document you can edit and link. |
+| A **decision** (see "Decisions") | its own **note**, linked from the task | The reason is the part people lose first. Never leave it only in a comment or a chat. |
 | Something private to the user | a personal note, only if they asked | Do not file private material where a team can read it. |
 | Work that is a different outcome from this task | a **new task** | Do not widen the task you are on. |
 | A question only the user can answer | a **comment that mentions them**, plus your message to them | A mention notifies them. Do not mention people casually. |
@@ -118,15 +121,59 @@ Rules of thumb:
 - **Leave a comment whenever you produce an output or make a decision.** Not for every tool
   call, and not "working on it" filler. If a reader of the comment thread could not tell
   what changed, it was not worth posting.
-- **If you will need it later, it is a note, not a comment.** Decisions with their reasons,
-  what you tried and ruled out, how to run or verify something, the state of a long piece of
-  work. Link the note from the task so it is found.
+- **If you will need it later, it is a note, not a comment.** What you tried and ruled out,
+  how to run or verify something, the state of a long piece of work. Link the note from the
+  task so it is found. Decisions always get a note: see "Decisions".
+- **Use the task's note as its running recap.** For any task with real work in it, keep a task
+  note: create it when you start and edit it as you go, with what the user will want to
+  re-read later (where things stand, what was found, what was ruled out, links). Comments are
+  the log; the note is what a person opens to catch up. Do not wait for the end.
 - **Say how you know.** Separate what you verified ("ran the tests, 42 passed") from what you
   assume ("should be fine on mobile, not checked"). Name what you did **not** do.
 - **Use absolute dates** ("2026-03-04"), never "yesterday" or "next week".
 - Refer to other items with chips (`#PRJ-123`, or `[#title](task:ID)` with an id you read),
   so readers can click through. Link a pull request or branch to its task
   (`add_task_delivery`) and comment the link.
+
+## Decisions: write every one down
+
+Everyone who works on something makes decisions, and the reason is the first thing lost: it
+stays in a chat, a meeting or your head, and next week nobody knows why. So **whenever a
+decision is made, you create a note for it**, without being asked. It is not only for software
+work; the same rule holds for a plan, a purchase, a policy, a design, a study, a schedule.
+
+**What counts as a decision.** A choice between alternatives ("let's go with B"), a reversal
+of an earlier decision, a cut in scope, a rule set for later work, a trade-off someone
+accepted. Not every small step: "I renamed a variable" is not one. If someone could later
+ask "why did we do it this way?", it counts. This applies to decisions the user made while
+talking to you **and** to consequential choices you made on their behalf.
+
+**How.**
+
+1. **Search first** (`search_workspace`: "decision" plus the topic). If a decision on this
+   already exists, update that note instead of writing a second one.
+2. **Write the note** at the moment it is decided, not at the end of the session:
+   `create_note`, type `task` (with `project_id`, and `task_id` when it belongs to a task),
+   titled "Decision: <what was decided>". Use the decision record template in
+   `references/templates.md`: the decision in one line, why, what else was considered,
+   who decided, the date, links.
+3. **Say who decided.** "Decided by the user" or "Proposed by the assistant, approved by the
+   user". If you chose it yourself within what you were asked to do, say that and say it can
+   be reversed.
+4. **Link it** from the task with a short comment (a chip to the note, never a guessed id), so
+   it is found from the place people read.
+5. **Tell the user in one line** that you saved it ("Saved as a note: Decision: use the
+   monthly plan"), so a wrong record is easy to spot and fix.
+6. **A reversal replaces, it does not erase.** Mark the old note "superseded by <link>" and
+   write the new one. The history of why the view changed is the point.
+
+**Do not ask first.** Writing the note is routine and the user can edit or delete it; asking
+each time defeats the purpose, which is that the user does not have to remember. **Do ask**
+before you record something you are not sure was decided (it was only proposed): write
+"proposed" as the status, or ask which it is.
+
+**Keep private things private.** A decision about a person, a salary or a private plan goes
+in a personal note only if the user asked for one, not in a note a team can read.
 
 ## When to create a task
 
@@ -162,6 +209,25 @@ should not be lost: a bug you noticed, a follow-up, an improvement, a risk.
 - A merged pull request often auto-closes its task even if only part of the work shipped.
   After a merge, re-read the task: if something is left, set it back to `WIP` and say what.
 - Never set `Closed` on a task you only partly finished. Leave a comment with what remains.
+
+### After you change a task, check what hangs on it
+
+Updating the one task is not enough: its parent, its milestone and the tasks that wait on it
+read from it. After you close, reopen, block or finish a task, read these once and fix what is
+clearly yours to fix:
+
+- **Parent and ancestors.** When you close the last open child, re-read the parent (and its
+  parent, and the milestone). If its acceptance criteria are met, close it too, with a wrap-up
+  comment: a milestone whose five tasks are all closed should not stay open. If something is
+  left, say what in a comment instead of closing. The other way round: when a child starts,
+  a parent that reads `Open` should read `WIP`; a parent must not look idle while its child is
+  being worked.
+- **Tasks that were waiting on it** (`list_task_dependencies`, `get_task_blockers`). If this
+  was the last blocker, read the waiting task: it should no longer read `Blocked`, and a
+  one-line comment on it says what was unblocked. Do not assume the status followed by
+  itself; look.
+- **Say it in your closing comment** ("also closed the milestone", "unblocked `#PRJ-130`"),
+  so the user is not surprised by a status they did not set.
 
 ## When to ask first
 
