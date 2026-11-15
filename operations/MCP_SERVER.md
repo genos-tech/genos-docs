@@ -284,7 +284,7 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused. **With `AGENT_TASK_MOVE_PARITY` (default off, MIP-1609; see the project move below):** a `project_id` move whose task or sub-task is assigned to someone on neither the destination project nor its team is refused, and a move that goes through says `moved.notes_narrowed` / `moved.reporters_outside_destination` and an instruction as the first key, `tell_the_member` |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused. **With `AGENT_TASK_MOVE_PARITY` (on by default since 2026-11-16, MIP-1609; see the project move below):** a `project_id` move whose task or sub-task is assigned to someone on neither the destination project nor its team is refused, and a move that goes through says `moved.notes_narrowed` / `moved.reporters_outside_destination` and an instruction as the first key, `tell_the_member` |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -354,8 +354,9 @@ moved by either; that is the milestone's own menu in the app. `create_task`
 takes `parent_task_id` too, but not together with `milestone_id`.
 
 **Who is assigned, and what a project move ended** (MIP-1609, behind the third flag
-`AGENT_TASK_MOVE_PARITY`, **default off** until the grouped run, arm `task-move-parity`; both batch
-flags are on in production, so neither could protect this). With the flag on, `update_task`'s
+`AGENT_TASK_MOVE_PARITY`, **on by default since 2026-11-16**, after the grouped run, arm
+`task-move-parity`, 18 of 18 on the final code; both batch flags were already on in production, so
+neither could protect this). With the flag on, `update_task`'s
 project move does what the milestone move (`manage_milestone`, MIP-1583) and the app's own task
 save (MIP-1597, whatever the flag) already do:
 
@@ -395,9 +396,10 @@ save (MIP-1597, whatever the flag) already do:
   to a project they are on gives it back). Say so in your answer, in the language the member writes
   in, after saying the task moved."), only when there is something to say. `manage_milestone` has no such field.
 
-No tool description or parameter changes either way, so the prefix is the same with the flag on.
-With the flag off the results are byte-identical to before. **Rollback:** unset the flag or set it
-to `false` (nothing to migrate).
+No tool description or parameter changes either way, so the prefix is the same with the flag on
+and off. With the flag off (the rollback) the results are byte-identical to what they were before the
+flip. **Rollback:** set `AGENT_TASK_MOVE_PARITY=false` on the service and redeploy (nothing to
+migrate).
 
 **Start date, collaborators, tags and custom fields** (MIP-878) change what the
 task's side panel changes, with the same rules. `start_date` is `YYYY-MM-DD` and
