@@ -369,7 +369,8 @@ they are.
   are in that section: the "On it" mark, a fourth value of `set_item_importance`
   (`on_it`, MIP-1588), offered over MCP while `AGENT_PARITY_TOOLS` is on, which it
   is by default (the tool is MCP-only, so the in-app agent never sees it), and an
-  open follow-up on project field rules and templates (MIP-1589). Duplicating a
+  the follow-up on project field rules and templates (MIP-1589): decided on 2026-11-15 to enforce them, built behind
+  a second, off-by-default flag `AGENT_PARITY_FOLLOWUPS` (MCP_SERVER.md §3.2). Duplicating a
   task, watching or following one, pinning one and selecting several rows in the
   table are not in the app at all, so they are no gap.
 - **Over MCP:** at 63 tools, 94 of the 97 intents had a direct tool, up from 83.
