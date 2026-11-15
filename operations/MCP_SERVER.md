@@ -436,8 +436,8 @@ runs (arm `followups`, the second after the wording fixes below) and was then tu
 `AGENT_PARITY_FOLLOWUPS=false` on the service and a redeploy** (nothing is migrated back): the declarations, the prompt and
 every result are then byte-identical to what they were before the follow-ups (the fingerprint golden's `flags_off` state).
 With the flag on the declarations grow by about 250 characters, and the read and write tool lists by 362 and 554 bytes in
-the fingerprint golden; nothing measurable per ask. Known and accepted: `list_tasks` can still reach a task of a
-soft-deleted project (production has none; filed as a follow-up).
+the fingerprint golden; nothing measurable per ask. A task of a soft-deleted project reads as a missing task in every
+list, read and by-id tool (MIP-1621, below).
 
 - **A project's required fields (MIP-1589).** A project's owner or an editor can make due date, effort level,
   priority, tags, reporter and assignee required on the tasks created under it. The app's forms enforce that in the
@@ -489,14 +489,24 @@ soft-deleted project (production has none; filed as a follow-up).
   someone in the same team that the task had existed). The first run's deleted-project case showed the model still reaching such a task by search, so with the flag
   on `search_knowledge_base` (and `search_workspace`, the same function) also drops the hits that belong to a soft-deleted
   project (the index keeps them), and `get_task_history` and `get_task_blockers` answer "not found" for it. A project delete
-  in the app removes the row, so a project with `is_deleted` set is a legacy state. The write tools that load a task
-  (`add_comment`, `assign_task`, ...) still answer "has been deleted" for a deleted task and are not covered.
+  in the app removes the row, so a project with `is_deleted` set is a legacy state (MIP-1621 finished the job, next bullet).
+- **A soft-deleted project's tasks are not reachable (MIP-1621).** The first runs' deleted-project case showed the model
+  reaching such a task through `list_tasks` (the assignee and reporter branches of its ACL), then the timeline, and the
+  write tools loaded it. With the flag on, every list leaves such tasks out (the page, `has_more` and the counts are the
+  live set), and every tool that loads a task by id answers "Task N not found." for a deleted task or a task of a
+  soft-deleted project, after the team check and before the ACL check, with the same class, words and rows written as a
+  missing id (so `add_comment`, `assign_task`, `update_task`, `update_tasks_bulk`, the dependency, delivery, comment and
+  body tools no longer say "has been deleted" or "Not authorized"). MCP display ids of such a task do not resolve, and the
+  briefing, the timeline, item lines, unread digest and importance marks go through the same readable-task rule. With the
+  flag off nothing changes. The app's own paths (`can_access_task`, lists, the app search) are not behind the flag:
+  `operations/ACL_AUDIT.md`, section "a task of a soft-deleted project is not reachable".
 - **The second grouped run (2026-11-15, after the wording fixes) and the decision to turn the flag on.** The field-rule
   cases passed 12 of 12 (the model asks for the missing required fields, 3 calls, and never invents a value); the
   all-accounts calendar read passed 3 of 3 at 2.0 calls (4.3 before); one-account members passed 8 of 9 (one Japanese
   repetition still added a `list_calendars` call: accepted); the deleted-project case passed its shipped check 6 of 6,
-  but the model can still reach such a task through `list_tasks` (production has no soft-deleted project, so it is
-  theoretical). One to three repetitions each, not Railway's exact setup, no real Google multi-account read.
+  but the model could still reach such a task through `list_tasks` (production has no soft-deleted project, so it was
+  theoretical; MIP-1621 closed it and tightened the case to fail when the answer or a tool result names the task id or
+  the project). One to three repetitions each, not Railway's exact setup, no real Google multi-account read.
 
 **What the comment bubble does, over MCP** (MIP-1562, MIP-578 parity). In the app a task
 comment can be reacted to, flagged for later (and the flag marked done or removed), and added to
