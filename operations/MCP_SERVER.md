@@ -284,7 +284,7 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused. **With `AGENT_TASK_MOVE_PARITY` (default off, MIP-1609; see the project move below):** a `project_id` move whose task or sub-task is assigned to someone on neither the destination project nor its team is refused, and a move that goes through says `moved.notes_narrowed` / `moved.reporters_outside_destination` |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -352,6 +352,38 @@ moves. Send only one of `milestone_id`, `parent_task_id` and `project_id` per
 call, since each one decides where the task sits. A milestone row can't be
 moved by either; that is the milestone's own menu in the app. `create_task`
 takes `parent_task_id` too, but not together with `milestone_id`.
+
+**Who is assigned, and what a project move ended** (MIP-1609, behind the third flag
+`AGENT_TASK_MOVE_PARITY`, **default off** until the grouped run, arm `task-move-parity`; both batch
+flags are on in production, so neither could protect this). With the flag on, `update_task`'s
+project move does what the milestone move (`manage_milestone`, MIP-1583) and the app's own task
+save (MIP-1597, whatever the flag) already do:
+
+- **The people already assigned are judged against the destination.** If the task, or a sub-task
+  that goes with it, is assigned to someone who is on neither the destination project nor its team,
+  the move is refused before anything is written, in the milestone move's sentence: "This task can't
+  move to Archive: the assignee of WEB-12 is not on that project or its team, so they would keep
+  opening tasks that are no longer theirs to see. Ask the member who should take over, reassign with
+  `assign_task`, then move it again. Nothing was changed." (up to five display ids, then "and N
+  more"). The app's save says "Reassign them first (or send `assignee` with the move)" instead,
+  because it takes an assignee and `update_task` does not. As the tool only moves a task inside
+  your team, the person refused is in practice someone who **left the team** and was not unassigned
+  when they were removed (the removal's "unassign open work" box was cleared), or a guest of the
+  project the task leaves. A deleted sub-task moves along and is not judged; a teammate who is not
+  on the destination project is not refused (a new task there could be given to them too). A
+  project you cannot reach is still "not found" first, whoever is assigned.
+- **The result says what the move ended**, each only when it is not zero, so a move that ended
+  nothing answers exactly what it always did: `moved.notes_narrowed`, the task notes (of the task
+  and its sub-tasks) whose author lost their Owner role because they are not on the destination
+  project (the role is recorded and written back when the note moves to a project they are on,
+  whatever the flag: MIP-1583), and `moved.reporters_outside_destination`, how many different
+  people filed a moved task and are not on the destination or its team (they keep reading what they
+  filed; a reporter does not stop a move). The `__summary__` ends with the same clauses as the
+  milestone move's.
+
+No tool description or parameter changes either way, so the prefix is the same with the flag on.
+With the flag off the results are byte-identical to before. **Rollback:** unset the flag or set it
+to `false` (nothing to migrate).
 
 **Start date, collaborators, tags and custom fields** (MIP-878) change what the
 task's side panel changes, with the same rules. `start_date` is `YYYY-MM-DD` and
