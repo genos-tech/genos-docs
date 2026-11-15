@@ -2405,10 +2405,51 @@ message lists the ones that exist.
 
 | Concern | Where |
 | --- | --- |
-| **Rate limit** | `PublicApiThrottle`, 120/min per key, shared with the rest of the public API. Fails **open** on a Redis outage. |
+| **Rate limit** | `PublicApiThrottle`, 120/min per key, shared with the rest of the public API. Fails **open** on a Redis outage. Requests with no valid credential are limited per address, see "Limits" below. |
 | **Kill switch** | `AGENT_DISABLED_TOOLS` hides and refuses a tool here too — it names registry tools, so switching one off means everywhere, not just in the Genos UI. An MCP-only tool (§8) can be named in it too; the in-app typo check counts it as a real name. |
 | **Cost attribution** | Calls run inside `metered_request(surface="mcp")`, so `search_workspace`'s embedding spend lands on the team's ledger instead of `unattributed`. Filter `AiRequestCost` on `surface="mcp"` to see what an integration costs. |
 | **Spec** | `GET /api/public/v1/openapi.json` documents the route; a test fails if it is added without documenting it. |
+
+**Limits (MIP-1367, phase 1).** What the endpoint will read, how often a stranger may knock, and what is
+only being measured. Everything here is a failure-path change or a log line: a successful call, a tool
+declaration and a prompt are unchanged.
+
+- **Request size** (genos-api #901). `MCP_MAX_REQUEST_BYTES`, default 2,621,440 bytes (2.5 MiB, which is
+  Django's own `DATA_UPLOAD_MAX_MEMORY_SIZE`, so nothing that worked before is refused). The env var can
+  only lower it: above Django's setting the smaller of the two applies. It is read from the
+  `Content-Length` header before authentication and before any body parse. Over it: HTTP **413** with a
+  JSON-RPC error (`-32600`, `id: null`): "The request is N bytes; the limit is 2.5 MiB. Send less text per
+  call." (It used to be an HTML "Bad Request (400)" and an ERROR traceback in the log.) A POST with
+  `Transfer-Encoding` and no `Content-Length` (a chunked body) is answered **411**: Django's WSGI request
+  reads a body only as far as `Content-Length` says, so a chunked one arrived empty and an authenticated
+  call was dropped with a 202. The 401 and 503 answers no longer parse a body above 64 KiB to echo its
+  JSON-RPC `id` (it is `null` there). Write bodies keep their own cap (262,144 UTF-8 bytes,
+  `AGENT_MAX_BODY_BYTES`). A client that does not read the response while it is still sending a large body
+  may see a reset instead of the 413 (the server answers without draining the body).
+- **Requests with no valid credential** (genos-api #902). Counted per address, only when authentication
+  FAILED (a request that authenticates is never counted, so many people behind one address cannot lock a
+  valid caller out). `THROTTLE_MCP_ANONYMOUS`, default **300/min** per address; the 301st gets HTTP **429**
+  with `Retry-After` and a JSON-RPC body (`id: null`, `error.data = {"limit_reached": true, "category":
+  "mcp_anonymous"}`), without the body being read. The address is the one Railway's proxy wrote
+  (`NUM_PROXIES=1`: the last `X-Forwarded-For` entry), an IPv6 one by its /64. Fails open with Redis down. A
+  client doing it right makes one refused call, then signs in over OAuth (those endpoints have their own
+  limits). The authenticated limit (120/min per credential) is unchanged, and so is its bare
+  `{"detail": ...}` 429 body.
+- **How big a result is** (genos-api #903). The `perf.request` line of a `tools/call` ends with
+  `tool=<name> result_chars=<n>` (characters of the serialized text content; `bytes=` is the wire size).
+  A **shadow cap**, `MCP_RESULT_SHADOW_CAP_CHARS` (default 24,000), logs one
+  `mcp.result_over_shadow_cap tool= result_chars= cap=` line when a result is over it and does nothing else:
+  the caller gets the whole answer. It exists so a real cap can be chosen from what clients are sent. Names
+  and sizes only, never arguments or content.
+- **Text fields** (genos-api #904). A title or name that does not fit its column is refused in words
+  before anything is written, naming the field and the limit and saying nothing was changed: `create_task`,
+  `update_task`, `create_note`, `update_note` (255 characters), `create_todo_item` and `update_todo_item`
+  (title 512, category 64), `create_task_plan` (each task and the milestone, 255). They used to answer
+  "Failed to create ... (ref ...)", or "bug in Genos" for a to-do. `manage_milestone`, `manage_sprint`,
+  `manage_note_folder`, `manage_project`, `add_project_tag` and `manage_project_labels` already refused in
+  words. `search_workspace` over MCP refuses a `query` over 1,000 characters (`MCP_SEARCH_QUERY_MAX_CHARS`;
+  the in-app agent's own searches are not limited). No tool declaration changed: the limits are in the
+  refusal text, not in the schemas (adding `maxLength` would be a model-visible change).
 
 ### 6.1 Troubleshooting
 
@@ -2416,6 +2457,9 @@ message lists the ones that exist.
 | --- | --- |
 | `401` on every call | Key revoked, expired, or the header is missing the `ApiKey` scheme. |
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
+| `413`, "The request is N bytes; the limit is 2.5 MiB" | The request body is over `MCP_MAX_REQUEST_BYTES`. Send less text per call (split a long note across calls). |
+| `411`, "no Content-Length (it was sent chunked)" | The client streamed the body without a length. Send it as one body with a `Content-Length`. |
+| `429` with `category: "mcp_anonymous"` | More than 300 requests a minute from one address with no valid credential. Fix the credential or wait for `Retry-After`; a valid key from the same address is not affected. |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
 | Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment`, which `AGENT_PARITY_TOOLS` offers by default since 2026-11-15), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
