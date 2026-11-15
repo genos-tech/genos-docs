@@ -248,6 +248,49 @@ comment) did not re-check, so such a person was listed and told about a task the
   the model-visible goldens, so it waits for the grouped batch); the MCP-only descriptions say "a member of the project".
 - The activity feed (above) already hid such a task's rows from an outside collaborator.
 
+## 2026-11-15: task attachment delete and comment reactions (MIP-1582)
+
+**Status:** genos-api, one PR (the number is on the MIP-1582 task). Found while building the agent
+parity tools (MIP-1562, MIP-1563): those tools guarded these cases on their own path and the REST routes
+were left as they were. Nothing here was exploited (production has one user); it is correctness
+hardening, and nobody gains access.
+
+**Who may delete a task file: anyone who can open the task.** A project member or owner, the task's
+assignee, its reporter (`can_access_task`), whoever uploaded the file. This is the intended rule, not an
+oversight: `TaskAttachments` has no uploader column, so "only the uploader" cannot be enforced; the task's
+history row `attachment_added` names who added it. The agent's `delete_task_attachment` follows the same
+rule, through the same service (`services/task_attachment_manage`). A deleted (soft-deleted) task is
+refused like a missing one, on the page and in the tool: its media is already unreadable, and its files
+stay as they are. Narrowing the rule (uploader or project owner) is a product decision that needs the
+column first.
+
+`DELETE /api/v2/task/attachment/`:
+
+- **Order.** The row goes first, in one transaction, and the file leaves storage only after that has
+  committed. A rollback keeps both; a storage failure leaves an orphan file that nothing lists (logged with
+  the attachment id and the error type, never the path), instead of a listed file that is gone.
+- **Teammates' caches.** The task's `updated_at` is stamped and the change feed told, so a browser that
+  syncs "tasks changed since my checkpoint" drops the file. (Adding a file still does neither; follow-up.)
+- **A 204 has no body.**
+- **Ids are never reused.** The next id is one more than any number the task has ever had, read from the
+  larger of its live files and its history (`attachment_added` / `attachment_removed` carry the number). A
+  stale tab, or an agent approval that waited, can no longer delete a replacement that took the same
+  number. A task whose history is gone (a retention period, or files older than the history) falls back to
+  the live rows, the old rule.
+
+`POST|DELETE /api/v2/task/comment/reaction/`:
+
+- **One reaction per person, emoji and comment.** A repeat POST answers 200 with the row already there
+  (201 for a new one) and tells nobody again. A DELETE removes every copy of the caller's reaction.
+  Rows that doubled up before the fix are cleaned by `manage.py dedupe_task_comment_reactions` (dry run by
+  default, `--apply` removes later copies, counts only). A database unique constraint is possible after
+  that and is its own task (a migration).
+- **The comment must exist.** A missing, deleted or another task's comment is "Comment not found." (404).
+- **The emoji follows the agent's rule** (`task_comment_reactions.check_emoji`): a Unicode emoji or the
+  team's `:name:`, at most 64 characters, no text, spaces or control characters. Removal matches the stored
+  string as it is, so a reaction written before the rule stays removable.
+- **The team is the task's.** `team_id` in the body (or the query) is accepted and not read.
+
 ## Scale
 
 **208 endpoints audited. 207 findings stand, 1 refuted by the adversarial pass.**
