@@ -439,7 +439,14 @@ prompt and every result are byte-identical with it off (the fingerprint golden).
   priority or effort label, `today + N days`, tag names that still exist) and `task_templates` (`names` of the project's
   own templates, fenced as the workspace's own text; `default`), each only when the project has something to say. The ACL
   is the app's: both of the app's own reads (`ProjectTaskFieldRulesView`, `ProjectTaskTemplateView`) require membership
-  of the project, and so does `list_project_tags`.
+  of the project, and so does `list_project_tags`. **The first grouped run (2026-11-15) failed this case 12 of 12**: the model
+  read the rules and then filled the required fields itself with values it made up (priority "Normal", a due date a week
+  out) and proposed the create, so the refusal (which fires only for a field that is missing) never ran. A server cannot
+  tell an invented value from the member's, so the fix is wording, with the flag on: `task_field_rules` carries a `note`
+  (only when something is required) saying a required field comes from the member, to ask when they gave none and never to
+  choose a value, and that only a value in `defaults` may be filled in without asking; and `create_task` and
+  `create_task_plan` each end their description with one sentence to the same effect. The refusal sentence is unchanged.
+  Side effect: the flag adds one `list_project_tags` read before a create (3 calls instead of 2).
 - **All the member's calendars in one call (MIP-1607).** `list_calendar_events` accepts `account: "all"`: every connected
   Google account of the caller is read in one call, each event tagged with its `account_id` and sorted by start; an account
   that cannot be read is reported in `failed_accounts` with a fixed reason (never an address); only the caller's own
@@ -447,14 +454,23 @@ prompt and every result are byte-identical with it off (the fingerprint golden).
   (`max_results`, default 50, at most 100) and the answer holds at most 100 events and at most 10 accounts. A read of the
   default account for a member with several accounts also carries a `hint` that says only the default was read. Measured
   before this: a Japanese calendar read took 4.3 calls instead of 2.3 because the model read each account separately. With
-  the flag off `"all"` is refused as the unknown account it always was.
+  the flag off `"all"` is refused as the unknown account it always was. **The first grouped run met the goal for members
+  with several accounts (12 of 12 with one `list_calendar_events` call and `account: "all"`, 2.0 to 2.3 calls, US$0.04 to
+  US$0.05 an ask), but a member with ONE account was sent an `account` in most runs.** The flag-on description now says to
+  omit `account` unless the member names an account or asks for all of them. An unasked `account: "all"` from a one-account
+  member is accepted (it reads the same single account at the same cost); a specific account id is not, which the eval case
+  now checks (`args_not_match`).
 - **Mentions (MIP-1590).** While the flag is on: the title or name in a mention bullet of the system prompt is fenced and
   cleaned like message text (in production, with `AGENT_PARITY_TOOLS` on, a bullet already carries only the item's id since
   MIP-1585, so this matters only for the rollback arm); when an approval resumes, the objects a mention names are **read
   again with the asker's current access** (one that became unreadable reads like a missing one and is reported in
   `dropped_references`); `fetch_task` and the mention resolver treat a task of a soft-deleted project like a missing task,
   and `fetch_task` answers a deleted task exactly as it answers a missing one (it said "has been deleted", which told
-  someone in the same team that the task had existed).
+  someone in the same team that the task had existed). The first run's deleted-project case showed the model still reaching such a task by search, so with the flag
+  on `search_knowledge_base` (and `search_workspace`, the same function) also drops the hits that belong to a soft-deleted
+  project (the index keeps them), and `get_task_history` and `get_task_blockers` answer "not found" for it. A project delete
+  in the app removes the row, so a project with `is_deleted` set is a legacy state. The write tools that load a task
+  (`add_comment`, `assign_task`, ...) still answer "has been deleted" for a deleted task and are not covered.
 
 **What the comment bubble does, over MCP** (MIP-1562, MIP-578 parity). In the app a task
 comment can be reacted to, flagged for later (and the flag marked done or removed), and added to
