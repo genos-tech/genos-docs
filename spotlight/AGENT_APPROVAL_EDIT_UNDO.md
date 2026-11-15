@@ -197,14 +197,15 @@ language, so no English copy lives on the server: the MIP-929 rule) to the card'
 | `current` | Update and delete only: the event as Google has it *now* (`summary`, `start_iso`, `end_iso`, `all_day`, `time_zone`, `location`, `description` (cut at 1,000 characters), `attendees` (addresses, at most 50), `add_meet`), keyed by the argument names a change uses so the card can diff old and new. Left off when Google could not be read |
 | `event_found` | `false` when Google says there is no such event on that account and calendar (a delete or an update on the wrong account); then there is no `current` |
 
-**The zone a naive time is sent in** (flag on). Google's rule (events.insert / patch, `start.dateTime`): "A time
+**The zone a naive time is sent in** (flag on or off). Google's rule (events.insert / patch, `start.dateTime`): "A time
 zone offset is required unless a time zone is explicitly specified in `timeZone`". The tools used to send a naive
 "YYYY-MM-DDTHH:MM:SS" with neither when the model gave no `time_zone`, which Google rejects (HTTP 400), so the
-card's "read in `member_time_zone`" was a promise the request did not keep. While the flag is on the tool sends
+card's "read in `member_time_zone`" was a promise the request did not keep. The tool sends
 `timeZone` = the model's `time_zone`, else the member's zone, for a timed value with no offset (create, and an
 update that moves an event); a value with an offset, an all-day date and a zone the model named are left as they
 are. The app has nothing to mirror: its form turns the local time into an instant (`toISOString()`), so its body
-always carries a `Z`. With the flag off the request is what it always was. Compare `current.start_iso` (offset)
+always carries a `Z`. This part is not behind the flag (decided 2026-11-15): with the flag off the same request was rejected with
+HTTP 400, so it is sent in the member's zone either way; the card keys above are still flag-only. Compare `current.start_iso` (offset)
 with the proposed time as instants, the proposed one read in `time_zone` or `member_time_zone`.
 
 `current` is read **once, at the pause** (`_friendly_arguments(card=True)`), not for the start event after an
