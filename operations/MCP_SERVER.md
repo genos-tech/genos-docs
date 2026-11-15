@@ -2625,7 +2625,29 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   the team, the tool and the call's other arguments, valid for an hour; any wrong one gets the same sentence,
   checked before the tool runs. It is an offset: a row added between two pages shifts the next by one.
 - **Not here:** dropping `indent=2` or the `structuredContent` copy, the weight of `tools/list`, tool groups,
-  `maxLength` in the schemas, and the per-plan limits (phase 3).
+  `maxLength` in the schemas. The per-plan limits are the next paragraph (phase 3).
+
+**Limits by plan (MIP-1367, phase 3; DARK; genos-api #913 and #914).** Volume and reach limits per plan, built on the tier system (`SEARCH_ENGINE["TIER_QUOTAS"]`, one capability key per limit, `None` = unlimited). Which TOOLS a plan gets is not here (MIP-1614): every plan's tool list is as before. Safety caps (request size, result size, per-field text, titles, write bodies) are the same for every plan and are constants of the phase 1 and 2 modules, never in `TIER_QUOTAS`.
+
+- **The switch.** Env var `MCP_TIER_LIMITS_MODE` on the api service, read on every call: `off` (default, and any other value): nothing at all; `shadow`: computes against the proposed numbers below and logs `mcp.tier_would_limit tier= category= limit= used= tool=` (names and numbers only, once per bucket and minute), changes nothing; `enforce`: applies the live `TIER_QUOTAS` values, which are `None` for every plan until each is flipped (so `enforce` as shipped equals `off`). **Rollback = unset the variable.**
+- **The numbers** (proposed, dark; Ken, 2026-11-15, initial values; each is one line in `MCP_TIER_LIMITS_PROPOSED`, `origin/services/mcp_tier_limits.py`, pinned by a test; this table is generated from it by `proposed_table_markdown()`). Free has no MCP:
+
+  | Limit | Core | Pro | Max | Enterprise |
+  | --- | --- | --- | --- | --- |
+  | MCP calls per minute, per key or connected app | 60 | 120 | 240 | unlimited |
+  | MCP calls per day, per person across all keys and apps | 3,000 | 10,000 | 30,000 | unlimited |
+  | `search_workspace` calls per day | 100 | 300 | 1,000 | unlimited |
+  | API keys per person (new ones only) | 3 | 10 | 25 | unlimited |
+  | Connected AI apps per person (new ones only) | 3 | 10 | 25 | unlimited |
+  | `update_tasks_bulk` items per call | 10 | 30 | 30 | unlimited |
+  | `create_task_plan` tasks per call | 10 | 20 | 20 | unlimited |
+  | Largest list page a caller may ask for | 50 | 100 | 100 | unlimited |
+  | Chat history MCP reads can reach | follows plan | follows plan | follows plan | unlimited |
+
+- **What each does.** Calls per minute are counted per credential (a key or a connected app), calls per day and `search_workspace` per day per person across all keys and apps; only `tools/call` counts. Heavy calls (`get_my_briefing`, `get_timeline`, `search_workspace`, `get_item_line`) weigh 5 against both the minute and the day counter. API keys and connected apps are limits on creating a NEW one (existing ones keep working; hide, never delete). Bulk sizes refuse a call with more items than the plan allows (Core 10, Pro and Max keep today's 30 and 20). A page larger than the plan allows is refused, and a paged list that would default to 100 is given the plan's page size. Chat reads (`get_chat_thread`, `list_my_mentions`, `get_timeline` of a thread or chat) follow the app's own per-viewer message window (Core 365 days, Pro and up unlimited): older messages are hidden, never deleted. Search already applies it to chat chunks, and the briefing looks back at most 31 days.
+- **How a limit answers.** A transport limit is HTTP **429** with `Retry-After` and a JSON-RPC error (`-32600`) whose `error.data` is `{"limit_reached": true, "used": N, "limit": N, "category": "mcp_per_minute" | "mcp_per_day" | "mcp_search_daily", "retry_after": S}`; the message says what to do. A tool limit is a normal result with `isError: true`, a sentence ("`update_tasks_bulk` takes at most 10 updates per call on your plan, and this call has 30. Nothing was changed. Send 10 now and the rest in another call.") and `_meta {"genos/limit": {limit_reached, category, used, limit}}`. Creating a key or connecting an app over the limit is a 429 `{error, limit_reached, used, limit, category: "mcp_api_keys" | "mcp_connections"}`. The authenticated REST 429 (`PublicApiThrottle`, 120/min per credential, in front of all of this) is unchanged.
+- **Failure policy.** A plan that cannot be looked up is held to Core's row, never "unlimited". A missing key is unlimited. A store that is down: the per-minute limit counts in this process against the plan's own number, the daily totals against Core's; shadow skips the measurement.
+- **Flipping a limit.** Copy its proposed value into that tier's row in `TIER_QUOTAS`, then set the mode to `enforce` (it applies every non-None value, so flip one at a time and set the mode last). Safe order: new API keys and connected apps, then the daily totals, then bulk and page sizes and the history window, per minute last: `PublicApiThrottle`'s 120 a minute sits in front, so Max's 240 needs it raised for MCP first.
 
 ### 6.1 Troubleshooting
 
@@ -2636,6 +2658,9 @@ around the shared tool functions), so the in-app agent's results are byte-identi
 | `413`, "The request is N bytes; the limit is 2.5 MiB" | The request body is over `MCP_MAX_REQUEST_BYTES`. Send less text per call (split a long note across calls). |
 | `411`, "no Content-Length (it was sent chunked)" | The client streamed the body without a length. Send it as one body with a `Content-Length`. |
 | `429` with `category: "mcp_anonymous"` | More than 300 requests a minute from one address with no valid credential. Fix the credential or wait for `Retry-After`; a valid key from the same address is not affected. |
+| `429` with `category: "mcp_per_minute"`, `"mcp_per_day"` or `"mcp_search_daily"` | A plan limit (only while `MCP_TIER_LIMITS_MODE=enforce` and that limit has a value for the plan). `Retry-After` says when to try again; the message says which limit. A heavy call counts as 5. |
+| A tool answers `isError` with `_meta["genos/limit"]` | A bulk size, a page size or a chat window above the plan's. The sentence says the number to use. |
+| `429` creating an API key or connecting an app, `category: "mcp_api_keys"` or `"mcp_connections"` | The person has as many active as the plan allows. Revoke or disconnect one; existing ones keep working. |
 | An answer ends with a `truncated` block, or a field ends `[… N more characters not shown …]` | `MCP_RESULT_LIMITS` is on and the answer was over a cap. `truncated.next_call` says the narrower call; read a long note or task in parts with `offset`, a long list with `cursor` (§6, "Result limits"). Turn it off by unsetting the variable. |
 | "That `cursor` is not valid for this call" | A cursor is for the same person, tool and arguments, and lasts an hour. Call again without `cursor`. |
 | `update_note` / `update_task` says "You have read only part of this ..." | Switch on, and the caller read the item in parts. A whole-body replace needs a complete read first; for a task use `body_append`, `body_prepend` or `body_replace`. |

@@ -97,7 +97,8 @@ tightened 10 → 5 MB.
 (incl. the capability ladder above), `test_creation_caps`,
 `test_message_retention`, `test_upload_size_tiers`,
 `test_agent_features_endpoint`, `test_stripe_billing`,
-`test_credit_benchmark`. Changing one means changing the doc AND the
+`test_credit_benchmark`, and, for the MCP volume numbers below (proposed,
+dark), `test_mcp_tier_limits` and `test_mcp_key_connection_caps`. Changing one means changing the doc AND the
 tests, on purpose.
 
 | Dimension | free | core | pro | max | enterprise | Cost driver |
@@ -113,6 +114,20 @@ tests, on purpose.
 | `note_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 5 | 25 | 50 | 100 | 200 | per-file media storage |
+
+**MCP volume limits (proposed, dark: MIP-1367 phase 3).** Volume and reach only; which tools a plan gets is MIP-1614 and is not in this table. Every live value is `None` (unlimited) until flipped one at a time, and `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) is off by default; the numbers below are the *proposed* ones, pinned in `MCP_TIER_LIMITS_PROPOSED` (`genos-api/origin/services/mcp_tier_limits.py`), initial values Ken may tune. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
+
+| Limit | Core | Pro | Max | Enterprise |
+| --- | --- | --- | --- | --- |
+| MCP calls per minute, per key or connected app | 60 | 120 | 240 | unlimited |
+| MCP calls per day, per person across all keys and apps | 3,000 | 10,000 | 30,000 | unlimited |
+| `search_workspace` calls per day | 100 | 300 | 1,000 | unlimited |
+| API keys per person (new ones only) | 3 | 10 | 25 | unlimited |
+| Connected AI apps per person (new ones only) | 3 | 10 | 25 | unlimited |
+| `update_tasks_bulk` items per call | 10 | 30 | 30 | unlimited |
+| `create_task_plan` tasks per call | 10 | 20 | 20 | unlimited |
+| Largest list page a caller may ask for | 50 | 100 | 100 | unlimited |
+| Chat history MCP reads can reach | follows plan | follows plan | follows plan | unlimited |
 
 `model_daily` is **not written by hand** — it is derived per cost class from
 [`genos-api/apis/llm_models.yaml`](../../genos-api/apis/llm_models.yaml), the
@@ -214,6 +229,7 @@ blocks a write and never hides data.
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |
 | Note creations (monthly) | personal/task/chat note REST creates + `create_note` tool (one shared cap) | 429 / `ToolError` |
 | Upload size | every attachment endpoint **and all four avatar endpoints** (api #293) via `views/utils/upload_limits.check_upload_size`; the client guard resolves the same tier value (fe #371) | 413 with the same `limit_reached` payload |
+| MCP volume limits (dark; proposed, see §1.2) | `views/public/mcp/limit_gate.py` (`McpView._dispatch`: per minute, per day, search per day; `_call_tool`: bulk size, page size, chat window), `history_window.py` (`get_chat_thread`), `api_key_views.ApiKeyListCreateView.post` and `mcp_consent_views.McpConsentDecisionView.post` (new keys and connected apps only); accessors in `services/mcp_tier_limits.py` | 429 `{limit_reached, used, limit, category}` (JSON-RPC shaped with `Retry-After` on the MCP route), or an `isError` tool result; a plan that cannot be looked up is Core's row |
 | Message retention | `MessagesDeltaView` / `ThreadMessagesDeltaView` (filter + `retention` envelope key), `MessageDetailView` (404), and the RAG retrieval filter (§6) | hidden rows + frontend banner |
 
 > **Upload size is enforced in two places, and only one of them is the
