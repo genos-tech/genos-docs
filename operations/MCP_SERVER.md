@@ -154,7 +154,7 @@ this paragraph and the test's constants together.
 | `get_current_user` | Who the key acts as |
 | `get_team_members` | Team members and their ids |
 | `list_project_members` | Members of **one** project — who may be assigned work there |
-| `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. It also lists the **team's project labels** with their `label_id` and whether this project carries each. To add a tag use `add_project_tag` |
+| `list_project_tags` | What a task in **one** project can carry: its tags, its own custom fields (name, type, and the options of a tag field) and its saved filters. It also lists the **team's project labels** with their `label_id` and whether this project carries each. To add a tag use `add_project_tag`. **With `AGENT_PARITY_FOLLOWUPS` (off by default, §3.2 "Follow-ups"):** `task_field_rules` (the fields a new task in the project must have, and the project's defaults) and `task_templates` (the names of the project's own task templates, never their bodies), each only when the project has something to say; members of the project only, as the app's own reads of both are |
 | `list_sprints` | Sprints in your projects, active first, with the `sprint_id` that `list_tasks`, `manage_milestone`, `manage_sprint` and `delete_sprint` take |
 | `get_sprint_summary` | One sprint in depth: task counts by status and priority, how many are overdue, days left, and its milestones |
 | `list_my_chats` | Your own chats — direct, group, multi-person and project — newest activity first; find one by name with `query` (§3.6) |
@@ -164,7 +164,7 @@ this paragraph and the test's constants together.
 | `list_uncompleted_todos` | Your open to-dos, each with any pending reminder |
 | `list_today_todos` | Your to-dos for today, each with any pending reminder |
 | `list_calendars` | Your Google Calendars. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** every connected Google account's calendars, each tagged with its `account_id`, and an `accounts` list (the address of each); `account` limits it to one |
-| `list_calendar_events` | Your Google Calendar events in a date range. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` reads another connected Google account (omitted: the default, the first), and the result says which account it read |
+| `list_calendar_events` | Your Google Calendar events in a date range. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` reads another connected Google account (omitted: the default, the first), and the result says which account it read. **With `AGENT_PARITY_FOLLOWUPS` (off by default, §3.2 "Follow-ups"):** `account: "all"` reads every connected Google account of the caller in one call, each event tagged with its `account_id`, and an account that cannot be read is reported in `failed_accounts` |
 | `get_calendar_event` | **Offered while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15, §3.2); not offered with the flag off.** One Google Calendar event by its `event_id` (with the `calendar_id` and `account` it was listed with): title, description, start and end, attendees, links |
 | `get_my_blockers` | What blocks you, and who you are holding up |
 | `list_my_inbox` | Your inbox: notifications, and the requests waiting on you |
@@ -284,7 +284,7 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id` |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (off by default, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -292,11 +292,11 @@ all, and is refused with an actionable message if it asks for one anyway
 | `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
-| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent |
+| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent. **With `AGENT_PARITY_FOLLOWUPS` (off by default, §3.2 "Follow-ups"):** a task that lacks a field the project requires is refused, naming the fields |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
-| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** each task takes `status` and `template` |
+| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** each task takes `status` and `template`. **With `AGENT_PARITY_FOLLOWUPS` (off by default, §3.2 "Follow-ups"):** a task or a new milestone that lacks a field the project requires refuses the whole plan, row by row |
 | `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `action: "convert"` turns a root task (`task_id`) into a milestone and a milestone (`milestone_id`) back into a task, and `update` with `project_id` moves the milestone to another project |
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
@@ -411,6 +411,50 @@ redeploy; nothing is migrated back.
 before approval), and `create_task` with any of the four still can. The approval card shows
 each new field, and the body the template fills in; `status` is the one of the four a person
 may edit before approving.
+
+**Follow-ups behind a second flag, `AGENT_PARITY_FOLLOWUPS`** (MIP-1589, MIP-1607, MIP-1590; **off by default**).
+`AGENT_PARITY_TOOLS` is on in production since 2026-11-15, so it can no longer protect a new model-visible
+change; the follow-ups to the parity batch have their own flag. It is measured in one grouped run (arm `followups`)
+before it is considered for the default; **until then production is exactly what it was**: the declarations, the
+prompt and every result are byte-identical with it off (the fingerprint golden). Rollback: leave it unset or
+`AGENT_PARITY_FOLLOWUPS=false`.
+
+- **A project's required fields (MIP-1589).** A project's owner or an editor can make due date, effort level,
+  priority, tags, reporter and assignee required on the tasks created under it. The app's forms enforce that in the
+  browser; the REST create endpoint never looks at the rules, so before this a task made by an agent or an MCP client
+  could be one the form would have refused. With the flag on, `create_task`, each task of `create_task_plan` and the
+  plan's new milestone are held to the same rules: a task that lacks a required field is refused, in a sentence that
+  names the fields (`priority, due_date`), names the project's default for one that has a default, and says nothing was
+  created, so the model asks the member. A plan is refused whole with the row named (`tasks[2]: project 7 requires
+  due_date`), like any other bad row. In the app the refusal reaches the model **before the approval card**, so a member
+  is never asked to approve a create that would fail; the tool checks again when it runs (MCP has no card; a rule may
+  change while a card waits). Three deliberate limits: a `tags` rule is inactive while the project has no tags (as in the
+  app); the reporter is never missing (a task is reported by its caller, as the form seeds the creator); **defaults are
+  not applied** (the form fills them in, a tool does not change what the model sent). `update_task` is judged only when it
+  **clears** a required field (`due_date: ""`, `tags: []`): the app enforces the rules at creation, so an unrelated edit of
+  an older task that never had the field is left alone. The refusal names no project (only its id) and says nothing to
+  someone who may not write in the project: they get the refusal they always got.
+- **Reading the rules and the templates (MIP-1589).** `list_project_tags` returns `task_field_rules`
+  (`required`: the tool parameters a new task must carry; `defaults`: the project's defaults that are safe to show: a
+  priority or effort label, `today + N days`, tag names that still exist) and `task_templates` (`names` of the project's
+  own templates, fenced as the workspace's own text; `default`), each only when the project has something to say. The ACL
+  is the app's: both of the app's own reads (`ProjectTaskFieldRulesView`, `ProjectTaskTemplateView`) require membership
+  of the project, and so does `list_project_tags`.
+- **All the member's calendars in one call (MIP-1607).** `list_calendar_events` accepts `account: "all"`: every connected
+  Google account of the caller is read in one call, each event tagged with its `account_id` and sorted by start; an account
+  that cannot be read is reported in `failed_accounts` with a fixed reason (never an address); only the caller's own
+  accounts can be named (a foreign id is refused as before). Each account is read with the same caps as a single read
+  (`max_results`, default 50, at most 100) and the answer holds at most 100 events and at most 10 accounts. A read of the
+  default account for a member with several accounts also carries a `hint` that says only the default was read. Measured
+  before this: a Japanese calendar read took 4.3 calls instead of 2.3 because the model read each account separately. With
+  the flag off `"all"` is refused as the unknown account it always was.
+- **Mentions (MIP-1590).** While the flag is on: the title or name in a mention bullet of the system prompt is fenced and
+  cleaned like message text (in production, with `AGENT_PARITY_TOOLS` on, a bullet already carries only the item's id since
+  MIP-1585, so this matters only for the rollback arm); when an approval resumes, the objects a mention names are **read
+  again with the asker's current access** (one that became unreadable reads like a missing one and is reported in
+  `dropped_references`); `fetch_task` and the mention resolver treat a task of a soft-deleted project like a missing task,
+  and `fetch_task` answers a deleted task exactly as it answers a missing one (it said "has been deleted", which told
+  someone in the same team that the task had existed).
 
 **What the comment bubble does, over MCP** (MIP-1562, MIP-578 parity). In the app a task
 comment can be reacted to, flagged for later (and the flag marked done or removed), and added to
@@ -2803,8 +2847,8 @@ written, before the flip.
 **Now offered: "On it".** MIP-1588 (genos-api #877, merged): "On it", the member's own "I am on it"
 mark, as a fourth value of `set_item_importance`, behind the same flag (the "On it" row below). It
 ships with the flip, so it is **offered by default since 2026-11-15**, and the tool's values in §3.1
-include it; with the flag off (the rollback) it is the three values it had before. **Open follow-up
-decision:** MIP-1589, about the project-settings findings (**What this leaves**, below).
+include it; with the flag off (the rollback) it is the three values it had before. **Decided on
+2026-11-15:** MIP-1589, about the project-settings findings (**What this left**, below).
 
 **What stays in the app.** Each reason below was checked against the code on 2026-11-15; where an
 earlier task recorded the decision it is named, and where none did, MIP-1565 records it.
@@ -2812,8 +2856,8 @@ earlier task recorded the decision it is named, and where none did, MIP-1565 rec
 | UI action | Agent / MCP | Decision | Reason | Where decided |
 | --- | --- | --- | --- | --- |
 | Define or change a project's custom fields: names, types, options (`ModalManageCustomFields.tsx`) | Reads the definitions (`list_project_tags`); sets a task's values (`custom_fields` on `create_task` and `update_task`) | UI only | The definitions are the project's schema, and the app lets only its owner or an editor change them. Nothing rewrites task rows when one changes, but dropping a field or an option leaves values on tasks that no reader shows any more (`ProjectCustomFieldsView`). It is rare setup, and a tool costs every request (§3) | MIP-1565; the read side is MIP-877 |
-| Which fields a project requires, and their defaults (`ModalCustomizeTaskFields.tsx`) | Neither reads nor follows them: no tool returns the rules, and the create endpoints never check them | UI only (see **What this leaves**) | They are a rule of the app's create form: the server never enforces them by design (`ProjectTaskFieldRulesView`), so a tool that set them could not hold an agent to them. A save replaces the whole set; only the owner or an editor may | MIP-1565; open follow-up MIP-1589 |
-| Task body templates: create, edit, delete, choose the project's default (`ModalManageTaskTemplates.tsx`) | Uses them, does not manage them: `template` on `create_task` and `create_task_plan` (behind the flag) and the project's default fill a body. No tool lists the template names | UI only | A template is starting text, copied into a task when the task is made; editing or deleting one never touches an existing task (`ProjectTaskTemplateView`), so the reason is need, not risk: an agent can write the body it wants, and a template is authored in the app's own editor | MIP-1565; the use is MIP-1561; open follow-up MIP-1589 |
+| Which fields a project requires, and their defaults (`ModalCustomizeTaskFields.tsx`) | Behind `AGENT_PARITY_FOLLOWUPS` (off by default): reads them (`list_project_tags` returns `task_field_rules`) and follows them (`create_task`, `create_task_plan` refuse a task that lacks a required field; `update_task` refuses to clear one). Does not set them. With the flag off: neither reads nor follows them | UI only to **set**; read and held to them behind the second flag | A save replaces the whole set; only the owner or an editor may (`can_manage`, not only the owner as an older docstring said). The REST create endpoint still never enforces them; the tools do while the flag is on | MIP-1565; MIP-1589 |
+| Task body templates: create, edit, delete, choose the project's default (`ModalManageTaskTemplates.tsx`) | Uses them, does not manage them: `template` on `create_task` and `create_task_plan` (behind the flag) and the project's default fill a body. `list_project_tags` returns the names (not the bodies) behind `AGENT_PARITY_FOLLOWUPS`; with that flag off no tool lists them | UI only | A template is starting text, copied into a task when the task is made; editing or deleting one never touches an existing task (`ProjectTaskTemplateView`), so the reason is need, not risk: an agent can write the body it wants, and a template is authored in the app's own editor | MIP-1565; the use is MIP-1561; the names are MIP-1589 |
 | Sprint cadence: length, anchor day, auto-roll, how many sprints ahead (`SprintConfigDialog.tsx`) | One sprint at a time: `manage_sprint` creates or edits it, `list_sprints` reads | UI only | Saving the cadence makes the server create the upcoming sprints, and a changed anchor or length first moves every future sprint: the dialog works the new dates out in the browser and sends one update per sprint. A tool would have to copy that client logic onto the server | MIP-1565; single sprints are MIP-882 |
 | Saved filters: save, rename, delete (`SavedFiltersMenu.tsx`) | Reads them (`list_project_tags` lists each with the selection it stores); filters with `list_tasks` | UI only | A saved filter is a remembered setting of the table's filter bar. No task refers to it and any project member may change any of them (`ProjectSavedTaskFilterView`), so it is harmless, and an agent has no filter bar: it passes its filters to `list_tasks` | MIP-1565; the read side is MIP-877 |
 | Rename or delete a project tag | `add_project_tag` adds one; `list_project_tags` reads them | UI only | The one definition change that does rewrite every task that carries the tag (`ProjectTagsView`, and `add_project_tag.py` says so) | MIP-882 (§3.2) |
@@ -2842,13 +2886,13 @@ flag off (the rollback). **Decided on 2026-11-15:** an agent may set it, on the 
 fourth value of `set_item_importance` behind the flag (MCP only: the in-app agent has no importance
 tools). It ships with the flip.
 
-**What this leaves.** Three things found while checking the project-settings rows, filed as an
-**open follow-up decision, MIP-1589**; nothing here is a request and none is decided. (1) An
-agent-made task is not held to a project's required fields: the code says the create endpoints never
-consult the rules, and no agent tool does either. (2) No tool returns a project's field rules, so an
-agent cannot know them. (3) An agent can name a body template but no tool lists the names a project
-has. Whether an agent should read the rules, be held to them, or list the templates is for MIP-1589
-to decide; until then all three stay as described.
+**What this left, and what was decided.** Three things found while checking the project-settings rows (MIP-1589):
+an agent-made task was not held to a project's required fields; no tool returned the field rules; no tool listed the
+template names. **Decided on 2026-11-15 (the maintainer delegated it):** enforce. A project owner who sets required
+fields means every task, so an agent either fills them or is told which are missing. It is built behind the second
+flag `AGENT_PARITY_FOLLOWUPS` (§3.2 "Follow-ups"), which is off by default until one grouped run measures it. Not
+covered: milestones created with `manage_milestone` (the app holds them to the same rules; the plan tool's new
+milestone is covered), the project move of `update_task`, and filling a project's defaults.
 
 ---
 
