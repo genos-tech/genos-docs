@@ -2525,7 +2525,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   `update_note` or `update_task` with `content_text` (the argument that REPLACES the whole body) on that
   item is refused in words, nothing changed ("You have read only part of this note ... Read it
   completely first, or ..."), until they read it completely. The memory is a cache marker per person and
-  item (one hour; `body_paging.remember_read`); a cache that fails makes no refusal (fail open). Partial
+  item (one hour; `body_paging.remember_read`; `personal`, `team` and `shared` notes are one family); a cache that fails makes no refusal (fail open). Partial
   edits (`body_append`, `body_prepend`, `body_replace`) and title-only changes are not refused. So a note
   of more than about 20,000 characters cannot be rewritten whole over MCP (there is no partial edit for a
   note: make the change in the Genos app).
