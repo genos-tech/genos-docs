@@ -4,6 +4,33 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## genos-workflow and genos-product-team
 
+### genos-workflow v0.3 (2026-11-15)
+Added three rules from real use. `genos-product-team` is unchanged (it already points to the
+decision record template in `genos-workflow`).
+
+1. **Every decision gets its own note, written when it is made, without asking.** A new
+   "Decisions" section: what counts, search first, who decided, link it from the task, tell the
+   user in one line, a reversal marks the old note "superseded" instead of erasing it. The
+   decision record template got "Decided by", a short "Why" and "Links".
+   Real situation: the reason behind a choice lived only in a chat or a comment, and later nobody
+   could say why it was made. This is for everyone's work, not only software.
+2. **Use the task's note as its running recap**, created when work starts and edited as it goes,
+   so a person who comes back can catch up from one place. Real situation: the information a
+   user wanted to re-read was spread over many comments.
+3. **After you change a task, check what hangs on it:** close a parent or milestone whose
+   children are all closed (with a wrap-up comment), set a parent to WIP when a child starts,
+   and re-read the tasks that were waiting on it. Real situation: all tasks of a milestone were
+   closed and the milestone stayed open, and a task that had been waiting kept reading Blocked.
+
+Open questions to settle by using it:
+
+- Do assistants write decision notes reliably, and are they found later (is "search first" enough
+  to avoid duplicates)?
+- Is one note per decision too many for small teams? The threshold ("someone could later ask why
+  we did it this way") may need tuning.
+- Should the same rules also reach clients that do not load skills, through the connector's own
+  instructions?
+
 ### v0.2 (2026-11-14)
 Added: **when you finish a task, leave one completion comment, always in the same shape.**
 Real situation: an assistant prepared several PRs for one task and left separate comments, some

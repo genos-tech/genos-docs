@@ -9,8 +9,9 @@ was not here. Use absolute dates. Replace the examples with your own words.
 > **Starting.** Reading `#PRJ-123` and the linked note. Plan: (1) reproduce, (2) fix,
 > (3) add a test. I will not touch the export code.
 
-### Decision
-> **Decision: keep the old endpoint, add a new one.**
+### Decision (the comment that points to the decision note)
+> **Decision: keep the old endpoint, add a new one.** Saved as a note: `Decision: keep the old
+> endpoint` (link).
 > Why: three clients still call the old one. Option rejected: changing it in place (breaks
 > them). Reversible: yes. Needs your OK: no.
 
@@ -55,18 +56,27 @@ work. Link it from a comment. Edit it as the facts change; do not start a second
 same topic.
 
 ### Decision record
+One note per decision, titled "Decision: <what was decided>". Create it when it is decided,
+link it from the task, tell the user in one line. Keep it short: a decision record that takes
+longer to read than the decision is not read.
 ```
 # Decision: <what was decided>
 Date: 2026-03-04   Status: decided | proposed | superseded by <link>
+Decided by: the user | proposed by the assistant, approved by the user | the assistant (within
+the task; reversible: yes/no)
+## Decision
+What we chose, in one or two sentences.
+## Why
+The reason that decided it.
 ## Context
 Why this came up, in two or three sentences.
 ## Options considered
 - A: ... (pros / cons)
 - B: ... (pros / cons)
-## Decision
-What we chose and the reason that decided it.
 ## Consequences
-What gets easier, what gets harder, what to watch.
+What gets easier, what gets harder, what to watch, when to revisit it.
+## Links
+The task, related notes, the chat or comment where it was said.
 ```
 
 ### Findings / research
