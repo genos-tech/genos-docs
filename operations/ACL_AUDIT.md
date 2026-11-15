@@ -236,7 +236,7 @@ project (`not_in_gone_project`, a `Q` that keeps a task with no project), and th
 | Dependency lists, Activity feed task rows, mention cards | the SQL and batch twins of `can_access_task` did not look at the project | `_openable_task_q` and `task_reader_pairs` follow the guard (tests pin the twins equal) |
 | App search and the Spotlight typeahead (`POST /api/v2/search/`) | hits of the project's tasks, comments and notes | a `must_not terms project_id` clause in the OpenSearch filter, built only when a project is gone (the filter of every other search is unchanged), also for the graph expansion; counts and pages are the live set |
 
-**The agent and MCP (flag `AGENT_PARITY_FOLLOWUPS`; api #NNN).** `agent/tools/project_gone.py` holds the three
+**The agent and MCP (flag `AGENT_PARITY_FOLLOWUPS`; api #918).** `agent/tools/project_gone.py` holds the three
 pieces: `task_is_gone(task)` (a by-id load answers "Task N not found." for a deleted task or one of a soft-deleted
 project, after the team check and before the ACL check, so no "Not authorized" and no "has been deleted"),
 `live_tasks_q(prefix)` (a `Q` for the list queries, `Q()` with the flag off) and the older `in_deleted_project`.
