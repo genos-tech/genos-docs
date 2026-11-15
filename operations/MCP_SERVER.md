@@ -403,9 +403,23 @@ redeploy; nothing is migrated back.
   is refused: the template is the body): the template's headings with the task's title under the
   first. A task sent with no body and no template gets the project's default template, or a
   built-in the project made its default, or the one-line `### Summary` and the title (what a
-  plan's task has had since MIP-1510). The built-in templates live in the app's browser code
-  (`taskTemplates.ts`); the server keeps only their section headings, and not their grey
-  prompts.
+  plan's task has had since MIP-1510). **One source for the four built-in templates** (MIP-1606):
+  `origin/search_engine/agent/tools/builtin_task_templates.json` in genos-api lists each one's id,
+  English label and sections (heading plus its grey prompts). The browser builds its BlockNote
+  blocks from a vendored copy of the same file (`genos-frontend`
+  `src/features/tasks/utils/builtinTaskTemplates.json`, read by `taskTemplates.ts`); the server
+  reads from it the labels and section headings (`plan_task_bodies.BUILT_IN_TEMPLATES`, so the
+  body has the headings and not the prompts) and the set of prompt texts a reader skips
+  (`template_prompts.PROMPTS`, MIP-825). Headings and prompts are English in the app too: only the
+  picker's label and description are translated (the browser's locale files), so no language data
+  is on the server. Both repos pin the same SHA-256 of the file's parsed content in a test
+  (`test_builtin_task_templates.py`, `builtinTaskTemplates.test.ts`), so editing the file in one
+  repo fails that repo's CI until the pin is changed, and the failure message says to copy the
+  file to the other repo and change both pins together. No CI compares the two repos (neither
+  checks out the other), so a person who changes the file and the pin in one repo only leaves them
+  out of step; the two PRs are the check. A project's own templates stay per project, by name.
+  The agent's model-visible text (the tool descriptions, the system prompt's house headings)
+  still spells the headings out as literals on purpose; a test pins them to the file.
 
 `update_task` with `links` or `reporter_id` cannot be undone from the approval card (it says so
 before approval), and `create_task` with any of the four still can. The approval card shows
