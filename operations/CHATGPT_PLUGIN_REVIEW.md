@@ -247,8 +247,8 @@ section 5, through a ChatGPT connection that was given changes but not deleting.
 
 Every tool named exists in the published catalog at genos-api `dc3f0636`
 (`origin/views/public/mcp/tools.py`): `list_my_tasks`, `get_my_briefing`,
-`search_workspace`, `get_note`, `add_comment`. The two MCP prompts `catch_me_up` and
-`plan_my_day` (`prompts.py`) exist, but that module says ChatGPT may not show prompts
+`search_workspace`, `get_note`, `add_comment`. The MCP prompts `catch_me_up`, `plan_my_day` and
+`save_summary` (`prompts.py`) exist, but that module says ChatGPT may not show prompts
 at all. The catch-up case is therefore a plain sentence that makes the model call
 `get_my_briefing`, which is what both prompts do, and the server's own instructions
 (`protocol.py`) steer it there too.

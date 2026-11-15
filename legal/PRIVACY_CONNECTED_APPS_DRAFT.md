@@ -175,6 +175,18 @@ with it:
 > #827); counsel to confirm the wording, question 15. The deletion job is in `main` but its
 > first production run is not confirmed (section 3.5).]
 >
+> **A short summary of a conversation, if you choose to keep one.** Your AI app may offer to
+> save a short summary of a conversation you had with it (a few sentences, and what is done,
+> what comes next, what is waited on or decided). Genos saves one only if you say yes in that
+> conversation, or when you ask your app to. Genos does not receive the conversation itself,
+> only the summary your app writes. It is kept as a note in a folder of your My Notes called
+> "AI chat summaries". It is private to you unless you share the note, it is deleted when you
+> delete your account, and it is included if you export your data, like your other notes. You
+> can edit, move or delete it like any note, and deleting the folder deletes the notes in it.
+> If you ask your app to put it on one task as a comment instead, it is a comment like any
+> other, visible to the people who can see that task. [Added 2026-11-16, MIP-1622, Ken's
+> decision; a possible material change, counsel to confirm the wording, question 17.]
+>
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
 > an old renewal credential a second time ends the connection's credentials. Both are
@@ -338,6 +350,25 @@ open. **Ken, 2026-11-07:** read reaching direct messages is intended.
 **The private worklog no longer exists.** It was added on 2026-11-06 (MIP-1071) and removed
 on 2026-11-07 (MIP-1170; migration `0229_delete_worklog`); no model, service or tool for it
 is left on `main`. There is nothing of that name for an app to read.
+
+**A short summary the member chose to keep (MIP-1622, 2026-11-16).** This is NOT the worklog
+back: there is no new table and no migration. The MCP-only tool `save_conversation_summary`
+writes an ordinary personal note (`PersonalNoteMaster`) titled `AI chat summary: <topic>` in
+the caller's own My Notes folder "AI chat summaries" (found or made by name among their own
+personal-scope folders; a Team Notes folder is never used). What it keeps: a topic of at most 80
+characters, a summary of at most 1,200, up to 12 items of at most 240 (done, next, waiting,
+decision), and a line with a label the model made up for the conversation (used only so that
+saving the same conversation again within 12 hours replaces the note). Never the conversation:
+the server only ever sees what the tool call carries, and the caps refuse a transcript. When it
+is offered: the server's instructions tell the model to offer once at a natural end and to save
+only after the member says yes, and the prompt `save_summary` lets the member ask for it; the
+server cannot enforce the yes, which lives in the model's behaviour (the same as every other
+write over MCP, section 3.5). Who can see it: the author only. The note has a single owner role
+row, a My Notes folder is never shared, and the search index lists the owner as its only reader;
+it is shared only if the member shares it with the note's own sharing. It is exported with their
+personal notes (`personal_notes`, with the folder's name) and deleted with the account
+(`_delete_personal_data`). It is not marked "via MCP" and files no "changed in your AI app"
+notice. Tests: `origin/tests/test_mcp_save_summary.py`.
 
 ### 3.3 Teams
 
@@ -829,6 +860,13 @@ settled from the code.
     OpenAI for search only, while a member can pick either as the chat model (section 3.11);
     and is the sentence in the terms (articles 8-3, 9-2) that these companies do not train on
     the data safe, given that no vendor contract was read? (Also the terms draft, 9-2.)
+17. **A summary the member chooses to keep (section 2.1, 3.2; MIP-1622, 2026-11-16).** A
+    short summary of an AI conversation, saved as a private note in the member's My Notes
+    after they say yes. Is this a new category of personal data that the policy must name
+    before the connected-apps section is published? The wording "Genos does not receive the
+    conversation itself" is true of the server (it sees only the tool call), not of the AI
+    provider, which has the conversation. Is the line about a task comment (visible to the
+    task's members) enough?
 
 ## 5. What was not verified, and assumptions in this draft
 

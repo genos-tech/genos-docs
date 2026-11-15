@@ -108,11 +108,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-101 are offered by default: 99 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+102 are offered by default: 100 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 16 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 9 writes, so 54 reads and 45 writes), and the two below. The cut from the
+`search_workspace`) — and 17 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, §3.21), 7 reads and 10 writes, so 54 reads and 46 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -122,9 +122,9 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-101 offered (55 reads and 46 writes). A whole tool cannot be laid over another as a parameter, so
+102 offered (55 reads and 47 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
-a call is answered as for a name nobody published, and the count is the 99. `test_mcp_tool_counts.py`
+a call is answered as for a name nobody published, and the count is the 100. `test_mcp_tool_counts.py`
 pins both numbers.
 
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
@@ -327,6 +327,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
 | `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
 | `run_my_schedule` | **MCP only** (§3.10). Run one of your schedules once, now (at most once a minute per schedule) |
+| `save_conversation_summary` | **MCP only** (§3.21). Save a short summary of the conversation you are in as a private note in your My Notes folder "AI chat summaries" (made if missing). The model asks you first; a second save of the same conversation within 12 hours replaces the first |
 | `forget_my_memory` | **MCP only** (§3.15). Delete what Genos stored about you from your activity: your marks and tuning, the per-day counts, the record of what your AI apps opened, or all three — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 
 A body written by `update_task` or `update_note` shows up in an editor
@@ -1354,7 +1355,7 @@ empty. Otherwise the window starts at the last briefing and the stamp moves,
 `last_used_at`; nothing in the workspace changes, and it is erased with the
 account.
 
-**The prompts** (#624) are two commands the client shows the member. Claude Code
+**The prompts** (#624, and `save_summary`, MIP-1622, §3.21) are commands the client shows the member. Claude Code
 shows them as slash commands named `/mcp__<server name>__<prompt>`, so
 `/mcp__genos__catch_me_up` and `/mcp__genos__plan_my_day` when the server was added
 as `genos`. The member types one, the client fetches the prompt,
@@ -1365,8 +1366,9 @@ and the model it runs gets our text as its first message and calls
 | --- | --- | --- |
 | `catch_me_up` | `window`: `since_last` (default), `today`, `week` | Tell each changed item as one story, answer short in a fixed order (what needs you first, what changed, what you wait on), then offer two or three next steps |
 | `plan_my_day` | `focus`, optional, the member's own words, up to 300 characters | Propose at most 5 things with a few-word reason each, ask which to start with, then offer to add to-dos or change tasks in one `update_tasks_bulk` call |
+| `save_summary` | `topic`, optional, the member's own words, up to 300 characters | Write a short summary of THIS conversation (1 to 5 sentences and done / next / waiting / decision items) and call `save_conversation_summary` once; no second question, because the member asked (§3.21) |
 
-Both ask for a **short** answer that ends on a question one word can answer, and
+`catch_me_up` and `plan_my_day` ask for a **short** answer that ends on a question one word can answer, and
 for nothing to be changed until the member says yes: over MCP there is no approval
 card (§3.3), so the model is told to ask. The text is **built for the key that
 asked**: a read-only key is told to describe a change instead of making it, and a
@@ -1376,7 +1378,7 @@ instruction. Building a prompt reads nothing from the workspace. ChatGPT may not
 show prompts at all, so the same behaviour is also in one paragraph of the
 server's `instructions`: start with `get_my_briefing` when asked to catch up or
 plan, never ask the member to report what they did, keep answers short, change something only once the
-member agrees.
+member agrees. The same paragraph carries the summary rule (§3.21): never save a summary on the model's own, offer once at a natural end, only a yes saves it.
 
 ## 4. Using it
 
@@ -2358,6 +2360,59 @@ did X" notice in a colleague's feed. A `via` in a REST body for a note or a to-d
 connected app's `via` as an API-key shape and never carry `app`, `list_my_inbox` and `list_my_unread`
 never read `via`, and `get_note_history`, `list_today_todos` and `list_uncompleted_todos` are
 byte-identical with a `via` set (all pinned by tests), so none of this moves a prompt or an eval.
+
+### 3.21 Keeping a short summary of an AI conversation: `save_conversation_summary` (MIP-1622)
+
+A member can keep a **short summary** of a conversation they had in Claude or ChatGPT: 1 to 5 sentences
+and done / next / waiting / decision items. Never the conversation. **Ken, 2026-11-15/16:** it must not
+happen every turn, it is saved only with the member's yes (Genos still never expects input from them:
+the model offers, the member answers in a word), and it lives in a **specific folder of their My Notes**,
+used for nothing else. It is **not a worklog**: there is still no worklog (§3.9), no table and no
+migration. The summary is an ordinary private note.
+
+**When.** Three layers, because the server cannot see the conversation and so cannot decide when:
+
+1. **The server's `instructions`** (one short paragraph, written to stand alone for clients that read only
+   it) and the tool's own description: never on the model's own, never every turn; at a natural end (the
+   member says they are done or thanks it, a decision is made, a task is finished) or when asked, offer
+   ONCE, "Save a short summary of this to Genos?", and call the tool only after a yes; nothing when the
+   conversation is not about work, never a transcript, never calendar contents; task ids only from a tool
+   result.
+2. **The prompt `save_summary`** (§3.9): the member pulls the trigger, so nothing is asked again. This is the
+   one fully reliable "not every turn".
+3. **A server guard** (below): a model that offers too often still leaves one note per conversation.
+
+**Where.** `save_conversation_summary` (MCP only, a write tool, `origin/views/public/mcp/secretary/`) finds
+or makes a top-level My Notes folder named **AI chat summaries** among the CALLER's own personal folders
+(a Team Notes folder or anyone else's folder of that name is never used), and files a note titled
+`AI chat summary: <topic>` in it through the same `create_note` code the agent uses (the monthly note
+quota, the size cap, the version snapshot). A member who renames the folder gets a new one on the next
+save; one who deletes it (which deletes its notes, as for any folder) gets it made again. If the member
+asked for it on one task, the model uses `add_comment` instead, which everyone who can see the task can
+read: the tool description says to ask first.
+
+**De-duplication, without a table.** `conversation_ref` (required) is a short label the model makes up
+once per conversation. The note ends with a line `Conversation ref: <ref>` (lower-case letters, digits and
+hyphens, at most 64). A second call by the **same author** with the same ref, inside that author's
+folder, on a note **created within the last 12 hours**, updates that note (through `update_note`, which
+keeps the old text in the version history) instead of adding one. It is only a label, never trusted: it is
+looked up among the caller's own notes in the caller's own folder, so another member's note cannot be
+replaced and a note the member moved out of the folder is left alone.
+
+**Caps** (a transcript does not fit): topic 80 characters, summary 1,200, 12 items of 240. Over a cap the
+call is refused with "nothing was saved", before even the folder is made. `[@name](user:...)` and
+group chips are cut back to plain text so a summary never notifies anyone.
+
+**Privacy and search.** The note is private to its author unless the member shares it; it is exported with
+their other notes and deleted with the account; a My Notes note is indexed with its owner as the only
+reader (`acl_user_ids`), the filter both `search_workspace` and the in-app Spotlight search apply, so
+only the author finds it. `test_mcp_save_summary.py` pins the chunk's reader list, the filter another member's
+search is built with, and that they cannot open the note or see the folder; it does **not** run a live
+OpenSearch query. No "changed in your AI app" notice is filed for it (the member said yes in the chat).
+Privacy: [`../legal/PRIVACY_CONNECTED_APPS_DRAFT.md`](../legal/PRIVACY_CONNECTED_APPS_DRAFT.md) 3.2.
+
+**Not model-visible to the in-app agent.** The tool is in `MCP_ONLY_REGISTRY`; `create_note` and
+`update_note` are untouched, so no `origin/search_engine/` file changed and no agent eval is needed.
 
 ## 5. Protocol notes
 
