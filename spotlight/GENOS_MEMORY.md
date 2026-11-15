@@ -280,9 +280,12 @@ team**:
    current team and asks the person to acknowledge that it cannot be undone. Delete-all
    also removes conversations the list does not show (past its cap, hidden by the plan's
    window), and says so. The list does include conversations started from a thread, a
-   note or a task: `GET /agent/sessions/` filters by team, user, the plan's window and the search
-   text, and nothing else. Such a row is labelled only by its first question, not by the
-   thread, note or task it was about.
+   note or a task: `GET /agent/sessions/` filters by team, user, the plan's window, the search
+   text and, since MIP-1590, whether the person can still open the thread, note or task the
+   conversation was about (one they can no longer open is left out of the list and its detail is a
+   404; it is kept, and comes back with the access). Such a row is labelled only by its first
+   question, not by the thread, note or task it was about; its `scope` field carries the kind and
+   ids of the object (no title, no text) for a client that wants to tell them apart.
 2. **Answers shared with your team.** The "Let my answers help teammates" switch
    (account-wide, and labelled as applying in all the person's teams), and the list from
    `GET /agent/shared-answers/?team_id=`, each answer with its audience ("Only you can

@@ -586,19 +586,30 @@ empty conversation for every task, and a session that holds a task from before a
   collaborator who is none of those cannot open the task (MIP-1567), so cannot ask about it. **A task that does not exist, one
   that was deleted, one in another team and one the asker may not read get one answer**: 404 `{"error": "Task not found."}`,
   from the ask and from the restore endpoint alike, and the ask reads it before it opens a cost rollup, mints a session or
-  writes a run, so a refused ask leaves nothing behind. (Unlike the thread branch, which answers after it has made them.)
+  writes a run, so a refused ask leaves nothing behind. (A thread or note ask is held to the same rule since MIP-1590: it used to
+  answer 403 or 404 only after it had made them, and the leftover `running` run made "delete all conversations" answer 409 for two
+  hours. Its answers are unchanged: a chat the asker is not in 403, an empty thread or note 400, a note that is missing, in another
+  team or unreadable the one 404. If the summary step fails later, 503, the run is closed as `error`, not left `running`.)
 - **One session per person and task.** `AgentSession.task_id` (nullable `BigIntegerField`, no foreign key, like `note_id` and
   `thread_id`) with a partial index on `(user_id, task_id)` where it is not null (migration `0035`, additive: one nullable
   column and an index that starts empty). Not unique, on purpose: "start a new conversation" (`new_conversation`) makes a
   second session on the same task, and the lookup, like the thread's and the note's, takes the most recently active. The
   session never expires like a plain one (the same TTL bypass). A `session_id` the client sends is used only if it is bound to
   THAT task: a general session (the Cmd-K one) or another task's is set aside and left as it was, so a second task never
-  inherits the first one's conversation and the general session is untouched. A task's session is set aside under a thread or
+  inherits the first one's conversation and the general session is untouched. A thread or note context is held to the same rule
+  (MIP-1590, `session_scope.same_object`): a `session_id` is continued only if the session is bound to exactly that thread
+  (compared as UUIDs, so spelling does not matter) or that note, and a general session, another object's or a task's is set
+  aside, then the per-thread or per-note lookup finds the right one. A task's session is set aside under a thread or
   note context too. A session continued by `session_id` alone (picked from the history list) keeps the object: it comes from
-  the session, read again with the asker's access. **If the person can no longer open the task** (it was deleted, or they lost
-  access), that conversation reads like one that is not there: nothing was named, so nothing is refused, but the session is set
-  aside, this ask starts a fresh plain conversation, and what the old one held about the task (its earlier turns, its recap) is
-  not handed to the model again. The old one stays in their history, as thread and note conversations do.
+  the session, read again with the asker's access. **If the person can no longer open the object** (the task, thread or note was
+  deleted, or they lost access), that conversation reads like one that is not there: nothing was named, so nothing is refused, but
+  the session is set aside, this ask starts a fresh plain conversation, and what the old one held about the object (its earlier
+  turns, its recap) is not handed to the model again. A task's conversation is only ever read while the flag is on; a thread's and a
+  note's are not flag-gated. **The history list and `GET /agent/sessions/<id>/` apply the same check (MIP-1590):** a conversation
+  about an object the person can no longer open is left out of the list and the detail answers the 404 of a missing session. It is
+  hidden, never deleted: access coming back brings it back, and deleting it, deleting all, and pinning stay open to its owner.
+  Each list row carries `scope`: `null`, or the kind and ids only (`{"kind": "task", "task_id"}`, `{"kind": "thread", "chat_type",
+  "chat_id", "thread_id"}`, `{"kind": "note", "note_type", "note_id"}`), never a title or any text of the object.
 - **Restore.** `GET /agent/task-session/?team_id=<id>&task_id=<int>` returns `{"agent_session_id": "<uuid>" | null, "turns":
   [...]}` (the same `turns` as `/agent/sessions/<id>/`), both empty when the person has never asked about the task. It calls no
   model and writes nothing. It reads only the caller's own sessions in the team, and a task the caller cannot read gives the

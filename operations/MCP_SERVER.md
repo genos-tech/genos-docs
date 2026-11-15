@@ -479,8 +479,9 @@ can be listed, uploaded, downloaded and deleted. Over MCP listing and deleting e
   like every other piece of workspace text (§3.6) and cut at 200 and 100 characters. `size_bytes`
   is read from storage without opening the file, and is `null` when the file is gone. The row
   records no uploader, so `uploaded_by` comes from the task's history (the `attachment_added` row
-  names who did it) and is `null` for a file older than the history; a number the task has reused
-  after its newest file was deleted is credited to the new file's own row, never the old one's. A
+  names who did it) and is `null` for a file older than the history. A task never hands out a number
+  twice (the next one is one more than any number it has ever had, deleted files included; MIP-1582),
+  so a number always means the one file it was given to, and its row is the only one that can credit it. A
   task with more than 50 files lists the first 50 and says `attachments_total`. With the flag off
   there is no `attachments` key at all.
 - **Deleting: `delete_task_attachment`**, its own tool and not an argument of `update_task`, so the
@@ -488,18 +489,22 @@ can be listed, uploaded, downloaded and deleted. Over MCP listing and deleting e
   (a display id, URL or number, as on the other task tools) and `attachment_id`; whole numbers only
   (`true` and `1.5` are refused, not rounded). **The page's rule, no stricter and no looser:**
   anyone who can open the task (a member of its project, its assignee or its reporter) may delete
-  any of its files, whoever added them. Two differences, both stricter: the tool is scoped to the
-  team the call runs in (the page's request names no team), and it refuses a deleted task (the
-  page's check never reads `is_deleted`). A number that exists only on another task, a task of
+  any of its files, whoever added them (the files have no uploader column, and that is the intended
+  rule, MIP-1582). One difference, stricter: the tool is scoped to the team the call runs in (the
+  page's request names no team). Both refuse a deleted task as a missing one (MIP-1572, MIP-1582). A number that exists only on another task, a task of
   another team and one the caller cannot open are all "not found" (or "not authorized" for a task
   in the caller's own team that they cannot open), and nothing is touched.
 - **What it does is what the page does, because both call one function**
-  (`services/task_attachment_manage.delete_attachment`): the file is removed from storage (a file
-  already gone does not keep the row alive), the row is deleted, and the task's history gets one
-  `attachment_removed` row with the person and how it arrived (`api_key` over MCP). It touches no
+  (`services/task_attachment_manage.delete_attachment`): in one transaction the row is deleted (the
+  task's history gets one `attachment_removed` row with the person and how it arrived, `api_key`
+  over MCP) and the task is stamped (`ts_updated_at`, and the change feed told) so a teammate's
+  browser that syncs "tasks changed since my checkpoint" drops the file; the file leaves storage
+  only once that has committed (`transaction.on_commit`; a file already gone does not matter, and
+  one that cannot be removed is logged by id and error type and left as an orphan nobody can reach,
+  never a listed file that is missing). It touches no
   search index (a task's files are not indexed, so there is nothing to purge, and the page never
-  did), sends no notification, push, e-mail, webhook or live message, and does not touch the task's
-  own row. A test runs the page's `DELETE /api/v2/task/attachment/` and the tool on twin tasks and
+  did), sends no notification, push, e-mail, webhook or live message. The page answers 204 with
+  no body. A test runs the page's `DELETE /api/v2/task/attachment/` and the tool on twin tasks and
   compares the rows, the files left in storage, the history, every channel `watching_notices`
   watches, the index, the change feed, the live pushes and a row count of every table.
 - **It is a hard delete with no copy**, so the in-app approval card says "can't be undone" before the
@@ -509,10 +514,12 @@ can be listed, uploaded, downloaded and deleted. Over MCP listing and deleting e
   `files_left`; no link). Nothing tells the key's owner "your AI app did this" (§3.18): like the
   other deletes of sprints, note folders and calendar events it is left out of `mcp_notice.RULES`
   on purpose, because a new kind of notice needs wording in the app's feed first.
-- **One id-reuse race, not blocking.** A task numbers its files highest plus one, so after the newest
-  file is deleted the next upload takes its number. An approval that waits a long time can therefore
-  name a file that was replaced under the same number meanwhile; the card shows the file's name and
-  size as they are when the card is built, not when it is approved.
+- **Numbers are not reused (MIP-1582).** A task numbers its files one more than any number it has ever
+  had, read from its history (`attachment_added` and `attachment_removed` rows) as well as the live
+  rows, so an approval that waits a long time cannot name a file that was replaced under the same
+  number. The one gap: a task whose history is gone (a retention period, or files from before the
+  history existed) falls back to the live rows, the old highest-plus-one rule. The card shows the
+  file's name and size as they are when the card is built, not when it is approved.
 
 **Milestones** (MIP-879). `manage_milestone` is one tool with an `action`.
 `create` makes a milestone with no tasks (`project_id`, `title`); for a milestone
@@ -650,9 +657,10 @@ other actions (a change to a milestone, approved by the person).
   worlds, each a task or milestone with sub-tasks, people and its card in the project chat, and
   compares the rows, the history of every task, the chat cards and live pushes, every way the app
   tells a person something, the search index, the change feed and a row count of every table). **The
-  one difference:** the app's conversion leaves the project chat card as it was (its browser never
-  rewrites it), and a write with no browser gets its card rewritten by the server (MIP-1460), so a
-  convert to a milestone leaves the card edited and one live push more. A second test runs the same
+  one asserted difference is `via`** (the app against the agent). The app's own conversion used to
+  leave the project chat card as it was, because its browser never rewrites it; since MIP-1583
+  the server rewrites the card after the app's conversion too (the same code as the tool's, MIP-1460),
+  so the two end with the same card and the same live push. A second test runs the same
   roles (member, owner, assignee or reporter off the project, team member on no project, a removed
   member, another team) through both with the same allow or deny, and a project of another team is
   the one asserted difference.
