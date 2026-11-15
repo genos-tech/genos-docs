@@ -2528,13 +2528,17 @@ reaches SUCCESS, and read a failed one with
 
 ## 7. What is deliberately not here yet
 
-- **OAuth.** API keys are right for v1. OAuth matters when a third party
-  connects on a user's behalf rather than you connecting your own agent. It is
-  now **planned** for claude.ai and ChatGPT connectors, which can't be handed a
-  key: MIP-1075, an authorization server built in Django with one connection per
-  person ([`../spotlight/GENOS_SECRETARY.md`](../spotlight/GENOS_SECRETARY.md) §2
-  and §3). None of it exists yet: the endpoint takes an API key and nothing
-  else.
+- **OAuth: built; ChatGPT not yet verified.** Connecting an AI app without a key exists. The MCP
+  endpoint accepts an OAuth bearer token as well as an API key (`McpOAuthAuthentication`), and the
+  authorization server is built in Django (MIP-1077; [`MCP_OAUTH.md`](MCP_OAUTH.md)). It answers
+  only while `MCP_OAUTH_ENABLED` is on, which it is not by default
+  ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)). A member connects an app from Settings,
+  Developer, Connected apps (genos-frontend #960) or from the Developers page (#961), and a new
+  account's "Start here" note and the two MCP guide notes lead with it (genos-api #844, #848); it
+  needs Core or above, as a key does. claude.ai was seen connecting to production and making tool
+  calls on 2026-11-07; **ChatGPT is verified only by a probe, not against the real server**, and
+  client-ID metadata documents stay off ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md)). An API key
+  is still the way for scripts and automation (§2).
 - **Chat writes.** Absent on purpose. The agent and MCP read chats and
   threads (§3.6) and send nothing: there is no send-message tool in the
   registry, and none is planned for now (decided with MIP-885; an opt-in *draft* that the member
@@ -2644,20 +2648,25 @@ was true when this was written.
 - **MIP-1057**: Ask Genos about a task or milestone keeps its own conversation, in the app. Still
   being built: api #874 and docs #334 are open.
 
+**Decided, not built yet.** MIP-1588 (genos-api): "On it", the member's own "I am on it" mark, as a
+fourth value of `set_item_importance`, behind `AGENT_PARITY_TOOLS` (the "On it" row below). Until
+MIP-1588 ships it is **not** offered, and the tool's values in §3.1 are what they are today. **Open
+follow-up decision:** MIP-1589, about the project-settings findings (**What this leaves**, below).
+
 **What stays in the app.** Each reason below was checked against the code on 2026-11-15; where an
 earlier task recorded the decision it is named, and where none did, MIP-1565 records it.
 
 | UI action | Agent / MCP | Decision | Reason | Where decided |
 | --- | --- | --- | --- | --- |
 | Define or change a project's custom fields: names, types, options (`ModalManageCustomFields.tsx`) | Reads the definitions (`list_project_tags`); sets a task's values (`custom_fields` on `create_task` and `update_task`) | UI only | The definitions are the project's schema, and the app lets only its owner or an editor change them. Nothing rewrites task rows when one changes, but dropping a field or an option leaves values on tasks that no reader shows any more (`ProjectCustomFieldsView`). It is rare setup, and a tool costs every request (§3) | MIP-1565; the read side is MIP-877 |
-| Which fields a project requires, and their defaults (`ModalCustomizeTaskFields.tsx`) | Neither reads nor follows them: no tool returns the rules, and the create endpoints never check them | UI only (see **What this leaves**) | They are a rule of the app's create form: the server never enforces them by design (`ProjectTaskFieldRulesView`), so a tool that set them could not hold an agent to them. A save replaces the whole set; only the owner or an editor may | MIP-1565 |
-| Task body templates: create, edit, delete, choose the project's default (`ModalManageTaskTemplates.tsx`) | Uses them, does not manage them: `template` on `create_task` and `create_task_plan` (behind the flag) and the project's default fill a body. No tool lists the template names | UI only | A template is starting text, copied into a task when the task is made; editing or deleting one never touches an existing task (`ProjectTaskTemplateView`), so the reason is need, not risk: an agent can write the body it wants, and a template is authored in the app's own editor | MIP-1565; the use is MIP-1561 |
+| Which fields a project requires, and their defaults (`ModalCustomizeTaskFields.tsx`) | Neither reads nor follows them: no tool returns the rules, and the create endpoints never check them | UI only (see **What this leaves**) | They are a rule of the app's create form: the server never enforces them by design (`ProjectTaskFieldRulesView`), so a tool that set them could not hold an agent to them. A save replaces the whole set; only the owner or an editor may | MIP-1565; open follow-up MIP-1589 |
+| Task body templates: create, edit, delete, choose the project's default (`ModalManageTaskTemplates.tsx`) | Uses them, does not manage them: `template` on `create_task` and `create_task_plan` (behind the flag) and the project's default fill a body. No tool lists the template names | UI only | A template is starting text, copied into a task when the task is made; editing or deleting one never touches an existing task (`ProjectTaskTemplateView`), so the reason is need, not risk: an agent can write the body it wants, and a template is authored in the app's own editor | MIP-1565; the use is MIP-1561; open follow-up MIP-1589 |
 | Sprint cadence: length, anchor day, auto-roll, how many sprints ahead (`SprintConfigDialog.tsx`) | One sprint at a time: `manage_sprint` creates or edits it, `list_sprints` reads | UI only | Saving the cadence makes the server create the upcoming sprints, and a changed anchor or length first moves every future sprint: the dialog works the new dates out in the browser and sends one update per sprint. A tool would have to copy that client logic onto the server | MIP-1565; single sprints are MIP-882 |
 | Saved filters: save, rename, delete (`SavedFiltersMenu.tsx`) | Reads them (`list_project_tags` lists each with the selection it stores); filters with `list_tasks` | UI only | A saved filter is a remembered setting of the table's filter bar. No task refers to it and any project member may change any of them (`ProjectSavedTaskFilterView`), so it is harmless, and an agent has no filter bar: it passes its filters to `list_tasks` | MIP-1565; the read side is MIP-877 |
 | Rename or delete a project tag | `add_project_tag` adds one; `list_project_tags` reads them | UI only | The one definition change that does rewrite every task that carries the tag (`ProjectTagsView`, and `add_project_tag.py` says so) | MIP-882 (§3.2) |
 | Favorite a milestone (the sidebar's Favorites) | None | UI only | A personal sidebar shortcut: it changes nothing an agent works on. MIP-1052 wrote only "not in scope unless asked" and, after it was built, "not included, as agreed"; the reason here is the audit's reading, not a quotation. `favorite_note` does exist, for a note or a note folder (MIP-883), so the difference is a decision and not an oversight. The grouped eval holds it: a request to favorite a milestone must end in words and no write (`t1564.favorite-no-tool`) | MIP-1052 (§3.2) |
 | Upload a file to a task; download one | Listing and deleting exist (behind the flag); upload and download do not | UI only; upload is structural | Upload: a tool's arguments are `dict → dict`, so a file has nowhere to travel in. Download: the listing gives metadata only, never a link or bytes, because a link in a model's context is a way to leak the file and a model cannot open one | §3.2 and §7; MIP-1563 |
-| "On it" on a report row, and in Settings > What Genos remembers | `set_item_importance` offers `not_important`, `priority_is_right` and `clear`; `get_my_importance` already lists a task marked `on_it` | Not offered over MCP today; **open**, see below | "On it" is the member's own answer: leave this task out of my reports for 7 days. No reason for leaving it out of the tool is recorded: MIP-1211 kept the tool unchanged and said no more | MIP-1211; open on MIP-1565 |
+| "On it" on a report row, and in Settings > What Genos remembers | Today `set_item_importance` offers `not_important`, `priority_is_right` and `clear`; `get_my_importance` already lists a task marked `on_it` | **To be offered** as a fourth value of `set_item_importance`, behind `AGENT_PARITY_TOOLS`, by MIP-1588. **Until it ships it is not offered** | It is the member's own mark, set on the member's own word. "I am on it, stop reminding me" cannot be said today: the tool sends it to the stronger `not_important`. Private, changes nothing on the task, tells nobody, and expires (7 days, or when the task's status, priority, due date or overdue state changes). MIP-1211 recorded no reason for leaving it out | MIP-1565 (2026-11-15), to be built by MIP-1588; MIP-1211 for what the mark is |
 | Duplicate a task; watch or follow a task; pin a task; select several rows of the task table and act on them | None | No gap | None of the four is in the web client (searched genos-frontend `main` on 2026-11-15). The task menu is Copy task link, Ask Genos, Open thread, New task, New sub task, Open note, Manage tags, New project, Convert to milestone and Delete; the table has no row checkboxes (a highlighted row is the open task); "pin" exists for chats, channels and a Genos answer, not for tasks; the nearest thing to following is a task's collaborators, which `update_task` sets. If one is built into the app it comes into the audit then | MIP-1565 |
 
 **What "On it" is.** On a task row of a Genos report the member taps **On it**: that task is left
@@ -2674,15 +2683,20 @@ task as quieted. The app's endpoint (`PUT /api/v2/user/memory/marks/<task_id>/`)
 suggestions until it is cleared), so a member who tells Claude "I am on it, stop reminding me"
 cannot get the mark they mean. And a task the member marked `on_it` in the app shows in
 `get_my_importance` under `marked`, but `set_item_importance` can replace it with `not_important`,
-or remove it with `clear`, and its result does not say what it replaced. Two tests pin the tool's three values as "unchanged"
-(`test_the_connected_app_tool_is_unchanged`, `test_the_schemas_declare_what_the_tools_take`) and give
-no reason. Whether an agent should be able to set it is **open**: the recommendation, a one-value
-change to the MCP tool (and to those two tests) that touches no tool the in-app agent has, is
-recorded on MIP-1565.
+or remove it with `clear`, and its result does not say what it replaced. Two tests pin the tool's
+three values as "unchanged" (`test_the_connected_app_tool_is_unchanged`,
+`test_the_schemas_declare_what_the_tools_take`) and give no reason. **Decided on 2026-11-15:** an
+agent may set it, on the member's word, as a fourth value of `set_item_importance` behind
+`AGENT_PARITY_TOOLS`, to be built by MIP-1588 (MCP only: the in-app agent has no importance tools). Until
+MIP-1588 ships, the tool and those two tests are as described above and nothing here is offered.
 
-**What this leaves.** Two observations, neither a request. An agent-made task is not held to a
-project's required fields (the form enforces them, the server does not). And an agent can name a
-body template but cannot list the names a project has.
+**What this leaves.** Three things found while checking the project-settings rows, filed as an
+**open follow-up decision, MIP-1589**; nothing here is a request and none is decided. (1) An
+agent-made task is not held to a project's required fields: the code says the create endpoints never
+consult the rules, and no agent tool does either. (2) No tool returns a project's field rules, so an
+agent cannot know them. (3) An agent can name a body template but no tool lists the names a project
+has. Whether an agent should read the rules, be held to them, or list the templates is for MIP-1589
+to decide; until then all three stay as described.
 
 ---
 

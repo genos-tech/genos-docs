@@ -361,13 +361,16 @@ they are.
 - **By decision, in the app only** (MIP-578, the 2026-11-14 parity audit of the
   app against the tools): a project's custom-field definitions, field rules, task
   templates, sprint cadence and saved filters; renaming or deleting a tag;
-  milestone favorites; uploading and downloading a task's files; and, over MCP,
-  setting the "On it" mark, which is **open** (a recommendation, not a decision).
-  Each has its reason and where it was decided in
+  milestone favorites; and uploading and downloading a task's files. Each has its
+  reason and where it was decided in
   [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7.1, which also lists what the
-  audit built behind `AGENT_PARITY_TOOLS` (off until a flip; no date). Duplicating
-  a task, watching or following one, pinning one and selecting several rows in the
-  table are not in the app at all, so they are no gap.
+  audit built behind `AGENT_PARITY_TOOLS` (off until a flip; no date). Two more
+  are in that section: the "On it" mark, decided and **not built yet** (a fourth
+  value of `set_item_importance` behind the same flag, MIP-1588; until it ships it
+  is not offered), and an open follow-up on project field rules and templates
+  (MIP-1589). Duplicating a task, watching or following one, pinning one and
+  selecting several rows in the table are not in the app at all, so they are no
+  gap.
 - **Over MCP:** at 63 tools, 94 of the 97 intents had a direct tool, up from 83.
   The five tools added since are published too, so the 6 intents added for them
   have a direct tool as well; that was not re-measured over MCP (§8). The 12
