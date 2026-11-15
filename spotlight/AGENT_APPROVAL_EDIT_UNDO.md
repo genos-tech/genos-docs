@@ -180,7 +180,7 @@ undoable but **not editable**.
   person may not change. The 422 promise is "a typo never burns an approval", not "an
   approval is never burnt".
 
-### 2.3.1 The card of a calendar write (MIP-1059, behind `AGENT_PARITY_TOOLS`)
+### 2.3.1 The card of a calendar write (MIP-1059, `AGENT_PARITY_TOOLS`, on by default since 2026-11-15)
 
 A paused `create_`, `update_` or `delete_calendar_event` used to show the model's arguments as they were: an
 `event_id` that means nothing to the person approving, no account, and for a change no idea what the event is
@@ -395,7 +395,7 @@ means each call is judged from its arguments, `none` means never.
 | `add_comment` | `body_text` | **full** | |
 | `update_comment` | `body_text` | none | `no_snapshot`: the comment's previous text is not kept |
 | `delete_comment` | nothing | none | `not_yet`: a soft delete, so recoverable in principle; the restore is not built |
-| `delete_task_attachment` | nothing | none | `irreversible_delete`: a hard delete: the file leaves storage and the row goes, and no snapshot of either is kept; only the task's history records that the file was removed, by name. **Flag-gated** (`AGENT_PARITY_TOOLS`, MIP-1563): the tool exists only while the flag is on, and is in the map from the start so the card says "can't be undone" the day it is |
+| `delete_task_attachment` | nothing | none | `irreversible_delete`: a hard delete: the file leaves storage and the row goes, and no snapshot of either is kept; only the task's history records that the file was removed, by name. **Flag-gated** (`AGENT_PARITY_TOOLS`, MIP-1563): the tool exists only while the flag is on (the default since 2026-11-15), and is in the map from the start so the card says "can't be undone" from the first day it is offered |
 | `update_tasks_bulk` | `updates[*].status`, `updates[*].priority`, `updates[*].effort_level`, `updates[*].due_date`, `updates[*].start_date` | none | `not_yet`: per-row undo of a bulk update is a follow-up |
 | `create_task_plan` | nothing | none | `not_yet`: undoing a milestone with its tasks as one step is a follow-up |
 | `assign_task` | nothing | none | `not_yet`: the assignee changes and nobody is told; putting the old assignee back is not built |
@@ -416,7 +416,7 @@ means each call is judged from its arguments, `none` means never.
 | `create_calendar_event` | nothing | none | `notified_people`: the guests are invited by the calendar |
 | `update_calendar_event` | nothing | none | `no_snapshot`: the event is not read before it is changed. Unchanged by `AGENT_PARITY_TOOLS` (MIP-1059), whose card reads the event *for the person*, once, at the pause: that is not a stored copy |
 | `delete_calendar_event` | nothing | none | `irreversible_delete`: the calendar deletes the event for good |
-| `manage_milestone` | nothing | none | `no_snapshot`: the milestone's old values are not kept. Covers every action, including the two behind `AGENT_PARITY_TOOLS` (MIP-1564): a `convert` drops the milestone's folder and sprint (and its tasks' sprint) and a move to another project clears its sprint, folder and tags and renumbers its tasks, none of which a stored value could put back; the opposite call would not either |
+| `manage_milestone` | nothing | none | `no_snapshot`: the milestone's old values are not kept. Covers every action, including the two that `AGENT_PARITY_TOOLS` adds (MIP-1564, on by default since 2026-11-15): a `convert` drops the milestone's folder and sprint (and its tasks' sprint) and a move to another project clears its sprint, folder and tags and renumbers its tasks, none of which a stored value could put back; the opposite call would not either |
 | `delete_milestone` | nothing | none | `irreversible_delete`: it detaches its tasks and removes it |
 | `manage_sprint` | nothing | none | `no_snapshot`: the sprint's old values are not kept |
 | `delete_sprint` | nothing | none | `irreversible_delete`: it removes the sprint and detaches its tasks |
@@ -441,8 +441,8 @@ another person, is not something undo should pretend to take back.
 different questions and overlap only partly: `delete_comment` is destructive on MCP and
 `not_yet` here; `restore_note_version` is not destructive on MCP and is `full` here;
 `update_tasks_bulk` and `create_calendar_event` are not destructive on MCP and have no undo here;
-`manage_milestone` is not destructive as a tool and has no undo here, but, behind `AGENT_PARITY_TOOLS`
-(MIP-1564), a call that converts a milestone to a task or moves a milestone to another project is held
+`manage_milestone` is not destructive as a tool and has no undo here, but, while `AGENT_PARITY_TOOLS`
+is on (the default since 2026-11-15, MIP-1564), a call that converts a milestone to a task or moves a milestone to another project is held
 like a delete over MCP (it drops what no undo returns).
 
 **What each undo does, and when it refuses (`origin/search_engine/agent/undo_apply.py`):**

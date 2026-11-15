@@ -37,7 +37,7 @@ the client POSTs a `mentions` array on `/api/v2/agent/ask/`:
 ```
 
 (`calendar_event`, MIP-1059, and `message`, MIP-1058, are accepted only while
-`AGENT_PARITY_TOOLS` is on; with it off they are dropped as unknown kinds, as before.)
+`AGENT_PARITY_TOOLS` is on, which it is by default since 2026-11-15; with it off, the rollback, they are dropped as unknown kinds, as before.)
 
 **Trust model (load-bearing):** the client `label` is **advisory only and never
 reaches the prompt**. Every mention is re-resolved against the DB (canonical

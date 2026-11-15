@@ -364,10 +364,11 @@ they are.
   milestone favorites; and uploading and downloading a task's files. Each has its
   reason and where it was decided in
   [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7.1, which also lists what the
-  audit built behind `AGENT_PARITY_TOOLS` (off until a flip; no date). Two more
+  audit built behind `AGENT_PARITY_TOOLS` (on by default since 2026-11-15; rollback
+  `AGENT_PARITY_TOOLS=false`). Two more
   are in that section: the "On it" mark, a fourth value of `set_item_importance`
-  (`on_it`, MIP-1588), offered over MCP while `AGENT_PARITY_TOOLS` is on and not
-  otherwise (the tool is MCP-only, so the in-app agent never sees it), and an
+  (`on_it`, MIP-1588), offered over MCP while `AGENT_PARITY_TOOLS` is on, which it
+  is by default (the tool is MCP-only, so the in-app agent never sees it), and an
   open follow-up on project field rules and templates (MIP-1589). Duplicating a
   task, watching or following one, pinning one and selecting several rows in the
   table are not in the app at all, so they are no gap.
