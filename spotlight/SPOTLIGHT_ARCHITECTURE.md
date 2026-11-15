@@ -573,7 +573,8 @@ empty conversation for every task, and a session that holds a task from before a
   conversation survives turning a task into a milestone and back (MIP-1042 keeps the row). Whether it is a milestone is read
   from the row, never from the client. It is exclusive with `thread_context` and `note_context` (a 400, before anything is
   spent); a malformed one (not an object, an id that is not a positive integer, a bool) is a 400 too. The client's own title
-  or label never reaches the prompt.
+  or label never reaches the prompt. `task_id` is a positive integer of plain ASCII digits (a number, or a string of
+  digits): `"+5"`, `"1_0"` and another script's digits are refused, so a task has one spelling.
 - **Who may ask.** One rule, `task_context.read_task`, used by the ask, the restore endpoint and the leg resumed after an
   approval; it is what `fetch_task` applies, no wider: the task exists and is not deleted, it is in the team the request
   names, its project is not deleted, and the asker is a project member or the assignee or reporter still on the team
@@ -588,9 +589,12 @@ empty conversation for every task, and a session that holds a task from before a
   second session on the same task, and the lookup, like the thread's and the note's, takes the most recently active. The
   session never expires like a plain one (the same TTL bypass). A `session_id` the client sends is used only if it is bound to
   THAT task: a general session (the Cmd-K one) or another task's is set aside and left as it was, so a second task never
-  inherits the first one's conversation and the general session is untouched. A session continued by `session_id` alone (picked
-  from the history list) keeps the object: it comes from the session, read again with the asker's access, and a task that
-  cannot be read any more is simply not in the prompt (nothing was named, so nothing is refused).
+  inherits the first one's conversation and the general session is untouched. A task's session is set aside under a thread or
+  note context too. A session continued by `session_id` alone (picked from the history list) keeps the object: it comes from
+  the session, read again with the asker's access. **If the person can no longer open the task** (it was deleted, or they lost
+  access), that conversation reads like one that is not there: nothing was named, so nothing is refused, but the session is set
+  aside, this ask starts a fresh plain conversation, and what the old one held about the task (its earlier turns, its recap) is
+  not handed to the model again. The old one stays in their history, as thread and note conversations do.
 - **Restore.** `GET /agent/task-session/?team_id=<id>&task_id=<int>` returns `{"agent_session_id": "<uuid>" | null, "turns":
   [...]}` (the same `turns` as `/agent/sessions/<id>/`), both empty when the person has never asked about the task. It calls no
   model and writes nothing. It reads only the caller's own sessions in the team, and a task the caller cannot read gives the
@@ -618,6 +622,9 @@ empty conversation for every task, and a session that holds a task from before a
   every block of the resumed leg, so what it did reaches the model through the tool result that follows, and the next ask of the
   conversation reads the task afresh. With the flag off meanwhile, nothing is replayed. The block rides both flags: without
   `AGENT_RESUME_KEEPS_BLOCKS` nothing is kept, and a follow-up's earlier turns ride `AGENT_RESUME_KEEPS_TURNS` as before.
+- **The completion push.** A task's session links the "your answer is ready" push to the task's own page,
+  `/workspace/tasks/project/<project_id>/task/<task_id>` (the route `todo_source` already links a to-do's task by), while the
+  flag is on and the task exists; otherwise the generic Genos link.
 - **Never collected.** `task_id` is in `shared_answers.SESSION_SCOPE_COLUMNS`, so no run of a task's conversation reaches the
   team "Previous answer" lane (MIP-978): the block holds text whose audience the answer's other sources say nothing about.
 - **What the app is told.** Nothing new on the stream. The flag is not exposed to the client: it sends `task_context` and calls
