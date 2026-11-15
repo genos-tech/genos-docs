@@ -2459,7 +2459,7 @@ declaration and a prompt are unchanged.
   the in-app agent's own searches are not limited). No tool declaration changed: the limits are in the
   refusal text, not in the schemas (adding `maxLength` would be a model-visible change).
 
-**Result limits (MIP-1367, phase 2; OFF by default).** One cap on what a tool answer weighs, per-item
+**Result limits (MIP-1367, phase 2; OFF by default; genos-api #908, #910, #911).** One cap on what a tool answer weighs, per-item
 caps, and paging for the answers that had none. All of it lives in `origin/views/public/mcp/` (wrappers
 around the shared tool functions), so the in-app agent's results are byte-identical and the billed
 `agent-evals` run is not triggered.
