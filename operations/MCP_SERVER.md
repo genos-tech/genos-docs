@@ -2674,9 +2674,11 @@ task as quieted. The app's endpoint (`PUT /api/v2/user/memory/marks/<task_id>/`)
 suggestions until it is cleared), so a member who tells Claude "I am on it, stop reminding me"
 cannot get the mark they mean. And a task the member marked `on_it` in the app shows in
 `get_my_importance` under `marked`, but `set_item_importance` can replace it with `not_important`,
-or remove it with `clear`, and its result does not say what it replaced. Whether an agent should be
-able to set it is **open**: the recommendation, a one-value change to the MCP tool that touches no
-tool the in-app agent has, is recorded on MIP-1565.
+or remove it with `clear`, and its result does not say what it replaced. Two tests pin the tool's three values as "unchanged"
+(`test_the_connected_app_tool_is_unchanged`, `test_the_schemas_declare_what_the_tools_take`) and give
+no reason. Whether an agent should be able to set it is **open**: the recommendation, a one-value
+change to the MCP tool (and to those two tests) that touches no tool the in-app agent has, is
+recorded on MIP-1565.
 
 **What this leaves.** Two observations, neither a request. An agent-made task is not held to a
 project's required fields (the form enforces them, the server does not). And an agent can name a
