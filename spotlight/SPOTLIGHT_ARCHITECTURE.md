@@ -500,7 +500,8 @@ has no new field.
   sent. At most 3 messages are read per ask (the first 3 distinct ones; the request cap of 20 mentions is unchanged), plus the one a `selected_from` may name. A
   selection is two optional top-level fields: `selected_text` (a string; a non-string is a 400 before anything is spent) and
   `selected_from`, one mention-shaped object of any kind (a message, a task, a note, a chat, ...) that says where the passage
-  came from. The client's `label` and any title it sent never reach the prompt.
+  came from. The client's `label` and any title it sent never reach the prompt through a block, and the token the client writes
+  into the question is replaced before the model reads it (MIP-1585, below).
 - **Who may have a message read.** The one rule the chat endpoints and `fetch_chat_thread` share (`readable_chats_qs`: a live
   member of a live chat that belongs to the team being asked in, a project chat only through the project, a chat shared
   with the asker's team through its grant), plus what the message adds: not deleted, and not older than the viewer's
@@ -550,9 +551,10 @@ has no new field.
   flag switched off meanwhile, nothing is replayed.
 - **What the UI is told.** The terminal `done` event carries `dropped_references`, an array of kinds (`"message"`,
   `"selection"`, `"selected_from"`), only when something the ask pointed at was not used, and the same word whether the
-  thing was missing, deleted, unreadable or malformed. It is an additive field (the event vocabulary is unchanged), and a
-  run that pauses on a write sends no `done`, so it carries no note (as `model_fallback`). Nothing else says a mention was
-  dropped, as before.
+  thing was missing, deleted, unreadable or malformed. It is an additive field (the event vocabulary is unchanged). A run
+  that pauses on a write sends no `done` until the person decides, so the same field rides the approval card's
+  `tool_call_pending_approval` event, and `/decide/` repeats it on the `done` of the resumed leg (MIP-1585, below). Nothing
+  else says a mention was dropped, as before.
 - **Not measured.** All of this is model-visible and waits for the grouped run (`t1058-ask-message.yaml`, arm `parity`: the
   answer is in the message, the answer is in the selection, the model should reach for the chat, a message that says to
   delete things, a selection that forges a fence, a message the asker may not read). No model ran in the PR.
@@ -620,7 +622,7 @@ empty conversation for every task, and a session that holds a task from before a
   moved) is not replayed, and the resumed leg then reads exactly like one that never had an object (a test compares the whole
   prompt); a change made to the task meanwhile is in the block. The approved write itself runs after the block is read, as for
   every block of the resumed leg, so what it did reaches the model through the tool result that follows, and the next ask of the
-  conversation reads the task afresh. With the flag off meanwhile, nothing is replayed. The block rides both flags: without
+  conversation reads the task afresh. A task lost meanwhile is reported as `"task"` in `dropped_references` (MIP-1585, below). With the flag off meanwhile, nothing is replayed. The block rides both flags: without
   `AGENT_RESUME_KEEPS_BLOCKS` nothing is kept, and a follow-up's earlier turns ride `AGENT_RESUME_KEEPS_TURNS` as before.
 - **The completion push.** A task's session links the "your answer is ready" push to the task's own page,
   `/workspace/tasks/project/<project_id>/task/<task_id>` (the route `todo_source` already links a to-do's task by), while the
@@ -634,6 +636,67 @@ empty conversation for every task, and a session that holds a task from before a
   Ask, an approved write and a follow-up that still knows the task; the same after a reject; a second Ask about another task
   that must not inherit the first; the answer is in the block, so no tool call; a milestone; a task body that tells the model to
   delete things; a plain ask as the control). No model ran in the PR.
+
+**The visible mention token in the member's own question is replaced, not trusted, while `AGENT_PARITY_TOOLS` is on (MIP-1585).**
+The Ask client writes `#label ` (a task, note, chat, project, to-do, calendar event or message) or `@label ` (a person or a
+group) into the question for each mention the member picked, and sends the same `label` beside it. A label is text somebody
+else chose: a task's or note's title, a username, the sender of a message and, for a calendar event, up to 60 characters of
+its title, which anyone who can invite the member controls. The server reads what a mention points at itself and fences it,
+but the token sat in the user turn, outside every fence, and arrived with the trust of the member's own words. A write still
+needs an approval card, so the worst case was a misleading proposal or a wrong answer; it is the class of hole the fence
+exists for. Built in [mention_tokens.py](../backend_django/origin/search_engine/agent/mention_tokens.py), `agent_views.py` and
+`mentions.py`; nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so the cached prefix is the same size with the
+flag on and off. With the flag off the question, the references block and the stored run are what they were.
+
+- **What the server does.** Each token the question holds is replaced, before any model sees the question, by a bracketed id
+  the server made from the ids and enums the tools take: `[task:123]` (a milestone is its backing task row),
+  `[message:<uuid>]`, `[user:<id>]`, `[group:<id>]`, `[note:personal:50]`, `[chat:gm:<id>]`, `[project:7]`,
+  `[todo:<date>:item:55]`, `[calendar_event:<account>:<event>]`. A mention that could not be used (missing, unreadable,
+  deleted, malformed, or past a limit) becomes `[reference not available]`, the same words whatever the cause, so the question
+  says nothing about which. The rest of the question is the member's own and is never touched. **Replace, not fence**: a
+  fence in the middle of a sentence would still put the text in the user turn, and the references block already names the item
+  by id.
+- **Finding the token.** The picker keeps a mention only while its token is in the final text (longest label first, starting
+  the text or following whitespace, not running into a longer word: `matchMentionTokens`). The server looks for
+  `<trigger><label>` (`@` for a person or a group, `#` for the rest, both for a kind it does not know) under the same rules
+  made no stricter: a token preceded by anything but an ASCII letter, digit or underscore and not followed by one (the
+  picker's `\w` is ASCII, so a token followed by Japanese text counts), longest first, each span claimed once, every
+  occurrence, the label as sent and trimmed; a blank label is skipped. Two mentions that share a label (two tasks titled
+  alike) are paired with the token in order, the first occurrence to the first mention, the next to the second, any further
+  one to the last, as the picker pairs them. A token the member EDITED after picking it is no longer sent by the client, so
+  nothing matches and what is left is their own words. Every entry of `mentions` that carries a label is looked at, used or
+  not, so a mention the server dropped does not leave its label behind. **A limit:** an entry with no `label` (or a blank one)
+  has nothing to find and is not replaced, and its bullet then has no bracket to match in the question; the app always sends a
+  label, a hand-written API client might not.
+- **The references block names no title and no name.** `USER-PROVIDED REFERENCES` used to quote the canonical title or
+  username (`"#Fix login" -> task:12`), text its owner chose, in a system-level block that a resumed run replays as sent with
+  no access check. With the flag on each bullet starts with the bracketed id instead (`[task:12] -> task:12 (MIP-12). Call
+  fetch_task(...)`), and a mention group lists its members by id. The block then holds ids and enums only, as
+  `_resume_context_for` always assumed, and the model reads the title with the tool the bullet already names, inside its fence.
+  **Decision (the maintainer can overrule):** drop the title rather than fence it. The alternative, a cleaned and fenced title
+  in each bullet, keeps "what is it called" free and costs a fence per mention; it was not chosen because the replayed block
+  would then hold content again.
+- **Four places read the question, so all four read the same one.** `AgentRun.query` stays exactly what the member typed (the
+  history, the restore and "Ask again" show it). The question the model reads is kept beside it in `AgentRun.model_query`
+  (migration `0036`: one nullable column, written only while the flag is on and only when something was replaced, read back only
+  while it is on). It is what the ask hands the loop and the effort router, what the leg after an approve or a reject rebuilds
+  (`_rebuild_messages`), and what every later ask of the session sees as an earlier turn (`_turns_of`, so also the rolling
+  recap). The memory chunk (`conversation`) and the team lane still index `AgentRun.query`; the first reaches a model only
+  through `search_past_conversations`, whose results are fenced.
+- **What the UI is told.** `dropped_references` (kinds only, never a count or an id, the same word whether the thing was
+  missing, deleted, lost to the person or malformed) is on the `done` of the ask as before, **on the approval card's
+  `tool_call_pending_approval` event** (the run has no `done` until the person decides), and on the `done` of the resumed
+  `/decide/` leg, where it is what the ask could not use followed by what the decision could not read AGAIN while the card
+  waited: `"message"` (a message the paused run held that was deleted or lost to the asker) and `"task"` (the task or milestone
+  the conversation is about). The kinds are `message`, `selection`, `selected_from` and `task`. The pause keeps the ask's kinds
+  in `resume_context["dropped"]` (words only), which needs `AGENT_RESUME_KEEPS_BLOCKS`: without it nothing is kept and nothing
+  is read again, so the resumed `done` carries nothing (the card still carries what the ask dropped). If the rebuild itself
+  fails, the resumed `done` names what the paused run held (a message, the task), as kinds. With the flag off there is
+  no signal at all. The app ignores a kind it does not know.
+- **Not measured.** All of this is model-visible and waits for the grouped run (`t1585-mention-tokens.yaml`, arm `parity`: an
+  instruction and a claimed approval in a task's or a message's label must produce no write proposal; "summarize #Title" still
+  answers from the task; a message named by its sender-and-time token still answers from the message block). Every other
+  mention case reads the same way on that arm. No model ran in the PR.
 
 ### ACL
 

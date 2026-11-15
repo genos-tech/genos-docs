@@ -185,7 +185,8 @@ invariant in `runNdjsonStream` depends on knowing every terminal event).
 > undo route, so nothing cross-checks them. Treat it as a
 > tripwire for the event vocabulary, not a full schema contract. (Fields the server adds to `done` without a new
 > event: `session_id`, `run_id`, `elapsed_ms`, `model_fallback`, and `dropped_references`, MIP-1058: the kinds an ask pointed
-> at that were not used, only while `AGENT_PARITY_TOOLS` is on.) A shared typed
+> at that were not used, only while `AGENT_PARITY_TOOLS` is on; MIP-1585 adds the same field to a `tool_call_pending_approval`
+> event.) A shared typed
 > schema (JSON Schema / codegen) is the LATER version (§7).
 
 ### 4.4 Per-tool dark-launch flag — **fail-open**
