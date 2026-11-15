@@ -214,6 +214,49 @@ server without the key behaves as before. `create_task_assign_activity` now uses
 member of a **deleted** chat no longer gets an assignment row (api #846). Nobody gains access from any
 of this: the cost is only that a person who lost a chat or task stops seeing it in their feed.
 
+## 2026-11-15: a task of a soft-deleted project is not reachable (MIP-1621)
+
+`ProjectMaster.is_deleted` marks a project that is gone. The app's own delete removes the row
+(`services/project_delete.py`; nothing sets or clears the flag any more), so a project with the flag set is
+legacy data, and a production count on 2026-11-15 found none and no task in one. The hole was still real: the
+shared guards never looked at the project, so a member, an assignee or a reporter kept listing, searching,
+reading and editing such a task. A task of a soft-deleted project now reads exactly like a task that is not
+there (same status, body, tool text and rows written, so no id is an existence oracle). It was shipped as two PRs:
+the app half (always on) and the agent and MCP half (behind `AGENT_PARITY_FOLLOWUPS`, on by default).
+
+**The app (always on; api #917).** One helper, `services/live_projects.py`, says which tasks are in a live
+project (`not_in_gone_project`, a `Q` that keeps a task with no project), and the guards use it.
+
+| Surface | Before | Now |
+| --- | --- | --- |
+| `can_access_task` (about 50 call sites: task, comments, attachments, dependencies, activity, deliveries, GitHub, media, notes, undo) | the project was never asked; `include_deleted=True` is about the task, not the project | refuses a task of a soft-deleted project like a missing one (one more `WHERE` on the query it made; `include_gone_project=True` exists only for the one flagged agent caller) |
+| Task save, create | save answered a refused id differently from a missing one; create filed a task into the project | save looks the row up with the project filter (the body of a missing id); create answers "Project not found." |
+| Team-wide lists (`getTeamTasks`, `getTeamTasksPage`, `task/meta`, `getMyAssignedTasks`, `search/teamTasks`, `search/taskByDisplayId`, the public API `GET /tasks/`) | scope came from `ProjectMembers` rows, which have no `is_deleted` | `reachable_project_ids` and `member_project_ids(live_only=True)` leave a soft-deleted project out in the same query, shared projects included |
+| Project-scoped reads (`getProjectTasks`, `childTasks`, `search/teamTasks` with a project, `task/progress`, `task/recent/open`, the milestone detail, edit, delete, assignees and conversion) | answered 200 with the rows | `is_project_member(..., live_only=True)` or a project filter on the lookup: the "Project not found." / "Milestone not found." of a missing one |
+| Dependency lists, Activity feed task rows, mention cards | the SQL and batch twins of `can_access_task` did not look at the project | `_openable_task_q` and `task_reader_pairs` follow the guard (tests pin the twins equal) |
+| App search and the Spotlight typeahead (`POST /api/v2/search/`) | hits of the project's tasks, comments and notes | a `must_not terms project_id` clause in the OpenSearch filter, built only when a project is gone (the filter of every other search is unchanged), also for the graph expansion; counts and pages are the live set |
+
+**The agent and MCP (flag `AGENT_PARITY_FOLLOWUPS`; api #NNN).** `agent/tools/project_gone.py` holds the three
+pieces: `task_is_gone(task)` (a by-id load answers "Task N not found." for a deleted task or one of a soft-deleted
+project, after the team check and before the ACL check, so no "Not authorized" and no "has been deleted"),
+`live_tasks_q(prefix)` (a `Q` for the list queries, `Q()` with the flag off) and the older `in_deleted_project`.
+Fixed: `list_tasks` (the assignee and reporter branches of its ACL reached the project; the parent filter too),
+`list_task_dependencies`, `get_milestone_summary`, `get_sprint_summary`, `find_task_by_delivery`,
+`get_progress_history`, the by-id writes (`add_comment`, `assign_task`, `update_task`, `update_tasks_bulk`,
+`update_task_dependencies`, `add_task_delivery`, `remove_task_delivery`, `update_comment`, `delete_comment`,
+`restore_task_body`, `create_todo_item` through `task_access.load_task`), a gone task as a parent (`create_task`,
+`create_task_plan`, `update_task`), `manage_milestone`'s "converted to" hint, MCP display ids (`resolve_task_ref`),
+and everything behind `LabelAccess` and `item_lines.readable_task_q` (the briefing, the timeline, item lines, unread
+digest, importance marks, approval-card labels), the timeline's thread claims, report context and links, citation
+chips, entity chips and links. A project-less task is live everywhere.
+
+**Left on purpose, and why.** Task notes (`note_role`: `get_effective_role`, `readable_note_ids`, favourites, recents),
+PM chat messages that carry a task card (`chat_member_q`), calendar sync and webhook writes on such a task, the
+email outbox and stored inbox rows (a stored snapshot of free text: there is no task or project id to filter on),
+`list_today_todos` links, the project list itself (it names a project, not a task), and the index chunks (hidden at
+query time, not purged). The agent's `search_knowledge_base` keeps its post-filter (a page can come back short).
+Nothing here restores a soft-deleted project, and no data was changed.
+
 ## 2026-11-14: task collaborators must be able to open the task (MIP-1567)
 
 **Status:** genos-api #861 and genos-frontend #972, both open when this was written; merge the
