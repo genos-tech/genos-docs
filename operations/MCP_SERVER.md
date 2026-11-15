@@ -108,11 +108,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-99 in all: 83 of the 88 in the agent registry — 47 reads and 36 writes,
+101 are offered by default: 99 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
 `search_workspace`) — and 16 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 9 writes, so 54 reads and 45 writes. The cut from the
+§3.14, §3.15, §3.16, §3.19), 7 reads and 9 writes, so 54 reads and 45 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -120,11 +120,12 @@ people put to a connected agent otherwise has no direct tool. The 5 left
 out are 4 reads and `delete_project`, a write that is in the app only; §7
 says why.
 
-Two more tools are in the catalog but **not offered** until `AGENT_PARITY_TOOLS` is switched on
-(§3.2): `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read.
-A whole tool cannot be laid over another as a parameter, so with the flag off each is absent from
-`tools/list` and a call is answered as for a name nobody published. Neither is in the 99 until then
-(101 with both: 55 reads and 46 writes).
+Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
+`delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
+101 offered (55 reads and 46 writes). A whole tool cannot be laid over another as a parameter, so
+with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
+a call is answered as for a name nobody published, and the count is the 99. `test_mcp_tool_counts.py`
+pins both numbers.
 
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
 it fails when a tool is added, removed or moved, and the change that makes it fail updates
@@ -134,7 +135,7 @@ this paragraph and the test's constants together.
 
 | Tool | Does |
 | --- | --- |
-| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `attachments`, the task's files as metadata, which `delete_task_attachment` needs |
+| `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `attachments`, the task's files as metadata, which `delete_task_attachment` needs |
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
@@ -162,9 +163,9 @@ this paragraph and the test's constants together.
 | `list_channel_members` | Who is in one chat |
 | `list_uncompleted_todos` | Your open to-dos, each with any pending reminder |
 | `list_today_todos` | Your to-dos for today, each with any pending reminder |
-| `list_calendars` | Your Google Calendars. **Behind `AGENT_PARITY_TOOLS` (§3.2):** every connected Google account's calendars, each tagged with its `account_id`, and an `accounts` list (the address of each); `account` limits it to one |
-| `list_calendar_events` | Your Google Calendar events in a date range. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` reads another connected Google account (omitted: the default, the first), and the result says which account it read |
-| `get_calendar_event` | **Behind `AGENT_PARITY_TOOLS` (§3.2): not offered while it is off.** One Google Calendar event by its `event_id` (with the `calendar_id` and `account` it was listed with): title, description, start and end, attendees, links |
+| `list_calendars` | Your Google Calendars. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** every connected Google account's calendars, each tagged with its `account_id`, and an `accounts` list (the address of each); `account` limits it to one |
+| `list_calendar_events` | Your Google Calendar events in a date range. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` reads another connected Google account (omitted: the default, the first), and the result says which account it read |
+| `get_calendar_event` | **Offered while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15, §3.2); not offered with the flag off.** One Google Calendar event by its `event_id` (with the `calendar_id` and `account` it was listed with): title, description, start and end, attendees, links |
 | `get_my_blockers` | What blocks you, and who you are holding up |
 | `list_my_inbox` | Your inbox: notifications, and the requests waiting on you |
 | `get_my_throughput` | How many tasks you created and closed lately |
@@ -178,7 +179,7 @@ this paragraph and the test's constants together.
 | `get_project_summary` | Task counts for one project |
 | `get_my_task_summary` | Your own task numbers: status, priority, overdue, due soon |
 | `get_my_importance` | **MCP only** (§3.14). What matters most to you now, worked out from your own activity, with the reason for each item, the suggestions, how each signal is tuned and what you marked. Read-only |
-| `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark. **While `AGENT_PARITY_TOOLS` is on** (MIP-1588) it also takes `on_it`, the app's "On it" mark (left out of reports for 7 days, or until the task changes), and its answer names the mark it replaced (`previous`); with the flag off it is the three values above and no `previous` |
+| `set_item_importance` | **MCP only** (§3.14). Mark one task not important to you (it is never offered as a top item or suggestion), say its priority is right, or clear the mark. **While `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15)** (MIP-1588) it also takes `on_it`, the app's "On it" mark (left out of reports for 7 days, or until the task changes), and its answer names the mark it replaced (`previous`); with the flag off it is the three values above and no `previous` |
 | `tune_my_importance` | **MCP only** (§3.14). Change how much each signal counts for you: off, low, normal, high |
 | `get_my_memory` | **MCP only** (§3.15). What Genos has stored about you from your activity (counts, the dates they cover, how long each is kept) and whether it is recording. No titles. Read-only |
 | `get_my_briefing` | **MCP only** (§3.9). One call that catches you up: what other people changed on your tasks, threads and notes, what waits on you and what you wait on, today's agenda, what you did, a seven-day activity table per item (`activity`, §3.13), and three suggestions with reasons |
@@ -283,20 +284,20 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `links` (the full set; `[]` clears) and `reporter_id` |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id` |
 | `add_comment` | Comment on a task — how the agent reports back |
-| `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
+| `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `delete_task_attachment` | **Behind `AGENT_PARITY_TOOLS` (§3.2): not offered while it is off.** Delete one file attached to a task, by its `attachment_id` from `get_task` — the file leaves the task and storage and **cannot be brought back from here**. Anyone who can open the task may, whoever added the file, as in the app. Also needs the key's "can't be undone" opt-in (§3.3) |
+| `delete_task_attachment` | **Offered while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15, §3.2); not offered with the flag off.** Delete one file attached to a task, by its `attachment_id` from `get_task` — the file leaves the task and storage and **cannot be brought back from here**. Anyone who can open the task may, whoever added the file, as in the app. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `restore_task_body` | Put a task's description back to what it was before an earlier edit; `activity_id` comes from `get_task_history`. The body it replaces is kept, so a restore can itself be undone (§3.2) |
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
-| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent |
+| `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent |
 | `assign_task` | Assign or unassign a task |
 | `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
-| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **Behind `AGENT_PARITY_TOOLS` (§3.2):** each task takes `status` and `template` |
-| `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders. **Behind `AGENT_PARITY_TOOLS` (off until measured, §3.2):** `action: "convert"` turns a root task (`task_id`) into a milestone and a milestone (`milestone_id`) back into a task, and `update` with `project_id` moves the milestone to another project |
+| `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** each task takes `status` and `template` |
+| `manage_milestone` | One tool, an `action`: `create` or `update` a milestone, or `create_folder` / `rename_folder` / `delete_folder` for the project's milestone folders. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `action: "convert"` turns a root task (`task_id`) into a milestone and a milestone (`milestone_id`) back into a task, and `update` with `project_id` moves the milestone to another project |
 | `delete_milestone` | Delete a milestone; its tasks are kept — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
 | `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -316,12 +317,12 @@ all, and is refused with an actionable message if it asks for one anyway
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3) |
 | `manage_note_sharing` | One tool, an `action`: `share` a note with a teammate as `editor` or `viewer`, or `unshare`. Only the note's owner; the person is not notified. Also needs the opt-in (§3.3) |
-| `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `task_id` and `comment_id` link it back to a task or one of its comments, as the app's Add to To-Do does |
+| `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `task_id` and `comment_id` link it back to a task or one of its comments, as the app's Add to To-Do does |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
 | `delete_todo_item` | Delete one of the caller's to-dos with its sub-items and their reminders — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `create_calendar_event` | Put an event on the caller's Google Calendar. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` puts it on another connected Google account |
-| `update_calendar_event` | Change an existing event. **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` |
-| `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3). **Behind `AGENT_PARITY_TOOLS` (§3.2):** `account` |
+| `create_calendar_event` | Put an event on the caller's Google Calendar. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` puts it on another connected Google account |
+| `update_calendar_event` | Change an existing event. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` |
+| `delete_calendar_event` | Cancel an event — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `account` |
 | `create_my_schedule` | **MCP only** (§3.10). Create a schedule: run a job at a time you choose, the report goes to your Inbox |
 | `update_my_schedule` | **MCP only** (§3.10). Change a schedule, or pause (`enabled: false`) and resume it |
 | `delete_my_schedule` | **MCP only** (§3.10). Delete one of your schedules — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3); pausing needs none |
@@ -373,11 +374,12 @@ changes through `manage_milestone`. `update_tasks_bulk` takes `start_date` and
 **What the create form and the task page set, over MCP** (MIP-1561, MIP-578 parity). A
 person creating or editing a task in the app can also choose its starting status, its
 reporter, its links and a body template. Four parameters on the tools above do the same, so
-"create a task for this" looks like a task made in the app. **They are published only while
-`AGENT_PARITY_TOOLS` is on, and it ships off** (the declarations grow on every call, so the
-change is measured in one grouped run first). With the flag off a client that sends one is
-refused as it would be for any argument the tool does not define, and the in-app agent ignores
-it. Rollback: `AGENT_PARITY_TOOLS=false`.
+"create a task for this" looks like a task made in the app. **They are published while
+`AGENT_PARITY_TOOLS` is on, and it has been on by default since 2026-11-15** (the declarations grow
+on every call: about +1,380 input tokens, +6% per ask, measured in one grouped run before the flip).
+With the flag off (the rollback) a client that sends one is refused as it would be for any argument
+the tool does not define, and the in-app agent ignores it. Rollback: `AGENT_PARITY_TOOLS=false` and a
+redeploy; nothing is migrated back.
 
 - `status` on `create_task` and on each `create_task_plan` task: `Open` (the default), `WIP`,
   `Blocked`, `Pending` or `Closed`. `Deleted` is refused (create it, then `update_task`).
@@ -413,9 +415,10 @@ may edit before approving.
 **What the comment bubble does, over MCP** (MIP-1562, MIP-578 parity). In the app a task
 comment can be reacted to, flagged for later (and the flag marked done or removed), and added to
 the to-do list. Two existing tools take the same actions as parameters, so no tool is added. **They
-are published only while `AGENT_PARITY_TOOLS` is on, the flag the task fields above share, and it
-ships off.** With the flag off a client that sends one is refused as for any argument the tool does
-not define, and the in-app agent ignores it. Rollback: `AGENT_PARITY_TOOLS=false`.
+are published while `AGENT_PARITY_TOOLS` is on, the flag the task fields above share, and it is on
+by default since 2026-11-15.** With the flag off (the rollback) a client that sends one is refused as
+for any argument the tool does not define, and the in-app agent ignores it. Rollback:
+`AGENT_PARITY_TOOLS=false`.
 
 `update_comment` takes one of `body_text` (the edit above, still **own comments only**), `reaction`
 or `flag` per call; `body_text` is no longer required while the flag is on. `reaction` and `flag`
@@ -465,7 +468,7 @@ reminder on the comment's chat copy) is not a parameter: `create_todo_item` with
 
 **What the Attachments tab does, over MCP** (MIP-1563, MIP-578 parity). In the app a task's files
 can be listed, uploaded, downloaded and deleted. Over MCP listing and deleting exist now, **behind
-`AGENT_PARITY_TOOLS`, the flag the fields above share (off until measured; rollback
+`AGENT_PARITY_TOOLS`, the flag the fields above share (on by default since 2026-11-15; rollback
 `AGENT_PARITY_TOOLS=false`)**; uploading and downloading stay in the app (§7.1).
 
 - **Listing: `get_task` carries `attachments`** while the flag is on, one entry per file:
@@ -534,8 +537,8 @@ everything before it writes, so a refused call changes nothing.
 parity). In the app a root task can be turned into a milestone and a milestone back into a task
 (the "…" menu, MIP-1042), and the milestone page's project field moves a milestone to another
 project. Both are now parts of `manage_milestone`, **behind `AGENT_PARITY_TOOLS`, the flag the
-fields above share (off until measured; rollback `AGENT_PARITY_TOOLS=false`)**. With the flag off
-the tool is what it was, word for word: `convert` is "`action` must be one of [...]", `task_id` is
+fields above share (on by default since 2026-11-15; rollback `AGENT_PARITY_TOOLS=false`)**. With the
+flag off the tool is what it was, word for word: `convert` is "`action` must be one of [...]", `task_id` is
 an argument the catalog does not define, and a `project_id` on `update` is refused with the old
 "can't be moved" sentence. **Milestone favourites stay in the app** (MIP-1052 recorded that as
 agreed): no tool was added for them, and the eval cases hold that a request to favourite a milestone
@@ -661,7 +664,7 @@ other actions (a change to a milestone, approved by the person).
 **Several Google accounts, over MCP and in the app's agent** (MIP-1059, MIP-578 parity). The app lets a
 member connect several Google accounts (api #205) and addresses an event by the triple account /
 calendar / event. The calendar tools reached only the first account, so an event on the second was
-unreachable. With **`AGENT_PARITY_TOOLS` on (off until measured; rollback `AGENT_PARITY_TOOLS=false`)**:
+unreachable. With **`AGENT_PARITY_TOOLS` on (the default since 2026-11-15; rollback `AGENT_PARITY_TOOLS=false`)**:
 
 - **`account` on all five calendar tools**, and a sixth, read-only tool, `get_calendar_event` (the
   name the other surface uses too: one capability, one name). `account` is **the `account_id` that
@@ -960,7 +963,7 @@ Two consequences worth knowing before you mint a write key:
   document, possibly one that held an injection.
 - **`delete_calendar_event`, `delete_comment`, `delete_milestone`,
   `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`,
-  `delete_task_attachment` (MIP-1563, offered only while `AGENT_PARITY_TOOLS` is on) and, per call and also only while
+  `delete_task_attachment` (MIP-1563, offered while `AGENT_PARITY_TOOLS` is on, the default since 2026-11-15) and, per call and also only while
   that flag is on, `manage_milestone` when it converts a milestone to a task or moves one (MIP-1564), and
   `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) and `forget_my_memory` (MIP-1088, MCP only: what Genos stored about the member from their activity, the same delete as the Settings page) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request` or `manage_note_sharing`,
@@ -2415,7 +2418,7 @@ message lists the ones that exist.
 | `400`, "team_id is required" | Personal token with no `?team_id=` on the URL (§2.3). |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
-| Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment` once `AGENT_PARITY_TOOLS` is on), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
+| Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment`, which `AGENT_PARITY_TOOLS` offers by default since 2026-11-15), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
 | Every read starts with "[Untrusted content: …]" | Expected (§3.6). It is a notice to the agent, not part of the task. |
 | "Connected" but **no** tools, `Invalid result for tools/list` naming `ttlMs` / `cacheScope` | The server answered a modern `tools/list` without its cache hints (§5.1). Fixed server-side; a deploy predating that fix does this to any client on `2026-07-28`. Nothing to change on your side. |
 | "Connected" but no tools, no error shown | Same shape as above — run the `curl` in §2.4 and compare against §5.1. `claude mcp list` prints the validation error that `/mcp` may not. |
@@ -2633,11 +2636,15 @@ starts from its reason: if the reason no longer holds, say so and build it; othe
 already here. The in-app agent shares every decision below, except that `set_item_importance`
 exists on MCP only (§3.14).
 
-**What the audit built.** Published only while `AGENT_PARITY_TOOLS` is on. The flag ships off and
-gates all of it until it is switched on; that switch is its own step and no date is promised
-(rollback `AGENT_PARITY_TOOLS=false`; how a tool is filed behind it is in §8). The edits to the
-developers page are open draft PRs that merge when the flag is on. Merged PRs are named; "open"
-was true when this was written.
+**What the audit built.** Published while `AGENT_PARITY_TOOLS` is on, and **it has been on by default
+since 2026-11-15** (the flip PR, after the one grouped paid run of that day: 7 of the 8 case groups
+passed in full, the 8th missed by a faulty check, and no real regression showed on 60 paired cases;
+the prompt grows about 1,380 input tokens per call, +6% per ask). Rollback: `AGENT_PARITY_TOOLS=false`
+on the service and a redeploy; no data is migrated back (how a tool is filed behind the flag is in §8).
+The app's own side
+(the Ask entries on a task, a message, a selection and a calendar event, and the developers page) is
+the frontend's flip PR, merged after the API flip. Merged PRs are named; "open" was true when this was
+written, before the flip.
 
 - **MIP-1561**: a task's starting status, reporter, links and body template, on `create_task`,
   `create_task_plan` and `update_task` (§3.2). genos-api #854, genos-frontend #965, genos-docs #327.
@@ -2650,13 +2657,16 @@ was true when this was written.
   calendar event chips and cards in the app's agent (§3.2). api #869, frontend #979, docs #332.
 - **MIP-1058**: Ask Genos about one chat message or a selected passage, in the app. api #870,
   frontend #981 (a follow-up, #985, is open), docs #333.
-- **MIP-1057**: Ask Genos about a task or milestone keeps its own conversation, in the app. Still
-  being built: api #874 and docs #334 are open.
+- **MIP-1057**: Ask Genos about a task or milestone keeps its own conversation, in the app. api #874
+  and docs #334 are merged.
+- **MIP-1585**: the visible `#` / `@` token in the member's own question is replaced before the model
+  reads it (the in-app agent, §3.2 and the Spotlight architecture document).
 
-**Decided, not built yet.** MIP-1588 (genos-api): "On it", the member's own "I am on it" mark, as a
-fourth value of `set_item_importance`, behind `AGENT_PARITY_TOOLS` (the "On it" row below). Until
-MIP-1588 ships it is **not** offered, and the tool's values in §3.1 are what they are today. **Open
-follow-up decision:** MIP-1589, about the project-settings findings (**What this leaves**, below).
+**Now offered: "On it".** MIP-1588 (genos-api #877, merged): "On it", the member's own "I am on it"
+mark, as a fourth value of `set_item_importance`, behind the same flag (the "On it" row below). It
+ships with the flip, so it is **offered by default since 2026-11-15**, and the tool's values in §3.1
+include it; with the flag off (the rollback) it is the three values it had before. **Open follow-up
+decision:** MIP-1589, about the project-settings findings (**What this leaves**, below).
 
 **What stays in the app.** Each reason below was checked against the code on 2026-11-15; where an
 earlier task recorded the decision it is named, and where none did, MIP-1565 records it.
@@ -2671,7 +2681,7 @@ earlier task recorded the decision it is named, and where none did, MIP-1565 rec
 | Rename or delete a project tag | `add_project_tag` adds one; `list_project_tags` reads them | UI only | The one definition change that does rewrite every task that carries the tag (`ProjectTagsView`, and `add_project_tag.py` says so) | MIP-882 (§3.2) |
 | Favorite a milestone (the sidebar's Favorites) | None | UI only | A personal sidebar shortcut: it changes nothing an agent works on. MIP-1052 wrote only "not in scope unless asked" and, after it was built, "not included, as agreed"; the reason here is the audit's reading, not a quotation. `favorite_note` does exist, for a note or a note folder (MIP-883), so the difference is a decision and not an oversight. The grouped eval holds it: a request to favorite a milestone must end in words and no write (`t1564.favorite-no-tool`) | MIP-1052 (§3.2) |
 | Upload a file to a task; download one | Listing and deleting exist (behind the flag); upload and download do not | UI only; upload is structural | Upload: a tool's arguments are `dict → dict`, so a file has nowhere to travel in. Download: the listing gives metadata only, never a link or bytes, because a link in a model's context is a way to leak the file and a model cannot open one | §3.2 and §7; MIP-1563 |
-| "On it" on a report row, and in Settings > What Genos remembers | Today `set_item_importance` offers `not_important`, `priority_is_right` and `clear`; `get_my_importance` already lists a task marked `on_it` | **To be offered** as a fourth value of `set_item_importance`, behind `AGENT_PARITY_TOOLS`, by MIP-1588. **Until it ships it is not offered** | It is the member's own mark, set on the member's own word. "I am on it, stop reminding me" cannot be said today: the tool sends it to the stronger `not_important`. Private, changes nothing on the task, tells nobody, and expires (7 days, or when the task's status, priority, due date or overdue state changes). MIP-1211 recorded no reason for leaving it out | MIP-1565 (2026-11-15), to be built by MIP-1588; MIP-1211 for what the mark is |
+| "On it" on a report row, and in Settings > What Genos remembers | `set_item_importance` offers `on_it` as well as `not_important`, `priority_is_right` and `clear` (with the flag off, the three it offered before); `get_my_importance` lists a task marked `on_it` | **Offered** as a fourth value of `set_item_importance` while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15; built by MIP-1588, api #877) | It is the member's own mark, set on the member's own word. "I am on it, stop reminding me" cannot be said today: the tool sends it to the stronger `not_important`. Private, changes nothing on the task, tells nobody, and expires (7 days, or when the task's status, priority, due date or overdue state changes). MIP-1211 recorded no reason for leaving it out | MIP-1565 (2026-11-15), built by MIP-1588; MIP-1211 for what the mark is |
 | Duplicate a task; watch or follow a task; pin a task; select several rows of the task table and act on them | None | No gap | None of the four is in the web client (searched genos-frontend `main` on 2026-11-15). The task menu is Copy task link, Ask Genos, Open thread, New task, New sub task, Open note, Manage tags, New project, Convert to milestone and Delete; the table has no row checkboxes (a highlighted row is the open task); "pin" exists for chats, channels and a Genos answer, not for tasks; the nearest thing to following is a task's collaborators, which `update_task` sets. If one is built into the app it comes into the audit then | MIP-1565 |
 
 **What "On it" is.** On a task row of a Genos report the member taps **On it**: that task is left
@@ -2680,20 +2690,19 @@ it is overdue, changes, whichever comes first, even when a rule would list it
 (`services/report_memory.py`; Ken's decision 3 on MIP-1211: the member's answer beats the rules).
 Settings, What Genos remembers, lists it with the member's other marks and can clear it. It is
 private to the member (§3.14), changes nothing on the task and tells nobody; the report counts the
-task as quieted. The app's endpoint (`PUT /api/v2/user/memory/marks/<task_id>/`) accepts it, and
-`set_item_importance` passes only `MARKS` (`not_important`, `priority_is_right`) to the same code
-(`importance.set_mark`; `member_importance_models.py` calls them "the marks the MCP tool offers
-(unchanged)"). Two things follow today. The tool's description sends "stop showing me this" to
-`not_important`, the **stronger** mark (it also keeps the task out of the top items and the
-suggestions until it is cleared), so a member who tells Claude "I am on it, stop reminding me"
-cannot get the mark they mean. And a task the member marked `on_it` in the app shows in
-`get_my_importance` under `marked`, but `set_item_importance` can replace it with `not_important`,
-or remove it with `clear`, and its result does not say what it replaced. Two tests pin the tool's
-three values as "unchanged" (`test_the_connected_app_tool_is_unchanged`,
-`test_the_schemas_declare_what_the_tools_take`) and give no reason. **Decided on 2026-11-15:** an
-agent may set it, on the member's word, as a fourth value of `set_item_importance` behind
-`AGENT_PARITY_TOOLS`, to be built by MIP-1588 (MCP only: the in-app agent has no importance tools). Until
-MIP-1588 ships, the tool and those two tests are as described above and nothing here is offered.
+task as quieted. The app's endpoint (`PUT /api/v2/user/memory/marks/<task_id>/`) accepts it, and so does
+`set_item_importance` while `AGENT_PARITY_TOOLS` is on (MIP-1588, api #877, on by default since
+2026-11-15): the tool's `MARKS` stay `not_important` and `priority_is_right`, and the flag lets the
+same code (`importance.set_mark`) take `on_it` as well, with the source `mcp`; the result then names
+the mark it replaced (`previous`), because `on_it` is weaker than `not_important` and an overwrite
+should be visible. **Before MIP-1588** the tool could not say it: its description sent "stop showing me
+this" to `not_important`, the **stronger** mark (it also keeps the task out of the top items and the
+suggestions until it is cleared), so a member who told Claude "I am on it, stop reminding me" could not
+get the mark they meant, and a task marked `on_it` in the app could be replaced by `not_important`, or
+removed by `clear`, without the result saying what it replaced. That is still the behaviour with the
+flag off (the rollback). **Decided on 2026-11-15:** an agent may set it, on the member's word, as a
+fourth value of `set_item_importance` behind the flag (MCP only: the in-app agent has no importance
+tools). It ships with the flip.
 
 **What this leaves.** Three things found while checking the project-settings rows, filed as an
 **open follow-up decision, MIP-1589**; nothing here is a request and none is decided. (1) An

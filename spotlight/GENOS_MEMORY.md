@@ -47,7 +47,7 @@ set of tables with its own switch and its own delete, in
 
 A plain Spotlight session older than `SESSION_TTL_MINUTES` (30) is not reused unless
 the client resumes it from history, and then only inside the plan's history window.
-Sessions scoped to a thread, a note or a task or milestone (MIP-1057, behind `AGENT_PARITY_TOOLS`) never expire.
+Sessions scoped to a thread, a note or a task or milestone (MIP-1057, `AGENT_PARITY_TOOLS`, on by default since 2026-11-15) never expire.
 
 ## 3. What `agent_memory` actually switches
 

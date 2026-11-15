@@ -121,9 +121,9 @@ and its plan changed (§7). Each row that is still open names its task.
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
-| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); per-object sessions for a task or milestone (step 7: MIP-1057), calendar, chat message and selected text are built behind `AGENT_PARITY_TOOLS` and wait for the grouped run (steps 8, 9: MIP-1058, MIP-1059); the app's side is not built** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); per-object sessions for a task or milestone (step 7: MIP-1057), calendar, chat message and selected text are on the server behind `AGENT_PARITY_TOOLS`, on by default since 2026-11-15 after the grouped run (steps 8, 9: MIP-1058, MIP-1059); the app's side is the frontend's flip PR** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
 | 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
-| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; calendar events built behind `AGENT_PARITY_TOOLS` (MIP-1059), unmeasured | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
+| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; calendar events behind `AGENT_PARITY_TOOLS` (MIP-1059), on by default since 2026-11-15 after the grouped run | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
 | 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
 | 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject and telling the model about an undo since 2026-11-14 (api #757/#772, frontend #964) | 3 | **M** | Approve was one-way; the only options were yes and no |
@@ -617,29 +617,29 @@ not inside the link-preview modal (a Joy Modal traps focus, so the overlay openi
 above it would not get the keyboard), and not for a task still being created;
 offering it inside the modal needs a way to close the host modal first.
 
-**Per-object sessions (step 7, MIP-1057) are built on the server, behind `AGENT_PARITY_TOOLS` and unmeasured:** the ask takes
+**Per-object sessions (step 7, MIP-1057) are on the server behind `AGENT_PARITY_TOOLS`, on by default since 2026-11-15 (the grouped run measured them: 13 of 14 cases, the miss a faulty check):** the ask takes
 `task_context: {task_id}` (a milestone is its backing task), the session is bound to the task
 (`AgentSession.task_id`, one per person and task, restored by `GET /agent/task-session/`), the block of the task's
 facts reaches the model, and a leg resumed after an approve or a reject reads the task again with the asker's
 access. A task the asker may not read reads exactly like one that does not exist. The app's side (the menu item
-opening the task's own Ask, restoring it on reopen) is the frontend's, after the grouped run.
+opening the task's own Ask, restoring it on reopen) is the frontend's, in the frontend flip PR that follows the API flip.
 
 Still absent in the app: an **individual chat message** (only the thread _header_ has one) and
-**selected text**. **Built on the server, behind `AGENT_PARITY_TOOLS` and unmeasured (MIP-1058,
-step 8):** a `message` mention the server reads with the chat ACL (the text fenced as workspace
+**selected text**. **On the server behind `AGENT_PARITY_TOOLS`, on by default since 2026-11-15 (MIP-1058,
+step 8; 12 of 12 cases in the grouped run):** a `message` mention the server reads with the chat ACL (the text fenced as workspace
 content, in a block of its own), and `selected_text`, client-supplied and so cleaned, capped at
 4,000 characters and fenced, never trusted. A message the asker cannot read is dropped exactly as
 one that does not exist, and a run that carries a selection is never collected into the shared
 "Previous answer" lane. The app's side (an "Ask Genos" item on the message menu and on a text
-selection, through the same hand-off as a task) is the frontend's, after the grouped run, which
-also decides the model-visible part (MIP-890 steps 8 and 9). **Calendar events (step 9) are built on the server, behind
-`AGENT_PARITY_TOOLS` and unmeasured** (MIP-1059): the calendar tools take an `account` (any
+selection, through the same hand-off as a task) is the frontend's, in the frontend flip PR that
+follows the API flip; the grouped run decided the model-visible part (MIP-890 steps 8 and 9). **Calendar events (step 9) are on the server, behind
+`AGENT_PARITY_TOOLS`, on by default since 2026-11-15 (12 of 12 cases in the grouped run, after the account hint)** (MIP-1059): the calendar tools take an `account` (any
 connected Google account), a `get_calendar_event` tool reads one event, an event is a source
 type (a chip, and `[prose](calendar_event:<account_id>:<event_id>)` as its citation), the three
 writes have a real approval card, and the server accepts a `calendar_event` mention, so the
 "Ask Genos about this event" hand-off rides the same structured-mention path as a task. The app's
 side (the chip's label and open path, the card, the calendar's refresh after an approved write and
-the menu item) is the frontend's, after the grouped run.
+the menu item) is the frontend's, in the frontend flip PR that follows the API flip.
 
 Tasks were the richest write-tool target in the product and had zero invocation
 point. That was the clearest single consequence of the old conversational-only
@@ -663,7 +663,7 @@ Still absent: a **share link**, and saving **part** of an answer. Thread-ask's
 
 ### 6.4 Close the loop after a write
 
-**Shipped, except calendar events, which are built and wait for the grouped run (MIP-1059).**
+**Shipped, calendar events too: they are behind `AGENT_PARITY_TOOLS`, on by default since 2026-11-15 after the grouped run (MIP-1059).**
 Every approval-gated write tool either
 hands back a clickable chip for what it created or changed, or is listed with
 the reason it has none (`NO_CHIP_WRITE_TOOLS`, held to the registry by a test).
@@ -673,9 +673,9 @@ Plans, bulk updates and dependency edits chip every row the tool applied (20, 30
 and 30 edges at most) and the row folds the rest into "+N more". What has no chip
 and why: gone objects (`delete_note`, `delete_todo_item`, `delete_project`) and folders. The
 three calendar writes and `favorite_note` / `delete_sprint` left that list in MIP-1059, behind
-`AGENT_PARITY_TOOLS`: a calendar event is a source type now (`calendar_event`), `favorite_note`'s
+`AGENT_PARITY_TOOLS` (on by default since 2026-11-15): a calendar event is a source type now (`calendar_event`), `favorite_note`'s
 result names the note's `note_type` and `delete_sprint`'s its `project_id`, so each chips as the
-others do (the flag off: results as they were, and no chip).
+others do (the flag off, the rollback: results as they were, and no chip).
 (August's text: after approving a plan that created eight tasks, the user got a
 ✓ in the progress strip and some prose, with no link to the tasks.)
 
@@ -941,7 +941,7 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
    built (MIP-598).** Reminders for people shipped without it (MIP-884);
    recurring briefs, triggers and deadline nudges still wait on it.
 4. **Converge the two renderers** (§6 prerequisite), then **entry points**
-   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 8, 9) are built on the server behind `AGENT_PARITY_TOOLS` and wait for the grouped run, with the app's side still to build; per-object sessions (step 7, MIP-1057) are built on the server behind the same flag and wait for the same run, with the app's side still to build. **Close the loop after a write** (§6.4) is done except for calendar events.
+   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 8, 9) are on the server behind `AGENT_PARITY_TOOLS`, on by default since 2026-11-15 after the grouped run, with the app's side in the frontend flip PR; per-object sessions (step 7, MIP-1057) are on the same flag, in the same state. **Close the loop after a write** (§6.4) is done, calendar events included.
 5. ~~**Organize my stuff** (§4.1)~~ **✅ Shipped (MIP-877–883, 899)** as
    consolidated `manage_*` tools. The subsetting flag was not fixed but retired
    (MIP-881, §7).

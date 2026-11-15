@@ -411,7 +411,7 @@ All tools live in [agent/tools/](../backend_django/origin/search_engine/agent/to
 - **`search_knowledge_base`** — the one open-ended retrieval tool. Wraps `search.py`'s hybrid pipeline and returns top-K matches (chunk + entity + snippet + matched terms).
 - **Structured queries**: `list_tasks`, `fetch_task`, `list_projects`, `get_project_summary`, `get_team_members`, `get_current_user`, `fetch_note`, `fetch_chat_thread`.
 - **Analytics (Phase 15)**: `get_task_throughput_stats`, `get_top_task_closers`, `get_project_activity_ranking`, `get_workload_distribution`, `get_stale_tasks`.
-- **External integrations**: `fetch_pr`, `list_pr_comments`, `list_pr_reviews`, `list_pr_commits`, `list_pr_files` (GitHub via the user's OAuth token); `list_calendars`, `list_calendar_events` (Google Calendar; and, behind `AGENT_PARITY_TOOLS`, `get_calendar_event`, with an `account` on every calendar tool: MIP-1059). Both gated by `UserFeatureAccess` + OAuth presence checks.
+- **External integrations**: `fetch_pr`, `list_pr_comments`, `list_pr_reviews`, `list_pr_commits`, `list_pr_files` (GitHub via the user's OAuth token); `list_calendars`, `list_calendar_events` (Google Calendar; and, while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15), `get_calendar_event`, with an `account` on every calendar tool: MIP-1059). Both gated by `UserFeatureAccess` + OAuth presence checks.
 - **`search_web`** — Tavily (gated by `RAG_WEB_SEARCH_ENABLED` + feature access). It is the one read tool whose argument leaves Genos, so before a query goes out the controller checks it against what the run has already retrieved (`agent/egress.py`, MIP-723). A query is refused, as a tool error telling the model to rephrase in general terms, when:
   - it lifts an 8-word run (or a 16-character CJK run) from a tool result or an earlier answer that the user didn't type; or
   - it carries an email address, a URL, or a long digit or hex run that the user didn't type.
@@ -437,7 +437,9 @@ The approved `tool_call_result` then carries `edited: true` + `edited_arguments`
 
 **Every approval-gated write tool has a chip, or a stated reason for none.** A source built from a *write* tool's result is marked `operated: true` (keyed on the registry's `requires_approval`, in the one funnel the live loop, the resume write pass and `reconstruct_sources_for_run` share), and the frontend always chips an `operated` source, cited or not: the person is handed a clickable ref to what changed. Which object a tool chips: the task (task, comment and delivery tools), the note (note tools, restore, sharing), the milestone, the to-do, or the project (project, sprint, members, tags, labels, join-request answers). A delete chips the *container* that is still there (`delete_comment` and the flag-gated `delete_task_attachment` → their task, `delete_milestone` → its project), never the thing that is gone. The tools that have no chip are listed in `NO_CHIP_WRITE_TOOLS` in [controller.py](../backend_django/origin/search_engine/agent/controller.py), each with a reason: the object is gone (`delete_note`, `delete_todo_item`, `delete_project`) or it is a folder (not a source type). The three calendar writes, `favorite_note` and `delete_sprint` left that list in MIP-1059 (see the calendar paragraph below). `test_agent_write_source_chips` holds the chipped tools and that table to the registry in both directions, so a new write tool cannot merge without one or the other. The list is not capped here: the tools' own limits bound it (`create_task_plan` 20 tasks, `update_tasks_bulk` 30 rows, `update_task_dependencies` 30 edges), and the chip row shows the first four and folds the rest into "+N more". Chips whose result left off a project's name, a note's title, or the task / chat refs a note's link needs, are filled in from the row in `_hydrate_source_names`, inside the one hydration pass every emit path shares.
 
-**A calendar event is a source type while `AGENT_PARITY_TOOLS` is on (MIP-1059).** Google is the source of
+**A calendar event is a source type while `AGENT_PARITY_TOOLS` is on (MIP-1059).** **That flag has been on by default since
+2026-11-15** (the MIP-578 parity batch; rollback `AGENT_PARITY_TOOLS=false`), so this and the next three sections describe what
+members get today, and their "with the flag off" sentences describe the rollback. Google is the source of
 truth and nothing about an event is in our database, so the chip is built from a tool's result and nothing
 is looked up for it:
 
@@ -488,8 +490,8 @@ is looked up for it:
 **A chat message and a selected passage can be the context of an ask while `AGENT_PARITY_TOOLS` is on (MIP-1058).**
 Two things a person can point "Ask Genos" at that no tool reads by id. Both are built in
 [ask_refs.py](../backend_django/origin/search_engine/agent/ask_refs.py) and live in the per-ask `system_extra`: nothing
-in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so the cached prefix is the same size with the flag on and off
-(145,439 characters with every flag on, as before). With the flag off the endpoint is what it was: a `message` mention is
+in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so this change adds nothing to the cached prefix
+(the flag's tool parameters do grow it: 145,869 characters with the flag on over the other shipped flags, 139,147 with it off). With the flag off the endpoint is what it was: a `message` mention is
 an unknown kind and is dropped, `selected_text` and `selected_from` are not read (not even type-checked), and the stream
 has no new field.
 
@@ -645,8 +647,8 @@ its title, which anyone who can invite the member controls. The server reads wha
 but the token sat in the user turn, outside every fence, and arrived with the trust of the member's own words. A write still
 needs an approval card, so the worst case was a misleading proposal or a wrong answer; it is the class of hole the fence
 exists for. Built in [mention_tokens.py](../backend_django/origin/search_engine/agent/mention_tokens.py), `agent_views.py` and
-`mentions.py`; nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so the cached prefix is the same size with the
-flag on and off. With the flag off the question, the references block and the stored run are what they were.
+`mentions.py`; nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so this change adds nothing to the cached
+prefix. With the flag off the question, the references block and the stored run are what they were.
 
 - **What the server does.** Each token the question holds is replaced, before any model sees the question, by a bracketed id
   the server made from the ids and enums the tools take: `[task:123]` (a milestone is its backing task row),
