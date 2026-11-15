@@ -284,7 +284,7 @@ all, and is refused with an actionable message if it asks for one anyway
 
 | Tool | Does |
 | --- | --- |
-| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused. **With `AGENT_TASK_MOVE_PARITY` (default off, MIP-1609; see the project move below):** a `project_id` move whose task or sub-task is assigned to someone on neither the destination project nor its team is refused, and a move that goes through says `moved.notes_narrowed` / `moved.reporters_outside_destination` and a plain-sentence `moved_notice` |
+| `update_task` | Status, title, markdown description, priority, effort, due date, `start_date` (`''` clears), `tags` and `collaborators` (each replaces the set; `[]` clears) and `custom_fields`; `milestone_id` moves the task into a milestone (`''` detaches it); `parent_task_id` hangs it under another task (`''` makes it top-level); `project_id` moves it to another project. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `links` (the full set; `[]` clears) and `reporter_id`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** clearing a field the project requires (`due_date: ""`, `tags: []`) is refused. **With `AGENT_TASK_MOVE_PARITY` (default off, MIP-1609; see the project move below):** a `project_id` move whose task or sub-task is assigned to someone on neither the destination project nor its team is refused, and a move that goes through says `moved.notes_narrowed` / `moved.reporters_outside_destination` and an instruction as the first key, `tell_the_member` |
 | `add_comment` | Comment on a task — how the agent reports back |
 | `update_comment` | Replace the text of one of the caller's **own** comments; the whole comment is replaced. Whoever the edit newly @-mentions is notified, and people already mentioned are not pinged again (§3.2). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `reaction` (with `remove_reaction`) and `flag` instead of `body_text`, on **any** comment of a task the caller can open |
 | `delete_comment` | Delete one of the caller's own comments — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
@@ -363,13 +363,18 @@ save (MIP-1597, whatever the flag) already do:
   that goes with it, is assigned to someone who is on neither the destination project nor its team,
   the move is refused before anything is written, in the milestone move's sentence: "This task can't
   move to Archive: the assignee of WEB-12 is not on that project or its team, so they would keep
-  opening tasks that are no longer theirs to see. Tell the user who is blocking this move and ask
-  who should take the task over. Do not pick an assignee yourself, do not propose a change, do not
-  look anything up. Nothing was changed." (up to five display ids, then "and N more"). The app's
-  save says "Reassign them first (or send `assignee` with the move)" instead, because it takes an
-  assignee and `update_task` does not. The tool's ending stops the loop on purpose: the first paid
-  run showed that "reassign with `assign_task`" sent the model off looking people up and, in four
-  runs of six, proposing an assignment of its own choosing. As the tool only moves a task inside
+  opening tasks that are no longer theirs to see. The task stays where it is. Nothing was changed.
+  STOP: do not call any tool. Do not remove, clear or change the assignee yourself, do not move the
+  task again, do not look anything up. Your ONLY next step is to tell the member, in the language
+  they are writing in, who is blocking this move and ask who should take the task over." (up to five
+  display ids, then "and N more"). The app's save ends "Reassign them first (or send `assignee` with
+  the move)" instead, because it takes an assignee and `update_task` does not. The tool's ending is
+  a hard stop on purpose, and it comes last because that is what the model reads last. Two paid runs
+  showed why: "reassign with `assign_task`" sent the model off looking people up and, in four runs
+  of six, proposing an assignment of its own choosing; a softer "do not look anything up" held in
+  English but not in Japanese (five calls, and once an update that tried to unassign the task to get
+  past the refusal). The tool returns the refusal as an error string, not a structured field,
+  because the loop and MCP show a model only that string. As the tool only moves a task inside
   your team, the person refused is in practice someone who **left the team** and was not unassigned
   when they were removed (the removal's "unassign open work" box was cleared), or a guest of the
   project the task leaves. A deleted sub-task moves along and is not judged; a teammate who is not
@@ -382,12 +387,13 @@ save (MIP-1597, whatever the flag) already do:
   whatever the flag: MIP-1583), and `moved.reporters_outside_destination`, how many different
   people filed a moved task and are not on the destination or its team (they keep reading what they
   filed; a reporter does not stop a move). The `__summary__` ends with the same clauses as the
-  milestone move's. The in-app agent is not shown `__summary__`, and the first paid run showed
-  that counters alone were answered with just "Moved X to Archive", so `update_task` also returns
-  `moved_notice`, the same two counts as a plain sentence ("Tell the member: 1 task note was
-  narrowed to Archive's members. Its author is not on Archive, so they lost their Owner role on it
-  (moving the task back to a project they are on gives it back)."), only when there is something to
-  say. `manage_milestone` has no such field.
+  milestone move's. The in-app agent is not shown `__summary__`, and the paid runs showed that counters alone were
+  answered with just "Moved X to Archive", and a sentence at the end of the result was relayed in
+  English but not in Japanese. So `update_task` also returns `tell_the_member`, **the first key of
+  the result**: the same two counts as an instruction ("1 task note was narrowed to Archive's
+  members: its author is not on Archive, so they lost their Owner role on it (moving the task back
+  to a project they are on gives it back). Say so in your answer, in the language the member writes
+  in, after saying the task moved."), only when there is something to say. `manage_milestone` has no such field.
 
 No tool description or parameter changes either way, so the prefix is the same with the flag on.
 With the flag off the results are byte-identical to before. **Rollback:** unset the flag or set it
