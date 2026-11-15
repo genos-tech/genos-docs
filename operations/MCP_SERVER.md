@@ -2519,12 +2519,16 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   left, `next_offset`. An `offset` past the end is refused in words. A `get_task` also carries its newest
   comments: when they leave a long body less than 8,000 characters, the OLDEST comments are left out first
   (the notice says how many).
-- **A partial read can never be written back with a hash.** `get_task`'s `body_hash` (what `update_task`
-  takes as `base_body_hash`) is returned only for a COMPLETE read (offset 0, the whole body); a body cut by
-  any of the caps loses it too, and the notice says "do not write it back". **Not enforced:** `update_note`
-  has no such hash, so nothing server-side stops a model from rewriting a note from a part it read; only
-  the notice says not to (every edit is in the version history, `restore_note_version` undoes it). Making
-  `update_note` refuse is a separate, stateful change.
+- **A partial read is never written back.** Two things. (1) `get_task`'s `body_hash` (what `update_task`
+  takes as `base_body_hash`) is returned only for a COMPLETE read (offset 0, the whole body); a body cut
+  by any of the caps loses it too. (2) After a partial read of a note or a task, the same caller's
+  `update_note` or `update_task` with `content_text` (the argument that REPLACES the whole body) on that
+  item is refused in words, nothing changed ("You have read only part of this note ... Read it
+  completely first, or ..."), until they read it completely. The memory is a cache marker per person and
+  item (one hour; `body_paging.remember_read`); a cache that fails makes no refusal (fail open). Partial
+  edits (`body_append`, `body_prepend`, `body_replace`) and title-only changes are not refused. So a note
+  of more than about 20,000 characters cannot be rewritten whole over MCP (there is no partial edit for a
+  note: make the change in the Genos app).
 - **Paging a list** (arguments published only while the switch is on): `limit` (1 to 200, default 100) and
   `cursor` on `list_projects` (now one query for every member count, not one per project), `get_team_members`,
   `list_project_members`, `list_channel_members`, `list_note_access`, `list_today_todos` and
@@ -2548,6 +2552,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
 | `429` with `category: "mcp_anonymous"` | More than 300 requests a minute from one address with no valid credential. Fix the credential or wait for `Retry-After`; a valid key from the same address is not affected. |
 | An answer ends with a `truncated` block, or a field ends `[… N more characters not shown …]` | `MCP_RESULT_LIMITS` is on and the answer was over a cap. `truncated.next_call` says the narrower call; read a long note or task in parts with `offset`, a long list with `cursor` (§6, "Result limits"). Turn it off by unsetting the variable. |
 | "That `cursor` is not valid for this call" | A cursor is for the same person, tool and arguments, and lasts an hour. Call again without `cursor`. |
+| `update_note` / `update_task` says "You have read only part of this ..." | Switch on, and the caller read the item in parts. A whole-body replace needs a complete read first; for a task use `body_append`, `body_prepend` or `body_replace`. |
 | `get_task` has no `body_hash` | The read was partial (a long body, or the answer hit the cap): a hash is only given for the whole body. Read it whole (a body under about 20,000 characters) or use `body_append`, `body_prepend` or `body_replace` (partial edits that do not need the whole body) instead of replacing it. |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
