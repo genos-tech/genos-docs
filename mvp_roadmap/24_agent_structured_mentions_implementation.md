@@ -51,6 +51,12 @@ int→label conversion. (MIP-1585: while `AGENT_PARITY_TOOLS` is on, the `#label
 the question is replaced by the item's bracketed id before the model reads it, and the references block names each item by
 that id and carries no title: see `spotlight/SPOTLIGHT_ARCHITECTURE.md`.)
 
+(MIP-1590, behind the second flag `AGENT_PARITY_FOLLOWUPS`, off by default: the title or name in a mention bullet is fenced
+and cleaned like message text, which matters on the rollback arm only since a bullet carries just the id while
+`AGENT_PARITY_TOOLS` is on; an approval that resumes reads the mentioned objects again with the asker's CURRENT access, an
+object that became unreadable is dropped like a missing one and reported in `dropped_references`; and a task of a
+soft-deleted project, like a deleted task, reads as a missing one in `fetch_task` and in the mention resolver.)
+
 Backend module: `origin/search_engine/agent/mentions.py` (parse → resolve →
 build). Resolved mentions persist on `AgentRun.mentions` (JSON column, migration
 0014) so the approval-resume path can rehydrate them.
