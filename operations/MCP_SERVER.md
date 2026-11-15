@@ -702,11 +702,13 @@ unreachable. With **`AGENT_PARITY_TOOLS` on (off until measured; rollback `AGENT
 - **A naive time is sent in the member's zone** (MIP-1059). Google needs an offset or a `timeZone` on a timed
   value ("A time zone offset is required unless a time zone is explicitly specified in `timeZone`"); the tools
   told the model to pass `YYYY-MM-DDTHH:MM:SS` and, with no `time_zone`, sent it with neither, which Google
-  rejects. While the flag is on `create_` and `update_calendar_event` send the model's `time_zone`, else the
+  rejects. `create_` and `update_calendar_event` send the model's `time_zone`, else the
   member's own zone (the one the approval card names), for a timed value with no offset; an offset, an
   all-day date or a zone the model named is left alone. The app never sends such a value (its form sends an
   instant), so there is no app behaviour to mirror, and a twin test compares the instant each leaves on a
-  calendar whose zone is not the member's. With the flag off the request is what it was.
+  calendar whose zone is not the member's. **This one is not behind the flag** (decided 2026-11-15): with the
+  flag off the same call was rejected with HTTP 400, so it applies to every member, flag on or off; the rest of
+  this list (`account`, `get_calendar_event`, chips, the card) stays behind the flag.
 - **Event ids are percent-encoded as the app does** (`calendar_views._cal`). The tools used to
   put a calendar id into the path as it was: a Japanese holiday calendar
   (`en.japanese#holiday@group.v.calendar.google.com`) was cut at its `#`, and a model-written id with a
