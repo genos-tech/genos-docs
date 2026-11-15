@@ -832,12 +832,14 @@ settled from the code.
 
 ## 5. What was not verified, and assumptions in this draft
 
-- **Production state.** Whether the OAuth server is switched on in production (the
-  docs describe it as built and dark, with the live client checks pending, MIP-1080);
-  the value of the security log retention setting; which plans are set per tier in
+- **Production state.** Whether the OAuth server is switched on in production **now**
+  (the docs record that it was on on 2026-11-07, when a real claude.ai connected,
+  MIP-1080; the current setting was not read); the value of the security log retention setting; which plans are set per tier in
   production. The draft states the **code defaults** and the consent page text.
-- **Real clients.** Nothing was run against a real claude.ai, Claude Desktop or ChatGPT
-  (`MCP_OAUTH_CLIENTS.md`). What those clients store or send is not known here.
+- **Real clients.** A real claude.ai connection to production was made on 2026-11-07
+  (MIP-1080, `MCP_OAUTH_CLIENTS.md`); nothing was run against a real ChatGPT (a probe
+  only, the real check is MIP-1116) or a separate Claude Desktop or mobile client. What
+  those clients store or send beyond what the probe recorded is not known here.
 - **The 97-tool count and the list of 12 delete-gated tools** were counted statically
   from `CATALOG` at genos-api `c0cba1e6` (2026-11-14), not from a running server. An
   operator can hide tools with `AGENT_DISABLED_TOOLS`; the production value was not read.

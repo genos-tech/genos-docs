@@ -60,8 +60,8 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
 | 1 | **No terms of service page.** `https://genosai.dev/terms` answers HTTP 200 only because the frontend rewrites every path to `index.html` (`public/serve.json`); the app has no `/terms` route (`src/main.tsx`), so a visitor sees the not-found page. The same is true of `/support`, `/help` and `/contact`. The terms exist only as `legal/TERMS_OF_SERVICE_DRAFT.md`, marked not for publication before counsel reviews it. OpenAI requires an HTTPS terms URL for an MCP plugin. Since 2026-11-14 the sign-up form's consent checkbox links its "Terms of Service" to `/legal` until a `/terms` page exists (genos-frontend #955, constant `TERMS_PATH`); that constant changes with the page. | Ken (counsel), then a frontend PR | genos-docs `legal/`, genos-frontend `src/main.tsx` |
 | 2 | **Done (2026-11-14 check).** `/support` exists (`src/lp/SupportPage.tsx`, route in `src/main.tsx`) and `plugin.json` has `supportURL` `https://genosai.dev/support` (genos-platform `df57f5f`). The text that follows is the 2026-11-07 state. **No support page.** OpenAI requires an HTTPS customer support page. The only support contact on the site is the address `genos.support@genosai.dev` (landing page, `/privacy`, `/legal`); a mailto link is not a page. `supportURL` is therefore left out of `plugin.json`. Options for Ken: build a `/support` page (preferred), or use `/legal` for now (it shows the address). Also note `src/features/billing/PlansHome.tsx` (line 57) uses a different address, a Gmail one, for Enterprise enquiries; the rest of the site uses the genosai.dev one. | Ken | genos-frontend |
 | 3 | **Merged 2026-11-07;** what is left is giving the deployment the portal's value (checklist step 11). **The domain-verification route is not merged.** genos-api #636 (`/.well-known/openai-apps-challenge`) is open. It serves nothing until the deployment is given the value the portal shows, so it can only be finished after step 11 of the checklist shows that value. | Ken | genos-api #636 |
-| 4 | **OAuth is dark.** `MCP_OAUTH_ENABLED` must be switched on in production ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)); the portal cannot connect to a dark server. | Ken | runbook |
-| 5 | **The live ChatGPT check (MIP-1080) has not run.** Whether ChatGPT registers with DCR, which redirect and scopes it sends, and whether `iss` satisfies it are all unverified. | Ken | [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) section 3 |
+| 4 | **OAuth must be on in production.** `MCP_OAUTH_ENABLED` is off unless it is set ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)), and with it off every OAuth route answers 404, so the portal cannot connect. It was on when claude.ai connected to production on 2026-11-07 (MIP-1080); **confirm it still is** before the portal connects. | Ken | runbook |
+| 5 | **The live ChatGPT check has not run** (MIP-1080 closed with claude.ai verified against production on 2026-11-07 and ChatGPT by probe only; the real check is MIP-1116, blocked until the app is published). The registration (DCR), redirect, scopes, `resource` and `iss` were recorded against a probe that serves Genos's metadata (passes 2 and 3, 2026-11-07), not against Genos itself; whether ChatGPT validates `iss`, and what it shows for a write, a 401 or the plan refusal, are unverified. | Ken | [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) section 3 |
 | 6 | **Done in code (2026-11-14 check):** `annotations()` now sends all three hints on every tool, `destructiveHint: false` on reads. **Tool annotations are incomplete** (section 8, risk 1). OpenAI requires `readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool; Genos omits `destructiveHint` on reads. | genos-api change, Ken's decision | `tools.py` lines 1944-1946 |
 
 ## 3. Submission checklist, in order
@@ -408,8 +408,10 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 
 ## 9. Unverified
 
-- What ChatGPT actually sends: scopes (including OpenID ones and `offline_access`),
-  registration method, redirect, `resource`, `iss` handling. MIP-1080.
+- What ChatGPT sends to Genos itself: scopes (including OpenID ones and `offline_access`),
+  registration method, redirect, `resource`, `iss` handling. The probe passes of 2026-11-07
+  recorded all of these against Genos-identical metadata
+  ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) section 3); a real connection is MIP-1116.
 - Whether the portal accepts the `extensions` object inside the server entry of
   `mcp.json`: OpenAI's package guide shows it, the published JSON Schema does not list
   it for a streamable-http server (and refuses additional properties).
@@ -540,6 +542,7 @@ written cases against the video.
 
 **Not verified for this shot list:** OpenAI's video limits; ChatGPT's own screens (the add
 flow, any confirmation before a write, how it shows a refusal or a 401); the name ChatGPT
-registers, which is what the chip's hover shows (MIP-1080); whether the Inbox notice and its
+registers, which is what the chip's hover shows (the probe saw `ChatGPT`, `MCP_OAUTH_CLIENTS.md`
+section 3; a real connection is MIP-1116); whether the Inbox notice and its
 push arrive during the shot (they run after the write and never block it); what 8a and 8b
 return on the real sample data; whether production hides any tool (`AGENT_DISABLED_TOOLS`).

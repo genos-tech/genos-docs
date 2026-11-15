@@ -1,14 +1,25 @@
 # MCP OAuth server: how an AI app connects to a member's Genos
 
-**Status:** built (MIP-1077, MIP-1078, MIP-1079) and reviewed by an independent
-security review, **dark**: the OAuth server does not answer until `MCP_OAUTH_ENABLED`
-is switched on (see
-[`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)). genos-api #626 (the credential
-interface), #630 (foundation), #631 (consent API), #632 (Connected apps API), the
-MCP token authenticator (piece 3 of MIP-1077; its PR is linked on that task) and
-genos-frontend #707 (consent page, Connected apps). Not yet verified against a
-real claude.ai, Claude Desktop or ChatGPT: that is MIP-1080
-([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md)).
+**Status (updated 2026-11-15):** built (MIP-1077, MIP-1078, MIP-1079) and reviewed by an
+independent security review. genos-api #626 (the credential interface), #630 (foundation), #631
+(consent API), #632 (Connected apps API), the MCP token authenticator (`McpOAuthAuthentication`,
+piece 3 of MIP-1077; its PR is linked on that task) and genos-frontend #707 (consent page,
+Connected apps). The server is **off by default**: it does not answer until `MCP_OAUTH_ENABLED` is
+switched on and `API_PUBLIC_BASE_URL` is set (§5.10; see
+[`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)).
+
+**What was verified live (MIP-1080, per [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md)).** On
+2026-11-07 a real claude.ai connection to production registered by DCR, showed the consent page,
+was approved, made tool calls and refreshed; that one connector serves the web app, Cowork and
+Claude Code surfaces of the same account. **Not verified against the real server:** ChatGPT (what
+it sends was recorded by a probe, passes 2 and 3, 2026-11-07; the real check is MIP-1116, which
+waits for the directory listing), Claude on mobile, and Claude Code's own OAuth. Whether the
+switch is on in production **now** is not recorded here: it was on when claude.ai connected on
+2026-11-07.
+
+**Where a member connects:** Settings, Developer, Connected apps has a "Connect an AI app" panel
+(genos-frontend #960) and the public Developers page leads with it (#961); a new account's "Start
+here" note and the two MCP guide notes lead with it too (genos-api #844, #848).
 
 Companion to [`MCP_SERVER.md`](MCP_SERVER.md) (the tools) and
 [`PUBLIC_API.md`](PUBLIC_API.md) (the API key). Plan:
@@ -284,6 +295,9 @@ token is accepted. Deploying the code changes nothing a user can see. **The
 Connected apps endpoints are the exception** (§3): they stay available so a member
 can always disconnect.
 
+It was on in production on 2026-11-07, when claude.ai connected (MIP-1080); the current setting
+is not recorded in these docs.
+
 Switching it off is a pause, not a purge: issued tokens and connections are kept, so
 **switching it back on makes still-valid tokens work again**. That is what a kill
 switch means. To end an app for good, **disconnect it** (§3, runbook §5).
@@ -340,7 +354,9 @@ implicit and password grants are off; a token never travels in a URL.
   metadata-document, plus a global daily registration cap; today only the per-address
   `20/hour` limit bounds registration); scope names other than the three `mcp:*` ones are
   refused (a client that adds `openid`, `email`, `profile` or `offline_access` on its
-  own would fail at authorize: watch for it in MIP-1080).
+  own would fail at authorize). MIP-1080 watched for it: neither claude.ai nor ChatGPT added one
+  in any probe run, and a real claude.ai connection (2026-11-07) worked
+  ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) §4); a test pins the refusal.
 - **A refresh after a bare revoke still issues a token**; the MCP endpoint refuses
   it (`connection_revoked`), so it is useless, not harmful.
 - **Not in the log:** an unknown token, junk and a session JWT presented to MCP.
