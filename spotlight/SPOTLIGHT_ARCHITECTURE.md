@@ -562,8 +562,8 @@ a milestone used to be a `#` mention pre-filled into the one app-level ask (MIP-
 lived in the Cmd-K session. Thread and note asks already had a session of their own (scope columns, restored on open); a
 task or milestone now has the same. The server side is built in
 [task_context.py](../backend_django/origin/search_engine/agent/task_context.py) and `agent_views.py`; the context lives in
-the per-ask `system_extra`, so nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed and the cached prefix is the
-same size with the flag on and off. With the flag off the endpoint is what it was: `task_context` is an unknown field, not
+the per-ask `system_extra`, so nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed: this feature adds nothing to
+the cached prefix. With the flag off the endpoint is what it was: `task_context` is an unknown field, not
 even type-checked (so it is never a 400 and never clashes with a thread or note context), the new route answers 200 with an
 empty conversation for every task, and a session that holds a task from before a rollback is just a session.
 
