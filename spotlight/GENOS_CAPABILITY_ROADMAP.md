@@ -123,7 +123,7 @@ and its plan changed (§7). Each row that is still open names its task.
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
 | 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); calendar, chat message and selected text wait for the December eval (steps 7–9)** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
 | 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
-| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; none for calendar events yet | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
+| 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; calendar events built behind `AGENT_PARITY_TOOLS` (MIP-1059), unmeasured | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
 | 13 | [Meeting prep and follow-up](#42-meetings--time) **(open: MIP-887)** | 1 | **M** | Calendar tools exist; nothing connects a meeting to the work around it |
 | 14 | ~~[Undo and edit-before-approve](#65-make-approval-feel-safe-not-heavy)~~ **✅ SHIPPED (MIP-889: api #570–#572, frontend #652–#653)** — edit covers 9 tools, undo covers 7 of 37; a reason on reject and telling the model about an undo since 2026-11-14 (api #757/#772, frontend #964) | 3 | **M** | Approve was one-way; the only options were yes and no |
@@ -617,11 +617,17 @@ not inside the link-preview modal (a Joy Modal traps focus, so the overlay openi
 above it would not get the keyboard), and not for a task still being created;
 offering it inside the modal needs a way to close the host modal first.
 
-Still absent: **calendar events**, an **individual chat message** (only the thread
-_header_ has one) and **selected text**. Those three change what the model sees (a
-new `message` reference the server reads with the chat ACL, client-supplied text,
-and calendar tools that reach only the first connected Google account), so they
-wait for the December eval: MIP-890 steps 7 to 9.
+Still absent: an **individual chat message** (only the thread _header_ has one) and
+**selected text**. Those change what the model sees (a new `message` reference the server
+reads with the chat ACL, and client-supplied text), so they wait for the December eval:
+MIP-890 steps 8 and 9. **Calendar events (step 9) are built on the server, behind
+`AGENT_PARITY_TOOLS` and unmeasured** (MIP-1059): the calendar tools take an `account` (any
+connected Google account), a `get_calendar_event` tool reads one event, an event is a source
+type (a chip, and `[prose](calendar_event:<account_id>:<event_id>)` as its citation), the three
+writes have a real approval card, and the server accepts a `calendar_event` mention, so the
+"Ask Genos about this event" hand-off rides the same structured-mention path as a task. The app's
+side (the chip's label and open path, the card, the calendar's refresh after an approved write and
+the menu item) is the frontend's, after the grouped run.
 
 Tasks were the richest write-tool target in the product and had zero invocation
 point. That was the clearest single consequence of the old conversational-only
@@ -645,18 +651,19 @@ Still absent: a **share link**, and saving **part** of an answer. Thread-ask's
 
 ### 6.4 Close the loop after a write
 
-**Shipped, except calendar events.** Every approval-gated write tool either
+**Shipped, except calendar events, which are built and wait for the grouped run (MIP-1059).**
+Every approval-gated write tool either
 hands back a clickable chip for what it created or changed, or is listed with
 the reason it has none (`NO_CHIP_WRITE_TOOLS`, held to the registry by a test).
 The chip is the task, note, milestone, to-do or project the write touched; a
 delete chips the container that is still there, never the thing that is gone.
 Plans, bulk updates and dependency edits chip every row the tool applied (20, 30
 and 30 edges at most) and the row folds the rest into "+N more". What has no chip
-and why: gone objects (`delete_note`, `delete_todo_item`, `delete_project`),
-folders and **calendar events** (not source types: the calendar needs an
-account parameter and a get-event tool first, MIP-890 step 9), and
-`favorite_note` / `delete_sprint`, whose results lack the id a chip needs
-(adding it changes what the model sees, so it waits for the December eval).
+and why: gone objects (`delete_note`, `delete_todo_item`, `delete_project`) and folders. The
+three calendar writes and `favorite_note` / `delete_sprint` left that list in MIP-1059, behind
+`AGENT_PARITY_TOOLS`: a calendar event is a source type now (`calendar_event`), `favorite_note`'s
+result names the note's `note_type` and `delete_sprint`'s its `project_id`, so each chips as the
+others do (the flag off: results as they were, and no chip).
 (August's text: after approving a plan that created eight tasks, the user got a
 ✓ in the progress strip and some prose, with no link to the tasks.)
 

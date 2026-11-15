@@ -180,6 +180,43 @@ undoable but **not editable**.
   person may not change. The 422 promise is "a typo never burns an approval", not "an
   approval is never burnt".
 
+### 2.3.1 The card of a calendar write (MIP-1059, behind `AGENT_PARITY_TOOLS`)
+
+A paused `create_`, `update_` or `delete_calendar_event` used to show the model's arguments as they were: an
+`event_id` that means nothing to the person approving, no account, and for a change no idea what the event is
+now. While the flag is on, the pause adds **data, never a sentence** (the client words it in the member's
+language, so no English copy lives on the server: the MIP-929 rule) to the card's `arguments`
+(`agent/calendar_card.py`; the stored arguments stay what the model sent):
+
+| Key | Meaning |
+| --- | --- |
+| `account_label` | The address of the Google account the write goes to (the default one when `account` is not given), or `null` when `account` is not one of the member's accounts (the tool will refuse it) |
+| `account_default` | `true` when the call names no account |
+| `account_count` | How many Google accounts the member has: show the account line when it is above one |
+| `member_time_zone` | The member's IANA zone (the server's `TIME_ZONE` when they have set none). The times the model proposes are naive (no offset), and this is the zone they are read in when `time_zone` is not given: **it is also the `timeZone` the tool sends for such a time** (see below) |
+| `current` | Update and delete only: the event as Google has it *now* (`summary`, `start_iso`, `end_iso`, `all_day`, `time_zone`, `location`, `description` (cut at 1,000 characters), `attendees` (addresses, at most 50), `add_meet`), keyed by the argument names a change uses so the card can diff old and new. Left off when Google could not be read |
+| `event_found` | `false` when Google says there is no such event on that account and calendar (a delete or an update on the wrong account); then there is no `current` |
+
+**The zone a naive time is sent in** (flag on). Google's rule (events.insert / patch, `start.dateTime`): "A time
+zone offset is required unless a time zone is explicitly specified in `timeZone`". The tools used to send a naive
+"YYYY-MM-DDTHH:MM:SS" with neither when the model gave no `time_zone`, which Google rejects (HTTP 400), so the
+card's "read in `member_time_zone`" was a promise the request did not keep. While the flag is on the tool sends
+`timeZone` = the model's `time_zone`, else the member's zone, for a timed value with no offset (create, and an
+update that moves an event); a value with an offset, an all-day date and a zone the model named are left as they
+are. The app has nothing to mirror: its form turns the local time into an instant (`toISOString()`), so its body
+always carries a `Z`. With the flag off the request is what it always was. Compare `current.start_iso` (offset)
+with the proposed time as instants, the proposed one read in `time_zone` or `member_time_zone`.
+
+`current` is read **once, at the pause** (`_friendly_arguments(card=True)`), not for the start event after an
+approval or a rejection, which is built from the same arguments, and it is best effort: a slow answer, an
+error or a sign-in Google no longer honours leaves the card as it was (5 seconds at most). It is read as the
+member with the account the write would use, **after the ownership check every calendar tool makes**, so an
+account id that is not theirs reads nothing. "Can't be undone" is not new: `undoable` and `undo_reason` on the
+same event already say so for all three (above). **After an approved write** the `tool_call_result` carries a
+`calendar_event` ref (`action` `create` / `update` / `delete`, `account_id`, `calendar_id`, `event_id`, and
+`start`, `end`, `all_day` when the write returned the event; `deleted: true` for a delete), because the
+calendar is Google's and nothing pushes a change to the browser: the open calendar re-reads that source.
+
 ### 2.4 The UI (genos-frontend, `src/features/agentQA/`)
 
 `ApprovalCard.tsx` is one component for Spotlight, the Genos page, thread ask and note ask.
@@ -377,7 +414,7 @@ means each call is judged from its arguments, `none` means never.
 | `update_todo_item` | `title`, `notes_text`, `target_date`, `remind_at` | none | `no_snapshot`: a to-do keeps no history of its old values |
 | `delete_todo_item` | nothing | none | `irreversible_delete`: a hard delete: a to-do keeps no history |
 | `create_calendar_event` | nothing | none | `notified_people`: the guests are invited by the calendar |
-| `update_calendar_event` | nothing | none | `no_snapshot`: the event is not read before it is changed |
+| `update_calendar_event` | nothing | none | `no_snapshot`: the event is not read before it is changed. Unchanged by `AGENT_PARITY_TOOLS` (MIP-1059), whose card reads the event *for the person*, once, at the pause: that is not a stored copy |
 | `delete_calendar_event` | nothing | none | `irreversible_delete`: the calendar deletes the event for good |
 | `manage_milestone` | nothing | none | `no_snapshot`: the milestone's old values are not kept. Covers every action, including the two behind `AGENT_PARITY_TOOLS` (MIP-1564): a `convert` drops the milestone's folder and sprint (and its tasks' sprint) and a move to another project clears its sprint, folder and tags and renumbers its tasks, none of which a stored value could put back; the opposite call would not either |
 | `delete_milestone` | nothing | none | `irreversible_delete`: it detaches its tasks and removes it |

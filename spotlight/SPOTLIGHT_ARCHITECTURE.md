@@ -410,7 +410,7 @@ All tools live in [agent/tools/](../backend_django/origin/search_engine/agent/to
 - **`search_knowledge_base`** — the one open-ended retrieval tool. Wraps `search.py`'s hybrid pipeline and returns top-K matches (chunk + entity + snippet + matched terms).
 - **Structured queries**: `list_tasks`, `fetch_task`, `list_projects`, `get_project_summary`, `get_team_members`, `get_current_user`, `fetch_note`, `fetch_chat_thread`.
 - **Analytics (Phase 15)**: `get_task_throughput_stats`, `get_top_task_closers`, `get_project_activity_ranking`, `get_workload_distribution`, `get_stale_tasks`.
-- **External integrations**: `fetch_pr`, `list_pr_comments`, `list_pr_reviews`, `list_pr_commits`, `list_pr_files` (GitHub via the user's OAuth token); `list_calendars`, `list_calendar_events` (Google Calendar). Both gated by `UserFeatureAccess` + OAuth presence checks.
+- **External integrations**: `fetch_pr`, `list_pr_comments`, `list_pr_reviews`, `list_pr_commits`, `list_pr_files` (GitHub via the user's OAuth token); `list_calendars`, `list_calendar_events` (Google Calendar; and, behind `AGENT_PARITY_TOOLS`, `get_calendar_event`, with an `account` on every calendar tool: MIP-1059). Both gated by `UserFeatureAccess` + OAuth presence checks.
 - **`search_web`** — Tavily (gated by `RAG_WEB_SEARCH_ENABLED` + feature access). It is the one read tool whose argument leaves Genos, so before a query goes out the controller checks it against what the run has already retrieved (`agent/egress.py`, MIP-723). A query is refused, as a tool error telling the model to rephrase in general terms, when:
   - it lifts an 8-word run (or a 16-character CJK run) from a tool result or an earlier answer that the user didn't type; or
   - it carries an email address, a URL, or a long digit or hex run that the user didn't type.
@@ -434,7 +434,55 @@ The approved `tool_call_result` then carries `edited: true` + `edited_arguments`
 
 `_ui_source_for_match` (for `search_knowledge_base` matches) and `_ui_sources_from_tool_result` (for structured tools) in [controller.py](../backend_django/origin/search_engine/agent/controller.py) build chip-shaped dicts (`entity_id`, `entity_type`, `title`, `task_id`/`chat_id`/`note_id`/`project_id` for navigation). These deduplicate into `seen_sources_by_id` and stream to the frontend as `sources` events. `list_tasks` and `get_stale_tasks` also emit one unique project source per project_id so inline `[project:N]` citations resolve to clickable links.
 
-**Every approval-gated write tool has a chip, or a stated reason for none.** A source built from a *write* tool's result is marked `operated: true` (keyed on the registry's `requires_approval`, in the one funnel the live loop, the resume write pass and `reconstruct_sources_for_run` share), and the frontend always chips an `operated` source, cited or not: the person is handed a clickable ref to what changed. Which object a tool chips: the task (task, comment and delivery tools), the note (note tools, restore, sharing), the milestone, the to-do, or the project (project, sprint, members, tags, labels, join-request answers). A delete chips the *container* that is still there (`delete_comment` and the flag-gated `delete_task_attachment` → their task, `delete_milestone` → its project), never the thing that is gone. The tools that have no chip are listed in `NO_CHIP_WRITE_TOOLS` in [controller.py](../backend_django/origin/search_engine/agent/controller.py), each with a reason: the object is gone (`delete_note`, `delete_todo_item`, `delete_project`), a folder or a calendar event is not a source type, or the result lacks the id a chip needs and adding it would change what the model sees (`favorite_note`, `delete_sprint`). `test_agent_write_source_chips` holds the chipped tools and that table to the registry in both directions, so a new write tool cannot merge without one or the other. The list is not capped here: the tools' own limits bound it (`create_task_plan` 20 tasks, `update_tasks_bulk` 30 rows, `update_task_dependencies` 30 edges), and the chip row shows the first four and folds the rest into "+N more". Chips whose result left off a project's name, a note's title, or the task / chat refs a note's link needs, are filled in from the row in `_hydrate_source_names`, inside the one hydration pass every emit path shares.
+**Every approval-gated write tool has a chip, or a stated reason for none.** A source built from a *write* tool's result is marked `operated: true` (keyed on the registry's `requires_approval`, in the one funnel the live loop, the resume write pass and `reconstruct_sources_for_run` share), and the frontend always chips an `operated` source, cited or not: the person is handed a clickable ref to what changed. Which object a tool chips: the task (task, comment and delivery tools), the note (note tools, restore, sharing), the milestone, the to-do, or the project (project, sprint, members, tags, labels, join-request answers). A delete chips the *container* that is still there (`delete_comment` and the flag-gated `delete_task_attachment` → their task, `delete_milestone` → its project), never the thing that is gone. The tools that have no chip are listed in `NO_CHIP_WRITE_TOOLS` in [controller.py](../backend_django/origin/search_engine/agent/controller.py), each with a reason: the object is gone (`delete_note`, `delete_todo_item`, `delete_project`) or it is a folder (not a source type). The three calendar writes, `favorite_note` and `delete_sprint` left that list in MIP-1059 (see the calendar paragraph below). `test_agent_write_source_chips` holds the chipped tools and that table to the registry in both directions, so a new write tool cannot merge without one or the other. The list is not capped here: the tools' own limits bound it (`create_task_plan` 20 tasks, `update_tasks_bulk` 30 rows, `update_task_dependencies` 30 edges), and the chip row shows the first four and folds the rest into "+N more". Chips whose result left off a project's name, a note's title, or the task / chat refs a note's link needs, are filled in from the row in `_hydrate_source_names`, inside the one hydration pass every emit path shares.
+
+**A calendar event is a source type while `AGENT_PARITY_TOOLS` is on (MIP-1059).** Google is the source of
+truth and nothing about an event is in our database, so the chip is built from a tool's result and nothing
+is looked up for it:
+
+- **`entity_type` `calendar_event`**, `entity_id` (and the citation token) `calendar_event:<account_id>:<event_id>`.
+  The account is the member's connected Google account (a UUID); the token has no calendar id because
+  a calendar's id carries `@`, `.` and `#`, which a citation token cannot hold, and tokens are lower-cased
+  in places, so **the app opens an event from the chip's plain fields and never by parsing the token**:
+  `account_id`, `calendar_id`, `event_id`, `event_start`, `event_end`, `event_all_day`, `deleted` and `title` (the
+  summary, unfenced). The same event id on a second account is a second chip; the same event reached
+  through two calendars of one account is one (the first read wins, as for every source).
+- **`calendar_id` is what the call used, and can be the literal `primary`.** It is the Google alias for the
+  account's own calendar (omitted in a call means `primary`), not the calendar's real id. A client whose
+  calendar grid keys its sources by the account's address maps `primary` to that account's own calendar: in
+  its calendar list (`GET /calendar/list/`) the entry of this `account_id` with `primary: true`, and use that
+  entry's `id`. Every calendar endpoint of the app accepts `primary` directly, so a client that opens the
+  event by `GET /calendar/events/<event_id>/?account_id=&calendar_id=primary` needs no mapping.
+- **`deleted: true`** is on the chip of an approved delete that Google confirmed (not on an "already gone",
+  which can be the wrong account), so a chip whose title and times came from an earlier read can say it was
+  deleted. History merges it onto the earlier read's chip like `operated`; the live stream sends it on the
+  resumed leg's chip and the client folds it in.
+- **Where it comes from.** `list_calendar_events`, `get_calendar_event` and the three writes. A result
+  carries `account_id` only while the flag is on and only for an account the tool resolved as the member's
+  own, and the chip is keyed on that field, so a run recorded with the flag off keeps showing nothing and
+  one recorded with it on keeps its chips after the flag is switched off. A delete has no title or time
+  (the tool does not read the event first, as the app's delete does not; the chip's `title` is `""` and
+  its `event_start`, `event_end` and `event_all_day` are `null`), and the earlier read in the same run
+  usually supplies them: the server keeps the first copy of a source and merges the `operated` mark in
+  (`reconstruct_sources_for_run`), and the client folds a later copy into the one it holds field by field
+  and never with less (`mergeSources.ts`: a blank never erases a value), so the live chip keeps its
+  title too.
+- **Which ids get a token.** An event id in Google's own alphabet (letters, digits, and the `_` and
+  `T` / `Z` of a recurring instance's `abc123_20261201T010000Z`); anything else (a hyphen, a space) gets no
+  `cite` and no chip, because the answer scanner strips a token's trailing `-` and `:`.
+- **The model is given the token**, ready made, as `cite` on each event (in-app only; MCP has no citation
+  grammar), and the system prompt lists the shape beside the others (`agent_system_prompt()`, flag-gated,
+  one line). The post-answer resolver scans the token (so the chip ranking floats a cited event first) but
+  **never back-fills it**: that would be a Google call from the answer's post-processing.
+- **Who may see an answer built on one: nobody but the asker's own screen.** `source_visibility` gives an
+  event no audience, so an answer that read one is never collected for the shared typeahead (not even for
+  its asker alone as a to-do's is), and a run whose persisted mentions include a `calendar_event` is not
+  collected either. A guard test pins it.
+- **"Ask Genos about this event"** rides the structured-mention path of `/agent/ask/`: a `calendar_event`
+  mention (`account_id`, `calendar_id`, `event_id`, `label`) is accepted only while the flag is on. The
+  server checks that the account is the requester's own, reads nothing from Google, never puts the
+  client's label in the prompt, and tells the model to call `get_calendar_event` with the three ids.
+  No chip is seeded (the read's own chip has the title).
 
 ### ACL
 
