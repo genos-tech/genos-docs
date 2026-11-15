@@ -97,7 +97,8 @@ tightened 10 → 5 MB.
 (incl. the capability ladder above), `test_creation_caps`,
 `test_message_retention`, `test_upload_size_tiers`,
 `test_agent_features_endpoint`, `test_stripe_billing`,
-`test_credit_benchmark`. Changing one means changing the doc AND the
+`test_credit_benchmark`, and, for the MCP volume numbers below (proposed,
+dark), `test_mcp_tier_limits` and `test_mcp_key_connection_caps`. Changing one means changing the doc AND the
 tests, on purpose.
 
 | Dimension | free | core | pro | max | enterprise | Cost driver |

@@ -2583,7 +2583,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   the team, the tool and the call's other arguments, valid for an hour; any wrong one gets the same sentence,
   checked before the tool runs. It is an offset: a row added between two pages shifts the next by one.
 - **Not here:** dropping `indent=2` or the `structuredContent` copy, the weight of `tools/list`, tool groups,
-  `maxLength` in the schemas, and the per-plan limits (phase 3).
+  `maxLength` in the schemas. The per-plan limits are the next paragraph (phase 3).
 
 **Limits by plan (MIP-1367, phase 3; DARK; genos-api #913 and #914).** Volume and reach limits per plan, built on the tier system (`SEARCH_ENGINE["TIER_QUOTAS"]`, one capability key per limit, `None` = unlimited). Which TOOLS a plan gets is not here (MIP-1614): every plan's tool list is as before. Safety caps (request size, result size, per-field text, titles, write bodies) are the same for every plan and are constants of the phase 1 and 2 modules, never in `TIER_QUOTAS`.
 
