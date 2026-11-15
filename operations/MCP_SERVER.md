@@ -419,7 +419,10 @@ redeploy; nothing is migrated back.
   checks out the other), so a person who changes the file and the pin in one repo only leaves them
   out of step; the two PRs are the check. A project's own templates stay per project, by name.
   The agent's model-visible text (the tool descriptions, the system prompt's house headings)
-  still spells the headings out as literals on purpose; a test pins them to the file.
+  still spells the headings out as literals on purpose, because deriving them risks changing the
+  bytes the model sees: the agent fingerprint golden pins those bytes, and a test checks that the
+  system prompt's house headings are among the file's headings (the headings in the tool
+  descriptions are covered by the golden only, not checked against the file).
 
 `update_task` with `links` or `reporter_id` cannot be undone from the approval card (it says so
 before approval), and `create_task` with any of the four still can. The approval card shows
