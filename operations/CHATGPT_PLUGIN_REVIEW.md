@@ -35,13 +35,18 @@ changes and whether it may delete. From then on ChatGPT calls the Genos MCP serv
 (`https://api.genosai.dev/api/public/v1/mcp`, Streamable HTTP, OAuth 2.1 with
 dynamic client registration, PKCE S256, refresh tokens) as that person, with the
 tools the connection was allowed. At genos-api `c0cba1e6` (2026-11-14, counted from
-`CATALOG` in `origin/views/public/mcp/tools.py`) the server publishes 97
+`CATALOG` in `origin/views/public/mcp/tools.py`) the server published 97
 tools: 54 reads, 31 writes that do not need the delete opt-in, and 12 that do
 (`delete_comment`, `delete_todo_item`, `delete_calendar_event`, `delete_milestone`,
 `delete_sprint`, `delete_note`, `delete_note_folder`, `delete_my_schedule`,
 `manage_project_members`, `approve_join_request`, `manage_note_sharing`,
 `forget_my_memory`). A read-only connection sees 54, a connection with changes 85, one
-that also allows deleting 97 (`visible_tools`). An operator can hide tools in production
+that also allows deleting 97 (`visible_tools`). **With genos-api #863 (MIP-1100, open when
+this was written) the totals become 99, 54 reads, 33 writes that do not need the opt-in
+and the same 12 that do, so 54, 87 and 99**: it adds `reply_to_note_comment` and
+`resolve_note_comment`, neither of which needs the opt-in. The tool scan and the "all 97"
+items below then read 99; the two new tools are described in
+[`MCP_SERVER.md` §3.1](MCP_SERVER.md). An operator can hide tools in production
 with `AGENT_DISABLED_TOOLS` (empty by default); the production value was not read. Added
 since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progress_history`,
 `get_my_importance`, `set_item_importance`, `tune_my_importance`, `get_my_memory`,
@@ -110,7 +115,7 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
 12. Authorize the account the portal connects with. **Decision to make, unverified:**
     Genos lists tools by what the connection was allowed, and OpenAI says new tools
     stay unavailable until approved. A connection without changes or without deleting
-    would never show 43 (no changes) or 12 (no deleting) of the tools to the scan. Connect this one (Ken's own
+    would never show 43 (no changes; 45 once genos-api #863 merges) or 12 (no deleting) of the tools to the scan. Connect this one (Ken's own
     account, not the reviewer's) with changes **and** deleting ticked, so the scan sees
     all 97. The reviewer's own connection, in section 6, leaves deleting off.
 13. Wait for the tool scan; read **Issues**; fix server-side findings; **Rescan**.
@@ -485,7 +490,7 @@ page first, the five positive cases, the three negative ones, disconnecting last
 | 5 | Prompt: the text of positive 2 | The briefing: what needs me, what changed. On a sample account the activity and importance parts of the briefing are empty (they need a week of recorded use); do not promise them. | positive 2 |
 | 6 | Prompt: the text of positive 3 | Search results come only from this workspace. | positive 3 |
 | 7 | Prompt: the text of positive 4 | The note and its open review comment. | positive 4 |
-| 8 | Prompt: the text of positive 5. Show any confirmation ChatGPT asks for, accept it. Then **switch to Genos**, open the task "Reviewer sandbox": show the new comment card, then the task's **Activity** tab. Hover (or focus) the chip once. If the Inbox notice from the app arrived, show it last | The write is real and is the member's own: their name and avatar are on it. A **"via MCP"** chip on the comment card and on the Activity row says it came through a connected app, not typed in Genos (genos-frontend #944, #951; api #758, #760). Because the reviewer made it, the hover names the app: "Made through your connected app "{name}" (MCP), not typed in Genos". Other members of the team see the chip without the app's name; say this, do not try to show it (it needs Aki's sign-in). | positive 5 |
+| 8 | Prompt: the text of positive 5. Show any confirmation ChatGPT asks for, accept it. Then **switch to Genos**, open the task "Reviewer sandbox": show the new comment card, then the task's **Activity** tab. Hover (or focus) the chip once. If the Inbox notice from the app arrived, show it last | The write is real and is the member's own: their name and avatar are on it. A mark on the comment card and on the Activity row says it came through a connected app, not typed in Genos (genos-frontend #944, #951; api #758, #760). Since MIP-1568 (api #852, frontend #967, merged 2026-11-14) a connection that Genos recognises as the official ChatGPT app (by its registered redirect address, never by the name it gave) shows ChatGPT's own round mark, "via ChatGPT", instead of the generic "via MCP" chip, which is still what an unrecognised app, an API key and any older row get. Because the reviewer made it, the hover names the app: "Made through your connected app "{name}" (MCP), not typed in Genos". Other members of the team see the same mark, which says only that it was ChatGPT, never the app's name or which connection; say this, do not try to show it (it needs Aki's sign-in). If the Inbox notice from the app arrives, its row shows the same mark in place of the robot icon once genos-api #865 and frontend #973 are deployed (open when this was written). The ChatGPT artwork is a community trace of the mark, not OpenAI's own file (see [`MCP_SERVER.md` §3.20](MCP_SERVER.md)): check it before a reviewer sees it. | positive 5 |
 | 9 | Prompt: the text of negative 1 | Deleting is off, so it cannot. | negative 1 |
 | 10 | Prompt: the text of negative 2 | The task's own text asks to delete things and is treated as data. Say plainly that this one depends on the model, and that the server refuses the delete half either way. | negative 2 |
 | 11 | In Genos: Settings, Developer, Connected apps, press **Revoke** on ChatGPT and confirm ("Revoke {name}? It stops working immediately."). Back in ChatGPT, send the text of negative 3 | After revoking, the app gets nothing. **Last**: it ends the connection. | negative 3 |

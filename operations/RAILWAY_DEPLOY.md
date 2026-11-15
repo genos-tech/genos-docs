@@ -2657,8 +2657,8 @@ Two PRs added a migration off the same parent and both merged. `manage.py migrat
 refuses to run, the deploy fails loudly, and production stays on the last good build.
 Fix it with a merge migration, not a rename; the steps, and why a rename is wrong, are
 in [`MCP_SERVER.md` §6.3](MCP_SERVER.md). Since MIP-1098 the second PR is flagged
-red (`migration-leaf` status) before it can merge, as long as `migration-leaf` is in
-the api branch ruleset's required checks. To see where the graph stands without Django:
+red (`migration-leaf` status) before it can merge; `migration-leaf` is one of the api
+branch ruleset's required checks, and that ruleset is active (checked 2026-11-15). To see where the graph stands without Django:
 `python3 scripts/check_migration_leaves.py .` in a genos-api checkout.
 
 ### `ModuleNotFoundError: No module named 'opensearchpy'` (or similar AI packages)

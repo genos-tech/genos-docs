@@ -35,7 +35,12 @@ never needed the app to run on GCP. Same coupling in
 `agent-trajectory-diff.yml`. ⚠️ `agent-evals-nightly.yml` and
 `agent-eval-bakeoff.yml` are NOT gated this way — they call
 `google-github-actions/auth` unconditionally, so since the teardown they
-FAIL RED rather than skipping.
+FAIL RED rather than skipping. *(Update 2026-11-14, MIP-1537, genos-api #857 and
+#858: `agent-evals-nightly.yml` and `agent-trajectory-diff.yml` were disabled by hand and
+are now deleted, and the inert Cloud Run `deploy` job inside `agent-evals.yml` is gone. The
+`agent-evals` workflow is a retrieval-only gate that talks to Vertex through its own
+credentials, with no deploy attached; see
+[`MCP_SERVER.md` §6.2](MCP_SERVER.md).)*
 
 **2. The CI identity really was destroyed.** The WIF pool and the deploy
 SA were declared in the same Terraform config as Cloud Run

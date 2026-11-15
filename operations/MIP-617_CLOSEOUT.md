@@ -250,7 +250,7 @@ This signs everyone out.
 5. **genos-frontend and genos-api are public:** Settings → Code security →
    turn on **secret scanning** and **push protection** on both (free on
    public repos).
-6. **Required check:** add `gitleaks (required)` to each repo's branch ruleset.
+6. **Required check:** add `gitleaks (required)` to each repo's branch ruleset. *(Done on the two public repos, checked 2026-11-15: genos-api and genos-frontend have an active `genos-branch-rule` ruleset requiring `gitleaks (required)`; the private repos cannot have rulesets on the current plan. See [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4.)*
 
 **Done when:** MIP-791's checklist is ticked and no Inventory row says *Unknown*.
 MIP-733 closes with it.
@@ -299,7 +299,7 @@ security → **Dependabot security updates → Enable**. Do **not** turn on Code
 conflicts with it). Decide whether paid GitHub Advanced Security is worth it
 for the two private repos (sockets, collab); if not, leave them to the audits
 and Dependabot. Branch rulesets: add `pip-audit` / `npm audit` once those
-jobs pass.
+jobs pass. *(Done on genos-api and genos-frontend: `pip-audit (required)` and `npm audit (required)` are required checks, 2026-11-15.)*
 
 ---
 
