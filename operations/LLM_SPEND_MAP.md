@@ -248,9 +248,9 @@ Four workflows in genos-api call Vertex:
 
 | Workflow | Trigger | Notes |
 | --- | --- | --- |
-| `agent-evals-nightly` | nightly 17:00 UTC | 155-case suite, ~57 LLM-judged, ~55 min/run. **Runs with `RAG_USE_RERANKER` deliberately left ON** for prod parity, unlike the PR gate — so it is the most call-dense eval we run. Disabled 2026-07-23 pending the §6 measurement |
+| `agent-evals-nightly` | **deleted 2026-11-14** (MIP-1537, api #858; it was disabled by hand from 2026-07-23) | 155-case suite, ~57 LLM-judged, ~55 min/run. **Runs with `RAG_USE_RERANKER` deliberately left ON** for prod parity, unlike the PR gate — so it is the most call-dense eval we run. Disabled 2026-07-23 pending the §6 measurement |
 | `agent-evals` | push to main + eval-relevant PRs | the deploy gate; forces the reranker off for determinism |
-| `agent-trajectory-diff` | PRs touching `agent/**` | |
+| `agent-trajectory-diff` | **deleted 2026-11-14** (MIP-1537, api #858; disabled by hand) | |
 | `agent-eval-bakeoff` | manual only | `--judge` doubles spend by design |
 
 > **Historical note.** In Jul 2026 the *Model Garden (Claude)* line was ¥24,771
