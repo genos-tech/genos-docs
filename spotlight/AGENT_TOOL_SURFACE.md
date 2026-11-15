@@ -345,14 +345,29 @@ they are.
    and whether it can be undone.** Add it to `EDITABLE_FIELDS` and to
    `UNDO_SUPPORT`; a test fails until you do. See
    [`AGENT_APPROVAL_EDIT_UNDO.md`](./AGENT_APPROVAL_EDIT_UNDO.md) §4.
+8. **Before exposing something the app only has in its UI, read
+   [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7.1.** If the reason recorded
+   there still holds, the answer is already written; if it no longer does, say
+   which part changed, build it, and update that table in the same PR.
 
 ### What is still not reachable
 
 - **In the app:** all 103 intents have a tool: the 97 the eval had before, and
   the 6 added for the comment, restore and sprint tools. Those tools closed
   MIP-880 (edit or delete a comment, restore a body) and the sprint half of
-  MIP-882 (genos-api #532, #536). Still open: MIP-882's projects, members, tags
-  and labels, and join requests, and all of MIP-883 (notes).
+  MIP-882 (genos-api #532, #536). MIP-882's projects, members, tags, labels and
+  join requests, and all of MIP-883 (notes), were built after that (§3, genos-api
+  #540 to #544 and #547 to #549).
+- **By decision, in the app only** (MIP-578, the 2026-11-14 parity audit of the
+  app against the tools): a project's custom-field definitions, field rules, task
+  templates, sprint cadence and saved filters; renaming or deleting a tag;
+  milestone favorites; uploading and downloading a task's files; and, over MCP,
+  setting the "On it" mark, which is **open** (a recommendation, not a decision).
+  Each has its reason and where it was decided in
+  [`MCP_SERVER.md`](../operations/MCP_SERVER.md) §7.1, which also lists what the
+  audit built behind `AGENT_PARITY_TOOLS` (off until a flip; no date). Duplicating
+  a task, watching or following one, pinning one and selecting several rows in the
+  table are not in the app at all, so they are no gap.
 - **Over MCP:** at 63 tools, 94 of the 97 intents had a direct tool, up from 83.
   The five tools added since are published too, so the 6 intents added for them
   have a direct tool as well; that was not re-measured over MCP (§8). The 12
