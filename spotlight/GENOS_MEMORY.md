@@ -47,7 +47,7 @@ set of tables with its own switch and its own delete, in
 
 A plain Spotlight session older than `SESSION_TTL_MINUTES` (30) is not reused unless
 the client resumes it from history, and then only inside the plan's history window.
-Sessions scoped to a thread or a note never expire.
+Sessions scoped to a thread, a note or a task or milestone (MIP-1057, behind `AGENT_PARITY_TOOLS`) never expire.
 
 ## 3. What `agent_memory` actually switches
 
@@ -80,7 +80,7 @@ Two new verbs on the existing session routes (contract in §6).
 - **Delete one conversation.** The session, **all** of its runs (including runs the
   history window hides), and its rolling summary.
 - **Delete all conversations in a team.** Every session of the caller in that team
-  (Spotlight, thread-scoped and note-scoped) and every run of the caller in that team,
+  (Spotlight, thread-scoped, note-scoped and task-scoped) and every run of the caller in that team,
   including standalone runs that belong to no session and runs the window hides.
   `team_id` is required. The scope is **one user and one team**: another member's
   conversations, and the same person's conversations in their other teams, are
@@ -117,8 +117,8 @@ Behaviour worth knowing:
 - **The plan's history window does not gate it.** A downgraded user can still erase what
   the list no longer shows. Delete-all reaches those rows; a single delete needs the
   session id.
-- **A deleted thread or note conversation comes back empty** the next time the person
-  asks about that thread or note.
+- **A deleted thread, note or task conversation comes back empty** the next time the person
+  asks about that thread, note or task.
 - **The index purge is best-effort.** `purge.purge_agent_runs` removes the tracked
   chunks and the two deterministic chunk ids (`conversation:<run_id>`,
   `spotlight_answer:<run_id>`), swallows every error, and runs after the commit, so an
@@ -276,10 +276,10 @@ team**:
    confirmation, and "Delete all conversations", whose confirmation is scoped to the
    current team and asks the person to acknowledge that it cannot be undone. Delete-all
    also removes conversations the list does not show (past its cap, hidden by the plan's
-   window), and says so. The list does include conversations started from a thread or a
-   note: `GET /agent/sessions/` filters by team, user, the plan's window and the search
+   window), and says so. The list does include conversations started from a thread, a
+   note or a task: `GET /agent/sessions/` filters by team, user, the plan's window and the search
    text, and nothing else. Such a row is labelled only by its first question, not by the
-   thread or note it was about.
+   thread, note or task it was about.
 2. **Answers shared with your team.** The "Let my answers help teammates" switch
    (account-wide, and labelled as applying in all the person's teams), and the list from
    `GET /agent/shared-answers/?team_id=`, each answer with its audience ("Only you can

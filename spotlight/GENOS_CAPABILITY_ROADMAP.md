@@ -121,7 +121,7 @@ and its plan changed (§7). Each row that is still open names its task.
 | 6 | [A deferred-action primitive](#5-tier-2--initiative-genos-that-comes-back) **(open: MIP-598)** | 2 | **M** | The keystone. Nothing below it exists without it: reminders, recurring briefs, triggers |
 | 7 | [Example prompts on the empty state](#61-discovery-the-cheapest-item-in-this-document) **BUILT, THEN MADE DEMO-ONLY (MIP-837); no replacement** | 3 | **S** | A new user gets a blank box and no idea Genos can build a whole project plan |
 | 8 | ~~[Organize, not just create](#41-organize-my-stuff)~~ **✅ SHIPPED (MIP-877–883, 899)** | 1 | **M** | Genos could make a task but could not make a project, a folder, or delete anything |
-| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); calendar, chat message and selected text are built behind `AGENT_PARITY_TOOLS` and wait for the grouped run (steps 8, 9: MIP-1058, MIP-1059); the app's side is not built** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
+| 9 | ["Ask Genos" where the work is](#62-entry-points-where-the-work-already-is) **TASKS, MILESTONES, SAVE-AS SHIPPED (MIP-890 steps 5, 6); per-object sessions for a task or milestone (step 7: MIP-1057), calendar, chat message and selected text are built behind `AGENT_PARITY_TOOLS` and wait for the grouped run (steps 8, 9: MIP-1058, MIP-1059); the app's side is not built** | 3 | **M** | Tasks and calendar — the richest write targets — had no entry point at all |
 | 10 | [Reminders and time](#42-meetings--time) **REMINDERS SHIPPED (MIP-884); deadline nudges wait on #6** | 1 | **M** | "Remind me Friday" was the single most-expected assistant behaviour, and it was absent |
 | 11 | [Show what was just done](#64-close-the-loop-after-a-write) **SHIPPED (MIP-890 step 2)**: every write tool has a chip or a stated reason; calendar events built behind `AGENT_PARITY_TOOLS` (MIP-1059), unmeasured | 3 | **S** | After building 8 tasks the user got prose and a ✓ — no link to the tasks |
 | 12 | [Attach a file to an ask](#43-files--images) **(open: MIP-888)** | 1 | **M** | "Read this PDF" / "here's a screenshot of the error" is impossible today |
@@ -617,6 +617,13 @@ not inside the link-preview modal (a Joy Modal traps focus, so the overlay openi
 above it would not get the keyboard), and not for a task still being created;
 offering it inside the modal needs a way to close the host modal first.
 
+**Per-object sessions (step 7, MIP-1057) are built on the server, behind `AGENT_PARITY_TOOLS` and unmeasured:** the ask takes
+`task_context: {task_id}` (a milestone is its backing task), the session is bound to the task
+(`AgentSession.task_id`, one per person and task, restored by `GET /agent/task-session/`), the block of the task's
+facts reaches the model, and a leg resumed after an approve or a reject reads the task again with the asker's
+access. A task the asker may not read reads exactly like one that does not exist. The app's side (the menu item
+opening the task's own Ask, restoring it on reopen) is the frontend's, after the grouped run.
+
 Still absent in the app: an **individual chat message** (only the thread _header_ has one) and
 **selected text**. **Built on the server, behind `AGENT_PARITY_TOOLS` and unmeasured (MIP-1058,
 step 8):** a `message` mention the server reads with the chat ACL (the text fenced as workspace
@@ -934,7 +941,7 @@ collects nothing. Make sure it's actually reaching a dashboard someone reads.
    built (MIP-598).** Reminders for people shipped without it (MIP-884);
    recurring briefs, triggers and deadline nudges still wait on it.
 4. **Converge the two renderers** (§6 prerequisite), then **entry points**
-   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 8, 9) are built on the server behind `AGENT_PARITY_TOOLS` and wait for the grouped run, with the app's side still to build; per-object sessions (step 7) are not built. **Close the loop after a write** (§6.4) is done except for calendar events.
+   (§6.2, MIP-890): the renderers are converged, and the entry points on tasks and milestones, Save as note / task and the write chips have shipped; calendar, chat messages and selected text (MIP-890 steps 8, 9) are built on the server behind `AGENT_PARITY_TOOLS` and wait for the grouped run, with the app's side still to build; per-object sessions (step 7, MIP-1057) are built on the server behind the same flag and wait for the same run, with the app's side still to build. **Close the loop after a write** (§6.4) is done except for calendar events.
 5. ~~**Organize my stuff** (§4.1)~~ **✅ Shipped (MIP-877–883, 899)** as
    consolidated `manage_*` tools. The subsetting flag was not fixed but retired
    (MIP-881, §7).
