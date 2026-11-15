@@ -2459,6 +2459,84 @@ declaration and a prompt are unchanged.
   the in-app agent's own searches are not limited). No tool declaration changed: the limits are in the
   refusal text, not in the schemas (adding `maxLength` would be a model-visible change).
 
+**Result limits (MIP-1367, phase 2; OFF by default).** One cap on what a tool answer weighs, per-item
+caps, and paging for the answers that had none. All of it lives in `origin/views/public/mcp/` (wrappers
+around the shared tool functions), so the in-app agent's results are byte-identical and the billed
+`agent-evals` run is not triggered.
+
+- **The switch.** Env var `MCP_RESULT_LIMITS` on the api service (`1`, `true`, `yes` or `on`; anything
+  else, or unset, is off). It is read on every call. **Off, every answer and every published input schema
+  is what it was, byte for byte** (`tools/list` included); a test pins the schemas, and the whole
+  endpoint was compared against `main` on the audit's worst-case workspace. **Before turning it on,** look
+  at the phase-1 shadow log (`mcp.result_over_shadow_cap tool= result_chars= cap=`) for a week of real
+  use: which tools exceed 24,000 characters and how often. With the switch on that line goes quiet and a
+  new one takes over: `mcp.result_truncated tool= original_chars= shown_chars=` (names and sizes only).
+  **Rollback = unset the variable.**
+- **The constants** (env override, same for every credential and plan: a safety cap is not a tier):
+
+  | Env | Default | What |
+  | --- | --- | --- |
+  | `MCP_RESULT_MAX_CHARS` | 24,000 (floor 2,000) | Characters of the text the model reads, counting the untrusted-content notice, the summary line, the JSON's whitespace and the `truncated` notice |
+  | `MCP_ITEM_MAX_CHARS` | 4,000 | One chat message, mention, inbox item (each text field of it) or task comment |
+  | `MCP_EVENT_DESCRIPTION_MAX_CHARS` | 2,000 | One calendar event's description (`list_calendar_events`) |
+  | `MCP_EVENT_MAX_ATTENDEES` | 50 | Attendees listed per event; the event says `attendees_omitted` |
+  | `MCP_BRIEFING_EVENT_DESCRIPTION_MAX_CHARS` | 200 | An event in the briefing's agenda (only the MCP answer; the reports that use the same builder are unchanged) |
+  | `MCP_BODY_PAGE_CHARS` | 20,000 | Default `max_chars` of `get_note` / `get_task` |
+  | `MCP_LIST_DEFAULT_LIMIT`, `MCP_LIST_MAX_LIMIT` | 100, 200 | Page size of the lists below |
+
+- **What a cut looks like.** Never in the middle of the JSON, never silent, `isError` stays false. A
+  string is cut at a character boundary and ends `[… N more characters not shown …]`; a list loses items;
+  and the answer carries a `truncated` block, in the text and in `structuredContent`, plus
+  `_meta: {"genos/truncated": true}`:
+
+  ```json
+  "truncated": {
+    "fields": ["messages[].text x3"],
+    "original_chars": 30412,
+    "shown_chars": 23980,
+    "omitted_items": {"messages": 37},
+    "has_more": true,
+    "next_cursor": "...",
+    "next_call": "Call again with a smaller `limit`, or pass `before` ..."
+  }
+  ```
+
+  `next_call` names the narrower call (one sentence per read tool: `HINTS` in `result_limits.py`, and a test
+  fails for a new read tool without one). A tool that already answers with its own `truncated` (a flag or
+  counts: `get_note_history`, `list_uncompleted_todos`, `search_workspace`, `list_my_unread`) keeps it as
+  `truncated.by_tool` when the notice is added; the notice is an object, so it still reads as "yes".
+- **Shrink order** when an answer is still over the cap after the item caps: (1) the longest strings, cut to
+  a common length that is never below 2,000 characters; (2) list items, from the heaviest list, from the
+  END (a chat's main channel from the START: its newest messages stay, `has_more` is set and `next_cursor`
+  becomes the oldest message shown); (3) as a last resort whole fields, named in the notice. The cap is a
+  hard bound, checked on the rendered text.
+- **Fences.** A cut never leaves a data fence open: a string that is exactly one fence keeps its opener
+  and closer around the cut text, any other is cut back to before a half-open tag.
+- **Paging a body** (`get_note`, `get_task`; arguments published only while the switch is on). `offset`
+  (characters of `body_markdown` / `content_markdown`, default 0) and `max_chars` (default 20,000, at
+  least 1,000). A part ends at a paragraph break when one is in its last 30 percent, else at a line break.
+  A part that is not the whole body says so in the notice and adds `body_total_chars` and, when more is
+  left, `next_offset`. An `offset` past the end is refused in words. A `get_task` also carries its newest
+  comments: when they leave a long body less than 8,000 characters, the OLDEST comments are left out first
+  (the notice says how many).
+- **A partial read can never be written back with a hash.** `get_task`'s `body_hash` (what `update_task`
+  takes as `base_body_hash`) is returned only for a COMPLETE read (offset 0, the whole body); a body cut by
+  any of the caps loses it too, and the notice says "do not write it back". **Not enforced:** `update_note`
+  has no such hash, so nothing server-side stops a model from rewriting a note from a part it read; only
+  the notice says not to (every edit is in the version history, `restore_note_version` undoes it). Making
+  `update_note` refuse is a separate, stateful change.
+- **Paging a list** (arguments published only while the switch is on): `limit` (1 to 200, default 100) and
+  `cursor` on `list_projects` (now one query for every member count, not one per project), `get_team_members`,
+  `list_project_members`, `list_channel_members`, `list_note_access`, `list_today_todos` and
+  `list_project_tags` (all four of its lists are paged together). A page that would not fit the cap is
+  shorter than asked and its cursor follows what was shown, so no row is skipped. The notice says
+  "Showing 1-100 of 847 projects. Pass cursor=<next_cursor> for the next page, or narrow with `name_filter`."
+  A list that fits adds nothing. The cursor is a signed token (`django.core.signing`) bound to the person,
+  the team, the tool and the call's other arguments, valid for an hour; any wrong one gets the same sentence,
+  checked before the tool runs. It is an offset: a row added between two pages shifts the next by one.
+- **Not here:** dropping `indent=2` or the `structuredContent` copy, the weight of `tools/list`, tool groups,
+  `maxLength` in the schemas, and the per-plan limits (phase 3).
+
 ### 6.1 Troubleshooting
 
 | Symptom | Cause |
@@ -2468,6 +2546,9 @@ declaration and a prompt are unchanged.
 | `413`, "The request is N bytes; the limit is 2.5 MiB" | The request body is over `MCP_MAX_REQUEST_BYTES`. Send less text per call (split a long note across calls). |
 | `411`, "no Content-Length (it was sent chunked)" | The client streamed the body without a length. Send it as one body with a `Content-Length`. |
 | `429` with `category: "mcp_anonymous"` | More than 300 requests a minute from one address with no valid credential. Fix the credential or wait for `Retry-After`; a valid key from the same address is not affected. |
+| An answer ends with a `truncated` block, or a field ends `[… N more characters not shown …]` | `MCP_RESULT_LIMITS` is on and the answer was over a cap. `truncated.next_call` says the narrower call; read a long note or task in parts with `offset`, a long list with `cursor` (§6, "Result limits"). Turn it off by unsetting the variable. |
+| "That `cursor` is not valid for this call" | A cursor is for the same person, tool and arguments, and lasts an hour. Call again without `cursor`. |
+| `get_task` has no `body_hash` | The read was partial (a long body, or the answer hit the cap): a hash is only given for the whole body. Read it whole (a body under about 20,000 characters) or use `body_append`, `body_prepend` or `body_replace` (partial edits that do not need the whole body) instead of replacing it. |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
 | Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment`, which `AGENT_PARITY_TOOLS` offers by default since 2026-11-15), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
