@@ -112,12 +112,16 @@ A checklist in the tools README / PR template. Every new tool ships with:
   reopens the prompt-injection hole. Text fetched from the internet uses
   `wrap_web_content(...)` instead (MIP-723). The same holds for a *per-ask block*
   (not a tool result) that puts someone's words in the prompt, such as a chat
-  message or a selected passage (MIP-1058, `agent/ask_refs.py`): clean the text,
+  message, a selected passage or the task a conversation is about (MIP-1058, `agent/ask_refs.py`;
+  MIP-1057, `agent/task_context.py`): clean the text,
   cut it, then fence it with `fence.wrap`, in that order; put what the server says
   (ids, enums, a "cut" notice) outside the fence; keep it out of the
   `USER-PROVIDED REFERENCES` block, which a resumed run replays as sent with no
   access check; and test that a message the asker cannot read reads exactly like
   one that does not exist (same prompt, same stream, same queries, same log lines).
+  A block that is rebuilt for the leg after an approval (the task's, the message's) keeps an
+  ID on the run row and reads the object again as the asker may read it then; a test
+  compares the whole prompt of a leg whose object was deleted with one whose access was lost.
 - [ ] **Egress** — if any argument leaves Genos (a third-party query, a URL
   fetched), it goes through the `agent/egress.py` check the way `search_web`
   does. Retrieved text can steer the model into putting private data in

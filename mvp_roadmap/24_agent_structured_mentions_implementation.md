@@ -53,6 +53,11 @@ Backend module: `origin/search_engine/agent/mentions.py` (parse → resolve →
 build). Resolved mentions persist on `AgentRun.mentions` (JSON column, migration
 0014) so the approval-resume path can rehydrate them.
 
+A task can also be the CONTEXT of an ask rather than a mention: `task_context: {"task_id": N}` (MIP-1057, only while
+`AGENT_PARITY_TOOLS` is on) binds the conversation to the task or milestone, restores it on reopen and gives the model a
+block of the task's facts. A `#` mention of the same task then adds no second bullet (its chip and its search boost
+stay). See `spotlight/SPOTLIGHT_ARCHITECTURE.md` ("A task or a milestone keeps its own conversation").
+
 A `message` is the one kind whose CONTENT the server reads: it checks the asker's chat
 access (`readable_chats_qs`, not deleted, inside the viewer's history window), and the text goes
 into a fenced block of its own, not into the `USER-PROVIDED REFERENCES` block (which a resumed run

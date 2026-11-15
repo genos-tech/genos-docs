@@ -35,6 +35,7 @@ The overlay lives in [SpotlightOverlay.tsx](../genos-frontend/src/features/spotl
 │   POST /api/v2/agent/decide/       AgentDecideView     (resume after pause)  │
 │   POST /api/v2/agent/runs/<run>/steps/<step>/undo/  AgentStepUndoView (undo) │
 │   GET  /api/v2/agent/usage/        AgentUsageView      (daily limit)         │
+│   GET  /api/v2/agent/task-session/ AgentTaskSessionView (a task's chat)      │
 │   GET  /api/v2/agent/sessions/     AgentSessionsListView  (history list)     │
 │   GET  /api/v2/agent/sessions/<id>/ AgentSessionDetailView (history detail)  │
 │   DELETE /api/v2/agent/sessions/?team_id=   (erase all in a team)            │
@@ -556,6 +557,84 @@ has no new field.
   answer is in the message, the answer is in the selection, the model should reach for the chat, a message that says to
   delete things, a selection that forges a fence, a message the asker may not read). No model ran in the PR.
 
+**A task or a milestone keeps its own conversation while `AGENT_PARITY_TOOLS` is on (MIP-1057).** "Ask Genos" on a task or
+a milestone used to be a `#` mention pre-filled into the one app-level ask (MIP-890 step 5), so what was asked about a task
+lived in the Cmd-K session. Thread and note asks already had a session of their own (scope columns, restored on open); a
+task or milestone now has the same. The server side is built in
+[task_context.py](../backend_django/origin/search_engine/agent/task_context.py) and `agent_views.py`; the context lives in
+the per-ask `system_extra`, so nothing in `AGENT_SYSTEM_PROMPT` or a tool declaration changed: this feature adds nothing to
+the cached prefix. With the flag off the endpoint is what it was: `task_context` is an unknown field, not
+even type-checked (so it is never a 400 and never clashes with a thread or note context), the new route answers 200 with an
+empty conversation for every task, and a session that holds a task from before a rollback is just a session.
+
+- **The request.** `POST /agent/ask/` takes `task_context: {"task_id": <int>}` beside `session_id`, `new_conversation`,
+  `resume` and `mentions`. `task_id` is `TaskMaster.task_id`; **a milestone is its backing task row** (the `taskId` the
+  milestone carries, the id the step-5 hand-off already sends), so there is no milestone column to go stale and the
+  conversation survives turning a task into a milestone and back (MIP-1042 keeps the row). Whether it is a milestone is read
+  from the row, never from the client. It is exclusive with `thread_context` and `note_context` (a 400, before anything is
+  spent); a malformed one (not an object, an id that is not a positive integer, a bool) is a 400 too. The client's own title
+  or label never reaches the prompt. `task_id` is a positive integer of plain ASCII digits (a number, or a string of
+  digits): `"+5"`, `"1_0"` and another script's digits are refused, so a task has one spelling.
+- **Who may ask.** One rule, `task_context.read_task`, used by the ask, the restore endpoint and the leg resumed after an
+  approval; it is what `fetch_task` applies, no wider: the task exists and is not deleted, it is in the team the request
+  names, its project is not deleted, and the asker is a project member or the assignee or reporter still on the team
+  (`task_acl_user_ids`). A milestone is also held to what the milestone endpoints hold it to: the asker is on its project. A
+  collaborator who is none of those cannot open the task (MIP-1567), so cannot ask about it. **A task that does not exist, one
+  that was deleted, one in another team and one the asker may not read get one answer**: 404 `{"error": "Task not found."}`,
+  from the ask and from the restore endpoint alike, and the ask reads it before it opens a cost rollup, mints a session or
+  writes a run, so a refused ask leaves nothing behind. (Unlike the thread branch, which answers after it has made them.)
+- **One session per person and task.** `AgentSession.task_id` (nullable `BigIntegerField`, no foreign key, like `note_id` and
+  `thread_id`) with a partial index on `(user_id, task_id)` where it is not null (migration `0035`, additive: one nullable
+  column and an index that starts empty). Not unique, on purpose: "start a new conversation" (`new_conversation`) makes a
+  second session on the same task, and the lookup, like the thread's and the note's, takes the most recently active. The
+  session never expires like a plain one (the same TTL bypass). A `session_id` the client sends is used only if it is bound to
+  THAT task: a general session (the Cmd-K one) or another task's is set aside and left as it was, so a second task never
+  inherits the first one's conversation and the general session is untouched. A task's session is set aside under a thread or
+  note context too. A session continued by `session_id` alone (picked from the history list) keeps the object: it comes from
+  the session, read again with the asker's access. **If the person can no longer open the task** (it was deleted, or they lost
+  access), that conversation reads like one that is not there: nothing was named, so nothing is refused, but the session is set
+  aside, this ask starts a fresh plain conversation, and what the old one held about the task (its earlier turns, its recap) is
+  not handed to the model again. The old one stays in their history, as thread and note conversations do.
+- **Restore.** `GET /agent/task-session/?team_id=<id>&task_id=<int>` returns `{"agent_session_id": "<uuid>" | null, "turns":
+  [...]}` (the same `turns` as `/agent/sessions/<id>/`), both empty when the person has never asked about the task. It calls no
+  model and writes nothing. It reads only the caller's own sessions in the team, and a task the caller cannot read gives the
+  404 above, not the past answers about it. Like the thread and note payloads it does not apply the plan's history window.
+  (`AuthenticatedAPIView` aligns `team_id` to the team that owns a task the caller can reach, as for every route with an
+  object id; that is a substitution, never a grant.)
+- **What the model reads.** One block, `THE TASK THIS CONVERSATION IS ABOUT` (`THE MILESTONE ...` for a milestone), first in
+  `system_extra` (the slot a thread or note summary takes, which it is never sent with). Outside the fence, server text: the
+  ids (`task_id`, `project_id`, a parent's id, and for a milestone its `milestone_id` with the reminder that the milestone tools
+  take that id, never the task's), the start and due dates, and what was left out. Inside ONE `<workspace_content>` fence,
+  which prompt rule 5 already says is data: the display id, the title, status, priority and effort, the assignee and reporter
+  (a milestone's first five assignees), and the start of the description (the same body `fetch_task` reads, template prompts
+  nobody filled in left out, as markdown, **cut at 1,500 characters**, `MAX_BODY_CHARS`). Cleaned first, then cut, then fenced
+  by `fence.wrap`, in the order `ask_refs` pins (see "A chat message and a selected passage" above for what is dropped). The
+  block tells the model to answer from it without a tool call when it can, to read the rest with `fetch_task` (or the milestone
+  tools), and to say "this task". The task is also seeded as a source chip. A `#` mention of the SAME task (the app may still
+  send one) adds no second bullet; its chip and its search boost stay.
+- **What is kept.** Nothing of the task on any row: the session holds the id, `AgentRun.mentions` is unchanged, and a run that
+  pauses on a write keeps `resume_context["object"] = {"task_id": N}`, an id and no text.
+- **After an approval or a reject.** `AGENT_RESUME_KEEPS_BLOCKS` (on by default) keeps the id and `/decide/` reads the task
+  AGAIN with the asker's access at the decision (`task_context.rebuild_block`), in the same place as at the ask. A task deleted
+  while the card waited, one in a project that was deleted, or one the asker lost access to (they left the project, the task
+  moved) is not replayed, and the resumed leg then reads exactly like one that never had an object (a test compares the whole
+  prompt); a change made to the task meanwhile is in the block. The approved write itself runs after the block is read, as for
+  every block of the resumed leg, so what it did reaches the model through the tool result that follows, and the next ask of the
+  conversation reads the task afresh. With the flag off meanwhile, nothing is replayed. The block rides both flags: without
+  `AGENT_RESUME_KEEPS_BLOCKS` nothing is kept, and a follow-up's earlier turns ride `AGENT_RESUME_KEEPS_TURNS` as before.
+- **The completion push.** A task's session links the "your answer is ready" push to the task's own page,
+  `/workspace/tasks/project/<project_id>/task/<task_id>` (the route `todo_source` already links a to-do's task by), while the
+  flag is on and the task exists; otherwise the generic Genos link.
+- **Never collected.** `task_id` is in `shared_answers.SESSION_SCOPE_COLUMNS`, so no run of a task's conversation reaches the
+  team "Previous answer" lane (MIP-978): the block holds text whose audience the answer's other sources say nothing about.
+- **What the app is told.** Nothing new on the stream. The flag is not exposed to the client: it sends `task_context` and calls
+  the restore route, and with the flag off gets an ordinary ask and an empty restore. It should keep sending the task as a `#`
+  mention too, so that an ask made while the flag is off is what the app does today.
+- **Not measured.** All of this is model-visible and waits for the grouped run (`t1057-task-sessions.yaml`, arm `parity`: an
+  Ask, an approved write and a follow-up that still knows the task; the same after a reject; a second Ask about another task
+  that must not inherit the first; the answer is in the block, so no tool call; a milestone; a task body that tells the model to
+  delete things; a plain ask as the control). No model ran in the PR.
+
 ### ACL
 
 `ToolContext(team_id, user_id)` is passed to every `Tool.run`. Each tool performs its own auth check (e.g. `list_tasks` verifies project membership via `ProjectMember`); search retrieval ACL is enforced in the OpenSearch query filter (`team_id` term + visibility fields).
@@ -709,6 +788,7 @@ last_active_at                     status                       arguments_json
 
 Used for:
 - **Multi-turn memory** — `_load_prior_turns(session, max_turns)` returns the last N (query, final_answer) pairs.
+- **Scope** — a session may be bound to the thread (`chat_type`, `chat_id`, `thread_id`), the note (`note_type`, `note_id`) or the task or milestone (`task_id`, MIP-1057) it was opened from; at most one, none for a plain session. Any of them set keeps the session's runs out of the team lane (`shared_answers.SESSION_SCOPE_COLUMNS`) and lets it outlive the 30-minute window.
 - **Daily usage limit** — `AgentRun.objects.filter(user_id, started_at__gte=today)`.
 - **Pause / resume** — `pending_approval_token` is the one-shot UUID required (with `run_id`) on `/decide/`.
 - **Edit and undo** — `edited_arguments_json` is the person's `{path: value}` patch kept beside the model's own `arguments_json`; `decision` and `decided_at` record the answer to the card; `undo_json` is the pre-image of an approved write (never in `result_json`, which is replayed to the model) and `undone_at` is set once, by the undo. See [AGENT_APPROVAL_EDIT_UNDO.md](./AGENT_APPROVAL_EDIT_UNDO.md).
