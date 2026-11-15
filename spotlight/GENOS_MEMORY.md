@@ -91,6 +91,9 @@ Two new verbs on the existing session routes (contract in §6).
 - The runs. They go first because `AgentRun.session` is `SET_NULL`: deleting the
   session first would leave every run alive with no session, and a former follow-up
   would then read as a first turn to the team-lane chunker.
+  A run holds the question as the member typed it (`query`) and, while `AGENT_PARITY_TOOLS` is on, the question as
+  the model read it when a mention token was replaced (`model_query`, MIP-1585): the member's own words with each
+  token turned into an id, so it is deleted with the run and holds nothing that `query` does not.
 - Everything that cascades from a run: steps, LLM-call rows, judgements, feedback.
 - The sessions, and with them the rolling summary.
 

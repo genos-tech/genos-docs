@@ -47,7 +47,9 @@ reference" note would leak entity existence; the silent drop matches the search
 ACL model, and if the user asks about the entity anyway the fetch tool raises the
 established "Not authorized" error. `note_type` / `chat_type` are the integer
 codes `thread_context` / `note_context` already use; the server owns the
-int→label conversion.
+int→label conversion. (MIP-1585: while `AGENT_PARITY_TOOLS` is on, the `#label ` / `@label ` token the client writes into
+the question is replaced by the item's bracketed id before the model reads it, and the references block names each item by
+that id and carries no title: see `spotlight/SPOTLIGHT_ARCHITECTURE.md`.)
 
 Backend module: `origin/search_engine/agent/mentions.py` (parse → resolve →
 build). Resolved mentions persist on `AgentRun.mentions` (JSON column, migration
