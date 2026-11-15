@@ -143,7 +143,11 @@ team lane when it is:
 4. from an owner whose preference is on (`CustomUser.share_answers_with_team`, default
    **on**, which is what every account did before the choice existed);
 5. built only from sources that some audience may see (`shareable_acl_for_sources`,
-   fail-closed: one source it cannot classify and the answer is not collected).
+   fail-closed: one source it cannot classify and the answer is not collected). What
+   the ask pointed at counts as a source too: a `message` mention counts as the chat (or
+   thread) it is in, so the audience can only narrow to that chat's readers, and **a
+   selected passage is never collected** (the browser sent the text, so nothing says
+   where it came from; MIP-1058, `AgentRun.mentions` keeps a marker so the audit knows).
 
 The audience is the **intersection** of the sources' audiences, so a viewer never sees
 an answer built on something they cannot open. An audience of one is collected: the

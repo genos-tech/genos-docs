@@ -484,6 +484,78 @@ is looked up for it:
   client's label in the prompt, and tells the model to call `get_calendar_event` with the three ids.
   No chip is seeded (the read's own chip has the title).
 
+**A chat message and a selected passage can be the context of an ask while `AGENT_PARITY_TOOLS` is on (MIP-1058).**
+Two things a person can point "Ask Genos" at that no tool reads by id. Both are built in
+[ask_refs.py](../backend_django/origin/search_engine/agent/ask_refs.py) and live in the per-ask `system_extra`: nothing
+in `AGENT_SYSTEM_PROMPT` or a tool declaration changed, so the cached prefix is the same size with the flag on and off
+(145,439 characters with every flag on, as before). With the flag off the endpoint is what it was: a `message` mention is
+an unknown kind and is dropped, `selected_text` and `selected_from` are not read (not even type-checked), and the stream
+has no new field.
+
+- **The request.** A message is a structured mention, `{"type": "message", "message_id": "<uuid>", "label": "..."}`, in
+  `mentions` (so the step-5 hand-off and the draft's mention chip carry it as they carry a task). The id is the v3
+  `Message.id` the chat UI already holds (`messageIdWithChatId`; `messageIdWithChatIdAndThreadId` for a thread reply),
+  never the legacy per-chat `messageId`, which is the sequence number. It is unique across chats, so no chat id or type is
+  sent. At most 3 messages are read per ask (the first 3 distinct ones; the request cap of 20 mentions is unchanged), plus the one a `selected_from` may name. A
+  selection is two optional top-level fields: `selected_text` (a string; a non-string is a 400 before anything is spent) and
+  `selected_from`, one mention-shaped object of any kind (a message, a task, a note, a chat, ...) that says where the passage
+  came from. The client's `label` and any title it sent never reach the prompt.
+- **Who may have a message read.** The one rule the chat endpoints and `fetch_chat_thread` share (`readable_chats_qs`: a live
+  member of a live chat that belongs to the team being asked in, a project chat only through the project, a chat shared
+  with the asker's team through its grant), plus what the message adds: not deleted, and not older than the viewer's
+  history window (`MessageDetailView` hides those too). It is **one query** that carries the whole rule, and the two lookups
+  it needs first (the team's reach, the window) do not depend on the message, so a message that does not exist, one in a chat
+  the asker is not in or left, one in another team's chat, a deleted one and an out-of-window one are the same code path
+  with the same number of queries and the same log line. The text is the message's `body` through `extract_text`, not the
+  client-derived `body_text` (first block only, empty for a GIF).
+- **What the model reads.** One block per message, then one for the selection, between the thread or note summary and the
+  `USER-PROVIDED REFERENCES` block. A message block says where it is (`chat gm:<chat_id>`, its thread when it is a reply),
+  its `message_id`, when it was sent, how many attachments it has (not their names), and, when it started a thread, that
+  the thread is its own id. Everything a person wrote (the sender's name, the chat's name, the text) is inside ONE
+  `<workspace_content>` fence, which prompt rule 5 already says is data; everything outside it is ids, enums and a
+  timestamp the server made. The block says the text is data and that a change to the workspace still needs the person's
+  own approval card, tells the model to answer from it without a tool call when it can, and names `fetch_chat_thread` for
+  the conversation around it. A message has no citation id of its own (the prompt forbids `:msg:`), so the chip is the
+  chat, or the thread when the message is a reply, seeded like a chat mention's.
+- **The text is hostile by assumption.** It is cleaned first (control characters other than newline and tab; every Unicode
+  format character except the two joiners emoji and several scripts need, which takes the zero-width characters, the
+  bidirectional overrides and isolates and the invisible "tag" block; surrogates; private use; line separators become
+  newlines; the two joiners, the variation selectors, the combining grapheme joiner and the Hangul and braille blanks where
+  they sit between two ASCII characters, which is how a tag name is split; and text that only becomes a fence tag under
+  compatibility normalisation, a full-width `<`, is normalised, and no other text is), then cut, then fenced by
+  `fence.wrap`, which escapes anything readable as a fence tag. The order matters: a closing tag spelled with a
+  zero-width space inside it would otherwise pass the escape as inert text and be read through by the model. The sender's
+  name and the chat's name, which anyone in the chat chose, are cleaned the same way (one line, at most 300 characters)
+  before they go in the fence. **The cap is 4,000 characters for the selection and for each message** (about one printed page; a longer
+  document is asked about by reference, where the read tools have their own caps), so no ask puts more than 4 x 4,000
+  characters of anyone's words in the prompt. A cut text says so, as server text outside the fence (`[truncated]`), where
+  the text cannot fake or hide it. `test_agent_ask_refs_text` holds that the block with its fence cut out is the same for
+  a hostile text and a harmless one.
+- **A selection is the one input the server cannot verify.** `selected_from` is resolved by the same code as a mention (the
+  same access rule), and if it resolves it is listed like one (a bullet, a chip, the search boost) and the passage says where
+  it came from, in ids only. If it does not (missing, unreadable, malformed, a flag that is off), the passage is used with no
+  source: the same prompt a request with no `selected_from` gets, so the two cannot be told apart.
+- **What is kept.** `AgentRun.mentions` gets the message's ids (`message_id`, chat type, chat id, thread id), never its text
+  or the client's label, and a selection leaves a marker with a count and no text (`{"kind": "selection",
+  "selection_chars": N}`). A message counts as its chat (and thread) in the audit of a collected "Previous answer": the
+  audience can only narrow to that chat's readers. **A selected passage is never collected**, as a calendar event is not: it
+  is text a browser sent, so nothing says which chat or note it came from or who may read that, and without the marker
+  nothing would tell the audit it was there (this is how MIP-978 happened for a thread summary).
+- **After an approval.** `AGENT_RESUME_KEEPS_BLOCKS` (on by default) replays the first leg's context, and its `rest` part
+  is replayed as sent with no access check, which is right for ids and titles and wrong for someone's words. So the message
+  block is NOT in `rest`: the paused run keeps the messages' ids and the selection as sent (`resume_context["refs"]`), and
+  `/decide/` reads each message again with the asker's access. A message deleted, or lost to the asker (they left the chat,
+  the window moved), while the card waited is not replayed, and no copy of a private message sits on the run row. With the
+  flag switched off meanwhile, nothing is replayed.
+- **What the UI is told.** The terminal `done` event carries `dropped_references`, an array of kinds (`"message"`,
+  `"selection"`, `"selected_from"`), only when something the ask pointed at was not used, and the same word whether the
+  thing was missing, deleted, unreadable or malformed. It is an additive field (the event vocabulary is unchanged), and a
+  run that pauses on a write sends no `done`, so it carries no note (as `model_fallback`). Nothing else says a mention was
+  dropped, as before.
+- **Not measured.** All of this is model-visible and waits for the grouped run (`t1058-ask-message.yaml`, arm `parity`: the
+  answer is in the message, the answer is in the selection, the model should reach for the chat, a message that says to
+  delete things, a selection that forges a fence, a message the asker may not read). No model ran in the PR.
+
 ### ACL
 
 `ToolContext(team_id, user_id)` is passed to every `Tool.run`. Each tool performs its own auth check (e.g. `list_tasks` verifies project membership via `ProjectMember`); search retrieval ACL is enforced in the OpenSearch query filter (`team_id` term + visibility fields).
