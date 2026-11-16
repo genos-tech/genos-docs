@@ -246,6 +246,18 @@ edit can chain without a re-read. No `base_body_hash` means no check, as before.
   lags what a person has just typed, and a stale-by-seconds read still passes. Closing that needs the
   check to run against the live document in genos-collab; the block-level `edit_note_block` (MIP-1646) does check against the live document.
 
+**`update_task`'s `body_replace` rebuilds only the blocks the match touches** (MIP-1645). The text to find is
+matched on the markdown `get_task` returns, but what is rebuilt is the smallest run of top-level blocks whose own
+markdown contains it (found by bisection, a handful of renders). Every other block is stored exactly as it was:
+id, props, colours and marks included. A rebuilt block takes over the id of the block it replaces when that is
+plain (the same number of blocks of the same types, else the first block if its type did not change), so a block
+link or `edit_note_block` target survives an edit of the words inside it. A match that starts in the blank line
+between two blocks (to delete a whole paragraph) pulls its neighbour into the run; a neighbour whose markdown is
+unchanged is kept as stored. A nested block belongs to its top-level block, so editing a child rebuilds that
+top-level block and what is under it. If no run can be found, the whole body is rebuilt as it was before
+(every id new, plus the editor's trailing blank paragraph). `body_append` and `body_prepend` already left the
+existing blocks alone. Untouched template prompts are still dropped, as `content_text` does.
+
 **Editing one block of a note** (MIP-1646, genos-api, genos-collab #32). `update_note` can only replace a
 note's whole body. `get_note` with `include_blocks: true` also lists the note's blocks (`blocks`: `block_id`,
 `type`, `depth`, `parent_block_id`, `text` up to 500 characters, `has_children` and a `block_hash`; the first 500
