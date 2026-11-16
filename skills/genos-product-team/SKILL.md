@@ -66,7 +66,10 @@ last.
    whole thing against the latest main.
 6. **Report evidence, not belief**: tests run and counts, what you checked by hand, and what
    you did not check (a browser, a phone, a slow network, production). If a test failed,
-   say which and why. Never write "should work".
+   say which and why. Never write "should work". When the evidence is the result of an
+   investigation, a proof of concept or a test run (not just "the PR's tests pass"), it goes in
+   a findings note attached to the task (template in `genos-workflow`), not only in a comment
+   or the PR description.
 7. **Open the PR, do not merge it.** Merging, and anything after it (deploying, running
    migrations, flipping a flag in production), is the user's decision unless they have told
    you otherwise for this task.
