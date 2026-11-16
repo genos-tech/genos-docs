@@ -231,6 +231,21 @@ for the December eval. The catalog entry carries the extra argument
 (`mcp_only_args`) and the extra output (`augment`) instead
 (`origin/views/public/mcp/tools.py`).
 
+**Stale-edit guard on a whole-body note write** (MIP-1647). `update_note`'s `content_text` replaces the
+whole body, and people type into a note while an agent works. Over MCP, `get_note` returns `body_hash`, a
+digest of the STORED blocks (block ids included, the title not), and `update_note` takes it back as
+`base_body_hash`. If the body is no longer the one that hash names, the WHOLE call is refused with nothing
+written (title and folder too, as `update_task` does): "The note body changed since you read it ... Read it
+again with get_note and redo the edit on the new text". A write returns the NEW `body_hash`, so the next
+edit can chain without a re-read. No `base_body_hash` means no check, as before.
+
+- **MCP only.** The argument is published through `surface_args` and read only when the call came through
+  MCP, so the in-app agent's `fetch_note` / `update_note` declarations and output are byte-identical.
+- **Complete reads only.** A cut `get_note` (paging switch on) carries no `body_hash`, as `get_task` does.
+- **What it cannot see.** The editor autosaves after a short pause, so for those seconds the stored body
+  lags what a person has just typed, and a stale-by-seconds read still passes. Closing that needs the
+  check to run against the live document in genos-collab; it comes with the block-level note edit (MIP-1646).
+
 **Answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29). Two
 **MCP-only writes**, `reply_to_note_comment` and `resolve_note_comment` (§3.2), take the
 `thread_id` that `get_note`'s `comment_threads` gives. Both run the same access check as
@@ -308,7 +323,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `approve_join_request` | Approve someone's request to join a project: they are added and told. Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
 | `decline_join_request` | Decline a project join request: it closes and the person is told. Refuses a request that was already answered (§3.2) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
-| `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted) |
+| `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. Does not start a thread and notifies nobody (§3.1) |
@@ -2663,8 +2678,8 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   left, `next_offset`. An `offset` past the end is refused in words. A `get_task` also carries its newest
   comments: when they leave a long body less than 8,000 characters, the OLDEST comments are left out first
   (the notice says how many).
-- **A partial read is never written back.** Two things. (1) `get_task`'s `body_hash` (what `update_task`
-  takes as `base_body_hash`) is returned only for a COMPLETE read (offset 0, the whole body); a body cut
+- **A partial read is never written back.** Two things. (1) `get_task`'s and `get_note`'s `body_hash` (what
+  `update_task` and `update_note` take as `base_body_hash`) is returned only for a COMPLETE read (offset 0, the whole body); a body cut
   by any of the caps loses it too. (2) After a partial read of a note or a task, the same caller's
   `update_note` or `update_task` with `content_text` (the argument that REPLACES the whole body) on that
   item is refused in words, nothing changed ("You have read only part of this note ... Read it
@@ -2722,7 +2737,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
 | An answer ends with a `truncated` block, or a field ends `[… N more characters not shown …]` | `MCP_RESULT_LIMITS` is on and the answer was over a cap. `truncated.next_call` says the narrower call; read a long note or task in parts with `offset`, a long list with `cursor` (§6, "Result limits"). Turn it off by unsetting the variable. |
 | "That `cursor` is not valid for this call" | A cursor is for the same person, tool and arguments, and lasts an hour. Call again without `cursor`. |
 | `update_note` / `update_task` says "You have read only part of this ..." | Switch on, and the caller read the item in parts. A whole-body replace needs a complete read first; for a task use `body_append`, `body_prepend` or `body_replace`. |
-| `get_task` has no `body_hash` | The read was partial (a long body, or the answer hit the cap): a hash is only given for the whole body. Read it whole (a body under about 20,000 characters) or use `body_append`, `body_prepend` or `body_replace` (partial edits that do not need the whole body) instead of replacing it. |
+| `get_task` or `get_note` has no `body_hash` | The read was partial (a long body, or the answer hit the cap): a hash is only given for the whole body. Read it whole (a body under about 20,000 characters) or use `body_append`, `body_prepend` or `body_replace` (partial edits that do not need the whole body) instead of replacing it. |
 | `403`, "This API key is valid, but its owner isn't a member of team …" | The key's user is no longer a member of the team it names (a team-bound key's own team, or a personal token's `?team_id=`). The URL is fine; ask an admin of that team to add you back. A key outlives the membership that justified it, so the check runs per request. A team id that doesn't exist gets the same message. Before genos-api #364 this was `404` "Team not found" (team key) or `400` "No team for this request" (personal token). |
 | Write tools missing from `/mcp` | Read-scoped key. Mint a write key; the read one keeps working for reads. |
 | Only twelve tools missing (`delete_calendar_event`, `delete_comment`, `delete_milestone`, `delete_sprint`, `delete_todo_item`, `delete_note`, `delete_note_folder`, `delete_my_schedule`, `forget_my_memory`, `manage_project_members`, `approve_join_request`, `manage_note_sharing`; and `delete_task_attachment`, which `AGENT_PARITY_TOOLS` offers by default since 2026-11-15), or one says it "can't be undone" | The write key wasn't opted into actions that can't be undone (§3.3). Mint a new key with the box ticked. The opt-in can't be added to an existing key. |
