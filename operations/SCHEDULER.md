@@ -7,7 +7,7 @@ scheduler, MIP-598, milestone MIP-1068). Code: genos-api `origin/services/schedu
 **What exists (2026-11-07):** the table, the arithmetic and the tick (MIP-1147), the first two
 jobs (MIP-1148, "The jobs"), delivery to the Inbox (MIP-1149, "Delivery: the Inbox"), the MCP
 tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Schedules
-(MIP-1150, "The REST API"), two more jobs (MIP-1152, "The jobs"), the two suggested schedules
+(MIP-1150, "The REST API"), two more jobs (MIP-1152, "The jobs") and a fifth, `project_updates` (MIP-628, 2026-11-16), the two suggested schedules
 (MIP-1152), created for every member without being asked (MIP-1178, "Suggested schedules"), and
 retention for reports (MIP-1159). Scheduled reports are **Core and up** (MIP-1213, 2026-11-08, "Plans"). Until the `schedule-tick` Railway service has its
 variables and a first heartbeat, a schedule is saved but nothing runs it (see "Running the scheduler on Railway").
@@ -16,7 +16,7 @@ variables and a first heartbeat, a schedule is saved but nothing runs it (see "R
 
 A member's own rule: **run this job at this local time on these days**, for
 example "09:00 every Monday: what is left from last week", "13:00 every
-Wednesday: milestone X updates" or "17:00 daily: what is done today".
+Wednesday: milestone X updates", "17:00 every Friday: project X updates" or "17:00 daily: what is done today".
 
 - **Nothing is fixed.** The member creates, edits, pauses and deletes every
   schedule. The two Genos creates for every member (see "Suggested schedules") are the same
@@ -171,7 +171,7 @@ Past items are never deleted. The Inbox list gives each digest and each schedule
 
 **What the card shows (MIP-1234).** `aiSource.used_ai` says whether the item spent AI usage: a digest
 is always `true` (it is an AI producer, even an older one that kept no cost block); a report is
-`true` only when it carries its cost block (its job `uses_ai`), and `false` for all four built-in
+`true` only when it carries its cost block (its job `uses_ai`), and `false` for all five built-in
 jobs today. So the footer of every digest and report shows **"Turn this off"** (with Undo, from
 `aiSource.enabled`), and the cost line is:
 
@@ -437,7 +437,7 @@ section whose order is its content: add its heading to `_KEEP_ORDER` and give it
 
 A report nobody wants to read is ignored, so a task row is **held back** when nothing about it
 changed since the member's last report, and counted instead. Code: `services/report_memory.py`,
-used by `what_to_do_today` and `what_is_left` (never `what_you_did` or `milestone_updates`, which are
+used by `what_to_do_today` and `what_is_left` (never `what_you_did`, `milestone_updates` or `project_updates`, which are
 records). Calendar, to-dos, "Waiting on you" and "Changed" are never held back. The report is good with
 no taps at all; the answers below only make it shorter.
 
@@ -499,6 +499,7 @@ rules as the briefing in Claude and in the app.
 | `what_you_did` | `day` (`today` or `yesterday`, default today) | Tasks (changes and comments with the time of day); Notes edited; To-dos finished; Messages sent (counted per chat, never quoted). A day with nothing saved says so |
 | `what_is_left` | `days` (1-31, default 7) | "What is left from last week": Still open from last time (tasks you worked on that are not closed), Closed after your work, To-dos left unfinished (earlier than today; today's belong to `what_to_do_today`). Read from what you did, as in `what_you_did`; nothing saved says so |
 | `milestone_updates` | `milestone_id` (required), `hours` (1-720, default 168) | One milestone: Where it stands (counts by status, overdue, due date); Changed in the last N hours (by anyone, on tasks you may open); Ready to start; Waiting on blockers. Read through `get_milestone_summary`, so you must be in the milestone's project: one you cannot open **fails the run with the sentence** ("not found", "not a member of that project"), it never reads as an empty milestone. A task you may not open is not named, and a list that dropped one gives no "and N more" |
+| `project_updates` | `project_id` (required), `hours` (1-720, default 168) | One project, in four short sections (MIP-628): **Where it stands** (counts by status and the overdue total); **Done** (Closed now, last status change in the window); **Moved** (last status change in the window, neither Closed nor Blocked now: "Open → WIP by Ken"); **Slipped** (open tasks that went overdue inside the window, or whose due date someone pushed later inside it; not every overdue task every week, the total is in Where it stands); **Blocked** (Blocked now, with the tasks it waits on: "newly blocked, waiting on MIP-12"). Each list shows at most 8 and "and N more". Read through `get_project_summary`, so you must be in the project and its team: one you cannot open, one in another team and a deleted one **fail the run with the sentence** ("not found", "not a member of that project"), never an empty report. A task you may not open is not named, and a list that dropped one gives no "and N more". Milestones' own rows are not tasks of the work and are left out; a task under a Closed parent is not late or blocked while `AGENT_CLOSED_ANCESTOR_RULE` is on. Core and up like every report, no model, no spend limit, nothing written. Creatable from the Schedules page (the project picker is the shared `project_id` one) and by asking Genos (`create_my_schedule`) |
 
 ### AI sentences in `what_to_do_today` (MIP-1210)
 
@@ -793,7 +794,7 @@ in use (MIP-1201).
   all answer "Schedule not found". No teammate, admin or team view reads a
   schedule.
 - **Runs as the member**, with the member's own access, never wider.
-- **No model unless the job's AI part is on.** The four built-in jobs read the database; only
+- **No model unless the job's AI part is on.** The five built-in jobs read the database; only
   `what_to_do_today` can call a model (see "AI sentences"), metered, on the `schedule` surface, which
   is not in the credit policy's billable surfaces.
 - **Nothing is written to the workspace.** A run's only outputs are the
