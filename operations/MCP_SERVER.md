@@ -108,11 +108,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-101 are offered by default: 99 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+102 are offered by default: 100 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 16 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 9 writes, so 54 reads and 45 writes), and the two below. The cut from the
+`search_workspace`) — and 17 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19), 7 reads and 10 writes, so 54 reads and 46 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -122,7 +122,7 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-101 offered (55 reads and 46 writes). A whole tool cannot be laid over another as a parameter, so
+102 offered (55 reads and 47 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
 a call is answered as for a name nobody published, and the count is the 99. `test_mcp_tool_counts.py`
 pins both numbers.
@@ -244,7 +244,40 @@ edit can chain without a re-read. No `base_body_hash` means no check, as before.
 - **Complete reads only.** A cut `get_note` (paging switch on) carries no `body_hash`, as `get_task` does.
 - **What it cannot see.** The editor autosaves after a short pause, so for those seconds the stored body
   lags what a person has just typed, and a stale-by-seconds read still passes. Closing that needs the
-  check to run against the live document in genos-collab; it comes with the block-level note edit (MIP-1646).
+  check to run against the live document in genos-collab; the block-level `edit_note_block` (MIP-1646) does check against the live document.
+
+**Editing one block of a note** (MIP-1646, genos-api, genos-collab #32). `update_note` can only replace a
+note's whole body. `get_note` with `include_blocks: true` also lists the note's blocks (`blocks`: `block_id`,
+`type`, `depth`, `parent_block_id`, `text` up to 500 characters, `has_children` and a `block_hash`; the first 500
+blocks, and `blocks_truncated` says when there were more), and the **MCP-only write** `edit_note_block`
+(`note_type` + `note_id`, `block_id`, `op` = `replace` | `insert_after` | `delete`, `content_text` for the first
+two, optional `base_block_hash`) changes just that block.
+
+- **Where it runs.** The editor autosaves a note's `body` to genos-api only after a pause, so the API's copy can
+  lag what a person has just typed; splicing it and pushing the whole body back could undo words typed seconds
+  ago in OTHER blocks. So both calls go to genos-collab (`POST /internal/documents/read-blocks` and
+  `edit-block`, same token, audience and document names as `read-threads`), which reads and splices the LIVE
+  document inside one Yjs transaction. Only the target block's nodes are removed or inserted: every other block
+  keeps its Yjs nodes and everything on them (**comment anchors included**), and open editors get an ordinary
+  update. `base_block_hash` is checked against the block as it is in the live document right then.
+- **Ids.** A replaced block's first new block keeps its id (a link to the block still opens it); the others get
+  fresh ids, listed in `new_block_ids`. An id a caller writes into `content_text` never reaches the note.
+- **Saving.** genos-api stores collab's answer (the whole document after the edit) as the note's `body`, after
+  keeping the previous one as a version, and snapshots the result, as `update_note` does. The member's "your AI
+  app edited a note" notice is the same one `update_note` makes, under the same switch.
+- **A note nobody ever opened has no live document.** collab answers 404 `document not found` and nothing is
+  created; then the stored `body` is the whole truth and genos-api splices it itself (`live_editor: "not_open"`).
+  A collab that is merely unreachable is NOT taken to mean "no document": the call is refused with nothing
+  changed, because editing the stored copy under an open editor is the very race this avoids.
+- **Refusals change nothing:** an unknown block, a stale `base_block_hash`, a bad `op`, a block the editor
+  schema cannot hold, no write permission (a viewer can read the blocks, not edit one), a read-only key, and an
+  older collab without these endpoints ("not available on this server yet"). A lost answer is never retried and
+  says the edit may have landed.
+- **Not offered:** it is MCP-only (never declared to the in-app agent: that is model-visible and waits for an
+  eval), and it takes no block link URL yet (MIP-146 builds those links).
+- **A hazard worth knowing for anyone who touches collab's reads.** `yXmlFragmentToBlocks` on a LIVE doc
+  deletes any text its schema cannot map: with the headless schema (no `comment` mark) it wiped a commented word
+  from the live document. collab reads a COPY through a reader editor that has the mark.
 
 **Answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29). Two
 **MCP-only writes**, `reply_to_note_comment` and `resolve_note_comment` (§3.2), take the
@@ -327,6 +360,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. Does not start a thread and notifies nobody (§3.1) |
+| `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved. Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
