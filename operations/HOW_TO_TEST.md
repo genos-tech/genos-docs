@@ -1,7 +1,7 @@
 # How to Test
 
-Each repo tests with its own toolchain, and CI runs the same commands (the workflow
-file is named in each section). Last checked against `main` of each repo on 2026-11-16.
+Each repo tests with its own toolchain, and CI runs the same commands (CI uses Python 3.11,
+Node 22 and `pipenv==2026.7.1`). Last checked against `main` of each repo on 2026-11-16.
 Suite sizes below are from that day and drift; the commands do not.
 
 | Repo | Run | Tests (2026-11-16) | CI workflow |
@@ -17,7 +17,7 @@ There is no longer one command that runs everything. Run the repo you changed.
 
 ## Django API (`genos-api`)
 
-About 17,100 tests in 727 files under `origin/tests/` (the full run in CI on `main` on
+About 17,100 tests in about 730 test files under `origin/tests/` (the full run in CI on `main` on
 2026-11-16 reported 17,107). They need Postgres. They run on `apis.settings_test`, and they
 never need a paid key.
 
@@ -60,12 +60,12 @@ minutes in one job (2,004 s on 2026-11-16); CI splits it in three shards whose t
   container. `ALLOW_LIVE_LLM_IN_TESTS=1` opts out on purpose. The evals (`manage.py agent_eval*`)
   are not tests, use real credentials, and are billed; see
   [`../spotlight/SPOTLIGHT_EVALS_CI.md`](../spotlight/SPOTLIGHT_EVALS_CI.md).
-- **Settings.** CI runs `apis.settings_test` (it passes `--settings=apis.settings_test`), and
-  `dt.sh` sets it. Production settings turn agent flags on and shut the schedule plan gate for
-  Free users, so a run on them fails tests that pass in CI. From genos-api #928 on, a bare
-  `manage.py test` uses `apis.settings_test` by itself and prints one line to stderr saying so
-  (`--settings=apis.settings` or `DJANGO_SETTINGS_MODULE` still override it). Until #928 is
-  merged, pass `--settings=apis.settings_test` when you run `manage.py` outside `dt.sh`.
+- **Settings.** Tests run on `apis.settings_test`, as CI does (`--settings=apis.settings_test`) and
+  as `dt.sh` does (`DJANGO_SETTINGS_MODULE`). Production settings turn agent flags on and shut the
+  schedule plan gate for Free users, so a run on them fails tests that pass in CI. Since genos-api
+  #928 a bare `manage.py test` uses `apis.settings_test` by itself and prints one line to stderr
+  saying so; `--settings=apis.settings` or `DJANGO_SETTINGS_MODULE` still override it. Before #928
+  (an older checkout) pass `--settings=apis.settings_test` yourself.
 - **A Postgres crash invalidates the run.** If `genos-pg` crashes, restarts or is stopped
   mid-run, the test runner stops at the first affected test and prints `POSTGRES CRASHED,
   RESTARTED OR WENT AWAY` (genos-api #927), and `dt.sh` says so too and exits 3 even when the
@@ -77,7 +77,8 @@ minutes in one job (2,004 s on 2026-11-16); CI splits it in three shards whose t
 
 ### What CI also runs on the api
 
-From `.github/workflows/ci.yml`, besides the three test shards:
+From `.github/workflows/ci.yml`, besides the test shards (shard 1 also runs the migration leaf
+check, `check` and the drift check once for all three; `ruff` is its own report-only job):
 
 ```bash
 python3 scripts/check_migration_leaves.py .                 # two leaf migrations in one app fail here
@@ -106,7 +107,8 @@ A single file: `pipenv run pytest tests/test_main_handler.py`.
 
 CI sets `CORS_ORIGINS=http://localhost:3000` and runs an import smoke check first
 (`pipenv run python -c "import app"`). With the dev stack's image (built by compose from
-`docker/python-dev.Dockerfile`) and a worktree, no pipenv is needed:
+`docker/python-dev.Dockerfile`; `docker-sockets` when the stack was started from
+`genos-platform/docker`) and a worktree, no pipenv is needed:
 
 ```bash
 docker run --rm -v <worktree>:/app -w /app -e CORS_ORIGINS=http://localhost:3000 \
