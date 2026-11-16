@@ -668,7 +668,7 @@ Read at genos-api `c0cba1e6`, not run.
   (genos-frontend `settings.genosMemory.mcpUse`). A delete over MCP needs the delete opt-in and
   is logged as `mcp.destructive` with `what`.
 - **Scheduled reports** (`MemberSchedule`; jobs `what_to_do_today`, `what_you_did`,
-  `what_is_left`, `milestone_updates`): Core and up (`schedules_enabled` false only for Free).
+  `what_is_left`, `milestone_updates`, `project_updates`): Core and up (`schedules_enabled` false only for Free).
   Two suggested schedules (09:00 morning plan, 17:00 evening recap) are created once for
   Core-and-up members, in their earliest team, lazily or by the scheduler tick for members
   signed in recently (`schedule_defaults.py`; a marker row keeps a deleted one from coming
