@@ -136,8 +136,8 @@ module `server.js` imports; see the repo README.
 
 ## Frontend (`genos-frontend`)
 
-Vitest + Testing Library, 961 test files and about 14,000 tests (13,958 in the CI run on
-`main` on 2026-11-16), run on the host, not in a container:
+Vitest + Testing Library, 963 test files and about 14,000 tests (14,012 in a full run on `main`
+on 2026-11-16), run on the host, not in a container:
 
 ```bash
 npm ci
