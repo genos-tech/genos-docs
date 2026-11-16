@@ -4,9 +4,10 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## genos-workflow and genos-product-team
 
-### genos-workflow v0.4 and genos-product-team (2026-11-16)
-Added: **every investigation, analysis, search, measurement or test ends in a findings note**
-attached to the task, written when the result is known, linked from a comment. Changed: the
+### genos-workflow v0.4 and genos-product-team v0.3 (2026-11-16)
+Added: **an investigation, analysis, search, measurement or test that is more than a quick
+lookup ends in a findings note** attached to the task, written when the result is known,
+linked from a comment; a lookup answered in one sentence stays a comment. Changed: the
 "What goes where" table has a row for it, a rule of thumb states it, the Findings template is
 for any such result (it now has date, task, how it was measured, what is not covered, links),
 and `genos-product-team` item 6 ("Report evidence, not belief") points to it for PoC and test
@@ -17,10 +18,10 @@ task and reported the numbers only in comments and a PR description. The skill o
 from data scientists, so nothing required a note for an engineer's investigation, and none was
 written until the user asked.
 
-Open question to settle by using it:
-
-- Is a note for every small check too much? The rule is for a result someone could later ask
-  about ("what did you test, and what did it cover?"); a one-line lookup can stay a comment.
+Review fix: the first draft said *every* search "ends in a note" and "is not a judgment",
+which read literally asks for a note per lookup. The carve-out (a one-sentence lookup stays a
+comment; anything run, measured, compared or traced, or whose conditions someone could
+question, gets the note) is now in the rule, the table row and the template.
 
 ### genos-workflow v0.3 (2026-11-15)
 Added three rules from real use. `genos-product-team` is unchanged (it already points to the

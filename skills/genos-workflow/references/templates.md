@@ -79,9 +79,10 @@ What gets easier, what gets harder, what to watch, when to revisit it.
 The task, related notes, the chat or comment where it was said.
 ```
 
-### Findings (the result of any investigation, analysis, search, measurement or test)
-Write one for every such piece of work, when the result is known, even if the answer is "no"
-or "could not find out". Attach it to the task and link it from a comment.
+### Findings (the result of an investigation, analysis, search, measurement or test)
+Write one for each such piece of work that is more than a one-line lookup, when the result is
+known, even if the answer is "no" or "could not find out". Attach it to the task and link it
+from a comment.
 ```
 # Findings: <question>
 Date: 2026-03-04. Task: #PRJ-123.
