@@ -111,6 +111,7 @@ on its own, nothing else needed"). The template is in `references/templates.md`.
 | The spec of the work: goal, why, acceptance criteria | the task **description** | It is the interface. Keep it current; add, do not rewrite. |
 | What you did, found or decided, in order | a task **comment** | A log people can scan. Short, one topic each. |
 | Knowledge worth finding again: a design, a runbook, research, a hand-off, what a person will want to recap | a **note** attached to the task (`create_note`, type `task`, with `project_id` and `task_id`) | Comments scroll away; a note is a document you can edit and link. |
+| The **result** of an investigation, analysis, search, measurement or test (including a negative result or "could not find out") | a **findings note** attached to the task (Findings template in `references/templates.md`), written when the result is known | A result left only in a comment, a PR description or a chat gets lost, and nobody can tell later what was covered and what was not. A comment may summarise it and links the note. |
 | A **decision** (see "Decisions") | its own **note**, linked from the task | The reason is the part people lose first. Never leave it only in a comment or a chat. |
 | Something private to the user | a personal note, only if they asked | Do not file private material where a team can read it. |
 | Work that is a different outcome from this task | a **new task** | Do not widen the task you are on. |
@@ -124,6 +125,12 @@ Rules of thumb:
 - **If you will need it later, it is a note, not a comment.** What you tried and ruled out,
   how to run or verify something, the state of a long piece of work. Link the note from the
   task so it is found. Decisions always get a note: see "Decisions".
+- **Every investigation, analysis, search, measurement or test ends in a findings note.** This
+  is not a judgment about whether it is "worth finding again": if you looked into a question
+  and got an answer, write the note when the result is known, with the Findings template. Put
+  in the question, the answer, how you measured it (environment, data, method, numbers, date),
+  and what you did **not** cover. Negative and partial results count. Link it from a comment.
+  The comment and the PR description may summarise; the note is the record.
 - **Use the task's note as its running recap.** For any task with real work in it, keep a task
   note: create it when you start and edit it as you go, with what the user will want to
   re-read later (where things stand, what was found, what was ruled out, links). Comments are

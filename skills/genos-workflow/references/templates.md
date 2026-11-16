@@ -79,14 +79,21 @@ What gets easier, what gets harder, what to watch, when to revisit it.
 The task, related notes, the chat or comment where it was said.
 ```
 
-### Findings / research
+### Findings (the result of any investigation, analysis, search, measurement or test)
+Write one for every such piece of work, when the result is known, even if the answer is "no"
+or "could not find out". Attach it to the task and link it from a comment.
 ```
 # Findings: <question>
+Date: 2026-03-04. Task: #PRJ-123.
 ## Answer in one paragraph
+Say under which conditions it holds.
 ## Evidence
-What I looked at, with links. What I measured, with numbers and the date.
+What I looked at, with links. What I measured, with numbers and the date. How: environment,
+data (name, version or date range), method, how I decided what counts as right.
 ## What I could not find out
+What this does not cover: conditions not tested, data not seen, things assumed.
 ## Next step
+## Links
 ```
 
 ### Runbook (how to do or check something)

@@ -4,6 +4,24 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## genos-workflow and genos-product-team
 
+### genos-workflow v0.4 and genos-product-team (2026-11-16)
+Added: **every investigation, analysis, search, measurement or test ends in a findings note**
+attached to the task, written when the result is known, linked from a comment. Changed: the
+"What goes where" table has a row for it, a rule of thumb states it, the Findings template is
+for any such result (it now has date, task, how it was measured, what is not covered, links),
+and `genos-product-team` item 6 ("Report evidence, not belief") points to it for PoC and test
+results.
+Real situation: an assistant ran a proof of concept and two real-environment test runs for a
+task and reported the numbers only in comments and a PR description. The skill only said
+"research" belongs in a note when it is "worth finding again", and asked for experiment notes
+from data scientists, so nothing required a note for an engineer's investigation, and none was
+written until the user asked.
+
+Open question to settle by using it:
+
+- Is a note for every small check too much? The rule is for a result someone could later ask
+  about ("what did you test, and what did it cover?"); a one-line lookup can stay a comment.
+
 ### genos-workflow v0.3 (2026-11-15)
 Added three rules from real use. `genos-product-team` is unchanged (it already points to the
 decision record template in `genos-workflow`).
