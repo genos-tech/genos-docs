@@ -439,7 +439,11 @@ and MCP's `add_comment` / `update_comment` / `delete_comment`, undo, a plain RES
 client) never went through sockets, so it showed only after the task was
 reopened. Once the genos-sockets change (MIP-1347) and the genos-api change
 (MIP-1348) are deployed, the api tells sockets after such a write commits, and
-sockets announces it. It is inert until configured. The push is signed with its
+sockets announces it. The same channel carries the **activities** such a write files
+(MIP-1660): a comment by the agent or over MCP, an @mention added by `update_comment`,
+and an @mention in a task body or a note written by those tools each reach the
+recipient's open app as `activity.created` (toast and Activity row), as the app's own
+writes always did. It is inert until configured. The push is signed with its
 own `SOCKETS_INTERNAL_SECRET` (HMAC-SHA256, over a timestamp and the body; the
 same value on both services, **different from `JWT_SECRET_KEY` and
 `COLLAB_INTERNAL_SECRET`**). Use **https** on the public domain, like the collab
