@@ -484,7 +484,9 @@ open; the cap is 500 marks per member and team. The connected-app tool `set_item
 **Opened.** Decision 5 counts a previous report only once it was opened. As of this change **nothing
 marks a type-10 report read** (the frontend sets `isRead` only when a join or approval request is
 answered), so until the card does it on first view (`PUT /api/v2/inbox/` with `{team_id, item_id,
-is_read: true}`) no report is ever held back: complete, never wrong, but dormant.
+is_read: true}`) no report is ever held back: complete, never wrong, but dormant. (MIP-1292 added
+that first-view mark for reports; MIP-1627 widened it to every activity type and added a per-card
+read/unread toggle and Mark all as read: see `chat/inbox-read-state.md`.)
 
 ## The jobs
 

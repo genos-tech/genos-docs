@@ -120,9 +120,12 @@ until something happened to re-read `GET /inbox/`, which in practice meant a
 page reload. Both kinds of reminder shipped with that gap and it was reported
 as a bug: "the push arrived, the inbox did not."
 
-The clean fix — let the cron reach the sockets server — is not available:
-genos-sockets has no HTTP ingress, no auth scheme to build one on, and no Redis
-message queue to publish through. So the client closes the gap instead.
+The clean fix — let the cron reach the sockets server — was not available when this was
+written: genos-sockets had no HTTP ingress, no auth scheme to build one on, and no Redis
+message queue to publish through. So the client closed the gap instead. **Update:** the ingress
+and signed-request scheme exist since MIP-1356, and MIP-1627 uses them for the inbox (a server
+`inbox.changed` push that triggers this same resync, reason `"server"`; see
+`inbox-read-state.md`). The callers below stay as the fallback.
 **Whoever has reason to believe the inbox just changed says so**, over a window
 event (`inboxResyncEvent.ts`, same shape and same rationale as
 `selfEchoEvent.ts` — the senders are a service singleton, a hook and a
@@ -298,7 +301,7 @@ anything is when the user is about to rely on it.
   on its own.
 - `src/features/inbox/utils/inboxItemTypes.ts` — the single
   activity-vs-request split, read by the Inbox tabs, the card's
-  approve/reject gate, and the Requests badge. Reminders (9) join
+  approve/reject gate, and the tab counts (see `inbox-read-state.md`). Reminders (9) join
   activities (0) and the digest (6). It is one module because those three
   had drifted apart before: the digest could not be approved yet still
   made the badge claim there was something to approve.
