@@ -2195,6 +2195,26 @@ rule that waits for every linked PR holds the task's *later* merges open too.
 (Seen 2026-11-01: 3 of 55 deliveries on genos-api's hook, 2 of 31 on
 genos-frontend, 1 of 19 on genos-docs, all answered 500.)
 
+> **Correction, 2026-11-16 (MIP-1661).** Deploys were **not** the main cause.
+> Over three days GitHub's delivery log for genos-api's hook shows 87 of 691
+> deliveries failing (12.6 %: 56 × 502, 31 × 500), and the rate is the same
+> inside a Railway deploy window (13.4 %) as outside it (12.4 %). Every one of
+> the 31 500s took exactly 10 s: GitHub's own timeout, so the receiver was too
+> slow. It was slow because each `opened` / `edited` / `closed` event and each
+> PR comment read every task of the repo's tenant to find the one the branch
+> names (a `200` took 4-6 s at the median; `synchronize`, which skips that,
+> 0.3 s), and events that land together (a PR open fires several) each did it
+> at once on one gunicorn worker (43 % failed when 2-3 landed in the same
+> second). genos-api now finds the task by its number in the branch and stays
+> at a few milliseconds however many tasks the tenant has. A delivery that
+> lands in the real swap window (the old container stops before the new one
+> serves, MIP-933) is still lost, which is what the cron below is for.
+>
+> Re-measure with `scripts/github_webhook_delivery_stats.py` in genos-api
+> (`--since <deploy time> --deployments`); it needs only `gh auth login`.
+> Reading a delivery's response body needs an `admin:repo_hook` token
+> (`gh auth refresh -h github.com -s admin:repo_hook`); it was not needed.
+
 Every 15 minutes this asks GitHub about each PR that Genos still holds as
 `open` and, for one that has closed, does what the webhook would have done:
 the delivery rows take the PR's state and a merge closes the tasks it
