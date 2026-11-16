@@ -269,6 +269,10 @@ two, optional `base_block_hash`) changes just that block.
   created; then the stored `body` is the whole truth and genos-api splices it itself (`live_editor: "not_open"`).
   A collab that is merely unreachable is NOT taken to mean "no document": the call is refused with nothing
   changed, because editing the stored copy under an open editor is the very race this avoids.
+- **Deleting needs the key's opt-in.** `op: delete` removes content, so it is held to the same "can't be undone"
+  opt-in a delete tool is (`DELETING_ARGUMENTS`, as `update_task` with `status: Deleted`); `replace` and
+  `insert_after` need write access only. The note's version history keeps what it held, so this can be relaxed
+  if it proves too strict.
 - **Refusals change nothing:** an unknown block, a stale `base_block_hash`, a bad `op`, a block the editor
   schema cannot hold, no write permission (a viewer can read the blocks, not edit one), a read-only key, and an
   older collab without these endpoints ("not available on this server yet"). A lost answer is never retried and
