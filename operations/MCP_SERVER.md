@@ -263,7 +263,12 @@ note's whole body. `get_note` with `include_blocks: true` also lists the note's 
 `type`, `depth`, `parent_block_id`, `text` up to 500 characters, `has_children` and a `block_hash`; the first 500
 blocks, and `blocks_truncated` says when there were more), and the **MCP-only write** `edit_note_block`
 (`note_type` + `note_id`, `block_id`, `op` = `replace` | `insert_after` | `delete`, `content_text` for the first
-two, optional `base_block_hash`) changes just that block.
+two, optional `base_block_hash`) changes just that block. It also takes a **block link** as its whole target
+(MIP-1655): the note's URL ending `?block=<id>`, which "Copy link to block" produces, passed as `note_id`, names the
+note, its family and the block, so `note_type` and `block_id` may be left out (and are not in the published
+`required`). A link and a `block_id` that name different blocks are refused, as is a `block` that is not a block id
+or that appears twice with different values; a `?comment=` link names a thread, never a block. Every other note
+tool still ignores the link's query.
 
 - **Where it runs.** The editor autosaves a note's `body` to genos-api only after a pause, so the API's copy can
   lag what a person has just typed; splicing it and pushing the whole body back could undo words typed seconds
@@ -376,7 +381,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. Does not start a thread and notifies nobody (§3.1) |
-| `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
+| `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved. Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
