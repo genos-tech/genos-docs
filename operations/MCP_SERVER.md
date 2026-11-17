@@ -287,6 +287,17 @@ tool still ignores the link's query.
   created; then the stored `body` is the whole truth and genos-api splices it itself (`live_editor: "not_open"`).
   A collab that is merely unreachable is NOT taken to mean "no document": the call is refused with nothing
   changed, because editing the stored copy under an open editor is the very race this avoids.
+- **Block ids of a note nobody opened (MIP-1672).** A body written from markdown (`create_note`,
+  `update_note`) has **no block ids** until the editor first loads it, so such a note used to list
+  `block_id: null` for every block and nothing could be named. A stored block with no id now has one
+  **derived from its own content**: `uuid5` of its type, props and content (never its children, never its
+  position) and of how many identical blocks came before it (`_stored.effective_ids`). Nothing is written and
+  no backfill is needed (every existing note is covered at once); an unchanged block keeps its id when others
+  are inserted or removed around it, two identical paragraphs still get two ids, and a block that already has
+  an id keeps it. Editing by a derived id stores the replaced block with that id from then on. When the editor
+  later opens the note it assigns its own ids, and a derived id then answers "block not found, read again",
+  like any stale id. The uuid namespace is fixed (a test pins a known value): changing it would change every
+  id a caller holds.
 - **Deleting needs the key's opt-in.** `op: delete` removes content, so it is held to the same "can't be undone"
   opt-in a delete tool is (`DELETING_ARGUMENTS`, as `update_task` with `status: Deleted`); `replace` and
   `insert_after` need write access only. The note's version history keeps what it held, so this can be relaxed
