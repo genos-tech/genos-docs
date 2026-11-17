@@ -108,11 +108,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-102 are offered by default: 100 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+103 are offered by default: 101 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 17 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 10 writes, so 54 reads and 46 writes), and the two below. The cut from the
+`search_workspace`) — and 18 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19), 7 reads and 11 writes, so 54 reads and 47 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -122,9 +122,10 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-102 offered (55 reads and 47 writes). A whole tool cannot be laid over another as a parameter, so
+103 offered (55 reads and 48 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
-a call is answered as for a name nobody published, and the count is the 99. `test_mcp_tool_counts.py`
+a call is answered as for a name nobody published, and the count is the 101 (this said 99, which had drifted from
+the pinned 100). `test_mcp_tool_counts.py`
 pins both numbers.
 
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
@@ -300,20 +301,41 @@ tool still ignores the link's query.
   deletes any text its schema cannot map: with the headless schema (no `comment` mark) it wiped a commented word
   from the live document. collab reads a COPY through a reader editor that has the mark.
 
-**Answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29). Two
-**MCP-only writes**, `reply_to_note_comment` and `resolve_note_comment` (§3.2), take the
+**Starting and answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29; starting one,
+MIP-1644). Three **MCP-only writes**: `comment_on_note` starts a thread on a passage, and
+`reply_to_note_comment` and `resolve_note_comment` (§3.2) take the
 `thread_id` that `get_note`'s `comment_threads` gives. Both run the same access check as
 `get_note` first (a note the caller cannot read answers "not found" and collab is never
-asked), then call genos-collab's internal endpoints `POST /internal/documents/reply-thread`
-and `POST /internal/documents/resolve-thread`, which sit beside `replace-blocks` and
+asked), then call genos-collab's internal endpoints `POST /internal/documents/create-thread`,
+`POST /internal/documents/reply-thread` and `POST /internal/documents/resolve-thread`, which sit beside `replace-blocks` and
 `read-threads` (same internal token, same audience, `my-note:`, `task-note:` and `chat-note:`
 documents only). collab writes the reply or the resolve with BlockNote's **own**
 `YjsThreadStore` (`addComment`, `resolveThread`) on the live document inside one transaction,
 so an editor that has the note open receives it as an ordinary broadcast and the stored shape
 cannot drift from what the editor writes. Neither endpoint ever creates a document: a note
-nobody has opened answers 404. What is **not** offered: starting a new thread on a passage
-(it needs the anchor text found in the body and a `comment` mark written).
+nobody has opened answers 404.
 
+- **Starting a thread** (`comment_on_note`, MIP-1644: genos-api and genos-collab; **deploy collab first**:
+  an older collab answers `200 OK` to the unknown path and the api reports "not available on this server
+  yet"). A new thread is TWO writes in the note's Yjs doc, made in one transaction by collab: the thread
+  (BlockNote's own `YjsThreadStore.createThread`) and a `comment` mark on the words it is about (encoded by
+  y-prosemirror itself, never by hand; nothing else in the body changes). The tool takes `anchor_text` (the
+  passage, at most 500 characters), `text` (the comment, as for a reply), and optionally `block_id` and
+  `occurrence`. A block link (§3.1, MIP-1655) passed as `note_id` names the note and limits the search to that
+  block, and `note_type` is not required. **The passage is matched exactly** in the note's plain text (same
+  case and spacing, no markdown marks, repeats counted without overlapping) inside one paragraph, heading,
+  list item, quote or table cell; a mention or other chip splits a run, so a passage across one is not found.
+  It is refused, with nothing written and without echoing the text, when it is **not found** (also when it
+  is only in a code, math or diagram block, which cannot hold a comment: the refusal says so), **found more
+  than once** (how many, in which blocks, and to pass `block_id` and `occurrence`), or the block or occurrence
+  does not exist. A thread whose mark could not be written is taken back, so there is never a comment on
+  nothing. **A note nobody has opened in the editor has no document** and is refused with how to fix it (open
+  it once): unlike a block edit there is no stored-body fallback, because a comment lives only in the doc.
+  Anyone who can open the note may start a thread, a viewer included (as in the editor).
+- **Not notified.** Like a reply, a new thread tells nobody: the app's comment notifications (the note owner's
+  and stakeholders' "commented" activity) are emitted by the editor client of the person commenting, not by
+  the document, so a thread made over MCP reaches no one but whoever opens the note. Whether it should is a
+  product decision, filed separately.
 - **Who may do what.** Anyone who can open the note may **reply**, a viewer included (in the
   editor any reader can comment). **Resolve** needs the thread's author (the first comment's
   user, kept even if that comment was later deleted) or the note's owner; anyone else is
@@ -380,7 +402,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
-| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. Does not start a thread and notifies nobody (§3.1) |
+| `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor is refused. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`. Notifies nobody (§3.1) |
+| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; notifies nobody (§3.1) |
 | `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved. Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
