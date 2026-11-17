@@ -329,8 +329,20 @@ nobody has opened answers 404.
   is only in a code, math or diagram block, which cannot hold a comment: the refusal says so), **found more
   than once** (how many, in which blocks, and to pass `block_id` and `occurrence`), or the block or occurrence
   does not exist. A thread whose mark could not be written is taken back, so there is never a comment on
-  nothing. **A note nobody has opened in the editor has no document** and is refused with how to fix it (open
-  it once): unlike a block edit there is no stored-body fallback, because a comment lives only in the doc.
+  nothing. **A note nobody has opened in the editor has no document, and a comment lives only in the
+  document** (MIP-1670; a block edit has the stored body to fall back on, a comment does not). So genos-api asks
+  collab normally first; only if collab answers `no_document` and the note has stored text does it ask ONCE
+  more, with that stored body (every block carrying the id `get_note` listed for it, MIP-1672) as `seedBlocks`.
+  Collab then makes the document from it with the same `applyBlocksToDoc` the body push uses and writes the
+  thread and its mark in the same transaction: what a person opening the note and commenting would have
+  produced. The answer says `document_created: true`. Everything that can refuse (the body not fitting the
+  editor's schema, the passage not found or ambiguous, an unknown block, an occurrence past the last) is checked
+  first on a scratch document, so **a refusal creates no document**. Nothing else is retried (a second POST of
+  anything else would be a second thread), and the retry is never itself retried. The document is seeded only
+  while it is still empty, so a person whose editor got there first keeps their copy (a body seeded twice
+  appears twice, MIP-921). A note with no stored text, or one too large to send (2 MiB), is refused with how to
+  fix it (open it once in the app). Because the ids are the ones the caller was shown, `block_id` and block
+  links keep working after the document exists.
   Anyone who can open the note may start a thread, a viewer included (as in the editor).
 - **Who is told (MIP-1669).** In the app, who hears about a comment is decided by the **commenting person's
   browser** (the editor wraps its thread store and a sockets handler forwards the comment to
@@ -426,7 +438,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
-| `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor is refused. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
+| `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor gets its document made from its stored text for the comment. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`, `document_created`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`, or a comment link as `note_id`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved (`thread_id`, or a comment link as `note_id`). Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
