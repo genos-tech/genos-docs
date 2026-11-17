@@ -4,6 +4,21 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## genos-workflow and genos-product-team
 
+### genos-workflow v0.5 and genos-product-team v0.4 (2026-11-17)
+Added: **a follow-up is filed under a parent that will outlive it, and open children are looked
+for before a task closes.** `genos-workflow`: "When to create a task" step 4 now says why (an open
+task under a closed parent reads as closed, `effective_status: Closed` with `closed_by_ancestor`)
+and rules out the two tempting homes, the task you are working on and a milestone about to
+close; "Statuses" notes that an open child does not stop its parent closing, it just reads as
+closed; "After you change a task, check what hangs on it" has a new "Open children" bullet
+(finish or move them, say so in the closing comment, and move one found under an already-closed
+task). `genos-product-team`: the merge-closes-the-task paragraph and item 8 point to it.
+Real situation: in one session an assistant filed each follow-up under the task it had just been
+working on, four levels deep. Each parent closed when its pull request merged, and the open
+follow-up under the last one read as closed, so it would have dropped out of the open lists. The
+skill only warned about milestones, and the user had to point out that this is poor task
+management. The rule is in the skill, not left to judgment per session.
+
 ### genos-workflow v0.4 and genos-product-team v0.3 (2026-11-16)
 Added: **an investigation, analysis, search, measurement or test that is more than a quick
 lookup ends in a findings note** attached to the task, written when the result is known,

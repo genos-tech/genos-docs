@@ -196,8 +196,14 @@ should not be lost: a bug you noticed, a follow-up, an improvement, a risk.
    vs actual. Keep it short.
 3. Set what the workspace expects: assignee (the user, unless told otherwise), priority,
    tags that really fit (`list_project_tags`), effort.
-4. Put it where it will be seen, and tell the user in your message that you filed it. Do not
-   hang follow-ups under a milestone that is about to close, or it never finishes.
+4. Put it where it will be seen, and tell the user in your message that you filed it, and
+   where. **File it under a parent that will outlive it.** A task that closes takes its open
+   children with it: an open task under a closed parent reads as closed (`get_task` shows
+   `effective_status: Closed` and `closed_by_ancestor`), so it drops out of the open lists and
+   is forgotten. That rules out two tempting homes for a follow-up: **the task you are working
+   on** (its pull request often closes it when it merges) and a milestone about to close. Use
+   the task's own parent if it will stay open, a standing umbrella task or milestone, or no
+   parent at all. Read the parent's status before you file.
 5. Do not file things the user did not ask for in bulk. A handful of precise tasks beats a
    long list of maybes.
 
@@ -214,7 +220,8 @@ should not be lost: a bug you noticed, a follow-up, an improvement, a risk.
 
 - Read the status before you change it. Do not reopen or reset what you did not touch.
 - A parent task or milestone closes **last**, only when every child is closed (or deleted).
-  Closing a parent reads as "all of it is done".
+  Closing a parent reads as "all of it is done". A child that is still open does not stop it
+  from closing; it just starts to read as closed. So look for open children first (below).
 - A merged pull request often auto-closes its task even if only part of the work shipped.
   After a merge, re-read the task: if something is left, set it back to `WIP` and say what.
 - Never set `Closed` on a task you only partly finished. Leave a comment with what remains.
@@ -231,6 +238,11 @@ clearly yours to fix:
   left, say what in a comment instead of closing. The other way round: when a child starts,
   a parent that reads `Open` should read `WIP`; a parent must not look idle while its child is
   being worked.
+- **Open children.** Before you close a task, or when a merge is about to close it, look for
+  children that are still open: from that moment they read as closed. Finish them, or move each
+  to a parent that will stay open (`update_task` with `parent_task_id`), and say so in your
+  closing comment. A follow-up you find that was filed under a task which has already closed
+  needs the same move.
 - **Tasks that were waiting on it** (`list_task_dependencies`, `get_task_blockers`). If this
   was the last blocker, read the waiting task: it should no longer read `Blocked`, and a
   one-line comment on it says what was unblocked. Do not assume the status followed by
