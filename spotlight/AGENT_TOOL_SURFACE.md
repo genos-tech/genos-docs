@@ -350,6 +350,41 @@ they are.
    there still holds, the answer is already written; if it no longer does, say
    which part changed, build it, and update that table in the same PR.
 
+### Shipped dark, waiting for its eval: `comment_on_note` (MIP-1671)
+
+The MCP tool `comment_on_note` (MIP-1644: a comment thread on a passage of a note) has an in-app twin, filed with
+`register_flagged_tool` under **`AGENT_INAPP_NOTE_COMMENT_TOOL`, default off**, the way `get_timeline` is. With the
+flag off the tool is neither declared nor runnable and the prompt and declarations are byte-identical (the
+fingerprint golden holds); MCP's own tool is untouched either way. It is a **write**: the member answers an approval
+card before a comment is posted under their name; nothing on the card is editable (the comment's limits are the
+tool's own and no field type enforces the line limit) and it cannot be undone (the note's readers are told; removing
+a thread is not built). It has no `block_id` (`fetch_note` lists none), and its description leads with the read it
+needs (`fetch_note`) and says what its neighbours are for (a comment on a **task** is `add_comment`; the note's own
+text is `update_note`), because those are the intents it could take.
+
+**What is pinned without an eval** (`test_inapp_note_comment_tool.py` and the contract tests that cover flagged
+writes): dark while off; declared, approval-gated and a single write a read-only member does not get while on; takes
+no block id; the run is the MCP tool's work (collab asked as the caller, a refusal is a sentence, a block id the
+model invents never reaches collab, the people the comment reaches are told).
+
+**What is NOT done, and is the paid step.** Nothing here has measured whether the model uses it well or whether it
+takes an intent from `add_comment` or `update_note`. The cost of turning it on is **1,382 characters of declaration
+(about 329 tokens at 4.2 characters per token, on every call)**; production is at 146,457 of `BUDGET_CHARS` 146,500,
+so the flip raises `BUDGET_CHARS` and `ALL_ON_BUDGET_CHARS` (rule 3), on the evidence of that run. Why no arm file
+yet: an arm adds the flag to the "all flags on" union, whose budget has 88 characters of headroom, so the arm, the
+cases and the new budget go in the same PR as the run. The plan, for that PR:
+
+1. An arm `group/arms/t1671.yaml` (the flag on) and cases `group/t1671.yaml` with `requires_arm: t1671` (skipped on
+   arm0, in the style of `t1281`): "comment on this sentence" (English and Japanese) chooses the tool after
+   `fetch_note`; a passage that is not in the note and one that is in it twice are relayed to the member, not papered
+   over; "add a comment to this task" still goes to `add_comment`, and "change this paragraph" to `update_note`.
+2. `agent_eval_routing` with the env var set, against the same run without it: **no case taken** from `add_comment`,
+   `update_note` or `fetch_note` that they should keep (about $0.50 for three repetitions, §2).
+3. The behaviour cases through `agent_eval_group` with `--cost-cap-usd` (`group/RUNBOOK.md`; the session cap is
+   Ken's US$65), only the new cases.
+4. Flip only if (1) and (2) hold: the default in `apis/settings.py` to `true`, `SHIPPED_ON` and
+   `AGENT_FLAGS_ON_IN_PRODUCTION` updated, the budgets raised, and `AGENT_TOOL_SURFACE.md` §3 told the result.
+
 ### What is still not reachable
 
 - **In the app:** all 103 intents have a tool: the 97 the eval had before, and
