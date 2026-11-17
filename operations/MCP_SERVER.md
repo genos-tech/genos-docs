@@ -372,6 +372,11 @@ nobody has opened answers 404.
      apps do > **Note commented*** (`ai_app_note_commented`, **on** by default). Turning it off stops only this
      notice: the people in (1) are still told.
   Resolving a thread tells nobody, as in the editor.
+- **In the app (MIP-1671, dark).** The in-app agent has a twin of `comment_on_note` behind
+  `AGENT_INAPP_NOTE_COMMENT_TOOL`, **off by default** and waiting for its eval (the plan, the 1,382-character
+  declaration cost and the budget decision are in `spotlight/AGENT_TOOL_SURFACE.md` §6). It runs the same work,
+  asks for approval on a card, has no `block_id` (the in-app model has none) and is not undoable. Over MCP nothing
+  changes with the flag: this tool stays the MCP-only one (`get_mcp_tool` prefers it).
 - **Who may do what.** Anyone who can open the note may **reply**, a viewer included (in the
   editor any reader can comment). **Resolve** needs the thread's author (the first comment's
   user, kept even if that comment was later deleted) or the note's owner; anyone else is
