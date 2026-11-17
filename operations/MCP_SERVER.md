@@ -304,7 +304,7 @@ tool still ignores the link's query.
 **Starting and answering a comment thread** (MIP-1100, genos-api #863 and genos-collab #29; starting one,
 MIP-1644). Three **MCP-only writes**: `comment_on_note` starts a thread on a passage, and
 `reply_to_note_comment` and `resolve_note_comment` (§3.2) take the
-`thread_id` that `get_note`'s `comment_threads` gives. Both run the same access check as
+`thread_id` that `get_note`'s `comment_threads` gives, or a **comment link** (below). Both run the same access check as
 `get_note` first (a note the caller cannot read answers "not found" and collab is never
 asked), then call genos-collab's internal endpoints `POST /internal/documents/create-thread`,
 `POST /internal/documents/reply-thread` and `POST /internal/documents/resolve-thread`, which sit beside `replace-blocks` and
@@ -358,6 +358,17 @@ nobody has opened answers 404.
   acting through a key. Resolving a resolved thread changes nothing (`already_resolved:
   true`). The user id written into the document comes from the credential, never from an
   argument.
+- **A comment link is a whole target** (MIP-1662, genos-api; the same idea as the block link of §3.1,
+  MIP-1655). "Copy link to comment" gives the note's URL ending `?comment=<threadId>`; passed as `note_id` to
+  `reply_to_note_comment` or `resolve_note_comment` it names the note, its family **and** the thread, so
+  `note_type` and `thread_id` can be left out (and are not in the published `required`). A link and a
+  `thread_id` that name different threads are refused before collab is asked; a `comment` that is not a
+  thread id, or that appears twice with different values, is refused rather than ignored (falling back to
+  the `thread_id` argument could answer a thread the link did not name). A **block** link (`?block=`) handed
+  to a thread tool with no thread named is refused in words that say it names a block and which link to
+  paste, and that `comment_on_note` comments on a block's text; with a thread named it is only the note's.
+  Every other note tool still ignores the query, and access and collab's own refusals read the same by link
+  as by id. Both descriptions stay under the 700-character cap `test_mcp_note_thread_writes` holds them to.
 - **The reply** is plain text, at most 4,000 characters and 50 lines, one paragraph per line:
   the editors' comment schema is paragraph-only, so there is no formatting and no @-mention, and
   it notifies the people the note reaches and the key's owner as a new thread does (above, MIP-1669).
@@ -416,9 +427,9 @@ all, and is refused with an actionable message if it asks for one anyway
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor is refused. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
-| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; tells the people the note reaches and the key's owner (§3.1, §3.18) |
+| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`, or a comment link as `note_id`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
-| `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved. Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
+| `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved (`thread_id`, or a comment link as `note_id`). Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
 | `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3) |
