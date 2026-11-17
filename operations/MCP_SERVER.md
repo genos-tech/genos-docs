@@ -260,8 +260,8 @@ existing blocks alone. Untouched template prompts are still dropped, as `content
 
 **Editing one block of a note** (MIP-1646, genos-api, genos-collab #32). `update_note` can only replace a
 note's whole body. `get_note` with `include_blocks: true` also lists the note's blocks (`blocks`: `block_id`,
-`type`, `depth`, `parent_block_id`, `text` up to 500 characters, `has_children` and a `block_hash`; the first 500
-blocks, and `blocks_truncated` says when there were more), and the **MCP-only write** `edit_note_block`
+`type`, `depth`, `parent_block_id`, `text` up to 500 characters, `has_children` and a `block_hash`; at most 500 a
+page, and `blocks_next_offset` says when there are more), and the **MCP-only write** `edit_note_block`
 (`note_type` + `note_id`, `block_id`, `op` = `replace` | `insert_after` | `delete`, `content_text` for the first
 two, optional `base_block_hash`) changes just that block. It also takes a **block link** as its whole target
 (MIP-1655): the note's URL ending `?block=<id>`, which "Copy link to block" produces, passed as `note_id`, names the
@@ -2741,8 +2741,20 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   completely first, or ..."), until they read it completely. The memory is a cache marker per person and
   item (one hour; `body_paging.remember_read`; `personal`, `team` and `shared` notes are one family); a cache that fails makes no refusal (fail open). Partial
   edits (`body_append`, `body_prepend`, `body_replace`) and title-only changes are not refused. So a note
-  of more than about 20,000 characters cannot be rewritten whole over MCP (there is no partial edit for a
-  note: make the change in the Genos app).
+  of more than about 20,000 characters cannot be rewritten whole over MCP; a change to part of it is made one
+  block at a time with `edit_note_block`, and the refusal says so (MIP-1666: it used to say "a note has no
+  partial edit over MCP", which stopped being true with MIP-1646 and made a model send the user to the app).
+  **Finding the block in a long note.** `get_note` takes two more arguments (published always; each implies
+  `include_blocks`): `blocks_matching` lists only the blocks whose text contains a word or phrase (any case, any
+  script; each block's first 500 characters are searched; at most 200 characters), and `blocks_offset` starts the
+  list that many blocks in. A page is at most 500 blocks, and with the switch on it is also sized to its own
+  budget (9,000 characters of the rendered answer, at least one block) so the body keeps its room. Every page
+  that is not the last carries `blocks_next_offset` and a `blocks_note` saying which blocks it lists; the cursor
+  follows what was shown, so no block is skipped between pages. Measured before this (notes of ~29,000
+  characters, switch on): 70 of 238 blocks listed, or 88 of 560 for short items, and the `truncated` hint
+  paged the body, not the blocks, so a block near the end of the note could not be named at all. A phrase with
+  no match answers an empty `blocks` with a reason, never `null` (which means "could not read"). A call with
+  neither argument on a small note answers as it always did.
 - **Paging a list** (arguments published only while the switch is on): `limit` (1 to 200, default 100) and
   `cursor` on `list_projects` (now one query for every member count, not one per project), `get_team_members`,
   `list_project_members`, `list_channel_members`, `list_note_access`, `list_today_todos` and
