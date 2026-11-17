@@ -287,6 +287,17 @@ tool still ignores the link's query.
   created; then the stored `body` is the whole truth and genos-api splices it itself (`live_editor: "not_open"`).
   A collab that is merely unreachable is NOT taken to mean "no document": the call is refused with nothing
   changed, because editing the stored copy under an open editor is the very race this avoids.
+- **Block ids of a note nobody opened (MIP-1672).** A body written from markdown (`create_note`,
+  `update_note`) has **no block ids** until the editor first loads it, so such a note used to list
+  `block_id: null` for every block and nothing could be named. A stored block with no id now has one
+  **derived from its own content**: `uuid5` of its type, props and content (never its children, never its
+  position) and of how many identical blocks came before it (`_stored.effective_ids`). Nothing is written and
+  no backfill is needed (every existing note is covered at once); an unchanged block keeps its id when others
+  are inserted or removed around it, two identical paragraphs still get two ids, and a block that already has
+  an id keeps it. Editing by a derived id stores the replaced block with that id from then on. When the editor
+  later opens the note it assigns its own ids, and a derived id then answers "block not found, read again",
+  like any stale id. The uuid namespace is fixed (a test pins a known value): changing it would change every
+  id a caller holds.
 - **Deleting needs the key's opt-in.** `op: delete` removes content, so it is held to the same "can't be undone"
   opt-in a delete tool is (`DELETING_ARGUMENTS`, as `update_task` with `status: Deleted`); `replace` and
   `insert_after` need write access only. The note's version history keeps what it held, so this can be relaxed
@@ -329,13 +340,38 @@ nobody has opened answers 404.
   is only in a code, math or diagram block, which cannot hold a comment: the refusal says so), **found more
   than once** (how many, in which blocks, and to pass `block_id` and `occurrence`), or the block or occurrence
   does not exist. A thread whose mark could not be written is taken back, so there is never a comment on
-  nothing. **A note nobody has opened in the editor has no document** and is refused with how to fix it (open
-  it once): unlike a block edit there is no stored-body fallback, because a comment lives only in the doc.
+  nothing. **A note nobody has opened in the editor has no document, and a comment lives only in the
+  document** (MIP-1670; a block edit has the stored body to fall back on, a comment does not). So genos-api asks
+  collab normally first; only if collab answers `no_document` and the note has stored text does it ask ONCE
+  more, with that stored body (every block carrying the id `get_note` listed for it, MIP-1672) as `seedBlocks`.
+  Collab then makes the document from it with the same `applyBlocksToDoc` the body push uses and writes the
+  thread and its mark in the same transaction: what a person opening the note and commenting would have
+  produced. The answer says `document_created: true`. Everything that can refuse (the body not fitting the
+  editor's schema, the passage not found or ambiguous, an unknown block, an occurrence past the last) is checked
+  first on a scratch document, so **a refusal creates no document**. Nothing else is retried (a second POST of
+  anything else would be a second thread), and the retry is never itself retried. The document is seeded only
+  while it is still empty, so a person whose editor got there first keeps their copy (a body seeded twice
+  appears twice, MIP-921). A note with no stored text, or one too large to send (2 MiB), is refused with how to
+  fix it (open it once in the app). Because the ids are the ones the caller was shown, `block_id` and block
+  links keep working after the document exists.
   Anyone who can open the note may start a thread, a viewer included (as in the editor).
-- **Not notified.** Like a reply, a new thread tells nobody: the app's comment notifications (the note owner's
-  and stakeholders' "commented" activity) are emitted by the editor client of the person commenting, not by
-  the document, so a thread made over MCP reaches no one but whoever opens the note. Whether it should is a
-  product decision, filed separately.
+- **Who is told (MIP-1669).** In the app, who hears about a comment is decided by the **commenting person's
+  browser** (the editor wraps its thread store and a sockets handler forwards the comment to
+  `POST /api/v3/activities/surface-comment/`). A comment written over MCP goes straight into the document and
+  has no browser, so it used to reach nobody. Now, after collab has written it, genos-api does that hop itself
+  (`origin/services/note_comment_notify.py`), for `comment_on_note` **and** `reply_to_note_comment`:
+  1. **The people the note reaches** (its owner, whoever it is shared with, a task note's project members, a
+     chat note's readers; resolved from the note on the server) get the ordinary "commented" activity, **except
+     the commenter**. It is the same row the editor's own comment makes (same surface, same entity key
+     `comment-participant:<comment id>`, same deterministic id, so a retry collapses onto it), pushed to their
+     open app and as Web Push. It is governed by their own notification settings for comments, not by anything
+     of the commenter's. A failing notification never fails the comment.
+  2. **The key's owner** gets their own AI-app notice, like a task comment (§3.18): "Claude commented on note
+     X", linking the note **and the thread** (`?comment=<id>`), so a click on the toast or the Activity row
+     opens the note with that thread's card. It is switchable under *Settings > Notifications > What my AI
+     apps do > **Note commented*** (`ai_app_note_commented`, **on** by default). Turning it off stops only this
+     notice: the people in (1) are still told.
+  Resolving a thread tells nobody, as in the editor.
 - **In the app (MIP-1671, dark).** The in-app agent has a twin of `comment_on_note` behind
   `AGENT_INAPP_NOTE_COMMENT_TOOL`, **off by default** and waiting for its eval (the plan, the 1,382-character
   declaration cost and the budget decision are in `spotlight/AGENT_TOOL_SURFACE.md` §6). It runs the same work,
@@ -363,8 +399,8 @@ nobody has opened answers 404.
   as by id. Both descriptions stay under the 700-character cap `test_mcp_note_thread_writes` holds them to.
 - **The reply** is plain text, at most 4,000 characters and 50 lines, one paragraph per line:
   the editors' comment schema is paragraph-only, so there is no formatting and no @-mention, and
-  a reply notifies nobody (the app's comment notifications are emitted by the editor client,
-  not by the document). It carries `metadata.via` (§3.20): only the **reduced** form
+  it notifies the people the note reaches and the key's owner as a new thread does (above, MIP-1669).
+  It carries `metadata.via` (§3.20): only the **reduced** form
   `{kind, app?}` is written, because the whole Yjs document goes to every reader of the note;
   a key's name, prefix or a connection id is never written, and collab refuses any other
   `metadata`. The editor does not read comment `metadata`, so the mark is not drawn in the
@@ -379,8 +415,8 @@ nobody has opened answers 404.
 - **Registry and hints.** MCP-only (`origin/views/public/mcp/note_threads/`, filed in
   `MCP_ONLY_REGISTRY`, nothing under `origin/search_engine/`). Reply is an additive write,
   resolve an overwrite (the editor can reopen it), so `destructiveHint` is false for reply and
-  true for resolve; **neither needs the key's "can't be undone" opt-in**. Neither makes a
-  "changed in your AI app" notice (§3.18). Both mark the note as the item touched in the
+  true for resolve; **neither needs the key's "can't be undone" opt-in**. A reply and a new thread make a
+  "changed in your AI app" notice (§3.18, MIP-1669); resolving does not. All mark the note as the item touched in the
   member's own ledger (§3.11). **Deploy order: genos-collab #29 first, then genos-api #863.**
 
 ### 3.2 Writing
@@ -418,8 +454,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
-| `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor is refused. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`. Notifies nobody (§3.1) |
-| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`, or a comment link as `note_id`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; notifies nobody (§3.1) |
+| `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor gets its document made from its stored text for the comment. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`, `document_created`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
+| `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`, or a comment link as `note_id`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved (`thread_id`, or a comment link as `note_id`). Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
@@ -2153,8 +2189,8 @@ the person who acted, so what an AI app did while its owner was not watching tol
 owner gets one notice for it, like the one they would get for a teammate's action.
 
 **Which writes.** Creates (task, task plan, milestone, note, comment, to-do), status changes
-(a task or milestone, closing and deleting included), note edits (off until the member opts in)
-and the deletes of those kinds. Small edits
+(a task or milestone, closing and deleting included), note edits (off until the member opts in),
+a comment thread started or answered on a note (MIP-1669) and the deletes of those kinds. Small edits
 (tags, links, deliveries, dependencies, assignments, folders, favourites, calendar, project
 settings) stay silent, because the point is to know what **changed in the work**, not to log every
 call. The whole list is `RULES` in `origin/services/mcp_notice.py`; a test requires every write
@@ -2198,9 +2234,18 @@ mirrors it in `categories.ts` and `aiAppNotice.ts`):
 | Milestone deleted | `ai_app_milestone_deleted` | on |
 | Note created | `ai_app_note_created` | on |
 | **Note edited** | `ai_app_note_edited` | **off** |
+| Note commented (a thread started or answered on a note, MIP-1669) | `ai_app_note_commented` | on |
 | Note deleted | `ai_app_note_deleted` | on |
 | To-do added | `ai_app_todo_created` | on |
 | To-do deleted | `ai_app_todo_deleted` | on |
+
+**Note commented (MIP-1669)** covers `comment_on_note` and `reply_to_note_comment` under one switch (to the
+person reading their feed, starting a thread and answering one are the same act), is on by default like
+"Task commented", and its notice links the thread so a click opens the note with that thread's card.
+Migration `0248` carries an opt-out: a member who had switched **every** earlier AI-app notice off (which
+`0241` did for anyone who had switched the original single switch off) starts this one off too, instead
+of getting a kind of notice they had never agreed to; anyone who left even one on gets the default.
+Resolving a thread makes no notice.
 
 **Note edited is new and starts off.** `update_note` was silent before MIP-1452. An AI app can
 edit one note dozens of times in a row and every call is its own notice, so the member opts in
