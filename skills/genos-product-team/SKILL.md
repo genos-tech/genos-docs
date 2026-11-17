@@ -46,7 +46,9 @@ Genos.
 A merge usually **closes the task automatically**, even when only part of it shipped. After
 any merge, re-read the task. For work that needs several PRs, expect the first merge to close
 it: set it back to `WIP` and list the PRs still to come. A parent task or milestone closes
-last.
+last. That merge-close is also why a follow-up you find does **not** go under the task you are
+working on: the task closes with its PR, and its open children then read as closed. File it
+under a parent that will stay open (`genos-workflow`, "When to create a task").
 
 ## Working a ticket (engineers)
 
@@ -74,7 +76,8 @@ last.
    migrations, flipping a flag in production), is the user's decision unless they have told
    you otherwise for this task.
 8. Leave a result comment on the task (template in `references/templates.md`), set the
-   status honestly, and file any follow-ups you found.
+   status honestly, and file any follow-ups you found, under a parent that will outlive this
+   task, not under it.
 
 ### Finish with a "Ready to merge" comment on the task
 
