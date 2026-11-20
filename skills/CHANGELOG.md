@@ -29,6 +29,26 @@ desktop. First use will show which rules are wrong.
 
 ## genos-workflow and genos-product-team
 
+### genos-workflow: a marked core-rules block (2026-11-20, no version bump)
+Added: **a one-paragraph "core rules" section in `genos-workflow`, between `genos-core-rules:begin`
+and `genos-core-rules:end` markers**, and a warn-only check that compares it with the copy the Genos
+connector sends. The paragraph restates rules the skill already had (search before you create; task vs
+comment vs note; a note for every decision; one completion comment; read before a whole-body write;
+check the parent, milestone and waiting tasks); no rule was added or changed, so no version bump.
+`skills/README.md` "Improving a skill" got step 6: "core rules changed: yes/no", and if yes a genos-api
+PR copies the text and its pin. `.github/workflows/core-rules-check.yml` runs
+`scripts/check_core_rules.py` (on a change to the skill, and weekly) and only ever prints a warning or a
+notice.
+Real situation: Skills work in Claude only. A person who connects Genos to ChatGPT, or to any other
+client that loads no skills, got none of these rules: the connector's own server `instructions` said
+nothing about search first, notes for decisions or completion comments, and the rule that records of
+requested work need no extra yes. The core paragraph now has one source (this block); genos-api keeps a
+copy with its sha256 pinned and a test that fails when they disagree, behind a default-off switch until
+real clients are tried. Everything longer (templates, statuses, findings notes, role skills) stays in
+the skills and still reaches Claude only.
+Answers the open question under v0.3 ("should the same rules also reach clients that do not load
+skills, through the connector's own instructions?"): yes, the short paragraph; the rest stays here.
+
 ### genos-workflow v0.5 and genos-product-team v0.4 (2026-11-17)
 Added: **a follow-up is filed under a parent that will outlive it, and open children are looked
 for before a task closes.** `genos-workflow`: "When to create a task" step 4 now says why (an open

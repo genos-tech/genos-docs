@@ -85,6 +85,12 @@ The skills are meant to be refined by using them in real work.
 4. Keep it general (see above). A rule that came from one team's habit belongs in that
    team's own instructions, not here, unless it helps everyone.
 5. Add a line to [`CHANGELOG.md`](CHANGELOG.md): what changed and what real situation caused it.
+6. If you touched the marked core-rules block in `genos-workflow` (between `genos-core-rules:begin` and
+   `genos-core-rules:end`), say "core rules changed: yes" in the CHANGELOG line. The Genos connector sends a
+   copy of that paragraph to every AI client, including those that load no skills, so a genos-api PR must
+   copy the new text and its pin (`WORKING_RULES_SHA256` in `origin/views/public/mcp/core_rules.py`). A
+   warn-only check (`.github/workflows/core-rules-check.yml`) reports a difference; it blocks nothing.
+   Any other change to a skill needs no genos-api change.
 
 A change is good when, on the same situation, the assistant's behaviour gets better and
 does not get worse on the others. When a skill grows a rule you cannot test with a real or
