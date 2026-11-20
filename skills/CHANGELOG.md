@@ -2,6 +2,31 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## genos-setup
+
+### genos-setup v0.1 (2026-11-20)
+Added: **the first-run skill**, layered on `genos-workflow` (`skills/genos-setup/`, with a
+checklist and a sample conversation in `references/first-run.md`). Rules, and what caused each:
+- **Leave the first records the way the rest of the work will be kept** (a comment on what was
+  set up, a task note on how the person works with their assistant, the decision-note rule shown
+  once with a real decision). Real situation: in earlier first-run sessions these records were
+  missing or buried in a chat, so the next session had nothing to resume from.
+- **Group chats are created by the person in the app; the assistant says where and does not
+  try.** Real situation: an assistant tried to create a group chat, which the connector cannot
+  do (chat is read-only for it today).
+- **Ask before adding or removing members; never invent one.** Follows from "When to ask first"
+  in `genos-workflow`: it changes who can see the work and cannot be undone from the connector.
+- **Check the connection and who you act for first; say how to connect if the tools are
+  missing** (Claude connector, Claude Code API key, ChatGPT "coming", paid plan, no trial
+  mentioned). Written from how the connection works, not from an incident.
+- **One question at a time, recommendation first, never ask what can be inferred; search before
+  creating; 3 to 7 real tasks in one plan call with an order of work; hand back in three lines
+  with a next step answerable in a word; do not call anything "automatic".** Design rules,
+  no incident yet: they apply the `genos-workflow` habits to the first day.
+
+Not verified: not yet run on a fresh account, and not uploaded as a skill in Claude web or
+desktop. First use will show which rules are wrong.
+
 ## genos-workflow and genos-product-team
 
 ### genos-workflow v0.5 and genos-product-team v0.4 (2026-11-17)

@@ -46,6 +46,7 @@ useful to everyone, it belongs in the base skill, not in a role skill.
 | --- | --- | --- | --- |
 | [`genos-workflow`](genos-workflow/SKILL.md) | base | Everyone: orient, plan, do, record, hand off; what goes in a task, comment or note; decisions and findings as notes; statuses and keeping parents and dependents in step; when to ask first | v0.4 |
 | [`genos-product-team`](genos-product-team/SKILL.md) | role | Software engineers, product managers, designers, QA, data scientists: tasks and GitHub branches/PRs, bugs, sprints and milestones, releases, experiments | v0.3 |
+| [`genos-setup`](genos-setup/SKILL.md) | setup (layered on `genos-workflow`) | Anyone setting Genos up for the first time, after creating their account and team: check the connection, ask what the work is, first project, milestone and tasks, first records and the decision-note habit, hand back | v0.1 |
 
 Ideas for more role skills, in no order, **not written yet** (each needs the interview step
 above before it is written):
@@ -59,8 +60,7 @@ above before it is written):
 | `genos-student` | Students and learners: courses, assignments, study plans, project work |
 | `genos-founder` | Founders and small teams doing several jobs: weekly planning, priorities, investor and customer updates |
 
-Other setup-type skills (also not written): first-time setup of a workspace, and a daily and
-weekly review.
+Other setup-type skills (also not written): a daily and weekly review.
 
 ## Using a skill
 
