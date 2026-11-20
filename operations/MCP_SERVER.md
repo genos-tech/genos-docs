@@ -1058,8 +1058,13 @@ in-app agent, a PR merge closing the task, the Blocked rule) rewrites the card w
 field it shows changes (title, status, priority, effort, assignee, due date; for a
 milestone also its sprint and assignees), and an open chat sees the change at once. An
 edit made in the app is left to the browser, which rewrites the card itself in the
-viewer's language. A card the server writes or rewrites is in English until someone
-saves the task in the app.
+viewer's language. A card the server writes or rewrites uses the field names of the
+language of the person who made the task (the card's sender, their `language` setting;
+English when it is unknown), the same words the app writes in that language (MIP-1744).
+A card is one stored message for the whole channel with its field names as text, so it
+is not translated per viewer: it keeps its sender's language when a colleague edits the
+task over MCP, and the app still rewrites it in the editor's language when someone saves
+the task there.
 
 **To-do reminders and deletes** (MIP-884). `create_todo_item` and
 `update_todo_item` take `remind_at` — a date-time in the caller's own time zone
