@@ -222,7 +222,7 @@ no number in §1: the Free plan, the limits tables and which tools a plan
 gets are untouched. No card, no Stripe object, no charge, ever.
 
 - **Mechanism: an overlay, not a tier write.** A `CoreTrial` row (one per
-  person: `user`, `email_hash`, `started_at`, `ends_at`) is read by
+  person: `user`, `started_at`, `ends_at`, the notice stamps) is read by
   `quota.resolve_effective_tier` as one more candidate for the best of the
   three above. `CustomUser.tier` and `tier_set_by` are never written, so the
   two-writer invariant of §8.3 holds, Stripe cannot erase a trial early (a
@@ -240,12 +240,15 @@ gets are untouched. No card, no Stripe object, no charge, ever.
   an account whose effective plan is already Core or above (their one trial
   is not burned unseen), demo / system / inactive accounts, an account whose
   sign-in provider gave no address (nothing to tell two such people apart
-  by), anyone who has had one.
-- **One per person.** Per account (`user` is unique) and per address:
-  `email_hash` is a copy of the account's own blind index of the lowercased
-  address, kept so that deleting an account (which anonymises it) cannot start
-  another. `+tag` and dots are not folded: the account system treats them as
-  different addresses.
+  by), anyone who has had one (while their account exists).
+- **One per person, while the account exists.** The row is one per account
+  (`user` is unique), and the account system already keeps the address unique
+  across live accounts, so nothing about the address is stored on the trial
+  row. Deleting an account deletes its trial row and no copy of the address or
+  its hash is kept (MIP-1779: do not keep personal data that is not
+  necessary). The price: a person who deletes the account and signs up again
+  may have a new first month. `+tag` and dots are not folded: the account
+  system treats them as different addresses.
 - **The switch.** Environment variable `FIRST_MONTH_CORE_TRIAL` (`true` / `1` /
   `yes` / `on`; default off), read at call time like `MCP_TIER_LIMITS_MODE`.
   A Railway variable change restarts the service; no code deploy and no
