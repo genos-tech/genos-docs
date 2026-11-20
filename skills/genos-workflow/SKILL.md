@@ -284,6 +284,22 @@ each question stand on its own: the user may only see the question.
 - **Leave it better than you found it.** A stale status, a missing link to a pull request,
   a task with no owner: fix what is clearly yours to fix, mention the rest.
 
+## The core rules in one paragraph
+
+The same rules as above, short enough to carry where this skill is not loaded. If you can keep
+only one paragraph in mind, keep this one.
+
+<!-- genos-core-rules:begin (keep in step with the Genos connector: see skills/README.md, "Improving a skill") -->
+Working rules. Search (`search_workspace`) before you create a task or a note: a duplicate is
+worse than a missing one. Work to do goes in a task, what happened in a comment, anything worth
+finding again in a note; separate work gets a new task, not a wider one. Every decision, the
+user's or yours, gets its own note titled "Decision: ..." with the reason, who decided and the
+date; update an existing one instead of writing a second. When you finish work, leave one
+comment: ready or not, what was done, what is left. Editing a description or a note replaces the
+whole body unless you append or replace one passage, so read it first. When a task changes,
+check its parent, its milestone and the tasks waiting on it.
+<!-- genos-core-rules:end -->
+
 ## Quick map of tools
 
 Catch up: `get_my_briefing`, `list_my_unread`, `list_my_tasks`, `get_my_blockers`.

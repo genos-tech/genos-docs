@@ -1,0 +1,47 @@
+name: core-rules-check
+
+# WARN-ONLY (MIP-1619). Does the core-rules block of skills/genos-workflow/SKILL.md still match the copy
+# the Genos connector sends to every AI client (genos-api `origin/views/public/mcp/core_rules.py`, whose
+# sha256 is pinned there as WORKING_RULES_SHA256)? See scripts/check_core_rules.py.
+#
+# It never fails: the script always exits 0 and prints a ::warning:: or ::notice::, and the step is
+# `continue-on-error` as well. The branch ruleset is in `evaluate` mode, and this is not a required check.
+# genos-api is a public repo, so the script reads its `main` over plain HTTPS: no token, no secret.
+#
+# Runs when the skill, the script or this file changes, and weekly, which also catches the other direction
+# (a genos-api PR that moved the pin without a docs PR).
+
+on:
+  pull_request:
+    paths:
+      - skills/genos-workflow/SKILL.md
+      - scripts/check_core_rules.py
+      - .github/workflows/core-rules-check.yml
+  push:
+    branches: [main]
+    paths:
+      - skills/genos-workflow/SKILL.md
+      - scripts/check_core_rules.py
+      - .github/workflows/core-rules-check.yml
+  schedule:
+    - cron: "17 3 * * 1" # Mondays, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-rules-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-rules:
+    name: core rules vs genos-api (warn-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare the block with genos-api main
+        continue-on-error: true
+        run: python3 scripts/check_core_rules.py
