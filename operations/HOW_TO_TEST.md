@@ -85,7 +85,7 @@ python3 scripts/check_migration_leaves.py .                 # two leaf migration
 python manage.py check --settings=apis.settings_test
 python manage.py makemigrations --check --dry-run --settings=apis.settings_test
 python scripts/ci_test_shard.py --report 3                  # the size of each shard
-ruff check origin apis                                      # report-only
+ruff check .                                                # report-only, whole repo (ruff.toml has the per-file ignores)
 ```
 
 The shards are `manage.py test $(python scripts/ci_test_shard.py <1|2|3> 3)`: every test file
