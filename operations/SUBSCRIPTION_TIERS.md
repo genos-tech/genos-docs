@@ -205,13 +205,76 @@ default limits).
 - `TeamMaster.plan` — a TEAM's plan ("one member pays, every member
   benefits" — the Slack model; Core/Pro/Max ARE the small-team plans).
 - **Effective tier** = `max(personal tier, plan of every active team
-  membership)`, rank `free < core < pro < max < enterprise`. Resolved by
+  membership, Core while a first-month trial runs (§3.1))`, rank
+  `free < core < pro < max < enterprise`. Resolved by
   `origin.search_engine.quota.get_effective_tier`, cached 60 s per
   user in Redis (the CLI mutations below evict the cache so changes
   land immediately; organic changes propagate within a minute).
 - Members inherit on join and lose it on leave automatically — there
   is no seat assignment. Multi-team users get their best plan. Solo
   users can hold a personal tier without any team.
+
+### 3.1 The first month of Core, free (temporary offer, MIP-1737)
+
+**Status: built, OFF by default, nothing switched on.** Every person gets
+the first 30 days on Core. It grants Core's **existing** values and changes
+no number in §1: the Free plan, the limits tables and which tools a plan
+gets are untouched. No card, no Stripe object, no charge, ever.
+
+- **Mechanism: an overlay, not a tier write.** A `CoreTrial` row (one per
+  person: `user`, `email_hash`, `started_at`, `ends_at`) is read by
+  `quota.resolve_effective_tier` as one more candidate for the best of the
+  three above. `CustomUser.tier` and `tier_set_by` are never written, so the
+  two-writer invariant of §8.3 holds, Stripe cannot erase a trial early (a
+  webhook "free" lands on a tier that was already free), a payer is never
+  lowered (the best candidate wins), and the end is a clock comparison: day 30
+  needs no job. An operator-set tier with an end date was rejected: it would be
+  a third tier writer, needs a job to write the tier back, and a person pinned
+  at Core would not be offered Checkout (it is offered to
+  `personal_tier == "free"`, which a trial never changes).
+- **Who and when.** A NEW account: when its address is proven (at once for
+  Google / GitHub sign-in; when the verification link is used for an email
+  signup; at an invited signup). EXISTING accounts: once, 30 days from the
+  moment the operator runs `manage.py first_month_trial grant-existing --apply
+  --yes` after switching the offer on (never back-dated). Always skipped:
+  an account whose effective plan is already Core or above (their one trial
+  is not burned unseen), demo / system / inactive accounts, an account whose
+  sign-in provider gave no address (nothing to tell two such people apart
+  by), anyone who has had one.
+- **One per person.** Per account (`user` is unique) and per address:
+  `email_hash` is a copy of the account's own blind index of the lowercased
+  address, kept so that deleting an account (which anonymises it) cannot start
+  another. `+tag` and dots are not folded: the account system treats them as
+  different addresses.
+- **The switch.** Environment variable `FIRST_MONTH_CORE_TRIAL` (`true` / `1` /
+  `yes` / `on`; default off), read at call time like `MCP_TIER_LIMITS_MODE`.
+  A Railway variable change restarts the service; no code deploy and no
+  `apis/settings.py` edit. Off means no NEW trial anywhere; running trials keep
+  their 30 days. Ending the offer is turning it off.
+- **Day 30.** The plan reads as before (Free for someone who never paid). Data
+  is kept: message and agent-history windows hide and never delete (§5),
+  scheduled reports pause with reason `plan` and are kept, and a connected AI
+  app or an API key is refused by the MCP plan gate at every call and works
+  again when the plan does (the connection is listed with `paused: true`). The
+  public REST API is on every plan and is not affected.
+- **What a user sees.** `/agent/features/` carries `trial_ends_at` (ISO, only
+  while the trial is what grants the plan); Settings → Plan & Usage and the
+  plans page show "your free month of Core ends on <date>".
+- **Credits and cost.** The trial rides the ordinary credit engine: Core's 30
+  credits per UTC month. A 30-day trial touches two UTC months (three in the
+  rare February case), so up to 2 x 30 = 60 credits are grantable, about
+  US$6 at `credit_usd` 0.10, plus one request's overshoot; the monthly
+  ceiling for Core ($4, `AI_CEILING_PAUSE` on in production) stops new asks
+  per month. MCP `search_workspace` (a query rewrite plus an embedding) is not
+  a billable surface and the MCP volume limits are still dark: that part is
+  not bounded by credits.
+- **Not built yet.** The notices 5 days and 1 day before the end (MIP-1764).
+
+```bash
+python manage.py first_month_trial status
+python manage.py first_month_trial grant-existing            # dry run
+python manage.py first_month_trial grant-existing --apply --yes
+```
 
 ## 4. Enforcement map
 
