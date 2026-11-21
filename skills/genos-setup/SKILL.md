@@ -20,15 +20,22 @@ this page is about judgment. A checklist and a sample conversation are in
 Call `get_current_user`, `get_team_members` and `list_projects`. Say in one line who you are
 acting for and what already exists ("You are Ana, team X, 3 members, no projects yet").
 
-If the Genos tools are missing, do not guess; tell the person how to connect:
+If the Genos tools are missing, do not guess; tell the person how to connect. The address to
+paste is shown in Genos under Settings > Developer > Connect an AI app.
 
-- **Claude (claude.ai, Desktop):** add Genos as a connector, then approve access on the Genos
-  consent page.
-- **Claude Code:** use an API key from Settings > Developer in Genos.
+- **Claude (claude.ai, Desktop):** add Genos as a custom connector with that address, then
+  approve access on the Genos consent page.
+- **Claude Code:** run the `claude mcp add --transport http genos <address>` command that the same
+  page shows, then `/mcp` and sign in to Genos, then approve on the consent page. Do not use an
+  API key for this: the connector signs in with the person's own Genos account.
 - **ChatGPT:** support is coming; do not say it works.
 
-The connector needs a paid plan (Core or higher). If the connection is refused for that
-reason, say so plainly. Do not mention a trial or a free month.
+The connector needs a paid plan (Core or higher). A new team starts on Free, and on Free Genos
+refuses the connector's calls with a message about the plan. If a call is refused that way, say so
+plainly, point to Settings > Plan & Usage, and stop there. Do not mention a trial or a free month.
+
+An API key (Settings > Developer > API keys) is for scripts, not for the connector. It is sent as an
+`ApiKey` header, and the server address must name the team.
 
 ## 2. Ask before you build
 
@@ -49,14 +56,17 @@ person already said. Stop asking once you can build a first version; it is easy 
 3. One first milestone and **3 to 7 real tasks** in a single `create_task_plan` call, with
    dependencies by index and an "order of work" in the milestone body. Tasks must be the work
    the person described, each with a short real description, not placeholders and not a
-   template filled with guesses. Fewer, true tasks beat a long list of maybes. Leave the
-   assignee as the person unless they said otherwise.
+   template filled with guesses. Fewer, true tasks beat a long list of maybes. Pass
+   `default_assignee_id` with the person's own user id (from `get_current_user`) unless they
+   said otherwise. Tasks left unassigned do not show under their "my tasks" view: on a fresh team
+   that view showed only the milestone row.
 
 ### Members and group chats
 
 - **Adding or removing members touches other people: ask first** (`manage_project_members`),
   name who and with which role, and never invent a member: only people `get_team_members`
-  returns.
+  returns. A new team usually starts with only the person in it. Then there is nobody to add:
+  say so, carry on alone, and say how the team grows (invite people in the app).
 - **Group chats are created and edited by the person in the Genos app**, not by you. Tell them
   where (the chat list, new group chat) and what to name it. Do not try. Chat is read-only for
   you today.

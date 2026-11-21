@@ -6,14 +6,17 @@ Placeholders only. Replace with the person's own words. Use absolute dates.
 
 Tick each one, or say why it was skipped.
 
-- [ ] Connected: `get_current_user`, `get_team_members`, `list_projects` answered; said who I
-      act for and what already exists.
+- [ ] Connected: the plan is Core or above (on Free, stopped and pointed to Settings > Plan &
+      Usage); `get_current_user`, `get_team_members`, `list_projects` answered; said who I act for
+      and what already exists.
 - [ ] Asked what the work is, who is involved and how progress should be seen, one question at a
       time, recommendation first; asked nothing that could be inferred.
 - [ ] Searched for the same work before creating anything (`list_projects`, `search_workspace`).
 - [ ] Project created (private only if asked or clearly personal; said which); tags and labels only if asked.
-- [ ] One milestone with an "order of work", and 3 to 7 real tasks with dependencies.
-- [ ] Members: asked before adding anyone; only people from `get_team_members`.
+- [ ] One milestone with an "order of work", and 3 to 7 real tasks with dependencies, all
+      assigned to the person (`default_assignee_id`), so they show under "my tasks".
+- [ ] Members: asked before adding anyone; only people from `get_team_members`; if the team is
+      only the person, said so.
 - [ ] Group chats: told the person where to create them in the app; did not try.
 - [ ] One comment on the first task: what was set up.
 - [ ] One task note: how the person works with their assistant in Genos.
@@ -39,7 +42,7 @@ add people later and I will ask first." Person: "Just me."
 week? I recommend the task list to start." Person: "Task list."
 
 **Build.** Search for an existing project of that name (none). Create `<project>`. One
-`create_task_plan`: milestone "Launch `<month>`" with 5 tasks, `PRJ-2` after `PRJ-1`, `PRJ-4`
+`create_task_plan` (every task with `default_assignee_id` = the person): milestone "Launch `<month>`" with 5 tasks, `PRJ-2` after `PRJ-1`, `PRJ-4`
 and `PRJ-5` after `PRJ-3`, and an order of work in the milestone body.
 
 **Records.**

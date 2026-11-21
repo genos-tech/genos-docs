@@ -10,11 +10,16 @@ in every session, including clients that load no skills.
 
 ## 1. Connect the Genos connector
 
-- **Claude (claude.ai or Desktop):** add Genos as a connector, then approve access on the Genos
-  consent page.
-- **Claude Code:** use an API key from Settings > Developer in Genos.
-- The connector needs a paid Genos plan (Core or higher). If the connection is refused for that
-  reason, the tools do not appear, and the skills and the block below have nothing to act on.
+The address to connect is shown in Genos under Settings > Developer > Connect an AI app.
+
+- **Claude (claude.ai or Desktop):** add Genos as a custom connector with that address, then
+  approve access on the Genos consent page.
+- **Claude Code:** run the `claude mcp add --transport http genos <address>` command that the same
+  page shows, then `/mcp` and sign in to Genos. Do not use an API key: the connector signs in with
+  your own account.
+- The connector needs a paid Genos plan (Core or higher). On Free the connection is refused, the
+  tools do not appear, and the skills and the block below have nothing to act on. Check the plan
+  under Settings > Plan & Usage first.
 
 ## 2. Install the skills
 

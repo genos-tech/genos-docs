@@ -15,6 +15,22 @@ had to be pasted into the client's own standing instructions.
 
 ## genos-setup
 
+### genos-setup v0.2 (2026-11-21)
+Changed: the connection steps, the plan check, the assignee of the first plan, and the members step
+(`skills/genos-setup/`, `references/first-run.md`, `skills/CLAUDE_MD_SETUP.md`, the plugin README).
+Real situation: a fresh-account run on a local development stack, as a new user would do it:
+- Claude Code was told to use an API key. The app and the plugin README say the connection is made
+  with `claude mcp add` and a sign-in from `/mcp`; an API key is refused at the connector address
+  unless the team is named on it. Fixed in the steps; the key is for scripts only.
+- A new team is on Free, and Free refuses the connector. The first run now checks the plan before
+  anything else and stops there with the way to Settings > Plan & Usage.
+- Tasks created without an assignee do not show under the person's "my tasks"; the first plan now
+  assigns them to the person.
+- A new team usually has only the person in it, so there is nobody to add to the first project.
+  The skill now says so instead of asking who to add.
+Not verified: the connection through `/mcp` itself (the sign-in and consent steps were not driven
+in the run), and the first run in Japanese.
+
 ### genos-setup v0.1 (2026-11-20)
 Added: **the first-run skill**, layered on `genos-workflow` (`skills/genos-setup/`, with a
 checklist and a sample conversation in `references/first-run.md`). Rules, and what caused each:
