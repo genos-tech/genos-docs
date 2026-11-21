@@ -171,6 +171,23 @@ Phone width and Arabic (right-to-left) were checked by screenshot:
 ![Phone, 390px](img/phone.jpg)
 ![Arabic, right-to-left](img/rtl.jpg)
 
+## Signed-in app: supported minimum (MIP-1855)
+
+The signed-in app is supported down to **320 CSS px** (the WCAG 1.4.10 reflow
+width). On phones (below 480 px) its layout is never narrower than 320 px, so no
+control is cut off. Below 320 px the app scrolls sideways, and every control
+stays reachable by scrolling.
+
+- Checked on the home, tasks, notes, inbox, chat and plans screens, signed in,
+  at 320 px: no page overflow, no control cut off. Message previews keep their
+  ellipsis; the plans table scrolls inside itself.
+- At 280 and 195 CSS px the page scrolls sideways (40 px and 125 px). Nothing is
+  cut off inside that layout.
+- Not done: reflowing the app to a 195 px window. That needs the chat row (its
+  trailing group does not shrink), the notes folder label, the
+  desktop-notification banner and the chat activity badge reworked. That is a
+  UI decision, not a fix.
+
 ## Verification
 
 - `src/__tests__/designTokens.test.ts` checks every theme × mode:
