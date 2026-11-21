@@ -171,6 +171,28 @@ Phone width and Arabic (right-to-left) were checked by screenshot:
 ![Phone, 390px](img/phone.jpg)
 ![Arabic, right-to-left](img/rtl.jpg)
 
+## Narrow screens and text size (MIP-1851)
+
+A phone at 200% text size gives a layout about 195 CSS px wide (a 390 px
+phone). The supported minimum for the **public pages** is that width: they do
+not scroll sideways at 1440, 390, 320, 240 or 195 CSS px, in Japanese and
+English, in light mode (dark mode was checked on the home and developers
+pages). Measured in a browser on each public route: no horizontal overflow,
+no header control outside the screen or overlapping another.
+
+- Below 480 px the language switch moves from the header into the menu.
+- Below 360 px the wordmark drops to the logo mark. The link keeps the name
+  "Genos" for assistive technology.
+- Header controls are at least 24 × 24 px; on a touch screen (`pointer: coarse`)
+  they are 44 × 44 px.
+- The app's body has a minimum width on phones (`index.css`). The public pages
+  lift it while they are mounted (`body.lp-body`), so they reflow to 195 px.
+  The **signed-in app** keeps its own floor; its supported minimum is set by
+  [#MIP-1855](task:2904) and recorded when that lands.
+
+Not measured: a real phone at 200% system text (only the layout width was
+emulated), and screen readers at these widths.
+
 ## Verification
 
 - `src/__tests__/designTokens.test.ts` checks every theme × mode:
