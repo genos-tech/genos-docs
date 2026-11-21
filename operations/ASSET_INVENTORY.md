@@ -112,7 +112,7 @@ is Cloudflare. Confirm whether that is one login or two.
 | OpenSearch | Ken | Search index of tenant content | **High** (plaintext content) | TLS on HTTP and transport; auth required (MIP-721). Certs expire (date `TBD`, see `SECRETS_INVENTORY.md`) | No |
 | Media volume | Ken | User uploads | **High** | None at app level; Railway `TBD` | Through the api only, per-file ACL |
 | Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Any project member |
-| Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, no tenant content expected: `TBD` confirm); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM, `TBD` |
+| Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM, `TBD` |
 | Off-Railway backup | Ken | **Does not exist yet** (MIP-773, Blocked on a location decision) | n/a | n/a | n/a |
 | Operator laptop | Ken | `~/.claude.json` holds the Genos MCP key in plaintext; shell history; Railway and GitHub CLI logins | Medium to High | FileVault and screen lock: `TBD (operator)` (MIP-771) | n/a |
 
