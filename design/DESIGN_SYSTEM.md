@@ -187,8 +187,8 @@ no header control outside the screen or overlapping another.
   they are 44 × 44 px.
 - The app's body has a minimum width on phones (`index.css`). The public pages
   lift it while they are mounted (`body.lp-body`), so they reflow to 195 px.
-  The **signed-in app** keeps its own floor; its supported minimum is in the
-  next section.
+  The **signed-in app** keeps its own floor; its supported minimum is set by
+  [#MIP-1855](task:2904) and recorded when that lands.
 
 Not measured: a real phone at 200% system text (only the layout width was
 emulated), and screen readers at these widths.
