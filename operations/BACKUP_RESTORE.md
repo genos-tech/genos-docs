@@ -336,6 +336,17 @@ If the plugin regenerates its own password from the dashboard instead, that
 is a plain password change: do it right after a redeploy of everything that
 references it, and expect reconnect failures until the redeploys finish.
 
+The plain change was done once, on 2026-11-21 (MIP-1796), and no request
+failed: `ALTER ROLE` ran in a Django shell over `railway ssh` (no TCP proxy
+and no psql needed; `SET log_statement = 'none'` first, so the password is
+not written to the server log), `POSTGRES_PASSWORD` was set on the Postgres
+service with `--skip-deploys` (setting it does not change the role's
+password, and a restart of the plugin is downtime), then backend-django,
+backend-collab and every cron were redeployed, backend-django first. Nothing
+was printed: build the new value in a script, scrub every line the script
+prints, and check which variables hold the old and new value with a boolean,
+never by showing them.
+
 ### 7.2 Redis: two passwords at once
 
 Redis 6+ lets one user hold two passwords at once (tested on Redis 7):
