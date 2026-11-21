@@ -14,7 +14,9 @@ can already reach in Genos.
    `claude --plugin-dir ./genos-claude-plugin`.
 2. **Connect Genos.** Open the plugin's **Connectors** tab (claude.ai) or run `/mcp` (Claude Code), choose
    **Genos** and sign in. Genos shows its own consent page, which names the app asking for access and the
-   permissions it requests. Allow access only if you recognize the app.
+   permissions it requests. Allow access only if you recognize the app. The same address is shown in Genos
+   under **Settings → Developer → Connect an AI app**, for any other client. Sign-in uses your Genos account
+   and needs no API key.
 3. **Ask for something.** For example: "Catch me up on my Genos tasks", or "Create a task in project PRJ
    for the login bug, after checking that no duplicate exists."
 
