@@ -2,6 +2,17 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Setup guide (no skill version change)
+
+### Setup guide: the CLAUDE.md block (2026-11-21)
+Added: **`skills/CLAUDE_MD_SETUP.md`**, a guide to connect the Genos connector, install the skills,
+paste a ready block of the core rules into a standing instruction file (`~/.claude/CLAUDE.md` in
+Claude Code), and check it in three steps (who am I acting for; search before create; a throwaway
+decision note). No skill's rules changed, so no version bump.
+Real situation: a user asked how to make the Genos tools work from the first message in every
+session without repeating the rules; the skills only reach clients that load them, so the rules
+had to be pasted into the client's own standing instructions.
+
 ## genos-setup
 
 ### genos-setup v0.1 (2026-11-20)
