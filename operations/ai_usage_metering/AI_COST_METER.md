@@ -260,6 +260,12 @@ python manage.py ai_cost_dashboard --month -o /tmp/ai.html
 python manage.py ai_cost_dashboard --stdout > ai.html
 ```
 
+`--by-user` lists user ids, so it is for `--out` / `--stdout` only: the command
+refuses it together with `--archive-dir`, and the scheduled archive pages are
+totals only (MIP-1791). Account deletion sweeps `AiSpendEvent` but cannot reach
+pages already archived; pages written before MIP-1791 carried per-user spend
+and are removed by the bucket's one-time purge rule.
+
 The same ledger as an HTML page: KPIs, a daily spend chart, provider /
 purpose / surface / model breakdowns, and the last 25 logical requests
 with their result and shadow credits. **Use the report when you want an

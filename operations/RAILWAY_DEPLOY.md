@@ -1151,7 +1151,7 @@ one or never fires.
 
 ```bash
 railway ssh --service backend-django \
-  "python manage.py ai_cost_dashboard --days 7 --by-user --stdout" > ai_cost.html
+  "python manage.py ai_cost_dashboard --days 7 --by-user --stdout" > ai_cost.html   # --by-user only with --stdout, never with --archive-dir
 ```
 
 (`railway run` will not work — `DATABASE_URL` points at
@@ -1191,6 +1191,16 @@ gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
   --member "serviceAccount:${SA}" --role roles/storage.objectAdmin
 ```
 
+**Retention and personal data (MIP-1791).** The archive is totals only: the
+entrypoint does not pass `--by-user`, and the command refuses `--by-user` with
+`--archive-dir`, because this bucket is outside Railway and account deletion
+(which sweeps `AiSpendEvent`) never reaches old pages. Give the bucket a
+lifecycle rule (delete after 400 days, plus a one-time purge of pages created
+before the day after the api deploy that dropped `--by-user`); the file and the
+exact command are in `genos-platform/infra/gcp/README.md` ("AI cost
+dashboards"). Google Cloud Storage is a processor for these totals pages and for
+Vertex; keep the privacy page's "Railway only" wording under counsel review.
+
 **Keep that exact bucket name.** `genos-platform/infra/gcp/ai-cost-reports.tf`
 already declares `${project_id}-ai-cost-reports`, so when GCP terraform is
 resumed the bucket must be adopted rather than recreated:
@@ -1207,7 +1217,8 @@ terraform uses `google_storage_bucket_iam_member`, which is **additive**
 — it will not remove the binding you add here.
 
 > Private on purpose: `--public-access-prevention` and uniform access.
-> These pages carry user ids and per-user spend. Never put them in the
+> Pages written before MIP-1791 carried user ids and per-user spend; now they
+> are totals only. Still never put them in the
 > media volume — `serve_media` would expose them at a guessable URL.
 
 #### Step 3 — the three cron services
