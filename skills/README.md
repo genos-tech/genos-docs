@@ -97,6 +97,10 @@ The skills are meant to be refined by using them in real work.
    copy the new text and its pin (`WORKING_RULES_SHA256` in `origin/views/public/mcp/core_rules.py`). A
    warn-only check (`.github/workflows/core-rules-check.yml`) reports a difference; it blocks nothing.
    Any other change to a skill needs no genos-api change.
+7. Then run `python3 scripts/sync_plugin_skills.py` to copy the change into the Claude plugin
+   (`plugins/genos-claude-plugin/skills/`), and commit both. A warn-only check
+   (`.github/workflows/plugin-skills-check.yml`) reports a copy that is out of step. Never edit the
+   plugin's copy by hand.
 
 A change is good when, on the same situation, the assistant's behaviour gets better and
 does not get worse on the others. When a skill grows a rule you cannot test with a real or
