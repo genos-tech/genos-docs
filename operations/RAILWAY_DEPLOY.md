@@ -1217,7 +1217,8 @@ terraform uses `google_storage_bucket_iam_member`, which is **additive**
 — it will not remove the binding you add here.
 
 > Private on purpose: `--public-access-prevention` and uniform access.
-> These pages carry user ids and per-user spend. Never put them in the
+> Pages written before MIP-1791 carried user ids and per-user spend; now they
+> are totals only. Still never put them in the
 > media volume — `serve_media` would expose them at a guessable URL.
 
 #### Step 3 — the three cron services
