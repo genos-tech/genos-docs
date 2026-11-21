@@ -70,6 +70,9 @@ Other setup-type skills (also not written): a daily and weekly review.
 - **Claude (web/desktop):** zip the skill folder (the folder itself at the top of the zip,
   containing `SKILL.md`) and add it under Settings, Skills.
 - Connect the Genos connector first; the skill only helps when the tools are there.
+- To make the core rules apply in every session, paste the block in
+  [`CLAUDE_MD_SETUP.md`](CLAUDE_MD_SETUP.md) into your standing instructions, and check it with
+  the three steps there.
 
 ## Improving a skill
 
