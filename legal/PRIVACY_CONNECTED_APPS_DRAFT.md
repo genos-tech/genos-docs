@@ -573,6 +573,23 @@ those addressed to the member. **Not confirmed:** that the cron service exists i
 `CronHeartbeat` row `ai-app-notice-prune` shows a success, nothing in production deletes
 notices (`#827` description; question 15).
 
+**Data export, what it carries (MIP-1795).** The export (`account_export.py`) keeps every
+key it had, unchanged, and adds these keys after them, each only the member's own rows:
+`ai_questions` (question, answer, status, time), `ai_feedback` (thumb and comment),
+`message_reactions` (reactions the member made, not reactions on their messages),
+`message_attachments` and `task_body_attachments` (file name, type, size, message or task id; never
+the file), `task_history` (changes the member made to a task; old and new value only for
+title, status, priority, effort and the two dates, never for assignee, reporter, tags or
+description), `security_events` (their own sign-ins and account actions: time, action, source, IP,
+user agent), `api_keys` (name, prefix, scope, dates; never the key or its hash), `connected_apps`
+(AI apps: app name, scope, teams, dates) and `connected_accounts` (provider, address there, scopes;
+never a token). `more_counts` counts them and `export_limits` says, per set, the row limit and
+whether the set was cut to its newest rows. Limits: 2,000 AI questions; 20,000 task-history rows;
+5,000 each of feedback, reactions, attachments and security events; 1,000 API keys and connected
+apps; 100 connected accounts. Not yet exported: flags, reminders, pins, mentions, push
+subscriptions, the credit ledger, note versions, chat and task notes the member wrote, and
+task-file attachments (the row records no uploader, so they cannot be told from someone else's).
+
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
 (`origin/services/security_events.py`, `apis/settings.py`, `railway-security-event-prune.toml`).
