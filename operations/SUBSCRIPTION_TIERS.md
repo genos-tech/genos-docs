@@ -617,8 +617,8 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
   Settings → Billing → Customer portal → Subscriptions → cancellation). The
   code comment says "at period end". **Verified 2026-11-21, live mode, read
   through the Stripe connector (read only): `mode` = `at_period_end`,
-  `proration_behavior` = `none`.** That matches D9. Test mode: not checked (the
-  connector only reaches the live account): test ☐.
+  `proration_behavior` = `none`.** That matches D9. **Test mode
+  (same account, Test mode on), same day: identical, `at_period_end` and `none`.**
 - **Plan switch.** The portal confirm link (`subscription_update_confirm`) sets
   the new price and carries the current quantity. The code passes no proration
   parameter, so proration follows the portal configuration, field
@@ -628,8 +628,11 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
   difference over the rest of the period, and a downgrade also prorates (a credit
   for the unused part of the higher price, applied against the customer's
   balance, not cash back). A downgrade credit is the same kind of exception to
-  D9 as the seat credit below; it is not changed by this PR. Test mode: not
-  checked: test ☐.
+  D9 as the seat credit below; it is not changed by this PR. **Test mode (same
+  account, Test mode on), same day: identical** (`always_invoice`, anchor
+  `unchanged`, `price` updates). The separate "Genos Technologies sandbox" account
+  has no portal configuration at all; which of the two test accounts the app's
+  test key belongs to was not checked.
 - **Team seats.** `sync_team_subscription_quantity` sends
   `proration_behavior="create_prorations"` when membership changes. Removing a
   member mid-period leaves a credit against the next invoice for the unused
@@ -642,7 +645,7 @@ Where the policy is wired into Stripe:
 
 - **Customer portal → terms link**: the portal configuration's
   `business_profile.terms_of_service_url` points at
-  `https://genosai.dev/legal`. Test mode is set. **Live mode, checked 2026-11-21:
+  `https://genosai.dev/legal`. Test mode is set (confirmed 2026-11-21: same two URLs). **Live mode, checked 2026-11-21:
   already `https://genosai.dev/legal`** (privacy URL `https://genosai.dev/privacy`);
   when the interim terms page (MIP-1843) is live, decide whether it should point
   at `/terms` instead. To change it: dashboard (Test mode OFF) → Settings → Billing →
