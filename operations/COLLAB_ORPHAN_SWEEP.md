@@ -8,15 +8,16 @@ Deleting a note or a task in genos-api does not remove its collaborative documen
 
 - It is a **dry run** unless the service variable `COLLAB_SWEEP_DELETE` is `1` or `true`. Unset, `0`, `false` or empty: dry run. Any other value: dry run, with a warning in the log.
 - Fixed thresholds: a document must be idle for **30 days**, at most **100** deletions per run (a bigger run aborts and deletes nothing), soft-deleted tasks are report-only.
-- The log has **counts only**: the same report as `npm run sweep:orphans`. No note or task title, no document content, no document name. Unparseable names appear as a digit-masked shape.
+- The log has **counts only**: the same report as `npm run sweep:orphans`. No note or task title, no document content, no document name. Unparseable names are only counted: no shape, masked or not (MIP-1859).
 - Exit codes: `0` done, `2` a guard stopped the run (nothing deleted), `1` any other error. A non-zero exit marks the Railway run red.
-- It does **not** write a `CronHeartbeat` row (collab cannot write genos-api's database). Check the Railway run history yourself until we decide whether to add an alert.
+- It reports each run to genos-api (MIP-1858): `started`, then `succeeded` or `failed` with the exception's type only, through `POST /api/v2/health/cron/collab-orphan-sweep/`, bearer `EXTERNAL_CRON_HEARTBEAT_TOKEN`. A run that stops, or a heartbeat that never arrives, raises the `cron:collab-orphan-sweep` alert (`cron_missed` after 26 hours without a success; `cron_failed` at once on a red run). A heartbeat that cannot be sent is a warning in the log and does not change the run's exit code.
 
 ## Before you start
 
 1. Both PRs are merged: genos-collab #37 first, then genos-api #1023. Applying before the collab PR is merged makes the service build from a `main` with no `cron-sweep-orphans.js`, so every run fails red.
 2. You have a Railway CLI session linked to the `genos` project, from the genos-api checkout.
-3. Nothing in this runbook writes to production data until step 6.
+3. The heartbeat variables are set (MIP-1858; names only, never print the value): `EXTERNAL_CRON_HEARTBEAT_TOKEN` on `backend-django` and on `collab-orphan-sweep` (the same value), and `DJANGO_BASE_URL` on `collab-orphan-sweep` (the API base, as genos-collab's server uses it). Check with `railway variables --service collab-orphan-sweep --json | jq keys`. Without them the run still passes, and its log says which one is unset, but no alert can arrive.
+4. Nothing in this runbook writes to production data until step 6.
 
 ## Step 1: apply the service definition (read the plan first)
 
@@ -78,7 +79,7 @@ You should see `[collab] sweep:orphans mode: dry-run (nothing is deleted)` and t
 | `my-note:<id>  total=…`, `task-note:<id>`, `chat-note:<id>`, `task-body:<id>` | Each family's `live` count should match your real notes and tasks. A family with `live` near zero where you have data is a wrong-database sign. |
 | `orphan_parent_missing: n  <- deletable` | The documents that would be deleted. |
 | `deletable ids: a..b` | The id range. Compare it with ids you know were deleted. |
-| `unparseable names (kept, never deleted): n` | Should be 0. Anything else: note the shape and ask before going further. |
+| `unparseable names (kept, never deleted): n` | Should be 0. Anything else: note the count and ask before going further. |
 | `would delete: n` | Must be **at most 100** (the guard). Above 100, the scheduled run aborts with exit 2 and deletes nothing. |
 
 If the counts look right, the sweep is ready. If anything looks wrong, do not switch to delete: say so in [#MIP-1823](task:2872) and stop.
@@ -106,7 +107,7 @@ The next run (or a `railway redeploy --service collab-orphan-sweep --yes`) delet
 ## Watch it
 
 - Railway run history for `collab-orphan-sweep`: a red run is an error or a guard abort (the message says which).
-- A missing run is not alerted anywhere else. Check the history after the first week.
+- A red run, or no successful run for 26 hours (a run that never starts included), opens `cron:collab-orphan-sweep` in the ops alert email, as for the other crons. Railway's run history still shows each run's log.
 
 ## Where the code is
 
