@@ -150,7 +150,9 @@ with it:
 > or chat thread), its identifier, whether the app opened or changed it, when, and the app's name.
 > It does not keep the item's title or text, or anything the app sent or was sent. Only you
 > can see these notes: not your teammates, team owners or administrators. They are kept for
-> 180 days, deleted when you delete your account, and included if you export your data.
+> 180 days and removed when your notes are next written (no scheduled cleanup yet, so a
+> member who stops using the apps can keep older notes for longer), deleted when you delete your
+> account, and included if you export your data.
 > The same notes also record a few changes you make yourself that Genos keeps nowhere
 > else: when you add or remove a collaborator or a dependency on a task, edit or delete a
 > to-do, or share a note or stop sharing it. For these it keeps the kind of change, the
