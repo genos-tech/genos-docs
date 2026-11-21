@@ -636,9 +636,24 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
 - **Team seats.** `sync_team_subscription_quantity` sends
   `proration_behavior="none"` when a seat is removed, so no credit is given for
   the unused part of a started period (policy D9: no refund for a started
-  month). Adding a seat keeps `proration_behavior="create_prorations"`: the
-  pro-rata charge folds into the next invoice. Decided by the owner on
-  2026-11-21; the code change is in the genos-api PR for this decision.
+  month). Adding a seat prorates (`create_prorations`, the pro-rata charge
+  folds into the next invoice) **only for seats above the period's high-water
+  mark**. Decided by the owner on 2026-11-21 (no credit) and 2026-11-22 (a seat
+  removed and re-added in the same billing period costs nothing extra).
+  - *High-water mark.* The highest seat quantity already paid for in the
+    current billing period lives in the Stripe subscription metadata
+    `genos_seat_hwm = "<current_period_start>:<quantity>"` (no database table,
+    survives restarts). A mark whose period start differs from the
+    subscription's current one is ignored, so it resets every period.
+  - *Raising the quantity.* To a value at or below the mark:
+    `proration_behavior="none"`. Above the mark: the quantity is first set to
+    the mark with `none`, then to the target with `create_prorations`, so only
+    the extra seats are charged.
+  - *Failure and concurrency.* The mark is written in the same `modify` call as
+    the quantity, so a failed Stripe call leaves it unchanged (the next
+    membership change retries). A per-team Postgres advisory lock serializes
+    concurrent syncs. If Stripe gives no period start, no mark is kept and a
+    re-add prorates as before.
 
 Where the policy is wired into Stripe:
 
