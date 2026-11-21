@@ -22,7 +22,7 @@ End-to-end instructions for deploying every service in this repo to Railway.
 > `preserve()`d, so secrets are still set and rotated in Railway as described
 > here.
 
-One Railway project, 22 services:
+One Railway project, 23 services:
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
 | --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
@@ -45,6 +45,7 @@ One Railway project, 22 services:
 | `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
 | `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
 | `security-event-prune`      | `/`              | `railway-security-event-prune.toml`         | Dockerfile        |
+| `collab-orphan-sweep`       | `/` (genos-collab) | _none: genos-api `.railway/railway.ts` only_ | Nixpacks (Node) |
 | `reconcile-pr-deliveries`   | `/`              | _none: `.railway/railway.ts` only (§4.22)_  | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
@@ -56,6 +57,8 @@ One Railway project, 22 services:
 > `railway-opensearch-maintenance.toml`), with no `backend_django/` prefix.
 > Setting both a prefixed path and a split-repo source triggers the
 > path-doubling error in Troubleshooting.
+
+> **`collab-orphan-sweep`** (MIP-1823) runs genos-collab's orphan sweep daily, dry run until `COLLAB_SWEEP_DELETE=1`. Apply, variables, reading the counts and rollback: [`COLLAB_ORPHAN_SWEEP.md`](COLLAB_ORPHAN_SWEEP.md).
 
 > ⚠️ **Cron floor: five minutes, and asking for less gets you nothing.**
 > Sixteen of the services above are crons. Railway will not schedule a job
