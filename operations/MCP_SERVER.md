@@ -94,7 +94,7 @@ descriptions, schemas and annotations are the same on every URL.
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
 - Connecting several URLs at once shows the same tool more than once (for example `core` and
   `tasks` both list `get_task`). Pick one main URL, or accept the duplicates.
-- A sign-in (OAuth) token works on every URL of this server.
+- A sign-in (OAuth) connection is bound to the URL it was made on (the `resource` the app sends, RFC 8707): one made on the full URL works on every URL of this server; one made on a surface URL works on that URL only, and a token for another URL is refused. The protected-resource metadata and the 401 challenge of a surface name that surface's own URL (RFC 9728). `prompts/list` is empty on a URL that does not publish `get_my_briefing`. Each connector counts toward the plan's connected apps, so a member who connects `core` and `github` separately uses two.
 - Not on `core` on purpose: `list_my_unread`, `get_note_history`, `restore_task_body`,
   `restore_note_version`. They are on the matching domain URL.
 
