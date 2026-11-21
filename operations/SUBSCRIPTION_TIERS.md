@@ -634,12 +634,11 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
   has no portal configuration at all; which of the two test accounts the app's
   test key belongs to was not checked.
 - **Team seats.** `sync_team_subscription_quantity` sends
-  `proration_behavior="create_prorations"` when membership changes. Removing a
-  member mid-period leaves a credit against the next invoice for the unused
-  part of the period. This is a partial-period credit, not a cash refund, but
-  it is not what D9 says ("no refund for a started month"). Open question for
-  the owner: keep it, or set `proration_behavior` to `none` for seat decreases
-  (filed as a task under MIP-682; no code changed in this PR).
+  `proration_behavior="none"` when a seat is removed, so no credit is given for
+  the unused part of a started period (policy D9: no refund for a started
+  month). Adding a seat keeps `proration_behavior="create_prorations"`: the
+  pro-rata charge folds into the next invoice. Decided by the owner on
+  2026-11-21; the code change is in the genos-api PR for this decision.
 
 Where the policy is wired into Stripe:
 
