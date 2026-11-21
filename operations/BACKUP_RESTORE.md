@@ -347,6 +347,13 @@ was printed: build the new value in a script, scrub every line the script
 prints, and check which variables hold the old and new value with a boolean,
 never by showing them.
 
+After the change, hash-compare the variable on EVERY service that connects
+(`railway variables --service X --json | jq -r .DATABASE_URL | shasum`, equal
+hashes mean equal values): do not assume a service uses a reference. On
+2026-11-21 one cron (`reap-stale-agent-runs`) held a pasted copy of the old
+URL, kept the old password and failed with an auth error until its variable
+was set to `${{backend-django.DATABASE_URL}}` and it was redeployed.
+
 ### 7.2 Redis: two passwords at once
 
 Redis 6+ lets one user hold two passwords at once (tested on Redis 7):
