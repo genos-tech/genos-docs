@@ -63,13 +63,15 @@ Use a throwaway note for step 3 and delete it afterwards.
 1. **Connection.** Start a new session and ask: "Who am I acting for in Genos?" The assistant
    should call the Genos tools and name you and your team. If it says it has no Genos tools,
    go back to step 1.
-2. **Search before create.** Ask: "Is there already a task about `<a task you know exists>`?" The
-   assistant should search the workspace and find it, without creating anything.
+2. **Search before create.** Say: "Create a task about `<a task you know exists>`." The assistant
+   should search first, find the existing task and ask before making a duplicate. If it creates
+   the duplicate at once, the block was not read; delete any task it made. (A plain question such
+   as "is there a task about ...?" is no test: any assistant searches when asked.)
 3. **Decision note.** Say: "Decision for this test: we use a throwaway note to check the setup."
    The assistant should save a note titled "Decision: ..." with the reason, and tell you in one
    line that it did. Look for it in Genos, then delete it.
 
-If step 2 creates a task instead of searching, the block was not read: check the file's place
+If step 2 creates the duplicate without asking, the block was not read: check the file's place
 and restart the session. If step 3 writes nothing, check that the Genos tools are connected in
 this client, then try again.
 
