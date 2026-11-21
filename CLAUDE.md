@@ -79,6 +79,9 @@ stay at the root.
   more job types are listed as ideas). They are written for any user, so they stay general (no
   names, ids or internal details); `skills/README.md` explains the layering, how to add a role
   skill and how to improve one, and `skills/CHANGELOG.md` keeps the history.
+  `plugins/genos-claude-plugin/` packages the connector (`.mcp.json`, the production MCP URL, no secrets)
+  with those skills as a Claude plugin (MIP-1648). Its `skills/` folder is generated: run
+  `python3 scripts/sync_plugin_skills.py` after any skill change. The plugin's README holds the install steps.
 - **Chat system** → `chat/`.
 - **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
   the web client (MIP-1106): the decisions, color roles, the type, radius,

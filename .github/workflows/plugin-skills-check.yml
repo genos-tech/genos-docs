@@ -1,0 +1,45 @@
+name: plugin-skills-check
+
+# WARN-ONLY (MIP-1648). Does the Claude plugin's copy of the skills (plugins/genos-claude-plugin/skills/)
+# still match skills/? See scripts/sync_plugin_skills.py. Fix a warning by running
+# `python3 scripts/sync_plugin_skills.py` and committing the result.
+#
+# It never fails: the script always exits 0 and prints ::warning:: lines, and the step is
+# `continue-on-error` as well. This is not a required check. The plugin's manifest and its directory
+# checks are run by hand with `claude plugin validate --profile directory` (they need the Claude CLI,
+# which this workflow does not install).
+
+on:
+  pull_request:
+    paths:
+      - skills/**
+      - plugins/genos-claude-plugin/**
+      - scripts/sync_plugin_skills.py
+      - .github/workflows/plugin-skills-check.yml
+  push:
+    branches: [main]
+    paths:
+      - skills/**
+      - plugins/genos-claude-plugin/**
+      - scripts/sync_plugin_skills.py
+      - .github/workflows/plugin-skills-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-skills-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin-skills:
+    name: plugin skills vs skills/ (warn-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare the plugin's skills with skills/
+        continue-on-error: true
+        run: python3 scripts/sync_plugin_skills.py --check
