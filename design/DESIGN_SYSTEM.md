@@ -185,10 +185,10 @@ no header control outside the screen or overlapping another.
   "Genos" for assistive technology.
 - Header controls are at least 24 × 24 px; on a touch screen (`pointer: coarse`)
   they are 44 × 44 px.
-- The app's body has a minimum width of 280 px on phones (`index.css`). The
-  public pages lift it while they are mounted (`body.lp-body`), so they reflow
-  to 195 px. The **signed-in app** still has that floor; its own minimum is set
-  by MIP-1855.
+- The app's body has a minimum width on phones (`index.css`). The public pages
+  lift it while they are mounted (`body.lp-body`), so they reflow to 195 px.
+  The **signed-in app** keeps its own floor; its supported minimum is in the
+  next section.
 
 Not measured: a real phone at 200% system text (only the layout width was
 emulated), and screen readers at these widths.
