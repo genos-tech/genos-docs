@@ -188,7 +188,7 @@ no header control outside the screen or overlapping another.
 - The app's body has a minimum width on phones (`index.css`). The public pages
   lift it while they are mounted (`body.lp-body`), so they reflow to 195 px.
   The **signed-in app** keeps its own floor: 320 CSS px, see the next section
-  ([#MIP-1855](task:2904)).
+  ([#MIP-1855](task:2904), [#MIP-1927](task:2976)).
 
 Not measured: a real phone at 200% system text (only the layout width was
 emulated), and screen readers at these widths.
@@ -196,19 +196,29 @@ emulated), and screen readers at these widths.
 ## Signed-in app: supported minimum (MIP-1855)
 
 The signed-in app is supported down to **320 CSS px** (the WCAG 1.4.10 reflow
-width). On phones (below 480 px) its layout is never narrower than 320 px, so no
-control is cut off. Below 320 px the app scrolls sideways, and every control
-stays reachable by scrolling.
+width). The layout floor is `--min-width: 320px`, set once on `:root` in
+`index.css` (the phone media rule that repeated it did nothing and is gone). The
+body and the app shell both honour it, so a window narrower than 320 px gets
+the whole 320 px layout and scrolls sideways as one piece, with no blank strip.
 
-- Checked on the home, tasks, notes, inbox, chat and plans screens, signed in,
-  at 320 px: no page overflow, no control cut off. Message previews keep their
-  ellipsis; the plans table scrolls inside itself.
-- At 280 and 195 CSS px the page scrolls sideways (40 px and 125 px). Nothing is
-  cut off inside that layout.
-- Not done: reflowing the app to a 195 px window. That needs the chat row (its
-  trailing group does not shrink), the notes folder label, the
-  desktop-notification banner and the chat activity badge reworked. That is a
-  UI decision, not a fix.
+Measured in a browser, signed in on the demo workspace, chat screen
+([#MIP-1927](task:2976)): at 320, 390 and 1440 px (English; 320 and 390 also in
+Japanese) no page overflow and no control outside the screen. Before the fix,
+on a touch phone (`pointer: coarse`, 44 px tabs) the chat sidebar's tab row
+needed about 357 px, so its "More options" menu was clipped by the sidebar's
+edge at 320 px. The row now wraps: the Unread chip and the menu move to a second
+line, right-aligned. The chat row itself already fit (its trailing group
+stays inside the row), so it was not changed.
+
+- Earlier screens (home, tasks, notes, inbox, plans) were checked at 320 px in
+  [#MIP-1855](task:2904); they were not re-measured here.
+- At 280 CSS px the page scrolls sideways by 40 px (the shell is 320 px wide, the
+  same as the body); every control is inside that 320 px layout and reachable by
+  scrolling. At 195 px the same holds, with 125 px of sideways scroll (not
+  re-measured).
+- Not done: reflowing the app to a 195 px window. The notes folder label, the
+  desktop-notification banner (its close button sits at 308 px) and the chat
+  activity badge would need rework. That is a UI decision, not a fix.
 
 ## Verification
 
