@@ -10,13 +10,13 @@ Deleting a note or a task in genos-api does not remove its collaborative documen
 - Fixed thresholds: a document must be idle for **30 days**, at most **100** deletions per run (a bigger run aborts and deletes nothing), soft-deleted tasks are report-only.
 - The log has **counts only**: the same report as `npm run sweep:orphans`. No note or task title, no document content, no document name. Unparseable names are only counted: no shape, masked or not (MIP-1859).
 - Exit codes: `0` done, `2` a guard stopped the run (nothing deleted), `1` any other error. A non-zero exit marks the Railway run red.
-- It reports each run to genos-api (MIP-1858): `started`, then `succeeded` or `failed` with the exception's type only, through `POST /api/v2/health/cron/collab-orphan-sweep/`, bearer `EXTERNAL_CRON_HEARTBEAT_TOKEN`. A run that stops, or a heartbeat that never arrives, raises the `cron:collab-orphan-sweep` alert (`cron_missed` after 26 hours without a success; `cron_failed` at once on a red run). A heartbeat that cannot be sent is a warning in the log and does not change the run's exit code.
+- It reports each run to genos-api (MIP-1858): `started`, then `succeeded` or `failed` with the exception's type only, through `POST /api/v2/health/cron/collab-orphan-sweep/`, bearer `EXTERNAL_CRON_HEARTBEAT_TOKEN`. A run that stops raises the `cron:collab-orphan-sweep` alert (`cron_missed` after 26 hours without a success; `cron_failed` at once on a red run). The check only looks at crons that already have a heartbeat row: a cron that has **never** reported (variables missing, wrong token) is never alerted, so confirm the first real heartbeat arrived. A heartbeat that cannot be sent is a warning in the log and does not change the run's exit code.
 
 ## Before you start
 
 1. Both PRs are merged: genos-collab #37 first, then genos-api #1023. Applying before the collab PR is merged makes the service build from a `main` with no `cron-sweep-orphans.js`, so every run fails red.
 2. You have a Railway CLI session linked to the `genos` project, from the genos-api checkout.
-3. The heartbeat variables are set (MIP-1858; names only, never print the value): `EXTERNAL_CRON_HEARTBEAT_TOKEN` on `backend-django` and on `collab-orphan-sweep` (the same value), and `DJANGO_BASE_URL` on `collab-orphan-sweep` (the API base, as genos-collab's server uses it). Check with `railway variables --service collab-orphan-sweep --json | jq keys`. Without them the run still passes, and its log says which one is unset, but no alert can arrive.
+3. The heartbeat variables are set (MIP-1858; names only, never print the value): `EXTERNAL_CRON_HEARTBEAT_TOKEN` on `backend-django` and on `collab-orphan-sweep` (the same value), and `DJANGO_BASE_URL` on `collab-orphan-sweep` (the API base, as genos-collab's server uses it). Check with `railway variables --service collab-orphan-sweep --json | jq keys`. Without them the run still passes, and its log says which one is unset, but no heartbeat is sent, and while the cron has never reported no alert can arrive at all. They must also be declared (`preserve()`) in genos-api `.railway/railway.ts`, or the next `railway config apply` deletes them.
 4. Nothing in this runbook writes to production data until step 6.
 
 ## Step 1: apply the service definition (read the plan first)
@@ -107,7 +107,7 @@ The next run (or a `railway redeploy --service collab-orphan-sweep --yes`) delet
 ## Watch it
 
 - Railway run history for `collab-orphan-sweep`: a red run is an error or a guard abort (the message says which).
-- A red run, or no successful run for 26 hours (a run that never starts included), opens `cron:collab-orphan-sweep` in the ops alert email, as for the other crons. Railway's run history still shows each run's log.
+- A red run, or no successful run for 26 hours after the first heartbeat (a cron that has never reported is not checked), opens `cron:collab-orphan-sweep` in the ops alert email, as for the other crons. Railway's run history still shows each run's log.
 
 ## Where the code is
 
