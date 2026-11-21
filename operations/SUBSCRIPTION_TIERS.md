@@ -615,15 +615,21 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
   never sets a cancel mode. Immediate versus at-period-end comes from the
   portal configuration, field `features.subscription_cancel.mode` (dashboard:
   Settings → Billing → Customer portal → Subscriptions → cancellation). The
-  code comment says "at period end"; that is an assumption until the dashboard
-  is checked in test and live mode. Record the verified value here: test ☐ live ☐.
+  code comment says "at period end". **Verified 2026-11-21, live mode, read
+  through the Stripe connector (read only): `mode` = `at_period_end`,
+  `proration_behavior` = `none`.** That matches D9. Test mode: not checked (the
+  connector only reaches the live account): test ☐.
 - **Plan switch.** The portal confirm link (`subscription_update_confirm`) sets
   the new price and carries the current quantity. The code passes no proration
   parameter, so proration follows the portal configuration, field
-  `features.subscription_update.proration_behavior`. Check it in test and live
-  mode and record it here: test ☐ live ☐. Expected behaviour: an upgrade is charged the
-  difference for the rest of the period; a downgrade gives a credit against
-  the next invoice, not cash back.
+  `features.subscription_update.proration_behavior`. **Verified 2026-11-21, live
+  mode (read only): `always_invoice`, `billing_cycle_anchor` = `unchanged`,
+  `default_allowed_updates` = `price`.** So an upgrade is invoiced at once for the
+  difference over the rest of the period, and a downgrade also prorates (a credit
+  for the unused part of the higher price, applied against the customer's
+  balance, not cash back). A downgrade credit is the same kind of exception to
+  D9 as the seat credit below; it is not changed by this PR. Test mode: not
+  checked: test ☐.
 - **Team seats.** `sync_team_subscription_quantity` sends
   `proration_behavior="create_prorations"` when membership changes. Removing a
   member mid-period leaves a credit against the next invoice for the unused
@@ -636,8 +642,10 @@ Where the policy is wired into Stripe:
 
 - **Customer portal → terms link**: the portal configuration's
   `business_profile.terms_of_service_url` points at
-  `https://genosai.dev/legal`. Test mode is set; live mode (after the
-  page deploys): dashboard (Test mode OFF) → Settings → Billing →
+  `https://genosai.dev/legal`. Test mode is set. **Live mode, checked 2026-11-21:
+  already `https://genosai.dev/legal`** (privacy URL `https://genosai.dev/privacy`);
+  when the interim terms page (MIP-1843) is live, decide whether it should point
+  at `/terms` instead. To change it: dashboard (Test mode OFF) → Settings → Billing →
   Customer portal → Business information, or via API on the default
   `billing_portal.Configuration`.
 - **Checkout consent checkbox** (`STRIPE_TOS_CONSENT=true`): adds the
