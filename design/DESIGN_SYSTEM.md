@@ -187,11 +187,28 @@ no header control outside the screen or overlapping another.
   they are 44 × 44 px.
 - The app's body has a minimum width on phones (`index.css`). The public pages
   lift it while they are mounted (`body.lp-body`), so they reflow to 195 px.
-  The **signed-in app** keeps its own floor; its supported minimum is set by
-  [#MIP-1855](task:2904) and recorded when that lands.
+  The **signed-in app** keeps its own floor: 320 CSS px, see the next section
+  ([#MIP-1855](task:2904)).
 
 Not measured: a real phone at 200% system text (only the layout width was
 emulated), and screen readers at these widths.
+
+## Signed-in app: supported minimum (MIP-1855)
+
+The signed-in app is supported down to **320 CSS px** (the WCAG 1.4.10 reflow
+width). On phones (below 480 px) its layout is never narrower than 320 px, so no
+control is cut off. Below 320 px the app scrolls sideways, and every control
+stays reachable by scrolling.
+
+- Checked on the home, tasks, notes, inbox, chat and plans screens, signed in,
+  at 320 px: no page overflow, no control cut off. Message previews keep their
+  ellipsis; the plans table scrolls inside itself.
+- At 280 and 195 CSS px the page scrolls sideways (40 px and 125 px). Nothing is
+  cut off inside that layout.
+- Not done: reflowing the app to a 195 px window. That needs the chat row (its
+  trailing group does not shrink), the notes folder label, the
+  desktop-notification banner and the chat activity badge reworked. That is a
+  UI decision, not a fix.
 
 ## Verification
 
