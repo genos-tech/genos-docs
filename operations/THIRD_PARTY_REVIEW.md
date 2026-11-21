@@ -40,7 +40,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | Tavily | The agent's web-search query | Yes, while the web tool ships | Exfiltration path, guarded by a tripwire |
 | Stripe | Account email, name, ids, plan | Yes | MIP-767 decided: the email stays (Stripe requires it). Account deletion does not touch the Stripe customer (§3.6) |
 | Resend | Recipient, subject, message excerpts | Yes | Excerpts, not only addresses |
-| PostHog | User id, team id, role, page path (the team name is no longer sent, MIP-864) | Questionable | On by default, with an **opt-out** in Settings; no opt-in prompt. Decided: keep default-on |
+| PostHog | User id, team id, role, page path (the team name is no longer sent, MIP-864) | Questionable | **Off until the visitor accepts** (banner on marketing pages, one prompt in the app; Settings to change). Nothing loads or is stored before Accept (§3.8) |
 | GIPHY | Search term; users' browsers fetch the media | Optional feature | Browser contacts GIPHY's CDN directly |
 | GitHub | OAuth identity; with "connect": `repo` scope | Yes (feature) | Broad scope, read-only by app logic only |
 | Google OAuth and Calendar | Identity; calendar events | Yes (feature) | Read/write scope |
@@ -212,40 +212,27 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 
 ### 3.8 PostHog (analytics)
 
-- **Receives** (`genos-frontend/src/services/analytics.ts`,
-  `useAnalyticsIdentity.ts`, `useAnalyticsPageviews.ts`, `demoFunnel.ts`):
-  - `identify(userId, { teamId, role })`. The user id is stable. The team
-    **name** is a customer-chosen name and is **no longer sent** (MIP-864,
-    genos-frontend #573; before that it was in the payload). **Already-stored
-    `teamName` person properties stay in PostHog until removed in its
-    dashboard** (operator).
-  - `$pageview` with `path` only (no query string or hash). Whether route
-    paths themselves embed ids is `TBD`.
-  - Demo-funnel events: `demo_started` (language), `demo_completed` (origin
-    of the question, elapsed time, source count), `demo_start_failed`
-    (reason).
-  - Autocapture and session recording are **off**.
-  - Storage: `localStorage+cookie`. The host in the docs' example is
-    `https://us.i.posthog.com` ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md));
-    the live value is `TBD (operator)`.
-- **Needed:** questionable. It measures the demo funnel; nothing in the
-  product depends on it. `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` unset
-  switch it off entirely (`main.tsx`).
+Consent-gated in code since genos-frontend [#1051](https://github.com/genos-tech/genos-frontend/pull/1051), [#1055](https://github.com/genos-tech/genos-frontend/pull/1055), [#1064](https://github.com/genos-tech/genos-frontend/pull/1064) and [#1065](https://github.com/genos-tech/genos-frontend/pull/1065) (all merged 2026-11-20 and 2026-11-21). This section describes `genos-frontend` `origin/main` as of 2026-11-21. The banner and prompt wording is still draft (see Flags).
+
+- **Before "Accept" (marketing pages and the app):** the library is not loaded, and there is no PostHog request, cookie or web storage. `AnalyticsRouteGate.tsx` calls `analytics.startWithConsent()` / `analytics.init()` only when the stored choice says "accepted"; `analytics.ts` `start()` returns early otherwise. The only record kept is the choice itself, `genos-marketing-consent:v1` = `{ "choice": "accepted" | "rejected", "v": 1 }` (`services/consentStorage.ts`): no identifier, no date. The Settings preference `genos-analytics-preferences:v1` = `{ enabled }` is written when the choice changes (`chooseConsent`, `services/marketingConsent.ts`).
+- **What is sent after "Accept"**, from the events the code emits:
+  - Marketing pages (`services/marketingFunnel.ts`): `$pageview` (`path`, `lang`); `cta_clicked` (`cta` name from a `data-cta` attribute, `page`, `lang`, sent with `sendBeacon`); `signup_completed` (`method`: email, invite, google, github or oauth; no email, name or id).
+  - The app: `$pageview` with `path` only (`hooks/common/useAnalyticsPageviews.ts`); `identify(userId, { teamId, role })` (`hooks/common/useAnalyticsIdentity.ts`; the team name is no longer sent, MIP-864 / genos-frontend #573; already-stored `teamName` properties stay in PostHog until removed in its dashboard, operator); the demo-funnel events `demo_started`, `demo_completed`, `demo_start_failed` (`services/demoFunnel.ts`).
+  - Campaign values (first touch, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`) are added only from the allow-list and length check in `services/analyticsSanitize.ts`, and only for the visit (sessionStorage `genos-first-touch-utm:v1`, cleared on Reject).
+  - Autocapture and session recording are off; the library's own pageview capture is off (`capture_pageview: false`). Heatmaps, dead clicks, exceptions, performance capture, surveys, conversations, product tours and web experiments are also off on a marketing start.
+- **What the library stores after "Accept"** (named from posthog-js 1.445.4 in the code comments): a random browser id (`$device_id`), a session id and window id, `$user_state`, a rate-limit counter, and SDK debug fields. Cookie and web storage use `ph_<key>_posthog` and related keys (`persistence: "localStorage+cookie"`). Turning analytics off or rejecting deletes them (`analytics.forgetStoredIdentifiers`). The landing URL and referrer are not kept in the browser (`save_referrer: false`, `save_campaign_params: false`, and `$client_session_props` removed after each capture; MIP-1778, MIP-1798). Feature flags are off (`advanced_disable_flags: true`, no `/flags/` request; MIP-1798).
+- **Sanitizer (`before_send`, `services/analyticsSanitize.ts`):** a URL loses its query string and hash; a referrer is cut to its origin; campaign parameters the library lifts from the address, and the browser language and timezone, are dropped (MIP-1741). A marketing start also drops the device fields: user agent, browser, OS, device type, screen and viewport size, page title (`sanitizeMarketingCaptureResult`). In the app the device fields are still sent (`sanitizeCaptureResult`); the privacy page does not list them, and the request address is seen by PostHog's server.
+- **The consent UI:**
+  - Marketing pages: `ConsentBanner` (`lp/kit/ConsentBanner.tsx`), a region above the header, shown while no choice is stored and analytics is not switched off (`consentNeeded()`, read in `lp/kit/LpShell.tsx`). Accept and Reject have the same size. A footer control in `LpShell.tsx` reopens the choice.
+  - The app: `AnalyticsConsentPrompt` (`components/layout/AnalyticsConsentPrompt.tsx`, MIP-1781, genos-frontend #1065) asks once, on the first app load with no stored choice; it is a region, not a dialog. Settings > Privacy & analytics changes it at any time. Its own comment records the rule: analytics is off until "Accept", for everyone, with no location lookup.
+  - The strings in both are draft (`TODO(copy)`). Counsel's wording and the privacy-page row are pending (MIP-1800); the code strings are not approved text.
+- **Performance recorder** (`services/perf/startPerfRecorder.ts`, MIP-957, started in `App.tsx`): sends a few timing numbers to the API's `/client-perf/` with the access token, not to PostHog. It sends only while `analytics.isEnabled()` is true, which needs a stored "accepted" and the switch on (`analytics.ts`). It follows the PostHog switch: off until Accept.
+- **Needed:** questionable. It measures the demo and marketing funnels; nothing in the product depends on it. Unset `VITE_POSTHOG_KEY` or `VITE_POSTHOG_HOST` and it is off entirely (`analytics.ts` `isConfigured()`).
 - **Flags:**
-  - **On by default**, with an opt-out in Settings, Privacy & analytics; the
-    preference is read before React mounts and persisted in `localStorage`.
-  - **No consent prompt** before the first capture was found in
-    `genos-frontend/src` (a search for cookie or consent banners returned
-    nothing). Whether that is acceptable for EU/UK visitors is `TBD (legal
-    review)`.
-  - **Decided (2026-11-02): keep default-on with the opt-out**, and be
-    truthful about it. The Settings text no longer says "anonymous" (the data
-    is tied to a user id) and says it is on by default; the privacy page
-    describes the same. An opt-in prompt for regimes that require one is still
-    `TBD (legal review)`.
-- **DPA:** the page at <https://posthog.com/dpa> exists and is titled "DPA";
-  its full text could not be read through the fetch tool, so treat it as
-  `TBD` until you open it. Accepted: `TBD`.
+  - **Changed:** the 2026-11-02 decision (default on with an opt-out) no longer holds. Analytics is off until "Accept", on the marketing pages and in the app. A Settings "off" still wins.
+  - Open, not decided here: the banner and prompt wording and the privacy-page row (counsel pending, MIP-1800). Whether route paths embed ids is `TBD`.
+- **Storage and host:** `localStorage+cookie`. The host comes from `VITE_POSTHOG_HOST`; the live value is `TBD (operator)`.
+- **DPA:** the page at <https://posthog.com/dpa> exists and is titled "DPA"; its full text was not read, so `TBD`. Accepted: `TBD`.
 
 ### 3.9 GIPHY (GIF picker)
 
@@ -334,10 +321,10 @@ should be named in the privacy notes as a customer-directed transfer.
    stays, Stripe requires it. Account deletion leaves the Stripe customer;
    decided to keep it for now and say so on the privacy page (§3.6, MIP-874).
 3. ~~**PostHog is on by default and identifies users with a team name**
-   (MIP-864).~~ Decided 2026-11-02: default-on with the opt-out stays; the
-   team name is no longer sent (the team id is); the Settings and privacy-page
-   wording is corrected. Open: remove stored `teamName` properties in PostHog,
-   and the EU/UK opt-in question (§3.8).
+   (MIP-864).~~ Decided 2026-11-02: default-on with the opt-out; the team name
+   is no longer sent (the team id is). Superseded in code by the consent gate
+   (§3.8): analytics is off until Accept. Open: remove stored `teamName`
+   properties in PostHog; the banner and prompt wording (counsel, MIP-1800).
 4. **Cohere** is probably dead; delete the key if so (§3.4).
 5. **The privacy page is out of date** (`genos-frontend/src/lp/PrivacyPage.tsx`).
    It lists Stripe, Google Cloud / Railway, Gemini, Claude, Tavily, PostHog
