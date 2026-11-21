@@ -148,7 +148,7 @@ this paragraph and the test's constants together.
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
-| `get_note` | A note's full body, and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies, and whether it is resolved |
+| `get_note` | A note's full body, and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies (with `via` on a comment an AI app wrote), and whether it is resolved |
 | `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
 | `list_note_access` | Who can open one note and with what role (owner, editor, viewer), whether you may change it, and for a note filed in a Team Notes folder, which folder (§3.2) |
 | `get_note_history` | A note's saved versions, newest first (who, when, a short preview), or one version in full with `version_no` — what `restore_note_version` takes (§3.2) |
@@ -225,6 +225,18 @@ says how many were left out. At most 50 threads and 4,000 characters a
 comment. If genos-collab can't be reached the body still comes back, with
 `comment_threads: null` and a note saying so, never an empty list, so "no
 comments" and "couldn't read them" never look alike.
+
+**Which comments an AI app wrote** (MIP-1759, genos-collab #36, genos-api #988). A comment written with
+`comment_on_note` or `reply_to_note_comment` carries the reduced `metadata.via` (§3.20). Collab's
+`read-threads` now hands it back as the comment's `via`, and `get_note` puts it on the comment as
+`via: {kind, app?}`: the kind (`api_key`, `oauth`, `app`, `agent`) and, for a connected app, its
+official family (`claude`, `chatgpt`), the same for every reader. A key's name, prefix or id, a
+connection id and a client's name are never shown, to a colleague or to the key's own owner, and a value
+that is not exactly that shape (an unknown kind, a family that is not official, anything but a dict)
+shows nothing, because a note's Yjs document is data an editor can write. A comment a person typed has
+no `via` key. **MCP only:** the in-app `fetch_note` shares the reader and is byte-identical to before
+(`include_via` is off unless the MCP layer asks); nothing the in-app model reads changed. A browser
+cannot forge the mark on a live document: collab strips `via` from what a client writes (MIP-1752).
 
 This is **MCP only**: the registry tool the in-app agent shares is unchanged,
 because adding output there changes what the in-app model sees and so waits
@@ -403,8 +415,8 @@ nobody has opened answers 404.
   It carries `metadata.via` (§3.20): only the **reduced** form
   `{kind, app?}` is written, because the whole Yjs document goes to every reader of the note;
   a key's name, prefix or a connection id is never written, and collab refuses any other
-  `metadata`. The editor does not read comment `metadata`, so the mark is not drawn in the
-  comment sidebar today.
+  `metadata`. `get_note` shows the mark to MCP readers (above, MIP-1759); the editor does not
+  read comment `metadata`, so it is not drawn in the comment sidebar today.
 - **Safe against an old collab.** An older collab answers any unknown path `200 OK` (plain
   text), so the api does not take a 200 as success: it needs a JSON body with `ok: true` and
   a `commentId` (reply) or `resolved` (resolve). Anything else is the tool error "Replying to
@@ -2521,6 +2533,7 @@ the client's name, which is free text the registrant picks (registration is open
 | --- | --- | --- |
 | Task history and progress feeds | `GET /api/v2/task/activity/`, `/task/progress/`: `metadata.via` | merged (#758, #852) |
 | Task comments | `GET /api/v2/task/comment/`: `via` per comment | merged (#760, #852) |
+| Note comments, MCP `get_note` readers only | `comment_threads[].comments[].via` = `{kind, app?}` from the comment's stored `metadata.via`, re-checked on the way out | genos-collab #36, genos-api #988 (MIP-1759); not in the in-app `fetch_note`; no screen draws it |
 | Inbox items (a join-request answer given through an app, the one place an app's write files an inbox item) | `itemOptionals.via` = `{kind, app?}`, stored reduced | api merged (#856); no screen draws it yet |
 | Activity cards: mention, comment, assignment | `Activity.meta.via` = `{kind, app?}`, stored reduced; `GET /api/v3/activities/` and the `activity.created` push | api #864 and frontend #973 (open) |
 | The "your AI app did X" notice (surface 10), owner only | `meta.appFamily`: `claude` or `chatgpt`, absent otherwise; not subject to the switch, since only the owner gets the row | api #865 and frontend #973 (open) |
