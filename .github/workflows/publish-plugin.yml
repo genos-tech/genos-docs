@@ -31,6 +31,8 @@ concurrency:
 jobs:
   publish:
     name: copy the plugin to genos-claude-plugin
+    # Dispatch can pick any branch in the UI; only main may publish (MIP-1930).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -48,9 +50,12 @@ jobs:
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
           set -euo pipefail
-          # --check always exits 0 and prints ::warning:: lines; any line means the copy is stale.
-          if python3 scripts/sync_plugin_skills.py --check | tee check.log | grep -q '^::warning'; then
-            cat check.log
+          # --check exits 0 and prints ::warning:: lines on a difference. Fail closed: a crash of
+          # the script (non-zero exit) fails this step, and so does a run that did not print the
+          # "matches" line, so a broken check can never count as a clean one.
+          python3 scripts/sync_plugin_skills.py --check > check.log
+          cat check.log
+          if grep -q '^::warning' check.log || ! grep -q 'matches skills/' check.log; then
             echo "::error title=plugin copy stale::Run scripts/sync_plugin_skills.py and commit the result first."
             exit 1
           fi
@@ -63,6 +68,28 @@ jobs:
           token: ${{ secrets.PLUGIN_REPO_TOKEN }}
           path: public
 
+      - name: Require a version bump when the plugin content changed
+        if: env.PLUGIN_REPO_TOKEN != ''
+        run: |
+          set -euo pipefail
+          # A content change under the same version never reaches installed copies. The README is
+          # maintainer-only and is not published, so it does not count.
+          if diff -rq --exclude README.md --exclude '.DS_Store' \
+               plugins/genos-claude-plugin public/plugins/genos > /dev/null; then
+            echo "The plugin content is unchanged; no version bump needed."
+            exit 0
+          fi
+          new=$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)
+          old=$(jq -r '.version // empty' public/plugins/genos/.claude-plugin/plugin.json 2>/dev/null || true)
+          if [ -z "$new" ] || [ "$new" = "null" ]; then
+            echo "::error title=no plugin version::plugin.json has no version."
+            exit 1
+          fi
+          if [ -n "$old" ] && [ "$new" = "$old" ]; then
+            echo "::error title=bump version::The plugin content changed but plugin.json version is still ${new}. Bump it (and add a skills/CHANGELOG.md line) in the same PR."
+            exit 1
+          fi
+
       - name: Copy the plugin folder (README.md stays maintainer-only)
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
@@ -70,6 +97,13 @@ jobs:
           mkdir -p public/plugins/genos
           rsync -a --delete --exclude README.md --exclude '.DS_Store' \
             plugins/genos-claude-plugin/ public/plugins/genos/
+          # Keep the marketplace entry's version in step with plugin.json (single source of truth).
+          mp=public/.claude-plugin/marketplace.json
+          if [ -f "$mp" ]; then
+            new=$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)
+            jq --arg v "$new" '(.plugins[]? | select(.name == "genos") | .version) |= $v' "$mp" > "$mp.tmp"
+            mv "$mp.tmp" "$mp"
+          fi
 
       - name: Commit and push when the plugin changed
         if: env.PLUGIN_REPO_TOKEN != ''
@@ -78,7 +112,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A plugins/genos
+          git add -A plugins/genos .claude-plugin
           if git diff --cached --quiet; then
             echo "The public plugin already matches genos-docs at ${GITHUB_SHA}."
             exit 0
