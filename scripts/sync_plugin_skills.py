@@ -39,7 +39,10 @@ def source_files() -> dict[str, Path]:
     out: dict[str, Path] = {}
     for skill in skill_dirs():
         for path in sorted(skill.rglob("*")):
-            if not path.is_file() or any(part in SKIP_NAMES or part.startswith(".") for part in path.parts):
+            # Test the path relative to skills/, never the absolute one: a checkout under a dot
+            # folder (~/.claude/worktrees/..., ~/.cache/...) must not look empty (MIP-1929).
+            rel_parts = path.relative_to(SKILLS).parts
+            if not path.is_file() or any(part in SKIP_NAMES or part.startswith(".") for part in rel_parts):
                 continue
             out[path.relative_to(SKILLS).as_posix()] = path
     return out
@@ -67,8 +70,11 @@ def differences() -> tuple[list[str], list[str], list[str]]:
 def sync() -> list[str]:
     """Copy and prune. Returns a human line per action taken."""
     actions: list[str] = []
-    missing, changed, extra = differences()
     src = source_files()
+    if not src:
+        # An empty source set is never a real state: refuse to prune the plugin against it.
+        raise SystemExit("error: no shareable skill files found under skills/; refusing to remove anything")
+    missing, changed, extra = differences()
     for rel in missing + changed:
         dest = PLUGIN_SKILLS / rel
         dest.parent.mkdir(parents=True, exist_ok=True)

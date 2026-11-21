@@ -15,6 +15,7 @@ on:
       - skills/**
       - plugins/genos-claude-plugin/**
       - scripts/sync_plugin_skills.py
+      - scripts/test_sync_plugin_skills.py
       - .github/workflows/plugin-skills-check.yml
   push:
     branches: [main]
@@ -22,6 +23,7 @@ on:
       - skills/**
       - plugins/genos-claude-plugin/**
       - scripts/sync_plugin_skills.py
+      - scripts/test_sync_plugin_skills.py
       - .github/workflows/plugin-skills-check.yml
   workflow_dispatch:
 
@@ -43,3 +45,6 @@ jobs:
       - name: Compare the plugin's skills with skills/
         continue-on-error: true
         run: python3 scripts/sync_plugin_skills.py --check
+
+      - name: Test the sync script (a failure here is real, unlike the warn-only compare)
+        run: python3 -m unittest scripts/test_sync_plugin_skills.py
