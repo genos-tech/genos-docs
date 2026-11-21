@@ -15,6 +15,12 @@ had to be pasted into the client's own standing instructions.
 
 ## genos-setup
 
+### genos-setup v0.2.1 (2026-11-21)
+Changed: the plan check now says that a new account gets its first month of Core free once its email
+address is verified (`skills/genos-setup/SKILL.md`). Real situation: the first-month Core offer went
+live in production on 2026-11-21, while the skill still said never to mention a trial or a free month,
+and the public plugin README (genos-tech/genos-claude-plugin) states the offer. The two now agree.
+
 ### genos-setup v0.2 (2026-11-21)
 Changed: the connection steps, the plan check, the assignee of the first plan, and the members step
 (`skills/genos-setup/`, `references/first-run.md`, `skills/CLAUDE_MD_SETUP.md`, the plugin README).
