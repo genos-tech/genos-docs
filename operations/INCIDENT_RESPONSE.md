@@ -285,7 +285,14 @@ Other levers on one user:
   new ones afterwards.
 - **Delete the account:** `origin/services/account_deletion.py` (soft-delete
   and anonymise; `AccountDeletionView`). Irreversible; for erasure requests,
-  **not** for containment.
+  **not** for containment. It does not reach PostHog: a person who used the
+  signed-in app stays there (user id, team id, role, page paths) until you
+  delete them by hand. For an erasure request, open the PostHog project, find
+  the person by the user id from the deleted account (the id still exists in
+  our database, the email does not), choose Delete person and tick "delete
+  events too". Do this in the same sitting as the account deletion and write
+  the date on the request. No code does it yet (MIP-1794: a server-side delete
+  needs a new production secret, so it waits for a decision).
 - **Sign everyone out:** rotate `JWT_SECRET_KEY` (§4.1).
 
 ### 5.3 A tenant (team)
