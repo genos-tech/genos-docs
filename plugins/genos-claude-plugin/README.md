@@ -7,7 +7,18 @@ plugin) with three workflow skills: `genos-workflow` for day-to-day work on task
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
 
-## Install in three steps
+## Install
+
+The public copy of this plugin lives in [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin)
+Install from there; this folder is the source, and `.github/workflows/publish-plugin.yml` copies it
+to that repo on each change to `skills/` or this plugin.
+
+- **Claude Code:** `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos`.
+- **claude.ai or Claude Desktop:** download `genos-claude-plugin.zip` from the public repo's latest release.
+
+The steps below are the same for every install.
+
+### Three steps after install
 
 1. **Add the plugin.** In claude.ai open **Customize → Plugins**, choose **Add** and upload the plugin
    (the `genos-claude-plugin` folder zipped). In Claude Code, load the folder with
@@ -49,13 +60,18 @@ the terms in the app.
 ## Versions and updates
 
 The plugin version is in `.claude-plugin/plugin.json`. The skills in `skills/` are copies of the skills
-maintained in the `genos-docs` repository under `skills/`; a script keeps the two in step. To update the
-skills, reinstall or update the plugin.
+maintained in the `genos-docs` repository under `skills/`; a script keeps the two in step. Users receive a change
+only when the plugin version changes: bump `version` in `.claude-plugin/plugin.json` in the same PR, and the
+public repo's release tag must match it (its release workflow checks that). To update the skills, reinstall or
+update the plugin.
 
 ## For maintainers
 
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
 - The MCP endpoint lives in `.mcp.json`. It is a public URL, and it must never contain a key or token.
+- Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
+  (`plugins/genos/`, README excluded). It needs the `PLUGIN_REPO_TOKEN` secret; without it the job warns and does nothing.
+  The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here.
 - Check the plugin with `claude plugin validate --profile directory ./plugins/genos-claude-plugin` before
   you submit it anywhere.

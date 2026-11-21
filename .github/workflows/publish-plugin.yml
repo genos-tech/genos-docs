@@ -1,0 +1,87 @@
+name: publish-plugin
+
+# Publishes the Claude plugin to the public repository genos-tech/genos-claude-plugin (MIP-1870).
+# The plugin source stays here (plugins/genos-claude-plugin/, skills/ via scripts/sync_plugin_skills.py).
+# On a change under those paths, on main, this job copies the plugin folder into the public repo
+# (plugins/genos/) and pushes it to that repo's main branch. The public repo's README, LICENSE,
+# marketplace file and release workflow live only there; this job never touches them.
+#
+# It needs one repository secret, PLUGIN_REPO_TOKEN: a fine-grained token (or deploy key) with
+# Contents: read and write on genos-tech/genos-claude-plugin only. Until the secret exists the job
+# logs a warning and exits green, so merging this file before the public repo exists is safe.
+# Publishing a release (a tag) is a separate, manual step in the public repo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - skills/**
+      - plugins/genos-claude-plugin/**
+      - scripts/sync_plugin_skills.py
+      - .github/workflows/publish-plugin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-plugin
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: copy the plugin to genos-claude-plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PLUGIN_REPO_TOKEN: ${{ secrets.PLUGIN_REPO_TOKEN }}
+    steps:
+      - name: Stop quietly when the token is not set yet
+        if: env.PLUGIN_REPO_TOKEN == ''
+        run: echo "::warning title=publish skipped::PLUGIN_REPO_TOKEN is not set; the public plugin repo was not updated."
+
+      - name: Check out genos-docs
+        if: env.PLUGIN_REPO_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Refuse to publish a plugin copy that is out of step with skills/
+        if: env.PLUGIN_REPO_TOKEN != ''
+        run: |
+          set -euo pipefail
+          # --check always exits 0 and prints ::warning:: lines; any line means the copy is stale.
+          if python3 scripts/sync_plugin_skills.py --check | tee check.log | grep -q '^::warning'; then
+            cat check.log
+            echo "::error title=plugin copy stale::Run scripts/sync_plugin_skills.py and commit the result first."
+            exit 1
+          fi
+
+      - name: Check out the public plugin repo
+        if: env.PLUGIN_REPO_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: genos-tech/genos-claude-plugin
+          token: ${{ secrets.PLUGIN_REPO_TOKEN }}
+          path: public
+
+      - name: Copy the plugin folder (README.md stays maintainer-only)
+        if: env.PLUGIN_REPO_TOKEN != ''
+        run: |
+          set -euo pipefail
+          mkdir -p public/plugins/genos
+          rsync -a --delete --exclude README.md --exclude '.DS_Store' \
+            plugins/genos-claude-plugin/ public/plugins/genos/
+
+      - name: Commit and push when the plugin changed
+        if: env.PLUGIN_REPO_TOKEN != ''
+        working-directory: public
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A plugins/genos
+          if git diff --cached --quiet; then
+            echo "The public plugin already matches genos-docs at ${GITHUB_SHA}."
+            exit 0
+          fi
+          git commit -m "Sync plugin from genos-docs ${GITHUB_SHA}"
+          git push origin HEAD:main

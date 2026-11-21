@@ -67,7 +67,11 @@ Other setup-type skills (also not written): a daily and weekly review.
 - **Claude Code:** copy the skill folder (for example `genos-workflow/`) into a
   `.claude/skills/` folder of your project, or into `~/.claude/skills/` for all projects.
   Install `genos-workflow` plus the role skills that match your work.
-- **Claude (web/desktop):** zip the skill folder (the folder itself at the top of the zip,
+- **Claude plugin (easiest):** the three `genos-*` skills ship in the public plugin
+  [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin): in Claude Code run
+  `/plugin marketplace add genos-tech/genos-claude-plugin` then `/plugin install genos@genos`; for claude.ai or
+  Desktop, upload the release zip under Customize, Plugins. Those copies are generated from this folder.
+- **Claude (web/desktop), by hand:** zip the skill folder (the folder itself at the top of the zip,
   containing `SKILL.md`) and add it under Settings, Skills.
 - Connect the Genos connector first; the skill only helps when the tools are there.
 - To make the core rules apply in every session, paste the block in
@@ -98,7 +102,9 @@ The skills are meant to be refined by using them in real work.
    warn-only check (`.github/workflows/core-rules-check.yml`) reports a difference; it blocks nothing.
    Any other change to a skill needs no genos-api change.
 7. Then run `python3 scripts/sync_plugin_skills.py` to copy the change into the Claude plugin
-   (`plugins/genos-claude-plugin/skills/`), and commit both. A warn-only check
+   (`plugins/genos-claude-plugin/skills/`), and commit both. Merging it also publishes the plugin to the public
+   repo `genos-tech/genos-claude-plugin` (`.github/workflows/publish-plugin.yml`). Users only get the change when the
+   plugin `version` in `plugins/genos-claude-plugin/.claude-plugin/plugin.json` also changes, so bump it in the same PR. A warn-only check
    (`.github/workflows/plugin-skills-check.yml`) reports a copy that is out of step. Never edit the
    plugin's copy by hand.
 
