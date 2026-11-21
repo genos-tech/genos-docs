@@ -336,8 +336,8 @@ If the plugin regenerates its own password from the dashboard instead, that
 is a plain password change: do it right after a redeploy of everything that
 references it, and expect reconnect failures until the redeploys finish.
 
-The plain change was done once, on 2026-11-21 (MIP-1796), and no request
-failed: `ALTER ROLE` ran in a Django shell over `railway ssh` (no TCP proxy
+The plain change was done once, on 2026-11-21 (MIP-1796), with about two
+minutes between the password change and the first redeploy: `ALTER ROLE` ran in a Django shell over `railway ssh` (no TCP proxy
 and no psql needed; `SET log_statement = 'none'` first, so the password is
 not written to the server log), `POSTGRES_PASSWORD` was set on the Postgres
 service with `--skip-deploys` (setting it does not change the role's
