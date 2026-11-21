@@ -1,5 +1,7 @@
 # 利用規約 / Terms of Service — DRAFT
 
+> **Status 2026-11-21:** the interim v1 is live at https://genosai.dev/terms (genos-frontend `src/lp/TermsPage.tsx`), approved by Ken; counsel review is due at the first paying user (MIP-1844). This file stays the counsel draft.
+
 > ⚠️ **DRAFT — 弁護士レビュー前。公開禁止。**
 > This is a working draft for counsel review, NOT legal advice and NOT
 > yet publishable. Decisions embedded here (Japanese operative text +
