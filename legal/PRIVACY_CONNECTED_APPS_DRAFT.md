@@ -49,6 +49,13 @@ deleted with the account and exported (sections 2.1, 3.5; question 15 is answere
 complete list of the companies that process data is proposed (sections 2.3, 3.11; new
 question 16). Nothing here is approved by counsel.
 
+
+**Corrected 2026-11-22** (task MIP-1931), a factual sync with no new legal wording, read in genos-api
+`origin/main` `origin/services/account_export.py`: the "Data export, what it carries" paragraph in
+section 3.5 said `task_body_attachments` carries file type and size (it carries only task id, file
+name and time; type and size are in `message_attachments` only) and did not list `workspace_changes`
+(MIP-1758; 5,000 rows; project, sprint, label and tag changes the member made). Both are now
+stated as the code does them. Nothing else in that paragraph changed.
 ---
 
 ## 1. Where this would go, and what it has to sit beside
@@ -577,15 +584,19 @@ notices (`#827` description; question 15).
 key it had, unchanged, and adds these keys after them, each only the member's own rows:
 `ai_questions` (question, answer, status, time), `ai_feedback` (thumb and comment),
 `message_reactions` (reactions the member made, not reactions on their messages),
-`message_attachments` and `task_body_attachments` (file name, type, size, message or task id; never
-the file), `task_history` (changes the member made to a task; old and new value only for
+`message_attachments` (file name, type, size, time, message id; never the file),
+`task_body_attachments` (file name, time, task id; no type and no size; never the file),
+`workspace_changes` (changes the member made to projects, sprints, labels and tags: time, team,
+project, what was changed and the action, the names of the fields changed but never their values,
+and the source, "kind" and app), `task_history` (changes the member made to a task; old and new value only for
 title, status, priority, effort and the two dates, never for assignee, reporter, tags or
 description), `security_events` (their own sign-ins and account actions: time, action, source, IP,
 user agent), `api_keys` (name, prefix, scope, dates; never the key or its hash), `connected_apps`
 (AI apps: app name, scope, teams, dates) and `connected_accounts` (provider, address there, scopes;
 never a token). `more_counts` counts them and `export_limits` says, per set, the row limit and
 whether the set was cut to its newest rows. Limits: 2,000 AI questions; 20,000 task-history rows;
-5,000 each of feedback, reactions, attachments and security events; 1,000 API keys and connected
+5,000 each of feedback, reactions, message attachments, task-body attachments, workspace changes
+and security events; 1,000 API keys and connected
 apps; 100 connected accounts. Not yet exported: flags, reminders, pins, mentions, push
 subscriptions, the credit ledger, note versions, chat and task notes the member wrote, and
 task-file attachments (the row records no uploader, so they cannot be told from someone else's).
