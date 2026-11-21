@@ -57,7 +57,7 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
 
 | # | Blocker | Who | Where it is |
 | --- | --- | --- | --- |
-| 1 | **No terms of service page.** `https://genosai.dev/terms` answers HTTP 200 only because the frontend rewrites every path to `index.html` (`public/serve.json`); the app has no `/terms` route (`src/main.tsx`), so a visitor sees the not-found page. The same is true of `/support`, `/help` and `/contact`. The terms exist only as `legal/TERMS_OF_SERVICE_DRAFT.md`, marked not for publication before counsel reviews it. OpenAI requires an HTTPS terms URL for an MCP plugin. Since 2026-11-14 the sign-up form's consent checkbox links its "Terms of Service" to `/legal` until a `/terms` page exists (genos-frontend #955, constant `TERMS_PATH`); that constant changes with the page. | Ken (counsel), then a frontend PR | genos-docs `legal/`, genos-frontend `src/main.tsx` |
+| 1 | **Done 2026-11-21.** The interim Terms of Service v1 is live at `https://genosai.dev/terms` (Japanese operative, English under each article; genos-frontend #1091 and #1092, flag `VITE_SHOW_TERMS_PAGE` on in production; checked in a headless browser at 390 and 1440 px, ja and en: the terms render, not the not-found page). The sign-up consent link points to `/terms`. Ken approved the interim text on 2026-11-21. Counsel's full review is due at the first paying user (MIP-1844), so the text may change before a listing goes in. Before 2026-11-21 `/terms` answered HTTP 200 for every path (`public/serve.json` rewrites to `index.html`) and showed the not-found page. | Done; counsel review at the first paying user | genos-frontend `src/lp/TermsPage.tsx`, `src/lp/termsContent.ts` |
 | 2 | **Done (2026-11-14 check).** `/support` exists (`src/lp/SupportPage.tsx`, route in `src/main.tsx`) and `plugin.json` has `supportURL` `https://genosai.dev/support` (genos-platform `df57f5f`). The text that follows is the 2026-11-07 state. **No support page.** OpenAI requires an HTTPS customer support page. The only support contact on the site is the address `genos.support@genosai.dev` (landing page, `/privacy`, `/legal`); a mailto link is not a page. `supportURL` is therefore left out of `plugin.json`. Options for Ken: build a `/support` page (preferred), or use `/legal` for now (it shows the address). Also note `src/features/billing/PlansHome.tsx` (line 57) uses a different address, a Gmail one, for Enterprise enquiries; the rest of the site uses the genosai.dev one. | Ken | genos-frontend |
 | 3 | **Merged 2026-11-07;** what is left is giving the deployment the portal's value (checklist step 11). **The domain-verification route is not merged.** genos-api #636 (`/.well-known/openai-apps-challenge`) is open. It serves nothing until the deployment is given the value the portal shows, so it can only be finished after step 11 of the checklist shows that value. | Ken | genos-api #636 |
 | 4 | **OAuth must be on in production.** `MCP_OAUTH_ENABLED` is off unless it is set ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)), and with it off every OAuth route answers 404, so the portal cannot connect. It was on when claude.ai connected to production on 2026-11-07 (MIP-1080); **confirm it still is** before the portal connects. | Ken | runbook |
@@ -97,7 +97,7 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
    a reviewer can open it without signing in, and keep the link.
 7. Put the video link in `chatgpt-plugin/plugin.json` under
    `extensions.com.openai.review.demo_recording_url`, or enter it in the portal. The
-   support URL is already in; add the terms URL once it exists.
+   support URL and the terms URL (`termsOfServiceURL`, live since 2026-11-21) are already in.
 
 **In the OpenAI portal** (`https://platform.openai.com/plugins`)
 
@@ -441,7 +441,7 @@ genos-frontend `1dd0f682`. None is fixed by this page; each needs a decision.
 | Category | Productivity |
 | Website | https://genosai.dev |
 | Privacy policy | https://genosai.dev/privacy |
-| Terms of service | https://genosai.dev/terms (**does not exist yet**, blocker 1) |
+| Terms of service | https://genosai.dev/terms (live since 2026-11-21, interim v1; blocker 1 done) |
 | Support | https://genosai.dev/support |
 | Starter prompts | What are my overdue tasks in Genos?; Catch me up on my Genos workspace.; Search my Genos notes for the launch plan. |
 | Icon | `genos-frontend/public/icons/icon-512.png`, copied into the ZIP |
