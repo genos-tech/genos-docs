@@ -591,21 +591,46 @@ public route, ja operative text + en summary). Policy in force:
 
 - Cancel anytime (portal); effective **at period end**; paid features
   stay until then; no further charges.
-- **No prorated refunds mid-period by default.** Erroneous / duplicate
-  charges (or operator goodwill): handled individually via
-  genos.support@genosai.dev.
+- **No refund for a started month** (policy D9, Ken, 2026-11-21). Cancel
+  any time; the plan ends at the end of the paid period.
+- **Refunds only for erroneous or duplicate charges**, decided case by case
+  by support review (genos.support@genosai.dev) and refunded on that charge.
+  This is not a prorated refund: no partial amount is computed for unused days.
 - Prices stated on the page (¥1,200 / ¥2,500 / ¥4,900 tax incl., plus
   the grandfathering note) must be kept in sync if Stripe prices ever
   change — the page is static text. See §8.2 step 7.
 
-**Manual cancel + prorated refund** (the exceptional path, on user
-request): cancel the subscription **immediately** in the dashboard
-(fires `customer.subscription.deleted` → tier `free`), then issue a
-**partial refund** on the charge(s): `charge_amount × unused_days ÷
-period_days` (remember the upgrade proration charge is a separate
-charge and easy to miss). Stripe keeps its processing fee on refunds;
-money returns to the card in 5–10 business days. A refund alone never
-changes the tier — only subscription events do.
+**There is no immediate-cancel-and-prorated-refund path.** Do not cancel a
+subscription immediately in the dashboard to return money for unused days.
+An immediate cancel fires `customer.subscription.deleted` and drops the tier
+to `free` at once, which contradicts the promise that a paid plan runs to the
+end of the paid period. A refund alone never changes the tier; only
+subscription events do.
+
+What the code actually does (checked in `origin/services/stripe_billing.py`,
+2026-11-21; Stripe itself was not called):
+
+- **Cancel.** The portal cancel link is a deep link with
+  `flow_data.type = subscription_cancel` (`_portal_flow_data`). The code
+  never sets a cancel mode. Immediate versus at-period-end comes from the
+  portal configuration, field `features.subscription_cancel.mode` (dashboard:
+  Settings → Billing → Customer portal → Subscriptions → cancellation). The
+  code comment says "at period end"; that is an assumption until the dashboard
+  is checked in test and live mode. Record the verified value here: test ☐ live ☐.
+- **Plan switch.** The portal confirm link (`subscription_update_confirm`) sets
+  the new price and carries the current quantity. The code passes no proration
+  parameter, so proration follows the portal configuration, field
+  `features.subscription_update.proration_behavior`. Check it in test and live
+  mode and record it here: test ☐ live ☐. Expected behaviour: an upgrade is charged the
+  difference for the rest of the period; a downgrade gives a credit against
+  the next invoice, not cash back.
+- **Team seats.** `sync_team_subscription_quantity` sends
+  `proration_behavior="create_prorations"` when membership changes. Removing a
+  member mid-period leaves a credit against the next invoice for the unused
+  part of the period. This is a partial-period credit, not a cash refund, but
+  it is not what D9 says ("no refund for a started month"). Open question for
+  the owner: keep it, or set `proration_behavior` to `none` for seat decreases
+  (filed as a task under MIP-682; no code changed in this PR).
 
 Where the policy is wired into Stripe:
 
