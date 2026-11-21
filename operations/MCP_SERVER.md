@@ -80,6 +80,24 @@ claude mcp add --transport http genos \
 Then `/mcp` in Claude Code lists the tools. Locally, the URL is
 `http://localhost:8890/api/public/v1/mcp`.
 
+### 2.2a Pick an endpoint (MIP-1594)
+
+The same server has several URLs. Each one publishes a fixed list of tool names; the names,
+descriptions, schemas and annotations are the same on every URL.
+
+| URL | Tools | Use it for |
+|---|---|---|
+| `/api/public/v1/mcp` | all 103 (what your key may see) | everything; the default, unchanged |
+| `/api/public/v1/mcp/core` | 22 | day-to-day work: briefing, tasks, notes, search |
+| `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` | 5 to 24 each | one area; connect it alone or with `core` |
+
+- A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
+- Connecting several URLs at once shows the same tool more than once (for example `core` and
+  `tasks` both list `get_task`). Pick one main URL, or accept the duplicates.
+- A sign-in (OAuth) token works on every URL of this server.
+- Not on `core` on purpose: `list_my_unread`, `get_note_history`, `restore_task_body`,
+  `restore_note_version`. They are on the matching domain URL.
+
 Any MCP client works — nothing here is Claude-specific — but Claude Code
 is what it has been verified against end to end.
 
@@ -108,7 +126,7 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-103 are offered by default: 101 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 103 are offered by default: 101 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
 `search_workspace`) — and 18 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
