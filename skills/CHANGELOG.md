@@ -2,6 +2,17 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## /genos:setup: the first v2 skill (2026-11-23, MIP-2031; plugin 0.3.0)
+Changed: new skill `skills/genos/setup/` (`/genos:setup`). It checks the Genos tools are connected and the plan allows
+them (`get_my_briefing`), offers the plugin, shows the Genos working rules and writes them to the memory file the person
+picks (`~/.claude/rules/genos.md` recommended, or a marked block in `~/.claude/CLAUDE.md`, `./CLAUDE.md` or
+`./CLAUDE.local.md`) only after a yes, suggests the skill packs, and ends with a first catch-up. It is safe to run again: it
+replaces only the text between its `genos-rules` and `genos-about` markers. The rules text is in the skill's
+`references/rules-template.md` (core block, four add-ons, About me). The old skills stay until MIP-2035.
+Core rules changed: no (the genos-workflow paragraph and the genos-api pin are untouched; moving it is MIP-2050).
+Real situation: the old setup skill only built a first project; people need the working rules in their own memory
+file, and nothing wrote them there.
+
 ## Skills v2 layout and build checks (2026-11-23, MIP-2051; no skill change, no plugin version change)
 Changed: new folders `skills/genos/`, `skills/genos-engineering/`, `skills/genos-product/` (one skill per
 sub-folder), `skills/_shared/` (completion comment, decision record, findings note, task body: the templates of
