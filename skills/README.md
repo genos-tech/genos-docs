@@ -159,7 +159,7 @@ The skills are meant to be refined by using them in real work.
    When the line is under a new version heading, change that skill's version in the **Skills**
    table above to the same version in the same PR (the `SKILL.md` files carry no version of
    their own, so the CHANGELOG and this table are the only places it is written).
-6. If you touched the marked core-rules block in `genos-workflow` (between `genos-core-rules:begin` and
+6. If you touched the marked core-rules block in `skills/rules/genos.md` (between `genos-core-rules:begin` and
    `genos-core-rules:end`), say "core rules changed: yes" in the CHANGELOG line. The Genos connector sends a
    copy of that paragraph to every AI client, including those that load no skills, so a genos-api PR must
    copy the new text and its pin (`WORKING_RULES_SHA256` in `origin/views/public/mcp/core_rules.py`). A

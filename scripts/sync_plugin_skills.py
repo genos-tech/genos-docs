@@ -11,7 +11,7 @@ Source layout under skills/:
   skills/_shared/*.md              templates (completion comment, decision record, findings note, task body).
                                    Copied into references/ of EVERY v2 skill at build time: a skill uploaded
                                    on its own to claude.ai cannot reach a sibling folder.
-  skills/rules/                    not built here (the rules move is MIP-2050).
+  skills/rules/genos.md            the core-rules paragraph (MIP-2050); not built into a plugin.
 The plugin skills/ folders are generated: edit the source, run this script, commit both.
 
 Checks on every skill (an error stops the build; exit 1):

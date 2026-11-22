@@ -167,7 +167,7 @@ class V2LayoutTest(unittest.TestCase):
         self.assertEqual(run(self.repo, "--validate").returncode, 0)
 
     def test_rules_folder_is_not_built(self) -> None:
-        (self.repo / "skills/rules").mkdir()
+        (self.repo / "skills/rules").mkdir(exist_ok=True)
         (self.repo / "skills/rules/genos.md").write_text("# rules\n")
         run(self.repo)
         self.assertFalse(list((self.repo / "plugins").rglob("genos.md")))

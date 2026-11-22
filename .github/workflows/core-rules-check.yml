@@ -1,6 +1,6 @@
 name: core-rules-check
 
-# WARN-ONLY (MIP-1619). Does the core-rules block of skills/genos-workflow/SKILL.md still match the copy
+# WARN-ONLY (MIP-1619). Does the core-rules block of skills/rules/genos.md still match the copy
 # the Genos connector sends to every AI client (genos-api `origin/views/public/mcp/core_rules.py`, whose
 # sha256 is pinned there as WORKING_RULES_SHA256)? See scripts/check_core_rules.py.
 #
@@ -14,13 +14,13 @@ name: core-rules-check
 on:
   pull_request:
     paths:
-      - skills/genos-workflow/SKILL.md
+      - skills/rules/genos.md
       - scripts/check_core_rules.py
       - .github/workflows/core-rules-check.yml
   push:
     branches: [main]
     paths:
-      - skills/genos-workflow/SKILL.md
+      - skills/rules/genos.md
       - scripts/check_core_rules.py
       - .github/workflows/core-rules-check.yml
   schedule:
