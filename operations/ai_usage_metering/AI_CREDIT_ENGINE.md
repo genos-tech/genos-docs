@@ -67,7 +67,9 @@ Four layers, each a separate stored number:
 Eligibility exclusions all fail **customer-favorably**:
 
 - an **unlisted surface** bills 0. Billable is exactly
-  `{ask, thread_summary, note_summary}`; plain `/search/` is measured
+  `{ask, thread_summary, note_summary, schedule}` (`schedule` since MIP-1960: a scheduled report
+  with AI sentences, one charge per run that called the model; the digest is a plan feature and not
+  billed); plain `/search/` is measured
   but deliberately not billed, and `index` / `eval` / `judge` are our
   own cost. A surface nobody classified excludes itself, so forgetting
   to add a new one under-charges rather than over-charges;
