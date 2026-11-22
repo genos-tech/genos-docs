@@ -2,7 +2,7 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
-## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change)
+## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change; plugin 0.1.3)
 Changed: the core-rules block (the paragraph every AI client gets from the Genos connector) now also
 says to link every item you mention and that a status must be true (in progress only while someone
 works on it now; after a change ships, re-read the task and update it the same day). Core rules
@@ -28,7 +28,7 @@ and skills use the core endpoint (22 tools); four tools `genos-workflow` names a
 PR tools are on `/mcp/github`, so each skill now names the address and tells the model to say so rather than
 guess when a tool is missing.
 
-## Setup guide (no skill version change)
+## Setup guide (no skill version change; plugin 0.1.3)
 
 ### Setup guide: the CLAUDE.md block (2026-11-21)
 Added: **`skills/CLAUDE_MD_SETUP.md`**, a guide to connect the Genos connector, install the skills,
