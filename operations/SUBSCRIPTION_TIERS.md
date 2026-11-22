@@ -85,14 +85,16 @@ sizes, per minute (every flip is a production write that needs Ken's go).
 | Support | community | email | priority email | priority email | by contract |
 | SSO, SCIM, audit export | no | no | no | no | with the first Enterprise contract |
 
-**Webhook endpoints per team** (`webhooks_max`). New endpoints over the cap are refused (HTTP 403,
-`error_code: webhook_limit`) with a sentence naming the plan and the cap; endpoints that already exist
-are kept and keep delivering, also after a downgrade. Which plan counts: the team's own plan, or the
-creator's effective tier when that is higher (a first-month Core trial lets its owner create Core's 3).
-Free is 0, so a Free team cannot create one.
+**Webhook endpoints per team** (`webhooks_max`). New endpoints over the cap are refused (HTTP 429,
+`code: plan_limit`, with `used` and `limit`) with a sentence naming the cap; endpoints that already exist
+are kept and keep delivering, also after a downgrade (deleting one frees a slot; auto-disabled endpoints
+count). The team's OWN plan (`TeamMaster.plan`) decides, not the creator's effective tier: an endpoint
+belongs to the team and outlives whoever made it. So a first-month Core trial, or a personal payer on a
+Free team, gets 0 on that team (open question for Ken, in the PR). Free is 0. There is no MCP tool that
+creates webhooks, so the REST create is the one place that enforces.
 
 **Scheduled reports per person** (`schedules_max`). Replaces the one constant `MAX_SCHEDULES_PER_MEMBER = 20`
-with the per-tier value. A new schedule over the cap is refused with a sentence naming the cap; schedules
+with the per-tier value. A new schedule over the cap is refused (HTTP 429, `code: plan_limit`) with a sentence naming the cap; schedules
 above a lowered cap are kept and keep running, and can be deleted or turned off. Free has none
 (`schedules_enabled`, MIP-1213).
 
