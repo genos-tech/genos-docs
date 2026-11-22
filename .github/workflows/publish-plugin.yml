@@ -6,6 +6,9 @@ name: publish-plugin
 # (plugins/<name>/: genos, genos-engineering, genos-product) and pushes it to that repo's main branch.
 # A plugin with no skills yet is skipped. The public repo's README, LICENSE and release workflow live only
 # there; of its marketplace file this job touches only the plugin entries (adds a missing one, moves the version).
+# The public repo's release workflow is generated from plugin-release/release.yml here (with the two scripts it calls,
+# scripts/plugin_release_zips.sh and plugin_release_upload.sh): this job copies them (MIP-2093). Writing a file under
+# .github/workflows needs the token to have the Workflows permission (fine-grained) or the workflow scope.
 #
 # It needs one repository secret, PLUGIN_REPO_TOKEN: a fine-grained token (or deploy key) with
 # Contents: read and write on genos-tech/genos-claude-plugin only. Until the secret exists the job
@@ -20,6 +23,9 @@ on:
       - plugins/**
       - scripts/sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
+      - scripts/plugin_release_zips.sh
+      - scripts/plugin_release_upload.sh
+      - plugin-release/**
       - .github/workflows/publish-plugin.yml
   workflow_dispatch:
 
@@ -92,6 +98,14 @@ jobs:
             fi
           done
 
+      - name: Copy the release workflow and its scripts (MIP-2093)
+        if: env.PLUGIN_REPO_TOKEN != ''
+        run: |
+          set -euo pipefail
+          mkdir -p public/.github/workflows public/scripts
+          cp plugin-release/release.yml public/.github/workflows/release.yml
+          cp scripts/plugin_release_zips.sh scripts/plugin_release_upload.sh public/scripts/
+
       - name: Commit and push when the plugin changed
         if: env.PLUGIN_REPO_TOKEN != ''
         working-directory: public
@@ -99,7 +113,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A plugins .claude-plugin
+          git add -A plugins .claude-plugin .github scripts
           if git diff --cached --quiet; then
             echo "The public plugin already matches genos-docs at ${GITHUB_SHA}."
             exit 0

@@ -19,6 +19,10 @@ on:
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
       - scripts/test_plugin_hooks.sh
+      - scripts/plugin_release_zips.sh
+      - scripts/plugin_release_upload.sh
+      - scripts/test_plugin_release_zips.sh
+      - plugin-release/**
       - .github/workflows/plugin-skills-check.yml
   push:
     branches: [main]
@@ -30,6 +34,10 @@ on:
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
       - scripts/test_plugin_hooks.sh
+      - scripts/plugin_release_zips.sh
+      - scripts/plugin_release_upload.sh
+      - scripts/test_plugin_release_zips.sh
+      - plugin-release/**
       - .github/workflows/plugin-skills-check.yml
   workflow_dispatch:
 
@@ -60,6 +68,9 @@ jobs:
 
       - name: Test the publish gates (ref, staleness, version bump; MIP-1930)
         run: bash scripts/test_plugin_publish_gate.sh
+
+      - name: Test the release zips and the create-or-upload step (MIP-2093)
+        run: bash scripts/test_plugin_release_zips.sh
 
       - name: Test the plugin hooks (SessionStart, PostToolUse on Bash, Stop; MIP-2019)
         run: bash scripts/test_plugin_hooks.sh
