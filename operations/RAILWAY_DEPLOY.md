@@ -39,7 +39,6 @@ One Railway project, 23 services:
 | `ai-cost-dashboard-weekly`  | `/`              | `railway-ai-cost-dashboard-weekly.toml`     | Dockerfile        |
 | `ai-cost-dashboard-monthly` | `/`              | `railway-ai-cost-dashboard-monthly.toml`    | Dockerfile        |
 | `email-notify`              | `/`              | `railway-email-notify.toml`                 | Dockerfile        |
-| `email-digest`              | `/`              | `railway-email-digest.toml`                 | Dockerfile        |
 | `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
 | `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
 | `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
@@ -236,7 +235,7 @@ must not share a key.
 - `opensearch-reindexer`, `demo-user-cleanup`, `agent-judge-sampler`,
   `opensearch-maintenance`;
 - the three `ai-cost-dashboard-*` services;
-- `email-notify`, `email-digest`, `webhook-deliver`,
+- `email-notify`, `webhook-deliver`,
   `reminder-tick`;
 - `ops-alert-tick` (§4.20), `security-event-prune` (§4.21) and
   `reconcile-pr-deliveries` (§4.22).
@@ -251,7 +250,7 @@ encryption key as `OAUTH_TOKEN_ENCRYPTION_KEY`, which is still read while
 for s in backend-django opensearch-reindexer demo-user-cleanup \
   agent-judge-sampler opensearch-maintenance ai-cost-dashboard-daily \
   ai-cost-dashboard-weekly ai-cost-dashboard-monthly \
-  email-notify email-digest webhook-deliver reminder-tick \
+  email-notify webhook-deliver reminder-tick \
   ops-alert-tick security-event-prune reconcile-pr-deliveries; do
   railway variables --service "$s" \
     --set "FIELD_ENCRYPTION_KEYS=$FIELD_KEY" \
@@ -1552,50 +1551,26 @@ Bounces suppress the address for notification email; complaints also
 flip the user's `email_enabled` off. Transactional mails (password
 reset etc.) deliberately ignore the suppression list.
 
-### 4.17 email-digest (cron service) — the daily unread-summary email
+### 4.17 email-digest — RETIRED (MIP-1979, 2026-11-22)
 
-NOT the retired agent digest (§4.15): this is the plain
-unread-summary email, **all tiers**, two DB queries per user, no model
-calls. Hourly tick, sends at each user's **local 8am**
-(`CustomUser.timezone`), idempotent via its own
-`email_digest_last_sent_at` stamp, and it excludes anything §4.16's
-coalescer already emailed. Empty digest = stamp, no send — so, as the
-retired agent digest did, **`sent=0` at most hours is correct**.
+The daily unread-summary email was decommissioned (Ken's decision, 2026-11-22: "I don't
+need the daily email summary at all"). `manage.py email_digest`, `railway-email-digest.toml`,
+its entrypoint, the digest email templates (en, ja), the `/user/preferences/digest/`
+endpoint, the Settings toggle and the `email-digest` entry in `.railway/railway.ts` are gone.
+Per-event notification email (§4.16), verification, reset and invitation mail are unchanged.
+The columns `email_digest_enabled` / `email_digest_last_sent_at` stay unused (no migration);
+an old "digest"-scope unsubscribe link in a mail already sent still works.
 
-```bash
-railway add --service email-digest
+**Production steps (need an operator's go; the config file is a `partial = "crons"`
+plan, which does NOT delete a service that has been removed from it):**
 
-railway variables --service email-digest \
-  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
-  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
-  --set "JWT_SECRET_KEY=$JWT_SECRET" \
-  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>" \
-  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
-  --set "DJANGO_DEBUG=false" \
-  --set "ALLOWED_HOSTS=*" \
-  --set "EMAIL_BACKEND=anymail.backends.resend.EmailBackend" \
-  --set "RESEND_API_KEY=re_..." \
-  --set "DEFAULT_FROM_EMAIL=Genos <noreply@yourdomain>" \
-  --set "FRONTEND_BASE_URL=https://<frontend-host>" \
-  --set "API_PUBLIC_BASE_URL=https://<API host, e.g. api.example.com>" \
-  --set "EMAIL_NOTIFICATIONS_ENABLED=true"
-```
-
-No Redis (a digest goes out regardless of open tabs) and no LLM vars.
-Same `DJANGO_SECRET_KEY`-must-match rule as §4.16.
-
-**One-time dashboard step:** Root Directory `/`, Config-as-code Path
-`railway-email-digest.toml` (schedule `0 * * * *`, `--at-hour 8`).
-
-Verify:
-
-```bash
-railway ssh --service backend-django \
-  "python manage.py email_digest --dry-run --at-hour 8"
-# or force one to yourself, ignoring the clock:
-railway ssh --service backend-django \
-  "python manage.py email_digest --user-id <your-uuid>"
-```
+1. Stop the schedule first, before the API deploy that removes the command (an hourly run
+   of a missing command fails silently once its heartbeat is no longer watched):
+   `railway open` → `email-digest` → Settings → remove the cron schedule (or delete the service).
+2. Deploy genos-api (this change). Then delete the `email-digest` service in Railway if it
+   is still there.
+3. Check: `railway service list` shows no `email-digest`; the `CronHeartbeat` row
+   `email-digest` is ignored by the stale check (it only reads names in `CRON_SCHEDULES`).
 
 ### 4.18 webhook-deliver (cron service) — outbound webhook delivery
 
@@ -2260,7 +2235,6 @@ task(s).` (`would add` / `would move` with `--dry-run`). A second real run print
 | `opensearch-maintenance`                   | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
 | `ai-cost-dashboard-{daily,weekly,monthly}` | `/`              | `railway-ai-cost-dashboard-<cadence>.toml` (split repo)                                 |
 | `email-notify`                             | `/`              | `railway-email-notify.toml` (split repo — see §4.16)                                    |
-| `email-digest`                             | `/`              | `railway-email-digest.toml` (split repo — see §4.17)                                    |
 | `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
 | `reminder-tick`                            | `/`              | `railway-reminder-tick.toml` (split repo — see §4.19)                                   |
 | `ops-alert-tick`                           | `/`              | `railway-ops-alert-tick.toml` (split repo — see §4.20)                                  |
@@ -2442,7 +2416,7 @@ non-Django app services:
 | `backend-django` | Web API — app logs via Django `LOGGING`. |
 | `backend-flask` | Sockets — `utils/custom_logger.py`. Also fixes framework loggers (werkzeug/engineio/socketio) that otherwise hit stderr → `error`. |
 | `backend-collab` | Hocuspocus — `logger.js`. In JSON mode **all** levels go to stdout, so `warn`/`error` are no longer force-stamped `error` via stderr. |
-| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick`, `ops-alert-tick`, `security-event-prune` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
+| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `email-notify`, `webhook-deliver`, `reminder-tick`, `ops-alert-tick`, `security-event-prune` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
 
 > **Env vars are not shared between Railway services** (§4.7) — you must set
 > `LOG_FORMAT=json` on **each** service above individually. A convenience loop:
@@ -2451,7 +2425,7 @@ non-Django app services:
 > for svc in backend-django backend-flask backend-collab \
 >            opensearch-reindexer opensearch-maintenance demo-user-cleanup \
 >            agent-judge-sampler ai-cost-dashboard-daily ai-cost-dashboard-weekly \
->            ai-cost-dashboard-monthly email-notify email-digest \
+>            ai-cost-dashboard-monthly email-notify \
 >            webhook-deliver reminder-tick ops-alert-tick security-event-prune; do
 >   railway variables --service "$svc" --set "LOG_FORMAT=json"
 > done

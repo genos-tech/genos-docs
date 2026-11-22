@@ -12,8 +12,7 @@ working, never whether anything breaks.
 - **Mark all as read** in the header, shown on the Activities tab only. It never touches a request:
   "read" must not make a pending approval look dealt with.
 - An activity is marked read by itself once its card has been **on screen for 2 seconds**
-  (`reportReadScheduler`, unchanged, now for every activity type). The digest is included on purpose:
-  a digest opened in the app no longer comes round again in the email digest.
+  (`reportReadScheduler`, unchanged, now for every activity type). The digest is included on purpose.
 - A card the member marked **unread by hand is held** (`readHold`, localStorage, newest 500 per
   browser): looking at it does not undo the choice, even after a reload. Reading it by hand, or
   Mark all as read, releases it. The hold is per device. Another device has no such memory and the

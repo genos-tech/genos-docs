@@ -57,7 +57,6 @@ reads tenant data. Their schedules are the `cronSchedule` in `railway.ts`.
 | `security-event-prune` | daily 03:30 | Deletes `SecurityEvent` rows past retention | No |
 | `webhook-deliver` | every 5 min (drains 4 min) | Delivers tenants' outbound webhooks | **Tenants' URLs** |
 | `email-notify` | every 5 min | Batched notification emails (message excerpts) | Resend |
-| `email-digest` | hourly, at 08:00 local | Daily unread-summary email | Resend |
 | `agent-digest` | hourly, at 08:00 local | Proactive digest: runs a real agent turn | LLM provider, Web Push, Resend |
 | `reminder-tick` | every 5 min (drains 4 min) | Message and to-do reminders | Web Push |
 | `opensearch-reindexer` | every 10 min | Re-embeds and indexes changed content | **Embedding provider**, OpenSearch |

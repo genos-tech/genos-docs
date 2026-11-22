@@ -198,7 +198,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   `email_notify_send.py`): recipient address, subject, HTML and text body, and
   `List-Unsubscribe` headers. Bodies include **truncated message text**
   (`body_text`) for chat notifications, task and note titles and links, the
-  daily digest, sign-up, reset and invite mails, and the operator's own alert
+  sign-up, reset and invite mails, and the operator's own alert
   emails (alert summaries to `OPS_ALERT_EMAIL`). Inbound: bounce and
   complaint webhooks, verified with `ANYMAIL_RESEND_SIGNING_SECRET`
   (`origin/signals/email_suppression_signals.py`).
