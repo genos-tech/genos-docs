@@ -420,7 +420,8 @@ later phase; the resolver already supports them.
   cancel-at-period-end). Everything is idempotent; unknown users /
   unmapped prices / other event types are acked + logged.
 - Frontend: free personal tier → checkout buttons; existing personal
-  subscription → the portal only (plan switches with proration, no
+  subscription → the portal only (an upgrade is charged the difference now, a
+  downgrade takes effect at period end with no credit; no
   duplicate subscriptions). Operator-set paid tiers without a Stripe
   account show neither. Returning from checkout
   (`/?billing=success|cancelled`) pops a one-shot toast.
@@ -621,18 +622,33 @@ What the code actually does (checked in `origin/services/stripe_billing.py`,
   (same account, Test mode on), same day: identical, `at_period_end` and `none`.**
 - **Plan switch.** The portal confirm link (`subscription_update_confirm`) sets
   the new price and carries the current quantity. The code passes no proration
-  parameter, so proration follows the portal configuration, field
-  `features.subscription_update.proration_behavior`. **Verified 2026-11-21, live
-  mode (read only): `always_invoice`, `billing_cycle_anchor` = `unchanged`,
-  `default_allowed_updates` = `price`.** So an upgrade is invoiced at once for the
-  difference over the rest of the period, and a downgrade also prorates (a credit
-  for the unused part of the higher price, applied against the customer's
-  balance, not cash back). A downgrade credit is the same kind of exception to
-  D9 as the seat credit below; it is not changed by this PR. **Test mode (same
-  account, Test mode on), same day: identical** (`always_invoice`, anchor
-  `unchanged`, `price` updates). The separate "Genos Technologies sandbox" account
-  has no portal configuration at all; which of the two test accounts the app's
-  test key belongs to was not checked.
+  or schedule parameter, so the timing follows the portal configuration, field
+  `features.subscription_update`. **Verified 2026-11-21, live mode (read only):
+  `proration_behavior` = `always_invoice`, `billing_cycle_anchor` =
+  `unchanged`, `default_allowed_updates` = `price`. Switched 2026-11-22 (live,
+  by the owner): `schedule_at_period_end.conditions` =
+  `[decreasing_item_amount]`.** Result:
+  - **Upgrade:** takes effect now and is invoiced at once for the difference
+    over the rest of the period (`always_invoice`).
+  - **Downgrade:** takes effect **at the end of the billing period, with no
+    credit** (decided by the owner on 2026-11-21, policy D9: no refund for a
+    started month). Stripe attaches a subscription schedule whose next phase is
+    the lower price; nothing is invoiced or credited now. The tier stays on the
+    higher plan until renewal, then drops through the ordinary
+    `customer.subscription.updated` handler (the tier follows the
+    subscription's current price).
+  - **Pending change shown.** `subscription_overview` returns `pending_plan` /
+    `pending_change_at`, read from the subscription's schedule with one GET (no
+    write; a failed read degrades to "nothing pending"), and the app shows
+    "Changes to <plan> on <date>" under the renewal line (genos-api #1021,
+    genos-frontend #1100).
+  - **Upgrade while a downgrade is pending:** the schedule is released so the
+    customer does not drop back at renewal after paying for the higher plan
+    (genos-api #1024; the team path, genos-api #1038). A cancel while a
+    downgrade is pending drops the pending change and sets `cancel_at`.
+  - The test-mode setting was verified end to end on test clocks 2026-11-21
+    (no invoice, no credit, tier drops at renewal). The in-app copy was
+    changed to match (genos-frontend #1115).
 - **Team seats.** `sync_team_subscription_quantity` sends
   `proration_behavior="none"` when a seat is removed, so no credit is given for
   the unused part of a started period (policy D9: no refund for a started
