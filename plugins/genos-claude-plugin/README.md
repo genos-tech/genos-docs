@@ -1,11 +1,19 @@
 # Genos Claude plugin
 
-This plugin connects Claude to your Genos workspace and teaches it how to work there. It bundles the
+This plugin connects Claude to your Genos workspace and gives it ten runbooks you call by name. It bundles the
 Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
-plugin) with three workflow skills: `genos-workflow` for day-to-day work on tasks, milestones and notes,
-`genos-product-team` for software and product work, and `genos-setup` for a first-time workspace setup.
+plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:catchup`, `/genos:wrapup`,
+`/genos:weekly-review`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
+`/genos:tidy-board` and `/genos:handoff`. Each skill is one job: it says which Genos tools it calls, what it leaves
+behind, and it asks before a write that touches other people. Role packs are separate plugins that install next to
+this one: `genos-engineering` and `genos-product`.
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
+
+**Connect once, then run `/genos:setup`.** The standing working rules are not in the skills any more: `/genos:setup`
+writes them to your memory file (after your yes). The skills `genos-workflow`, `genos-product-team` and `genos-setup`
+of earlier versions are retired; if you copied them by hand, delete them. Details:
+[`skills/CLAUDE_MD_SETUP.md`](../../skills/CLAUDE_MD_SETUP.md) and [`skills/README.md`](../../skills/README.md).
 
 ## Hooks (on by default, suggestions only)
 
@@ -15,7 +23,7 @@ sign-in, it only adds instructions) and never block you or Claude: each script e
 
 | When | What it does |
 | --- | --- |
-| Session start (`SessionStart`) | Adds a 3-line note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created. Claude ignores it when no Genos tools are connected. |
+| Session start (`SessionStart`) | **Silent once `/genos:setup` has written the Genos rules** (it looks for the `genos-rules:begin` marker in your memory files, locally). Until then it adds a short note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created; and "run /genos:setup once". Claude ignores it when no Genos tools are connected. |
 | After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). Silent for every other command. |
 | When Claude finishes a turn (`Stop`) | If the session made commits or PRs, or used Genos tools, shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
 
@@ -50,15 +58,19 @@ The steps below are the same for every install.
    permissions it requests. Allow access only if you recognize the app. The core address is shown in Genos
    under **Settings → Developer → Connect an AI app**, for any other client. Sign-in uses your Genos account
    and needs no API key.
-3. **Ask for something.** For example: "Catch me up on my Genos tasks", or "Create a task in project PRJ
-   for the login bug, after checking that no duplicate exists."
+3. **Run `/genos:setup`** (Claude Code; on claude.ai it still checks the connection and suggests a one-line
+   preference). It writes the Genos rules to the memory file you choose, after your yes, and gives a first
+   catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task in project PRJ for the
+   login bug, after checking that no duplicate exists."
+
+Optional extras: a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`).
 
 You need a Genos plan that includes the connector (the Core plan or above). On the Free plan the connector
 refuses to list its tools, and upgrading makes the same connection start working.
 
 ## What you will see on first connect
 
-- After step 1, the plugin lists its three skills. Claude loads a skill automatically when a request matches
+- After step 1, the plugin lists its ten skills. Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
 - After step 2, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.
@@ -101,8 +113,13 @@ update the plugin.
   (`/api/public/v1/mcp`) is one connector with all of them. Each connector counts as one connected app on the plan.
 - Upgrading from 0.1.1 moves the connection from the full address to core, which needs a new sign-in; revoke the old
   one under Settings > Developer > Connected apps.
+- Three plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, `plugins/genos-engineering/`,
+  `plugins/genos-product/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
+  changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills
+  (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the ten runbooks.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
   (`plugins/genos/`, README excluded). It needs the `PLUGIN_REPO_TOKEN` secret; without it the job warns and does nothing.
-  The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here.
+  The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here (its
+  README still describes the three retired skills until the v0.5.0 release is prepared there).
 - Check the plugin with `claude plugin validate --profile directory ./plugins/genos-claude-plugin` before
   you submit it anywhere.

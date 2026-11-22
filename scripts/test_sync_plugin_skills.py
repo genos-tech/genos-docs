@@ -80,8 +80,8 @@ def make_skill(
     return folder
 
 
-def clear_v2_skills(repo: Path) -> None:
-    """Remove the real v2 skills (and their generated copies) so a test starts from an empty v2 tree."""
+def clear_skills(repo: Path) -> None:
+    """Remove the real skills (and their generated copies) so a test starts from an empty tree."""
     for pack, plugin in (
         ("genos", "genos-claude-plugin"),
         ("genos-engineering", "genos-engineering"),
@@ -100,7 +100,7 @@ class V2LayoutTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.repo = copy_repo(Path(self._tmp.name) / "repo")
-        clear_v2_skills(self.repo)
+        clear_skills(self.repo)
 
     def plugin_skill(self, plugin: str, rel: str) -> Path:
         return self.repo / "plugins" / plugin / "skills" / rel
@@ -134,12 +134,6 @@ class V2LayoutTest(unittest.TestCase):
                 copy = self.plugin_skill(plugin, f"{skill}/references/{name}")
                 self.assertEqual(copy.read_text(), (self.repo / "skills/_shared" / name).read_text())
 
-    def test_shared_templates_are_not_copied_into_legacy_skills(self) -> None:
-        make_skill(self.repo, "genos", "catchup")
-        run(self.repo)
-        self.assertFalse(self.plugin_skill("genos-claude-plugin", "genos-workflow/references/decision-record.md").exists())
-        self.assertTrue(self.plugin_skill("genos-claude-plugin", "genos-workflow/SKILL.md").is_file())
-
     def test_a_changed_shared_file_reaches_every_skill_and_check_warns_first(self) -> None:
         make_skill(self.repo, "genos", "catchup")
         make_skill(self.repo, "genos-product", "write-spec")
@@ -153,6 +147,7 @@ class V2LayoutTest(unittest.TestCase):
             self.assertEqual(self.plugin_skill(plugin, f"{skill}/references/task-body.md").read_text(), "# new text\n")
 
     def test_removing_a_skill_prunes_its_generated_copy(self) -> None:
+        make_skill(self.repo, "genos", "catchup")  # keeps the source set non-empty: the build refuses an empty one
         make_skill(self.repo, "genos-engineering", "start-task")
         run(self.repo)
         shutil.rmtree(self.repo / "skills/genos-engineering/start-task")
@@ -161,10 +156,17 @@ class V2LayoutTest(unittest.TestCase):
         self.assertIn("removed plugins/genos-engineering/skills/start-task/SKILL.md", result.stdout)
         self.assertFalse((self.repo / "plugins/genos-engineering/skills").exists())
 
-    def test_legacy_skills_keep_building(self) -> None:
+    def test_the_retired_rule_book_skills_are_gone_from_source_and_plugin(self) -> None:
         for name in ("genos-workflow", "genos-product-team", "genos-setup"):
-            self.assertTrue(self.plugin_skill("genos-claude-plugin", f"{name}/SKILL.md").is_file(), name)
-        self.assertEqual(run(self.repo, "--validate").returncode, 0)
+            self.assertFalse((self.repo / "skills" / name).exists(), name)
+            self.assertFalse(self.plugin_skill("genos-claude-plugin", name).exists(), name)
+
+    def test_a_skill_folder_directly_under_skills_is_refused(self) -> None:
+        folder = self.repo / "skills" / "genos-workflow"
+        folder.mkdir()
+        (folder / "SKILL.md").write_text("---\nname: genos-workflow\ndescription: x\n---\n\n## Never\n")
+        self.assert_refused(text="belongs in a pack folder")
+        self.assert_refused("--validate", text="skills/genos-workflow/SKILL.md")
 
     def test_rules_folder_is_not_built(self) -> None:
         (self.repo / "skills/rules").mkdir(exist_ok=True)
@@ -188,11 +190,6 @@ class V2LayoutTest(unittest.TestCase):
                 self.assertIn(key, result.stdout)
                 shutil.rmtree(folder)
 
-    def test_legacy_skill_with_extra_key_is_refused_too(self) -> None:
-        path = self.repo / "skills/genos-setup/SKILL.md"
-        path.write_text(path.read_text().replace("\n---\n", "\nargument-hint: x\n---\n", 1))
-        self.assert_refused("--validate", text="argument-hint")
-
     def test_missing_description_and_name_are_refused(self) -> None:
         make_skill(self.repo, "genos", "a", frontmatter="name: a")
         make_skill(self.repo, "genos", "b", frontmatter="description: only a description")
@@ -211,6 +208,17 @@ class V2LayoutTest(unittest.TestCase):
         self.assert_refused("--validate", text="does not start with")
         (folder / "SKILL.md").write_text("---\nname: a\ndescription: x\n\n## Never\n")
         self.assert_refused("--validate", text="not closed")
+
+    def test_an_empty_skill_tree_is_refused_and_prunes_nothing(self) -> None:
+        make_skill(self.repo, "genos", "catchup")
+        run(self.repo)
+        shutil.rmtree(self.repo / "skills/genos/catchup")
+        before = len(plugin_files(self.repo))
+        self.assertGreater(before, 0)
+        result = run(self.repo)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no shareable skill files", result.stdout + result.stderr)
+        self.assertEqual(len(plugin_files(self.repo)), before)
 
     def test_name_must_match_the_folder(self) -> None:
         make_skill(self.repo, "genos", "catchup", frontmatter="name: other\ndescription: x")
@@ -312,8 +320,10 @@ class V2LayoutTest(unittest.TestCase):
     # --- plugin list and manifests -----------------------------------------------------------------
 
     def test_list_plugins_names_only_plugins_with_skills(self) -> None:
-        self.assertEqual(run(self.repo, "--list-plugins").stdout.split("\n")[:-1], ["genos-claude-plugin genos"])
+        self.assertEqual(run(self.repo, "--list-plugins").stdout.strip(), "")
         make_skill(self.repo, "genos-product", "write-spec")
+        self.assertEqual(run(self.repo, "--list-plugins").stdout.split("\n")[:-1], ["genos-product genos-product"])
+        make_skill(self.repo, "genos", "catchup")
         self.assertEqual(
             run(self.repo, "--list-plugins").stdout.split("\n")[:-1],
             ["genos-claude-plugin genos", "genos-product genos-product"],
@@ -351,7 +361,7 @@ class V2LayoutTest(unittest.TestCase):
         # the source file is untouched
         self.assertIn("name: catchup", (self.repo / "skills/genos/catchup/SKILL.md").read_text())
 
-    def test_standalone_zip_has_no_legacy_skills_and_no_double_prefix(self) -> None:
+    def test_standalone_zip_has_no_double_prefix(self) -> None:
         make_skill(self.repo, "genos", "genos-extra", frontmatter="name: genos-extra\ndescription: x")
         out, result = self.zip_of()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -367,10 +377,10 @@ class V2LayoutTest(unittest.TestCase):
         self.zip_of()
         self.assertEqual(first, out.read_bytes())
 
-    def test_standalone_zip_refuses_when_there_is_no_v2_skill(self) -> None:
+    def test_standalone_zip_refuses_when_there_is_no_skill(self) -> None:
         out, result = self.zip_of()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("no v2 skills", result.stderr)
+        self.assertIn("no skills", result.stderr)
         self.assertFalse(out.exists())
 
     def test_standalone_zip_refuses_a_bad_skill(self) -> None:

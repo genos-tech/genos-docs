@@ -2,14 +2,13 @@
 """Build the Claude plugins from skills/, so the plugins never drift from the source (MIP-1648, MIP-2051).
 
 Source layout under skills/:
-  skills/<name>/SKILL.md           LEGACY skill (genos-workflow, genos-product-team, genos-setup). Shipped in the
-                                   `genos` plugin until MIP-2035 retires it. Frontmatter and description are
-                                   checked; the body length is not.
-  skills/genos/<skill>/SKILL.md              v2 general pack  -> plugins/genos-claude-plugin  (plugin `genos`)
-  skills/genos-engineering/<skill>/SKILL.md  v2 engineer pack -> plugins/genos-engineering
-  skills/genos-product/<skill>/SKILL.md      v2 product pack  -> plugins/genos-product
+  skills/<name>/SKILL.md           NOT ALLOWED any more: the rule-book skills (genos-workflow, genos-product-team,
+                                   genos-setup) were retired in MIP-2035. Every skill lives in a pack folder.
+  skills/genos/<skill>/SKILL.md              general pack     -> plugins/genos-claude-plugin  (plugin `genos`)
+  skills/genos-engineering/<skill>/SKILL.md  engineer pack    -> plugins/genos-engineering
+  skills/genos-product/<skill>/SKILL.md      product pack     -> plugins/genos-product
   skills/_shared/*.md              templates (completion comment, decision record, findings note, task body).
-                                   Copied into references/ of EVERY v2 skill at build time: a skill uploaded
+                                   Copied into references/ of EVERY skill at build time: a skill uploaded
                                    on its own to claude.ai cannot reach a sibling folder.
   skills/rules/genos.md            the core-rules paragraph (MIP-2050); not built into a plugin.
 The plugin skills/ folders are generated: edit the source, run this script, commit both.
@@ -17,15 +16,16 @@ The plugin skills/ folders are generated: edit the source, run this script, comm
 Checks on every skill (an error stops the build; exit 1):
   - frontmatter holds only `name` and `description` (claude.ai refuses any other key)
   - description is present and under 1536 characters (the listing cuts it there)
-  - v2 only: name equals the folder name and is unique across packs; body is at most 50 lines
+  - name equals the folder name and is unique across packs; body is at most 50 lines
     (`setup`: 80); the body has a `## Never` section; no own references/ file shadows a _shared file.
+  - no skill folder sits directly under skills/ (it must be in a pack folder).
 
 Modes:
   sync_plugin_skills.py                 copy skills/ into the plugins, prune generated files with no source.
   sync_plugin_skills.py --check         change nothing; ::warning for every drift (exit 0, warn-only like
                                         scripts/check_core_rules.py) but ::error and exit 1 for a failed check.
   sync_plugin_skills.py --validate      run the checks only.
-  sync_plugin_skills.py --standalone Z  write a zip of the v2 skills for hand copies: every skill folder is
+  sync_plugin_skills.py --standalone Z  write a zip of the skills for hand copies: every skill folder is
                                         named `genos-<name>` and its `name:` line is rewritten to match.
   sync_plugin_skills.py --list-plugins  print `<source dir> <public name>` for each plugin that has skills.
 """
@@ -46,15 +46,15 @@ PLUGINS = ROOT / "plugins"
 SHARED = SKILLS / "_shared"
 SKIP_NAMES = {"__pycache__", ".DS_Store"}
 
-LEGACY_PLUGIN = "genos-claude-plugin"
+GENERAL_PLUGIN = "genos-claude-plugin"  # the `genos` plugin: its folder keeps the old name
 # pack folder under skills/ -> plugin folder under plugins/
 PACKS = {
-    "genos": LEGACY_PLUGIN,
+    "genos": GENERAL_PLUGIN,
     "genos-engineering": "genos-engineering",
     "genos-product": "genos-product",
 }
 # plugin folder -> name in the marketplace and in the public repo (plugins/<name>/)
-PUBLIC_NAMES = {LEGACY_PLUGIN: "genos", "genos-engineering": "genos-engineering", "genos-product": "genos-product"}
+PUBLIC_NAMES = {GENERAL_PLUGIN: "genos", "genos-engineering": "genos-engineering", "genos-product": "genos-product"}
 NOT_SKILL_DIRS = {"_shared", "rules"}
 
 ALLOWED_KEYS = {"name", "description"}
@@ -66,15 +66,11 @@ KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):(.*)$")
 
 
 class Skill:
-    def __init__(self, path: Path, plugin: str, pack: str | None) -> None:
+    def __init__(self, path: Path, plugin: str, pack: str) -> None:
         self.path = path  # the skill folder
         self.plugin = plugin  # plugin folder name
-        self.pack = pack  # None for a legacy skill
+        self.pack = pack
         self.name = path.name
-
-    @property
-    def v2(self) -> bool:
-        return self.pack is not None
 
     @property
     def rel(self) -> str:
@@ -95,9 +91,17 @@ def all_skills() -> list[Skill]:
         if d.name in PACKS:
             for s in sorted(p for p in d.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()):
                 out.append(Skill(s, PACKS[d.name], d.name))
-        elif (d / "SKILL.md").is_file():
-            out.append(Skill(d, LEGACY_PLUGIN, None))
     return out
+
+
+def stray_skill_folders() -> list[Path]:
+    """Skill folders directly under skills/ (not in a pack). They are never built, so they are an error."""
+    if not SKILLS.is_dir():
+        return []
+    return sorted(
+        d for d in SKILLS.iterdir()
+        if d.is_dir() and d.name not in NOT_SKILL_DIRS and d.name not in PACKS and (d / "SKILL.md").is_file()
+    )
 
 
 def shared_files() -> list[Path]:
@@ -156,8 +160,6 @@ def validate_skill(skill: Skill, shared_names: set[str]) -> list[str]:
         errors.append(f"{where}: description is empty")
     if len(desc) > MAX_DESCRIPTION:
         errors.append(f"{where}: description is {len(desc)} characters; it must be under 1536")
-    if not skill.v2:
-        return errors
     if "name" in fm and fm["name"] != skill.name:
         errors.append(f"{where}: name `{fm['name']}` must equal the folder name `{skill.name}`")
     if not NAME_RE.match(skill.name) or len(skill.name) > 64:
@@ -184,11 +186,13 @@ def validate() -> list[str]:
         errors += validate_skill(s, shared_names)
     seen: dict[str, str] = {}
     for s in skills:
-        if s.v2:
-            if s.name in seen:
-                errors.append(f"skills/{s.rel}: skill name `{s.name}` is also used by skills/{seen[s.name]} "
-                              "(names must be unique across packs)")
-            seen[s.name] = s.rel
+        if s.name in seen:
+            errors.append(f"skills/{s.rel}: skill name `{s.name}` is also used by skills/{seen[s.name]} "
+                          "(names must be unique across packs)")
+        seen[s.name] = s.rel
+    for d in stray_skill_folders():
+        errors.append(f"skills/{d.name}/SKILL.md: a skill belongs in a pack folder (skills/<pack>/{d.name}/), "
+                      f"one of: {', '.join(sorted(PACKS))}. Rule-book skills were retired (MIP-2035)")
     for pack in PACKS:
         if (SKILLS / pack / "SKILL.md").is_file():
             errors.append(f"skills/{pack}/SKILL.md: a pack folder holds skills in sub-folders, not a SKILL.md")
@@ -205,9 +209,8 @@ def source_files() -> dict[str, dict[str, Path]]:
             if not path.is_file() or not _visible(path, SKILLS):
                 continue
             files[path.relative_to(skill.path.parent).as_posix()] = path
-        if skill.v2:
-            for sp in shared:
-                files.setdefault(f"{skill.name}/references/{sp.name}", sp)
+        for sp in shared:
+            files.setdefault(f"{skill.name}/references/{sp.name}", sp)
     return out
 
 
@@ -299,7 +302,7 @@ def check() -> int:
 
 
 def build_standalone(out: Path) -> list[str]:
-    """Zip the v2 skills with `genos-<name>` folder and skill names. Returns the folder names."""
+    """Zip the skills with `genos-<name>` folder and skill names. Returns the folder names."""
     errors = validate()
     if errors:
         raise SystemExit("error: refusing to build, fix these first:\n  " + "\n  ".join(errors))
@@ -307,8 +310,6 @@ def build_standalone(out: Path) -> list[str]:
     entries: dict[str, Path] = {}
     names: list[str] = []
     for skill in all_skills():
-        if not skill.v2:
-            continue
         folder = skill.name if skill.name.startswith("genos-") else f"genos-{skill.name}"
         names.append(folder)
         for rel, path in src_all[skill.plugin].items():
@@ -316,7 +317,7 @@ def build_standalone(out: Path) -> list[str]:
             if head == skill.name:
                 entries[f"{folder}/{tail}"] = path
     if not names:
-        raise SystemExit("error: no v2 skills under skills/<pack>/; nothing to put in the standalone zip")
+        raise SystemExit("error: no skills under skills/<pack>/; nothing to put in the standalone zip")
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w") as z:
         for arc in sorted(entries):

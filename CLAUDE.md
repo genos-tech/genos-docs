@@ -72,18 +72,19 @@ stay at the root.
   checklist in order, the eight review test cases, release notes, the reviewer
   sample-data spec, what blocks submitting and what OpenAI's review is likely to
   reject (the package itself is `chatgpt-plugin/` in genos-platform).
-- **Skills for AI assistants** → `skills/`: shareable skills that teach an assistant to
-  work well in a Genos workspace through the connector. A base skill for everyone
-  (`genos-workflow`: what goes in a task, comment or note, when to create a task, when to ask
-  first) plus role skills layered on it (`genos-product-team` for software and product work;
-  more job types are listed as ideas). They are written for any user, so they stay general (no
-  names, ids or internal details); `skills/README.md` explains the layering, how to add a role
-  skill and how to improve one, and `skills/CHANGELOG.md` keeps the history.
-  `plugins/genos-claude-plugin/` packages the connector (`.mcp.json`, the production MCP URL, no secrets)
-  with those skills as a Claude plugin (MIP-1648). Its `skills/` folder is generated: run
-  `python3 scripts/sync_plugin_skills.py` after any skill change. The plugin's README holds the install steps.
-  v2 skills live in packs (`skills/genos/`, `skills/genos-engineering/`, `skills/genos-product/`), with shared
-  templates in `skills/_shared/`; the script checks them and builds three plugins (see `skills/README.md`).
+- **Skills for AI assistants** → `skills/`: shareable **runbooks** that an assistant runs when the person calls them
+  (`/genos:catchup`, `/genos:plan-project`, ...): one job each, the Genos tools every step uses, the result it
+  leaves. `/genos:setup` connects, checks the plan and writes the working rules to the person's memory file
+  (`skills/rules/genos.md` holds the pinned paragraph that the connector also sends to every client). Three packs:
+  `skills/genos/` (setup + 9 general skills), `skills/genos-engineering/`, `skills/genos-product/`, with shared templates in
+  `skills/_shared/`. The rule-book skills `genos-workflow`, `genos-product-team` and `genos-setup` were retired (MIP-2035).
+  They are written for any user, so they stay general (no names, ids or internal details); `skills/README.md` explains
+  the layout, how to add and improve a skill, and `skills/CLAUDE_MD_SETUP.md` is the user setup guide;
+  `skills/CHANGELOG.md` keeps the history. `plugins/genos-claude-plugin/` (plugin `genos`), `plugins/genos-engineering/`
+  and `plugins/genos-product/` package them as Claude plugins (MIP-1648); the first also holds the connector
+  (`.mcp.json`, the production core MCP URL, no secrets) and the hooks. Their `skills/` folders are generated: run
+  `python3 scripts/sync_plugin_skills.py` after any skill change, and bump the plugin `version` (the publish gate fails
+  closed otherwise).
 - **Chat system** → `chat/`.
 - **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
   the web client (MIP-1106): the decisions, color roles, the type, radius,
