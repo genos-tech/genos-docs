@@ -10,7 +10,9 @@ in every session, including clients that load no skills.
 
 ## 1. Connect the Genos connector
 
-The address to connect is shown in Genos under Settings > Developer > Connect an AI app.
+The address to connect is shown in Genos under Settings > Developer > Connect an AI app. It is the
+core address (22 tools for day-to-day work). Add `.../api/public/v1/mcp/github` as a second connector
+for pull request tools; the recovery and unread tools are on `/mcp/tasks`, `/mcp/notes` and `/mcp/me`.
 
 - **Claude (claude.ai or Desktop):** add Genos as a custom connector with that address, then
   approve access on the Genos consent page.

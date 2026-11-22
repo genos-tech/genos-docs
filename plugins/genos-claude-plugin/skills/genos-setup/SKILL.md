@@ -21,7 +21,11 @@ Call `get_current_user`, `get_team_members` and `list_projects`. Say in one line
 acting for and what already exists ("You are Ana, team X, 3 members, no projects yet").
 
 If the Genos tools are missing, do not guess; tell the person how to connect. The address to
-paste is shown in Genos under Settings > Developer > Connect an AI app.
+paste is shown in Genos under Settings > Developer > Connect an AI app. It is the **core**
+address (`.../api/public/v1/mcp/core`, the 22 tools for day-to-day work). Pull request tools
+(`.../mcp/github`) and the recovery and unread tools (`.../mcp/tasks`, `/notes`, `/me`) are separate
+addresses a person adds only if they need them; the full address (`.../api/public/v1/mcp`) has
+everything.
 
 - **Claude (claude.ai, Desktop):** add Genos as a custom connector with that address, then
   approve access on the Genos consent page.

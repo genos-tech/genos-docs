@@ -1,8 +1,8 @@
 # Genos Claude plugin
 
 This plugin connects Claude to your Genos workspace and teaches it how to work there. It bundles the
-Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp`, not inside this
-plugin) with three workflow skills: `genos-workflow` for day-to-day work on tasks, milestones and notes,
+Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
+plugin, plus a second address, `.../mcp/github`, for pull request tools) with three workflow skills: `genos-workflow` for day-to-day work on tasks, milestones and notes,
 `genos-product-team` for software and product work, and `genos-setup` for a first-time workspace setup.
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
@@ -24,8 +24,8 @@ The steps below are the same for every install.
    (the `genos-claude-plugin` folder zipped). In Claude Code, load the folder with
    `claude --plugin-dir ./genos-claude-plugin`.
 2. **Connect Genos.** Open the plugin's **Connectors** tab (claude.ai) or run `/mcp` (Claude Code), choose
-   **Genos** and sign in. Genos shows its own consent page, which names the app asking for access and the
-   permissions it requests. Allow access only if you recognize the app. The same address is shown in Genos
+   **genos** and sign in; do the same for **genos-github** if you want Claude to read pull requests. Genos shows its own consent page, which names the app asking for access and the
+   permissions it requests. Allow access only if you recognize the app. The core address is shown in Genos
    under **Settings → Developer → Connect an AI app**, for any other client. Sign-in uses your Genos account
    and needs no API key.
 3. **Ask for something.** For example: "Catch me up on my Genos tasks", or "Create a task in project PRJ
@@ -69,7 +69,10 @@ update the plugin.
 
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
-- The MCP endpoint lives in `.mcp.json`. It is a public URL, and it must never contain a key or token.
+- The MCP endpoints live in `.mcp.json`: `core` (22 tools) and `github` (the pull request tools genos-product-team
+  calls). They are public URLs, and must never contain a key or token. A tool the skills name that is on neither
+  (`list_my_unread`, `restore_task_body`, `get_note_history`, `restore_note_version`) is on `/mcp/me`, `/mcp/tasks`
+  and `/mcp/notes`; the skills say so. Each connector counts as one connected app on the person's plan.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
   (`plugins/genos/`, README excluded). It needs the `PLUGIN_REPO_TOKEN` secret; without it the job warns and does nothing.
   The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here.

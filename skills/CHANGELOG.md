@@ -2,6 +2,14 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Which Genos address (2026-11-22, MIP-1877, no skill version change; plugin 0.2.0)
+Changed: the plugin's `.mcp.json` now connects `https://api.genosai.dev/api/public/v1/mcp/core` and
+`.../mcp/github` instead of the full address; `genos-setup`, `CLAUDE_MD_SETUP.md`, `genos-workflow` and
+`genos-product-team` say which address has which tool. Real situation: Ken decided the public plugin
+and skills use the core endpoint (22 tools); four tools `genos-workflow` names are not on core, and the
+PR tools are on `github`, so each skill now names the address and tells the model to say so rather than
+guess when a tool is missing.
+
 ## Setup guide (no skill version change)
 
 ### Setup guide: the CLAUDE.md block (2026-11-21)
