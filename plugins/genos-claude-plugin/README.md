@@ -1,7 +1,7 @@
 # Genos Claude plugin
 
 This plugin connects Claude to your Genos workspace and teaches it how to work there. It bundles the
-Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp`, not inside this
+Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
 plugin) with three workflow skills: `genos-workflow` for day-to-day work on tasks, milestones and notes,
 `genos-product-team` for software and product work, and `genos-setup` for a first-time workspace setup.
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
@@ -25,7 +25,7 @@ The steps below are the same for every install.
    `claude --plugin-dir ./genos-claude-plugin`.
 2. **Connect Genos.** Open the plugin's **Connectors** tab (claude.ai) or run `/mcp` (Claude Code), choose
    **Genos** and sign in. Genos shows its own consent page, which names the app asking for access and the
-   permissions it requests. Allow access only if you recognize the app. The same address is shown in Genos
+   permissions it requests. Allow access only if you recognize the app. The core address is shown in Genos
    under **Settings → Developer → Connect an AI app**, for any other client. Sign-in uses your Genos account
    and needs no API key.
 3. **Ask for something.** For example: "Catch me up on my Genos tasks", or "Create a task in project PRJ
@@ -69,7 +69,13 @@ update the plugin.
 
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
-- The MCP endpoint lives in `.mcp.json`. It is a public URL, and it must never contain a key or token.
+- The MCP endpoint lives in `.mcp.json`: `core` (22 tools). It is a public URL, and must never contain a key or token.
+  Tools the skills name that core lacks are on other addresses, which a person adds only if they need them: the pull
+  request tools on `/mcp/github`, `list_my_unread` on `/mcp/me`, `restore_task_body` on `/mcp/tasks`,
+  `get_note_history` and `restore_note_version` on `/mcp/notes`; the skills say so. The full address
+  (`/api/public/v1/mcp`) is one connector with all of them. Each connector counts as one connected app on the plan.
+- Upgrading from 0.1.1 moves the connection from the full address to core, which needs a new sign-in; revoke the old
+  one under Settings > Developer > Connected apps.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
   (`plugins/genos/`, README excluded). It needs the `PLUGIN_REPO_TOKEN` secret; without it the job warns and does nothing.
   The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here.

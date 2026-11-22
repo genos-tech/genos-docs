@@ -97,6 +97,10 @@ descriptions, schemas and annotations are the same on every URL.
 - A sign-in (OAuth) connection is bound to the URL it was made on (the `resource` the app sends, RFC 8707): one made on the full URL works on every URL of this server; one made on a surface URL works on that URL only, and a token for another URL is refused. The protected-resource metadata and the 401 challenge of a surface name that surface's own URL (RFC 9728). `prompts/list` is empty on a URL that does not publish `get_my_briefing`. Each connector counts toward the plan's connected apps, so a member who connects `core` and `github` separately uses two.
 - Not on `core` on purpose: `list_my_unread`, `get_note_history`, `restore_task_body`,
   `restore_note_version`. They are on the matching domain URL.
+- The public Claude plugin (`plugins/genos-claude-plugin/.mcp.json`) connects `core`
+  (MIP-1877, Ken's decision): the genos-workflow and genos-setup skills assume core; genos-product-team's
+  PR tools are on `github`, which the skill tells the person to add if needed. The skills name `/me`, `/tasks` and `/notes` for the four tools above.
+  Adding a catalog tool is not enough to reach those clients: place it in `surfaces.py` on purpose.
 
 Any MCP client works — nothing here is Claude-specific — but Claude Code
 is what it has been verified against end to end.
