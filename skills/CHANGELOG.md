@@ -8,7 +8,8 @@ connector, in one short sentence) now says every status change gets a comment sa
 Statuses section spells it out (Closed: what shipped; Pending or Blocked: what it waits for and
 when it comes back; reopened: why) and says a reason inside a bulk tool call is not a comment.
 Core rules changed: yes (genos-api copy and pin updated in the matching PR, which also makes the
-connector itself require a reason on every status change and post it as a comment). Real situation:
+connector itself post a given `reason` as a comment, and suggest one in its reply when it is missing,
+never refusing the change: Ken, 2026-11-22, guide with suggestions, not hard rejections). Real situation:
 a task turned `Pending` with no visible reason; the reason was only in an `update_tasks_bulk`
 rationale in the task history.
 

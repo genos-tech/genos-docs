@@ -242,9 +242,11 @@ should not be lost: a bug you noticed, a follow-up, an improvement, a risk.
   explains itself. `Closed`: what shipped, with the links. `Pending` or `Blocked`: what it
   waits for and when it comes back. Reopened: why it is open again. `Deleted`: why. A change
   made with a bulk tool needs one too: a reason inside the tool call is not read by the next
-  person. The Genos connector requires a reason with every status change and posts it as that
-  comment ("Status: Open → Pending: waits for ..."); do not add a second comment that says the
-  same thing, add one only when there is more to say.
+  person. Give the connector a `reason` with the status change: it posts the reason as that
+  comment ("Status: Open → Pending: waits for ..."), so do not add a second comment that says
+  the same thing, add one only when there is more to say. When the reason is missing the
+  connector does not refuse: the status changes and the reply carries a `suggestions` entry
+  asking you to add the comment. Follow it.
 - A merged pull request often auto-closes its task even if only part of the work shipped.
   After a merge, re-read the task **the same day** and set it to `Closed`, `Pending` (with
   what it waits for) or `Open`; if work is still going on, `WIP` with what is left.
