@@ -65,12 +65,46 @@ has it and is skipped.
 | `/genos-product:release-notes` | Notes from what really closed and merged in a milestone | A note, after a yes |
 | `/genos-product:reprioritize` | A proposal with a reason per task, checked against blockers and workload | Priorities in one call, after a yes |
 
-The pull request steps use `get_pr` and `list_pr_reviews` (the `github` address, or the full address) and `gh` for
-checks; a skill without them says so and uses `gh`, or reports the state as unknown.
+### Plugin `genos-designer`: designers
 
-**Not written yet (wave 2):** `/genos:recap` and `/genos-engineering:review-pr`, and one small plugin per role:
-designer, sales, marketing, customer support, research, teaching, student, founder. Each needs the interview step
-under "Adding a skill" first.
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-designer:design-review` | Read the comment threads on a design note, draft an answer to each, one task per requested change | Replies and tasks, after a yes |
+| `/genos-designer:design-handoff` | A handoff note, linked from every build task, with the open questions as comments | A note, an appended line per task, comments, after a yes |
+| `/genos-designer:ui-check` | UI problems found in a build become one task each, with device and screenshot reference | Tasks under one parent, after a yes |
+
+### Plugin `genos-sales`: sales
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-sales:account-brief` | Before a call: what Genos knows about the account, open asks, three questions | Nothing |
+| `/genos-sales:call-follow-up` | A call note, tasks for the team's follow-ups, dated to-dos for your own | A note, tasks, to-dos, a comment, after a yes |
+| `/genos-sales:pipeline-review` | Deals that went quiet, a next step for each, dates and statuses fixed in one call | Due dates, priorities, statuses, after a yes |
+
+### Plugin `genos-marketing`: marketing
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-marketing:campaign-plan` | A campaign milestone with content tasks, owners and dates counted back from the launch | A milestone, tasks, a note, after a yes |
+| `/genos-marketing:content-week` | What publishes this week, what waits for approval, what will miss its date | Nothing |
+| `/genos-marketing:launch-checklist` | A checklist task under the launch milestone, each approval a task that blocks it | Tasks and blockers, after a yes |
+| `/genos-marketing:campaign-recap` | Results note: your numbers against the goal, what to repeat and change | A note, after a yes |
+
+### Plugin `genos-support`: customer support
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-support:ticket-to-task` | A customer report becomes a bug or request after a duplicate search, no personal data copied | One task or a comment, after a yes |
+| `/genos-support:support-digest` | Weekly themes with counts, fixes and open escalations | A note, after a yes |
+| `/genos-support:escalate` | One comment with the facts that mentions the owner; optionally a higher priority | A comment, a priority, after a yes |
+
+The pull request steps use `get_pr` and `list_pr_reviews` (the `github` address, or the full address) and `gh` for
+checks; a skill without them says so and uses `gh`, or reports the state as unknown. Replying to and resolving
+comment threads on a note (`design-review`) uses the `notes` address, and the workload counts of the founder pack
+the `analytics` address; those skills say so and carry on without them.
+
+**Not written yet:** `/genos:recap` and `/genos-engineering:review-pr`. The research, teaching, student and founder
+packs follow in the same wave.
 
 ## Where the working rules live now
 
@@ -102,6 +136,7 @@ from the plugin. **If you installed them by hand, delete them and run `/genos:se
 | `skills/genos/<skill>/SKILL.md` | `genos` (`plugins/genos-claude-plugin/`) | Everyone: setup and the general pack |
 | `skills/genos-engineering/<skill>/SKILL.md` | `genos-engineering` | Software engineers |
 | `skills/genos-product/<skill>/SKILL.md` | `genos-product` | Product managers |
+| `skills/genos-designer/`, `genos-sales/`, `genos-marketing/`, `genos-support/` (`<skill>/SKILL.md`) | the plugin of the same name | Designers, sales, marketing, customer support |
 | `skills/_shared/*.md` | copied into every skill's `references/` | Templates: completion comment, decision record, findings note, task body |
 | `skills/rules/genos.md` | not built by the sync script | The pinned core-rules paragraph (what the connector sends to every client) |
 
@@ -117,7 +152,9 @@ Rules the script enforces (`python3 scripts/sync_plugin_skills.py --validate`, r
 
 Build: `python3 scripts/sync_plugin_skills.py` (copies skills and `_shared` into each plugin's generated `skills/`).
 Standalone zip for hand copies, every skill named `genos-<name>`: `python3 scripts/sync_plugin_skills.py --standalone out.zip`.
-A plugin with no skills is not published; the public marketplace lists `genos`, `genos-engineering` and `genos-product`.
+A plugin with no skills is not published. Each pack in `PACKS` and `PUBLIC_NAMES` of the sync script is a plugin: the
+publish job adds a plugin's entry to the public marketplace the first time it publishes it and moves its version
+after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace needs no hand edit.
 
 ## Using the skills
 
