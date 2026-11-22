@@ -5,6 +5,12 @@ also covers which data stores are reachable from the internet and how to
 rotate their passwords without downtime. Production runs only on Railway
 ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md)).
 
+**Railway backups (2026-11-22, MIP-1976):** the workspace is on the Pro plan,
+`postgres-volume` is 5,000 MB (311 MB used), and **weekly backups are on for
+the Postgres volume** (§2.0). The backend-django uploads volume has **no
+backup** (§3.1). A test restore of a Railway backup by the workspace owner is
+still open (§9).
+
 **Tested:** the Postgres and media restores below were rehearsed on
 2026-10-19 against a copy of the dev database (MIP-620), using the same
 commands written here. Every table's row count and every sequence matched
@@ -18,9 +24,9 @@ has dashboard access to confirm and record.
 
 | Store | Holds | Back it up? | If it's lost |
 | --- | --- | --- | --- |
-| **Postgres** (`Postgres` plugin) | Everything durable: users, teams, chat, tasks, notes, billing state, API keys (hashed), OAuth tokens (encrypted), **and every collaborative document** (`yjs_documents`, the table genos-collab writes; MIP-620 checked it's in the dump) | **Yes** | Everything |
-| **Media volume** (backend-django, at `DJANGO_MEDIA_ROOT`) | Every upload: avatars, chat attachments and inline images, task and note attachments, custom emoji | **Yes**, separately: a Postgres backup doesn't contain it | The files. Rows still point at them, so they 404 |
-| **Redis** (`Redis` plugin) | Read caches (≤ 1 h), throttle counters (2 days), presence | No | Cold reads for a few minutes. Sign-in is refused while Redis is *down* (MIP-724), not after it comes back empty |
+| **Postgres** (`Postgres` plugin, volume `postgres-volume`) | Everything durable: users, teams, chat, tasks, notes, billing state, API keys (hashed), OAuth tokens (encrypted), **and every collaborative document** (`yjs_documents`, the table genos-collab writes; MIP-620 checked it's in the dump) | **Yes.** Railway volume backup, weekly (§2.0), plus a dump you take yourself (§2.2) | Everything |
+| **Media volume** (backend-django, `backend-django-volume`, at `DJANGO_MEDIA_ROOT`) | Every upload: avatars, chat attachments and inline images, task and note attachments, custom emoji | **Yes, but NOT backed up today** (no Railway schedule on it): only a manual copy (§3.1). A Postgres backup doesn't contain it | The files. Rows still point at them, so they 404 |
+| **Redis** (`Redis` plugin) | Read caches (≤ 1 h), throttle counters (2 days), presence | No: a cache, rebuilds itself | Cold reads for a few minutes. Sign-in is refused while Redis is *down* (MIP-724), not after it comes back empty |
 | **OpenSearch** (`opensearch` service) | The search index, derived from Postgres | No | Search, until `opensearch_reindex` rebuilds it ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7). Its volume and certificates are covered in §4.4 there |
 
 Postgres and the media volume are two separate backups taken at two
@@ -28,6 +34,31 @@ separate times. After restoring either one, run `media_check` (§4) to find
 rows whose file isn't in the volume.
 
 ## 2. Postgres
+
+### 2.0 Railway's own backup (what runs without anyone doing anything)
+
+Railway backs up **volumes**, and the Postgres plugin's data lives on
+`postgres-volume`, so a volume backup covers the whole database. Source:
+[Railway: Volume backups](https://docs.railway.com/volumes/backups), read
+2026-11-22.
+
+- **Schedule on:** weekly (set by the workspace owner 2026-11-22). Railway
+  keeps a weekly backup for **27 days**. The other schedules are daily
+  (every 24 h, kept 6 days) and monthly (every 30 days, kept 89 days); more
+  than one can be selected per volume.
+- **Worst-case loss:** up to 7 days of writes, and the oldest restore point
+  is about 27 days back. If that is too coarse, add the daily schedule too,
+  or take a dump (§2.2) before a risky change.
+- **Billing:** backups are incremental and copy-on-write, charged per GB per
+  minute at the same rate as volumes, on the data exclusive to a backup only.
+- **Limits and caveats from Railway's page:** the feature is described as
+  still under development; manual backups are limited to 50% of the volume
+  size; **wiping a volume deletes all its backups**; a backup can only be
+  restored into the **same project and environment**. The page says nothing
+  on encryption at rest, point-in-time recovery or database consistency of a
+  backup taken while the database runs (§6).
+- **Not a substitute for a dump** when a copy must live outside Railway or
+  must be restorable into another project: a backup stays inside Railway.
 
 ### 2.1 Version rule: restore into the same major version or newer
 
@@ -147,7 +178,33 @@ select md5(string_agg(document_name || ':' || md5(data), ',' order by document_n
 
 Then boot the api against the copy and open a task, a note and a chat.
 
-### 2.5 Replacing production's data with a backup
+### 2.5 Restore from a Railway backup (who: the workspace owner)
+
+Only someone who can open the project's Postgres service settings can do
+this: the **workspace owner** (the dashboard's role rules for other members
+are not documented on Railway's page; assume owner only). Steps, from
+Railway's page:
+
+1. Postgres service → **Backups** tab → find the backup by its date stamp →
+   **Restore** (takes seconds to minutes depending on size).
+2. The change is **staged, not applied**: open **Details** at the top of the
+   project canvas. A new volume named after the backup's date stamp is
+   mounted at the original's path. The old volume stays, unmounted, under
+   its own name.
+3. Verify before deploying (§2.4 against what you can, §9 checklist). To
+   inspect without touching production, do the drill in a copy of the
+   environment, not on production.
+4. **Deploy** applies it and redeploys the service. The old volume is kept
+   (and keeps the newer backups), so the swap can be undone by remounting it.
+   Delete it only when the restore is proven and the retention need is gone.
+5. Follow §2.6 steps 1, 3 and 4 (pause writers, clear caches, `media_check`,
+   `opensearch_reindex`): a restore fires no Django signals and the search
+   index still holds rows the restore removed.
+
+Never restore over production as a test. A restore replaces every write since
+the backup.
+
+### 2.6 Replacing production's data with a backup
 
 This is the last resort: every write since the dump is lost. If it's needed:
 
@@ -176,8 +233,12 @@ This is the last resort: every write since the dump is lost. If it's needed:
 
 ### 3.1 Back it up
 
-Railway volumes have their own backups in the dashboard (Service → Volume →
-**Backups**). §6 has the check. To take a copy you hold yourself:
+Railway volumes have their own backups (service → **Backups** tab, §2.0 and
+§2.5 have the mechanics), but **none is turned on for `backend-django-volume`
+today**, so the uploads have no backup at all until someone takes the copy
+below or enables a schedule (recommendation in the PR for MIP-1976: weekly,
+like Postgres; the volume is small and backups are charged only for their
+exclusive data). To take a copy you hold yourself:
 
 ```bash
 # Single quotes: $DJANGO_MEDIA_ROOT expands on the service, not your laptop
@@ -268,14 +329,15 @@ confirms each one and fills in the answer and the date.
 
 | Check | Where | Answer | Date |
 | --- | --- | --- | --- |
-| Postgres major version | §2.1 command | | |
-| Postgres backups: on? schedule? retention? | Postgres → Backups | | |
-| Media volume backups: on? schedule? retention? | backend-django → Volume → Backups | | |
+| Postgres major version | §2.1 command | Not yet recorded (the 2026-11-22 run had no linked Railway project) | |
+| Postgres backups: on? schedule? retention? | Postgres → Backups | **On, weekly, kept 27 days** (Pro plan; `postgres-volume` 5,000 MB, 311 MB used) | 2026-11-22 |
+| Media volume backups: on? schedule? retention? | backend-django → Backups | **Off**: no backup exists. Recommend weekly (§3.1) | 2026-11-22 |
+| Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Open: not done yet | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
-| Encryption at rest for databases and volumes | Railway's security docs, or their support | | |
+| Encryption at rest for databases and volumes | Railway's security docs, or their support | Not stated on the volume-backups page (read 2026-11-22); ask Railway support | |
 | Postgres TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756); `railway tcp-proxy list` is empty |
 | Redis TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756) |
-| Who can open the dashboard (every member can read every variable) | Project → Members | | |
+| Who can open the dashboard (every member can read every variable) | Project → Members | Open | |
 | Leftover GCS bucket `<project>-media` from the destroyed GCP stack | §8 | Should be deleted | |
 
 The encryption row needs an answer from Railway itself. If Railway can't
@@ -431,3 +493,26 @@ gcloud storage buckets update gs://<project_id>-media --public-access-prevention
 ```
 
 Then record the outcome in §6.
+
+## 9. Quarterly restore drill
+
+Backups nobody has restored are a hope, not a backup. Once a quarter (next:
+2027-02-22; the first drill is still open after the 2026-11-22 setup), the
+workspace owner:
+
+1. Creates a throwaway copy of the environment (or a scratch project) and
+   restores the newest Postgres backup **there** (§2.5 steps 1-3), never over
+   production. Note: Railway restores only into the same project and
+   environment, so the drill is done in a duplicated environment that holds
+   its own copy of the volume. If that is not possible, restore in
+   production's environment but **stop before Deploy** and only check the
+   staged Details (this proves the backup exists and is listed, not that the
+   data is sound), then discard the staged change.
+2. Verifies the copy: the §2.4 counts query against the source (expect small
+   differences on busy tables: up to a week old), the `yjs_documents` hash,
+   the api boots against it and a task, a note and a chat open.
+3. Records in §6: date, backup date stamp, size, restore time, result.
+4. Deletes the scratch environment and its volume.
+5. Checks the schedule is still on and the newest backup is under 8 days old.
+
+If any step fails, file a task and take a dump (§2.2) the same day.
