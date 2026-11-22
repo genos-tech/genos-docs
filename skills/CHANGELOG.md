@@ -2,6 +2,19 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Fixes from the first end-to-end test of all 19 skills (2026-11-23, MIP-2036; plugin versions unchanged: 0.5.0 is not released yet)
+Changed: (1) `_shared/completion-comment.md` templates are plain markdown lists instead of `>` quote lines, with a format rule at
+the top, and `handoff`, `open-pr` and `close-out` say in their own steps to write one list item per label (the assistant did
+not open the reference, so the rule has to be in the skill body). (2) `plan-project` asks for the required tags, priority and effort of the milestone as well as the tasks. (3) The
+`## Never` line of all 19 skills adds "never put one item's id on another; an item with no id is named without a link".
+(4) `weekly-review` caps the answer at 20 lines counting bullets and finds the milestone id instead of skipping the
+summary. (5) `wrapup` makes the re-read of one changed task an explicit step. (6) `status-report` and `release-notes`
+say how to link the saved note (`note:task:<id>`). Real situation: each skill ran in a fresh `claude -p` session against a
+test workspace. A hand-off comment posted in Genos ran all its label lines into one paragraph (a single line break renders as
+a space); `create_task_plan` refused a milestone without tags and effort after the skill had only asked for the tasks'
+fields; one answer linked three different tasks to the same id and another labelled a link with the wrong task id; one
+report said it had no link to the note it had just saved.
+
 ## Retire the rule-book skills; docs around runbooks and /genos:setup (2026-11-23, MIP-2035; plugin `genos` 0.5.0, `genos-engineering` 0.1.1)
 Changed: `genos-workflow`, `genos-product-team` and `genos-setup` are removed from `skills/` and from the `genos` plugin
 (the plugin now ships the ten runbooks only). Their rules are the rules template that `/genos:setup` writes, their loops
