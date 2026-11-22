@@ -184,6 +184,18 @@ with it:
 > #827); counsel to confirm the wording, question 15. The deletion job is in `main` but its
 > first production run is not confirmed (section 3.5).]
 >
+> **A private record of what your app called (proposed 2026-11-22, MIP-2007).** When a
+> connected AI app uses Genos for you, Genos keeps one private record per call: which tool was
+> called, the ids of the items it touched, whether the call succeeded or was refused, when, and
+> which app made it. It never keeps what the app sent or received: no arguments, no search text
+> and no results. Only you can see your records; a team owner sees only counts per member per
+> app. Records are kept for 90 days and then deleted, are included if you export your data, and
+> are deleted if you delete your account. [Proposed wording, **not approved**: Ken and counsel
+> to decide (decision D2 of MIP-1998). The log is designed but not built or switched on; this
+> text must be approved and live before it is switched on. The same sentence is drafted on the
+> live page (genos-frontend, a draft PR) in English and Japanese; the Japanese needs a native
+> legal reader. Section 3.5 lists the facts; question 17.]
+>
 > **How long access lasts.** An app is given an access credential that lasts one hour
 > and a renewal credential that lasts 60 days. Each renewal replaces both, and using
 > an old renewal credential a second time ends the connection's credentials. Both are
@@ -582,6 +594,19 @@ those addressed to the member. **Not confirmed:** that the cron service exists i
 `CronHeartbeat` row `ai-app-notice-prune` shows a success, nothing in production deletes
 notices (`#827` description; question 15).
 
+**The private agent-call log (designed 2026-11-22, MIP-1998 decision D1 to D8; NOT built or
+switched on yet; verify against the code before counsel signs).** One row per MCP tool call
+(`AgentCall`): the tool name, the ids of the objects it touched, the outcome (done or refused),
+the time and the connected app. Never the arguments, never search query text (D5), never a
+result. Visible to the member whose call it was; a team owner sees counts per member per app
+(D3), and the app's "Claude Code" name from the key name is shown to the owner only (D7). Kept
+90 days (D1), to be deleted by a scheduled job like the notices above; included in the data
+export; deleted with the account. Same for every plan with MCP (D8). Because it holds ids and
+no text, it does not change the existing promise that Genos does not store the full text of
+conversations. **Not verified:** the table, the prune job, the export key and the deletion step
+do not exist on `main` yet; their names and the exact 90-day boundary are to be filled in when
+they ship (the tasks are under MIP-2012).
+
 **Data export, what it carries (MIP-1795).** The export (`account_export.py`) keeps every
 key it had, unchanged, and adds these keys after them, each only the member's own rows:
 `ai_questions` (question, answer, status, time), `ai_feedback` (thumb and comment),
@@ -859,6 +884,14 @@ settled from the code.
     OpenAI for search only, while a member can pick either as the chat model (section 3.11);
     and is the sentence in the terms (articles 8-3, 9-2) that these companies do not train on
     the data safe, given that no vendor contract was read? (Also the terms draft, 9-2.)
+17. **The private record of what an app called (section 2.1, proposed 2026-11-22,
+    MIP-2007).** Ken decided the design on 2026-11-22 (MIP-1998, D1 to D8) and that the
+    sentence goes to counsel first. Counsel: is the sentence acceptable as worded (kept:
+    tool name, item ids, outcome, time, app; never kept: arguments, search text, results;
+    visible to the member, counts to a team owner; 90 days; exported; deleted with the
+    account)? Is a record of ids, with no text, personal data that needs its own purpose
+    statement? Is the owner's view of counts per member per app enough to state? The Japanese
+    on the live page is a draft for a native legal reader.
 
 ## 5. What was not verified, and assumptions in this draft
 
