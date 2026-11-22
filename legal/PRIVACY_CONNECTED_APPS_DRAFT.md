@@ -157,7 +157,9 @@ with it:
 > or chat thread), its identifier, whether the app opened or changed it, when, and the app's name.
 > It does not keep the item's title or text, or anything the app sent or was sent. Only you
 > can see these notes: not your teammates, team owners or administrators. They are kept for
-> 180 days, deleted when you delete your account, and included if you export your data.
+> 180 days and removed when your notes are next written (no scheduled cleanup yet, so a
+> member who stops using the apps can keep older notes for longer), deleted when you delete your
+> account, and included if you export your data.
 > The same notes also record a few changes you make yourself that Genos keeps nowhere
 > else: when you add or remove a collaborator or a dependency on a task, edit or delete a
 > to-do, or share a note or stop sharing it. For these it keeps the kind of change, the
@@ -814,8 +816,8 @@ settled from the code.
    sufficient statement, given that Genos cannot see or promise what the provider does?
    (The draft deliberately makes no claim about training or retention at the provider.)
 8. **Transfers to the EEA and the UK, and outside Japan.** The app, and its provider,
-   may be anywhere. Production runs on Railway only (live page) and its region was not
-   verified. Does a member who connects a US-hosted app, from the EEA or the UK, create
+   may be anywhere. Production runs on Railway only (live page) and its region is Southeast
+   Asia (Singapore) for now, as the operator stated on 2026-11-22. Does a member who connects a US-hosted app, from the EEA or the UK, create
    a transfer by Genos, by the member, or by the app, and does the policy need a transfer
    statement? Does anything change for members in the EEA or the UK given that the live
    page asserts no compliance regime?
