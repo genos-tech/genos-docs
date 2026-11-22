@@ -7,6 +7,28 @@ plugin) with three workflow skills: `genos-workflow` for day-to-day work on task
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
 
+## Hooks (on by default, suggestions only)
+
+The plugin also ships three small hooks (`hooks/hooks.json`), so Genos gets used without anyone calling a
+skill. They run on your machine, make no network call, read no Genos data (a hook cannot use your Genos
+sign-in, it only adds instructions) and never block you or Claude: each script ends with exit 0.
+
+| When | What it does |
+| --- | --- |
+| Session start (`SessionStart`) | Adds a 3-line note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created. Claude ignores it when no Genos tools are connected. |
+| After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). Silent for every other command. |
+| When Claude finishes a turn (`Stop`) | If the session made commits or PRs, or used Genos tools, shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
+
+**Turn them off**
+
+- All three: set `GENOS_HOOKS=off`, in your shell or in the `env` block of `~/.claude/settings.json`
+  (`{"env": {"GENOS_HOOKS": "off"}}`).
+- Every hook of every plugin: `"disableAllHooks": true` in your Claude Code settings.
+- Remove the plugin: `/plugin uninstall genos@genos`.
+
+Hooks need `bash` (macOS and Linux have it). Change them in `plugins/genos-claude-plugin/hooks/` in
+`genos-docs` and run `bash scripts/test_plugin_hooks.sh`.
+
 ## Install
 
 The public copy of this plugin lives in [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin)
@@ -67,6 +89,9 @@ update the plugin.
 
 ## For maintainers
 
+- The hooks are hand-written source in `hooks/` here (not generated). Changing them changes the plugin content, so bump
+  `version` in `.claude-plugin/plugin.json`. Test with `bash scripts/test_plugin_hooks.sh` and, for a real run,
+  `claude -p --plugin-dir ./plugins/genos-claude-plugin --output-format stream-json --verbose --include-hook-events`.
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
 - The MCP endpoint lives in `.mcp.json`: `core` (22 tools). It is a public URL, and must never contain a key or token.

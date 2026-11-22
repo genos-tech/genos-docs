@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Plugin hooks: Genos without calling a skill (2026-11-22, MIP-2019; plugin 0.2.0, no skill change)
+Changed: the plugin now ships three suggestion-only hooks (`plugins/genos-claude-plugin/hooks/`): SessionStart adds a
+short note (start from get_my_briefing, keep tasks, decisions and the completion comment in Genos), PostToolUse on Bash
+suggests linking a `git commit` or `gh pr create` to its task (add_task_delivery), Stop shows the user a one-line reminder
+to leave the completion comment when the session committed or used Genos. Off with `GENOS_HOOKS=off`. Real situation:
+people forgot to call the skills, so Genos was not used in most Claude sessions.
+
 ## Place and link what you create (2026-11-22, genos-workflow v0.7, genos-product-team v0.6; plugin 0.1.4)
 Changed: `genos-workflow` now says that creating a task, one or many, includes deciding its parent,
 what blocks it and what it blocks (existing tasks too), wiring them from ids in read results and
