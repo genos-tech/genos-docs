@@ -45,7 +45,6 @@ per the conversational-only standing rule):
 | **What it draws on** (`agent_memory`) † | `none` — this conversation | `own` — + your past conversations | `team` — + collected team answers | `team` | `team` |
 | **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
 | **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
-| **Comes to you** (`digest_cadence`) | — | — | weekly digest | daily digest | daily |
 | **Hand it to an AI agent** (`mcp_enabled`) | — | MCP | MCP | MCP | MCP |
 | **Scheduled reports** (`schedules_enabled`) | — | ✓ | ✓ | ✓ | ✓ |
 

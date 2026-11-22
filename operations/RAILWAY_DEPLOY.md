@@ -38,7 +38,6 @@ One Railway project, 23 services:
 | `ai-cost-dashboard-daily`   | `/`              | `railway-ai-cost-dashboard-daily.toml`      | Dockerfile        |
 | `ai-cost-dashboard-weekly`  | `/`              | `railway-ai-cost-dashboard-weekly.toml`     | Dockerfile        |
 | `ai-cost-dashboard-monthly` | `/`              | `railway-ai-cost-dashboard-monthly.toml`    | Dockerfile        |
-| `agent-digest`              | `/`              | `railway-agent-digest.toml`                 | Dockerfile        |
 | `email-notify`              | `/`              | `railway-email-notify.toml`                 | Dockerfile        |
 | `email-digest`              | `/`              | `railway-email-digest.toml`                 | Dockerfile        |
 | `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
@@ -237,7 +236,7 @@ must not share a key.
 - `opensearch-reindexer`, `demo-user-cleanup`, `agent-judge-sampler`,
   `opensearch-maintenance`;
 - the three `ai-cost-dashboard-*` services;
-- `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`,
+- `email-notify`, `email-digest`, `webhook-deliver`,
   `reminder-tick`;
 - `ops-alert-tick` (§4.20), `security-event-prune` (§4.21) and
   `reconcile-pr-deliveries` (§4.22).
@@ -251,7 +250,7 @@ encryption key as `OAUTH_TOKEN_ENCRYPTION_KEY`, which is still read while
 ```bash
 for s in backend-django opensearch-reindexer demo-user-cleanup \
   agent-judge-sampler opensearch-maintenance ai-cost-dashboard-daily \
-  ai-cost-dashboard-weekly ai-cost-dashboard-monthly agent-digest \
+  ai-cost-dashboard-weekly ai-cost-dashboard-monthly \
   email-notify email-digest webhook-deliver reminder-tick \
   ops-alert-tick security-event-prune reconcile-pr-deliveries; do
   railway variables --service "$s" \
@@ -556,7 +555,7 @@ as the `opensearch` user, so `UID=0`/`GID=0` does nothing.
 
 **3. Clients.** Every service that talks to OpenSearch (`backend-django`
 §4.6, `opensearch-reindexer` §4.7, `demo-user-cleanup` §4.8,
-`opensearch-maintenance` §4.11, `agent-digest` §4.15) sets these four next to
+`opensearch-maintenance` §4.11) sets these four next to
 `OPENSEARCH_HOST`/`OPENSEARCH_PORT`, as reference variables so each value
 lives only on `opensearch`:
 
@@ -1429,122 +1428,26 @@ regimes.
 > keeps that history. Use `ai_credit_grant --user … --credits … --reason
 …` to make someone whole rather than trying to erase it.
 
-### 4.15 agent-digest (cron service) — the proactive digest
+### 4.15 agent-digest — RETIRED (MIP-1968, 2026-11-22)
 
-The UX tier model's "comes to you" row (genos-api #237,
-[`UX_TIER_MODEL_PLAN.md`](./UX_TIER_MODEL_PLAN.md) §8). **Until this
-service exists the digest never fires**, while the pricing page already
-advertises it on Pro and Max — so this is the step that closes the gap
-between what the plans claim and what they deliver.
+The proactive Genos digest was decommissioned (Ken's decision, 2026-11-22: every AI
+operation uses credits, and the digest was 64% of AI spend while charging none). The
+code (`manage.py agent_digest`), `railway-agent-digest.toml`, the entrypoint and the
+`agent-digest` entry in `.railway/railway.ts` are gone. Digest Inbox items (type 6)
+already delivered stay readable; the columns `digest_enabled` / `digest_last_sent_at`
+stay unused.
 
-**How it schedules itself.** The cron ticks **hourly** and each pass
-selects the users who are due: tier cadence (`digest_cadence` — Pro =
-weekly on the user's local Monday, Max/Enterprise = daily; Free/Core
-never), the user's **local** clock reading `--at-hour` (from
-`CustomUser.timezone`), `digest_enabled` not opted out, and
-`digest_last_sent_at` outside the re-send guard. One fixed UTC slot
-would land at random local hours across a global user base, which is
-why the schedule is hourly and the _command_ is the selector. **Most
-ticks legitimately send to nobody** — `sent=0` is the normal output.
+**Production steps (need an operator's go; the config file is a `partial = "crons"`
+plan, which does NOT delete a service that has been removed from it):**
 
-```bash
-railway add --service agent-digest
-
-# Clone backend-django's variables — the digest runs a REAL agent turn,
-# so it needs the same LLM creds, DB, OpenSearch and AI flags, plus the
-# VAPID triple for push. Simplest correct approach: copy them.
-railway variables --service backend-django --kv > /tmp/bd.env
-# then set the same keys on agent-digest (dashboard bulk-edit is easiest),
-# or set the required subset explicitly:
-railway variables --service agent-digest \
-  --set "DATABASE_URL=\${{Postgres.DATABASE_URL}}" \
-  --set "DJANGO_SECRET_KEY=$DJANGO_SECRET" \
-  --set "JWT_SECRET_KEY=$JWT_SECRET" \
-  --set "BLIND_INDEX_KEYS=<same value as backend-django>" \
-  --set "DJANGO_DEBUG=false" \
-  --set "ALLOWED_HOSTS=*" \
-  --set "OPENSEARCH_HOST=\${{opensearch.RAILWAY_PRIVATE_DOMAIN}}" \
-  --set "OPENSEARCH_PORT=9200" \
-  --set "OPENSEARCH_USE_SSL=true" \
-  --set "OPENSEARCH_USERNAME=genos_app" \
-  --set "OPENSEARCH_PASSWORD=\${{opensearch.OPENSEARCH_APP_PASSWORD}}" \
-  --set "OPENSEARCH_CA_CERT=\${{opensearch.OPENSEARCH_TLS_CA}}" \
-  --set "GEMINI_SA_BASE64=..." \
-  --set "AI_COST_METER=true" \
-  --set "AI_CREDITS_SHADOW=true" \
-  --set "WEBPUSH_VAPID_PUBLIC_KEY=..." \
-  --set "WEBPUSH_VAPID_PRIVATE_KEY=..." \
-  --set "WEBPUSH_VAPID_ADMIN_EMAIL=..." \
-  --set "FIELD_ENCRYPTION_KEYS=<same value as backend-django>"
-```
-
-> **`FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS` are required** (§3.2):
-> the digest reads user rows, whose email is encrypted (MIP-619). With VAPID
-> set, the run also checks the keyring at start, because push subscription
-> keys are encrypted too (MIP-618): it fails then rather than sending
-> nothing. Keep both identical to backend-django's, through every rotation.
-
-> ⚠️ **The VAPID triple is the silent one.** `webpush_sender` no-ops
-> without it, so a digest service missing those three keys runs green,
-> writes the Inbox item, stamps `digest_last_sent_at` — and delivers no
-> push. Nothing in the logs says so. Check before you trust it:
-> `railway variables --service agent-digest --kv | grep WEBPUSH`.
->
-> ⚠️ Keep `AI_COST_METER` / `AI_CREDITS_SHADOW` **in lockstep with
-> backend-django**, or the ledger disagrees with itself. The digest is
-> deliberately **not** billable to the user (`surface="digest"` is absent
-> from `credit_policy.yaml` `billable_surfaces`, so it bills 0 by
-> construction) — but it is still metered, which is how you size what it
-> costs _us_.
-
-**One-time dashboard step:** `railway open` → `agent-digest` →
-**Settings → Source**:
-
-- Root Directory: `/` (the split `genos-api` repo)
-- Config-as-code Path: `railway-agent-digest.toml` (repo root — no
-  `backend_django/` prefix; see the Topology path note)
-
-The schedule (`0 * * * *`) and start command
-(`sh /app/railway-agent-digest-entrypoint.sh --at-hour 8`) live in that
-toml.
-
-#### Verify without waiting for someone's 8am
-
-A cron redeploy runs it once, but at an arbitrary hour it will select
-nobody. Drive the command directly from `backend-django` instead, which
-already has every variable:
-
-```bash
-# 1. Who WOULD be selected at a given local hour? Sends nothing.
-railway ssh --service backend-django \
-  "python manage.py agent_digest --dry-run --at-hour 8"
-
-# 2. Force one real digest to yourself, ignoring the clock (the support
-#    lever). Still respects tier cadence + the re-send guard.
-railway ssh --service backend-django \
-  "python manage.py agent_digest --user-id <your-uuid>"
-
-# 3. Then confirm the delivery landed.
-railway redeploy --service agent-digest --yes    # optional: one real tick
-```
-
-Expected line: `digest tick @8:00 local — sent=N skipped=M failed=0 (of
-K enabled users)`.
-
-Common first results:
-
-- `sent=0` at a normal hour → **correct**, nobody's local clock was 8am
-  on a digest-bearing tier. Not a failure.
-- `sent=0` with `--user-id` → that user's effective tier has no
-  `digest_cadence` (Free/Core), or they are inside the re-send guard, or
-  they opted out (`digest_enabled=false`).
-- `failed=N` → the agent run itself errored; nothing was sent and
-  `digest_last_sent_at` was deliberately **not** stamped, so the next
-  matching tick retries.
-- Item appears but no push → the VAPID triple (above).
-
-To pause it without deleting anything, remove the cron schedule in the
-dashboard, or set `digest_enabled=false` for a user to opt just them out.
+1. Stop the schedule first, before the API deploy that removes the command (an hourly run
+   of a missing command fails silently once its heartbeat is no longer watched):
+   `railway open` → `agent-digest` → Settings → remove the cron schedule.
+2. Deploy genos-api (this change). Then delete the `agent-digest` service in Railway
+   (dashboard, or `railway config plan` / `apply` after adding an explicit delete), and its
+   `AGENT_DIGEST_TWO_TIER` variable if it was set on `backend-django`.
+3. Check: `railway service list` shows no `agent-digest`; `CronHeartbeat` row
+   `agent-digest` is ignored by the stale check (it only reads names in `CRON_SCHEDULES`).
 
 ### 4.16 email-notify (cron service) — the notification email coalescer
 
@@ -1651,13 +1554,13 @@ reset etc.) deliberately ignore the suppression list.
 
 ### 4.17 email-digest (cron service) — the daily unread-summary email
 
-NOT the agent digest (§4.15, tier-gated, LLM): this is the plain
+NOT the retired agent digest (§4.15): this is the plain
 unread-summary email, **all tiers**, two DB queries per user, no model
 calls. Hourly tick, sends at each user's **local 8am**
 (`CustomUser.timezone`), idempotent via its own
 `email_digest_last_sent_at` stamp, and it excludes anything §4.16's
-coalescer already emailed. Empty digest = stamp, no send — so like the
-agent digest, **`sent=0` at most hours is correct**.
+coalescer already emailed. Empty digest = stamp, no send — so, as the
+retired agent digest did, **`sent=0` at most hours is correct**.
 
 ```bash
 railway add --service email-digest
@@ -1967,7 +1870,7 @@ Reading the result:
 - Inbox card appears but no push → the VAPID triple above.
 - Push arrives but the Inbox list does not update until a reload → **was
   expected, and is now a bug.** This cron still has no socket connection to
-  announce anything (same as the digest, §4.15) — that part is unchanged and
+  announce anything (same as the retired digest, §4.15) — that part is unchanged and
   unfixable from here, because genos-sockets has no HTTP ingress and the
   `wsType: "inbox"` event is relayed by the client whose request created the
   item. What changed is that the *client* now closes the gap: the reminder
@@ -2356,7 +2259,6 @@ task(s).` (`would add` / `would move` with `--dry-run`). A second real run print
 | `agent-judge-sampler`                      | `/`              | `backend_django/railway-judge-sampler.toml`                                             |
 | `opensearch-maintenance`                   | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
 | `ai-cost-dashboard-{daily,weekly,monthly}` | `/`              | `railway-ai-cost-dashboard-<cadence>.toml` (split repo)                                 |
-| `agent-digest`                             | `/`              | `railway-agent-digest.toml` (split repo — see §4.15)                                    |
 | `email-notify`                             | `/`              | `railway-email-notify.toml` (split repo — see §4.16)                                    |
 | `email-digest`                             | `/`              | `railway-email-digest.toml` (split repo — see §4.17)                                    |
 | `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
@@ -2540,7 +2442,7 @@ non-Django app services:
 | `backend-django` | Web API — app logs via Django `LOGGING`. |
 | `backend-flask` | Sockets — `utils/custom_logger.py`. Also fixes framework loggers (werkzeug/engineio/socketio) that otherwise hit stderr → `error`. |
 | `backend-collab` | Hocuspocus — `logger.js`. In JSON mode **all** levels go to stdout, so `warn`/`error` are no longer force-stamped `error` via stderr. |
-| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `agent-digest`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick`, `ops-alert-tick`, `security-event-prune` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
+| `opensearch-reindexer`, `opensearch-maintenance`, `demo-user-cleanup`, `agent-judge-sampler`, `ai-cost-dashboard-{daily,weekly,monthly}`, `email-notify`, `email-digest`, `webhook-deliver`, `reminder-tick`, `ops-alert-tick`, `security-event-prune` | All build from the `genos-api` image and run `manage.py …`, so they load the same Django `LOGGING`. They also extend `CronCommand`, whose ERROR-on-`origin` tripwire is exactly what you want queryable (see below). |
 
 > **Env vars are not shared between Railway services** (§4.7) — you must set
 > `LOG_FORMAT=json` on **each** service above individually. A convenience loop:
@@ -2549,7 +2451,7 @@ non-Django app services:
 > for svc in backend-django backend-flask backend-collab \
 >            opensearch-reindexer opensearch-maintenance demo-user-cleanup \
 >            agent-judge-sampler ai-cost-dashboard-daily ai-cost-dashboard-weekly \
->            ai-cost-dashboard-monthly agent-digest email-notify email-digest \
+>            ai-cost-dashboard-monthly email-notify email-digest \
 >            webhook-deliver reminder-tick ops-alert-tick security-event-prune; do
 >   railway variables --service "$svc" --set "LOG_FORMAT=json"
 > done
