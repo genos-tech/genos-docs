@@ -2,6 +2,19 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Engineer and product skills: nine runbooks (2026-11-23, MIP-2033; plugins `genos-engineering` 0.1.0 and `genos-product` 0.1.0, first publish)
+Changed: new skills in `skills/genos-engineering/`: `start-task`, `file-bug`, `open-pr`, `ready-to-merge`, `close-out`; and in
+`skills/genos-product/`: `status-report`, `write-spec`, `release-notes`, `reprioritize` (the report and the spec have a small
+template in `references/`). The old `genos-product-team` lessons live inside the steps: the task id only on the
+last pull request (never rename an open pull request's branch), draft versus ready with "merge now: yes or no", never ready
+with a red or unread required check, true statuses with a reason, the completion comment, findings notes for investigations,
+link every id, reports from data. Core rules changed: no. Real situation: the old skill was a rule list; engineers and product
+managers ask "start this task", "is this ready to merge", "what shipped", "reprioritize" and need a result. Dry run on a real
+workspace (reads only): `get_pr` gives the state but not the checks, so the skills read checks with `gh pr checks`; `gh` says "no
+required checks" for a repository with none, and `list_pr_reviews` can be empty (that is "no reviews", never approval);
+`list_tasks` rows carry no pull request state, so `release-notes` reads `get_task` deliveries; a new task in a project may
+require tags, priority and effort, so `file-bug` asks for them. Not executed: any write.
+
 ## General skills pack: nine runbooks (2026-11-23, MIP-2032; plugin 0.4.0)
 Changed: new skills in `skills/genos/`: `catchup`, `wrapup`, `weekly-review`, `plan-project`, `record-decision`,
 `meeting-notes`, `triage`, `tidy-board`, `handoff`. Each is one job with a name the person types, the Genos tools each step

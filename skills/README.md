@@ -78,6 +78,28 @@ A plugin with no skills yet is not published; the marketplace lists each publish
 | `/genos:tidy-board` | Stale or untrue statuses, loose tasks, missing links | One batched fix, after a yes |
 | `/genos:handoff` | Hand-off note, completion comment, true status | A note, a comment, a status, after a yes |
 
+### v2 skills written so far (plugin `genos-engineering`, software engineers)
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-engineering:start-task` | Read the task and its blockers, check the branch link and the main branch, set in progress with a reason, plan comment | A status, a comment, maybe a note |
+| `/genos-engineering:file-bug` | Duplicate search, repro / expected / actual, parent that outlives it, blockers wired | One task, after a yes |
+| `/genos-engineering:open-pr` | Link the pull request to its task, comment what it does and how it was checked; task id only on the last pull request | A link, a comment |
+| `/genos-engineering:ready-to-merge` | The "Ready to merge" comment: every pull request, order, checks, merge now yes or no | A comment, a status, drafts made ready after a yes |
+| `/genos-engineering:close-out` | Merged-but-open tasks checked, true statuses with reasons, parents and waiting tasks | Statuses and comments, after a yes |
+
+### v2 skills written so far (plugin `genos-product`, product managers)
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos-product:status-report` | Report from the data: decisions needed, what changed, risks | A note, after a yes |
+| `/genos-product:write-spec` | Goal, why, acceptance criteria a stranger can check, out of scope, open questions | A spec note, the task body, a comment, after a yes |
+| `/genos-product:release-notes` | Notes from what really closed and merged in a milestone | A note, after a yes |
+| `/genos-product:reprioritize` | A proposal with a reason per task, checked against blockers and workload | Priorities in one call, after a yes |
+
+The pull request steps use `get_pr` and `list_pr_reviews` (the `github` address, or the full address) and `gh` for checks; a
+skill without them says so and uses `gh`, or reports the state as unknown. Wave 2 adds `review-pr` to the engineer pack.
+
 The rules text `setup` writes is `skills/genos/setup/references/rules-template.md` (a hand-kept copy until MIP-2050
 moves the source to `skills/rules/`). A skill whose tool is not on the core address says so and skips that step; the
 core address gets the 12 missing tools in MIP-2049.
