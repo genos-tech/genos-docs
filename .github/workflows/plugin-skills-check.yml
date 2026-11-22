@@ -16,6 +16,8 @@ on:
       - plugins/genos-claude-plugin/**
       - scripts/sync_plugin_skills.py
       - scripts/test_sync_plugin_skills.py
+      - scripts/plugin_publish_gate.sh
+      - scripts/test_plugin_publish_gate.sh
       - .github/workflows/plugin-skills-check.yml
   push:
     branches: [main]
@@ -24,6 +26,8 @@ on:
       - plugins/genos-claude-plugin/**
       - scripts/sync_plugin_skills.py
       - scripts/test_sync_plugin_skills.py
+      - scripts/plugin_publish_gate.sh
+      - scripts/test_plugin_publish_gate.sh
       - .github/workflows/plugin-skills-check.yml
   workflow_dispatch:
 
@@ -48,3 +52,6 @@ jobs:
 
       - name: Test the sync script (a failure here is real, unlike the warn-only compare)
         run: python3 -m unittest scripts/test_sync_plugin_skills.py
+
+      - name: Test the publish gates (ref, staleness, version bump; MIP-1930)
+        run: bash scripts/test_plugin_publish_gate.sh

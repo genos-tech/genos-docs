@@ -18,6 +18,7 @@ on:
       - skills/**
       - plugins/genos-claude-plugin/**
       - scripts/sync_plugin_skills.py
+      - scripts/plugin_publish_gate.sh
       - .github/workflows/publish-plugin.yml
   workflow_dispatch:
 
@@ -38,6 +39,9 @@ jobs:
     env:
       PLUGIN_REPO_TOKEN: ${{ secrets.PLUGIN_REPO_TOKEN }}
     steps:
+      - name: Refuse any ref but main (defence in depth next to the job condition)
+        run: bash -c 'set -euo pipefail; [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error title=not main::only main may publish"; exit 1; }'
+
       - name: Stop quietly when the token is not set yet
         if: env.PLUGIN_REPO_TOKEN == ''
         run: echo "::warning title=publish skipped::PLUGIN_REPO_TOKEN is not set; the public plugin repo was not updated."
@@ -50,15 +54,8 @@ jobs:
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
           set -euo pipefail
-          # --check exits 0 and prints ::warning:: lines on a difference. Fail closed: a crash of
-          # the script (non-zero exit) fails this step, and so does a run that did not print the
-          # "matches" line, so a broken check can never count as a clean one.
-          python3 scripts/sync_plugin_skills.py --check > check.log
-          cat check.log
-          if grep -q '^::warning' check.log || ! grep -q 'matches skills/' check.log; then
-            echo "::error title=plugin copy stale::Run scripts/sync_plugin_skills.py and commit the result first."
-            exit 1
-          fi
+          # Fail closed: a crash, a ::warning:: line or a missing "matches" line stops the job.
+          bash scripts/plugin_publish_gate.sh stale python3 scripts/sync_plugin_skills.py --check
 
       - name: Check out the public plugin repo
         if: env.PLUGIN_REPO_TOKEN != ''
@@ -72,23 +69,8 @@ jobs:
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
           set -euo pipefail
-          # A content change under the same version never reaches installed copies. The README is
-          # maintainer-only and is not published, so it does not count.
-          if diff -rq --exclude README.md --exclude '.DS_Store' \
-               plugins/genos-claude-plugin public/plugins/genos > /dev/null; then
-            echo "The plugin content is unchanged; no version bump needed."
-            exit 0
-          fi
-          new=$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)
-          old=$(jq -r '.version // empty' public/plugins/genos/.claude-plugin/plugin.json 2>/dev/null || true)
-          if [ -z "$new" ] || [ "$new" = "null" ]; then
-            echo "::error title=no plugin version::plugin.json has no version."
-            exit 1
-          fi
-          if [ -n "$old" ] && [ "$new" = "$old" ]; then
-            echo "::error title=bump version::The plugin content changed but plugin.json version is still ${new}. Bump it (and add a skills/CHANGELOG.md line) in the same PR."
-            exit 1
-          fi
+          # The plugin version must go up when the content changed (README.md is not published).
+          bash scripts/plugin_publish_gate.sh version plugins/genos-claude-plugin public/plugins/genos
 
       - name: Copy the plugin folder (README.md stays maintainer-only)
         if: env.PLUGIN_REPO_TOKEN != ''
