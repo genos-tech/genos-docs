@@ -11,7 +11,7 @@ in every session, including clients that load no skills.
 ## 1. Connect the Genos connector
 
 The address to connect is shown in Genos under Settings > Developer > Connect an AI app. It is the
-core address (22 tools for day-to-day work). Pull request tools are on `.../api/public/v1/mcp/github`, and the
+core address (34 tools for day-to-day work). Pull request tools are on `.../api/public/v1/mcp/github`, and the
 undo and unread tools on `/mcp/tasks`, `/mcp/notes` and `/mcp/me`: add them as extra connectors if you want
 them (each is one connected app), or use the full address, `.../api/public/v1/mcp`, as one connector.
 

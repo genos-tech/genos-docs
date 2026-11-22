@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Core address grows to 34 tools (2026-11-23, MIP-2049, no skill version change)
+Changed: the core address now also has get_current_user, get_team_members, list_projects, list_milestones, list_my_inbox,
+list_my_mentions, get_chat_thread, list_today_todos, create_todo_item, list_calendar_events, get_stale_tasks and
+update_task_dependencies; the tool counts in the docs, skills and plugin README say 34. Core rules changed: no. Real
+situation: `genos-setup` already called three tools (get_current_user, get_team_members, list_projects) that the plugin's
+core address did not publish, and the planned general skills need the rest.
+
 ## Plugin hooks: Genos without calling a skill (2026-11-22, MIP-2019; plugin 0.2.0, no skill change)
 Changed: the plugin now ships three suggestion-only hooks (`plugins/genos-claude-plugin/hooks/`): SessionStart adds a
 short note (start from get_my_briefing, keep tasks, decisions and the completion comment in Genos), PostToolUse on Bash
