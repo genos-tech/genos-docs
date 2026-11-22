@@ -8,7 +8,7 @@ Source layout under skills/:
   skills/genos-engineering/<skill>/SKILL.md  engineer pack    -> plugins/genos-engineering
   skills/genos-product/<skill>/SKILL.md      product pack     -> plugins/genos-product
   skills/genos-<role>/<skill>/SKILL.md       role packs (wave 2, MIP-2034) -> plugins/genos-<role>:
-                                             designer, sales, marketing, support (more follow)
+                                             designer, sales, marketing, support, research, teaching, student, founder
   skills/_shared/*.md              templates (completion comment, decision record, findings note, task body).
                                    Copied into references/ of EVERY skill at build time: a skill uploaded
                                    on its own to claude.ai cannot reach a sibling folder.
@@ -58,6 +58,10 @@ PACKS = {
     "genos-sales": "genos-sales",
     "genos-marketing": "genos-marketing",
     "genos-support": "genos-support",
+    "genos-research": "genos-research",
+    "genos-teaching": "genos-teaching",
+    "genos-student": "genos-student",
+    "genos-founder": "genos-founder",
 }
 # plugin folder -> name in the marketplace and in the public repo (plugins/<name>/)
 PUBLIC_NAMES = {GENERAL_PLUGIN: "genos", **{p: p for p in PACKS.values() if p != GENERAL_PLUGIN}}
