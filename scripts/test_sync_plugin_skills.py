@@ -80,11 +80,27 @@ def make_skill(
     return folder
 
 
+def clear_v2_skills(repo: Path) -> None:
+    """Remove the real v2 skills (and their generated copies) so a test starts from an empty v2 tree."""
+    for pack, plugin in (
+        ("genos", "genos-claude-plugin"),
+        ("genos-engineering", "genos-engineering"),
+        ("genos-product", "genos-product"),
+    ):
+        for folder in (repo / "skills" / pack).iterdir():
+            if folder.is_dir():
+                shutil.rmtree(folder)
+                generated = repo / "plugins" / plugin / "skills" / folder.name
+                if generated.exists():
+                    shutil.rmtree(generated)
+
+
 class V2LayoutTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.repo = copy_repo(Path(self._tmp.name) / "repo")
+        clear_v2_skills(self.repo)
 
     def plugin_skill(self, plugin: str, rel: str) -> Path:
         return self.repo / "plugins" / plugin / "skills" / rel
