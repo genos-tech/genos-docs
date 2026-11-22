@@ -2,6 +2,17 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## General skills pack: nine runbooks (2026-11-23, MIP-2032; plugin 0.4.0)
+Changed: new skills in `skills/genos/`: `catchup`, `wrapup`, `weekly-review`, `plan-project`, `record-decision`,
+`meeting-notes`, `triage`, `tidy-board`, `handoff`. Each is one job with a name the person types, the Genos tools each step
+calls, what it leaves behind and a `## Never` section with the four standard guardrails. They read first and write only
+after a yes (the decision note and its comment are the one job the person asked for). A step whose tool is not on the
+core address says which address has it and is skipped. Core rules changed: no. Real situation: the old skills carried
+rules, not procedures; people asked for "catch me up", "wrap up", "plan this" and got a lecture instead of a result.
+Dry run on a real workspace (reads, plus one test task and one test note, both removed): the `rationale` of
+`update_tasks_bulk` is posted as the status comment, so the skills rely on it and tell Claude to re-read one task; a project
+may require tags, priority and effort on a new task, so the skills ask for them.
+
 ## /genos:setup: the first v2 skill (2026-11-23, MIP-2031; plugin 0.3.0)
 Changed: new skill `skills/genos/setup/` (`/genos:setup`). It checks the Genos tools are connected and the plan allows
 them (`get_my_briefing`), offers the plugin, shows the Genos working rules and writes them to the memory file the person
