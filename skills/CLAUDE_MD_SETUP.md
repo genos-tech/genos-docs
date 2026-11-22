@@ -54,9 +54,9 @@ I work in Genos through its connector (the Genos tools). Use it for tasks, miles
 - When I ask to be caught up, start from my briefing (get_my_briefing).
 ```
 
-The block restates the core working rules that the `genos-workflow` skill begins with (the
-paragraph between the `genos-core-rules` markers in its `SKILL.md`), in the first person, so an
-assistant that loads no skills follows the same rules. If the two ever disagree, the skill is the
+The block restates the core working rules that the former `genos-workflow` skill began with (now the
+paragraph between the `genos-core-rules` markers in `skills/rules/genos.md`), in the first person, so an
+assistant that loads no skills follows the same rules. If the two ever disagree, the rules file is the
 newer text; tell the maintainer so the block can be updated.
 
 ## 4. Check that it works (three steps)

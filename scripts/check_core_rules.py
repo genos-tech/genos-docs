@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Warn-only: is the core-rules block of the `genos-workflow` skill the one the Genos connector sends? (MIP-1619)
+"""Warn-only: is the core-rules block of skills/rules/genos.md the one the Genos connector sends? (MIP-1619)
 
-The block between `genos-core-rules:begin` and `genos-core-rules:end` in skills/genos-workflow/SKILL.md is
+The block between `genos-core-rules:begin` and `genos-core-rules:end` in skills/rules/genos.md is
 the source. genos-api keeps a copy (`origin/views/public/mcp/core_rules.py`) with its sha256 pinned as
 `WORKING_RULES_SHA256`; a test over there fails when the copy and the pin disagree. This script closes the
 gap between the two repos: it hashes the block here and compares it with the pin on genos-api `main`.
@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / "skills" / "genos-workflow" / "SKILL.md"
+SKILL = ROOT / "skills" / "rules" / "genos.md"
 API_URL = (
     "https://raw.githubusercontent.com/genos-tech/genos-api/main/origin/views/public/mcp/core_rules.py"
 )
@@ -41,7 +41,7 @@ BLOCK = re.compile(
     r"<!-- genos-core-rules:begin[^>]*-->\n(?P<text>.*?)\n<!-- genos-core-rules:end -->", re.S
 )
 PIN = re.compile(r'^WORKING_RULES_SHA256 = "(?P<sha>[0-9a-f]{64})"', re.M)
-WHERE = "skills/genos-workflow/SKILL.md"
+WHERE = "skills/rules/genos.md"
 
 
 def canonical(text: str) -> str:

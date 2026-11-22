@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Core-rules paragraph moves to skills/rules/genos.md (2026-11-23, MIP-2050; plugin 0.4.1)
+Changed: the marked `genos-core-rules` block moved, word for word, from `genos-workflow/SKILL.md` to the new
+`skills/rules/genos.md`; `genos-workflow` keeps a pointer where it was. `scripts/check_core_rules.py` and
+`.github/workflows/core-rules-check.yml` now read the new file. Core rules changed: no (same text, same hash, so
+the genos-api pin stays; its PR only changes the path named in comments and tests). Real situation: `genos-workflow`
+is retired in the v2 release, and the pinned paragraph must not disappear with it.
+
 ## General skills pack: nine runbooks (2026-11-23, MIP-2032; plugin 0.4.0)
 Changed: new skills in `skills/genos/`: `catchup`, `wrapup`, `weekly-review`, `plan-project`, `record-decision`,
 `meeting-notes`, `triage`, `tidy-board`, `handoff`. Each is one job with a name the person types, the Genos tools each step
