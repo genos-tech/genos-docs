@@ -18,6 +18,7 @@ on:
       - scripts/test_sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
+      - scripts/test_plugin_hooks.sh
       - .github/workflows/plugin-skills-check.yml
   push:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - scripts/test_sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
+      - scripts/test_plugin_hooks.sh
       - .github/workflows/plugin-skills-check.yml
   workflow_dispatch:
 
@@ -55,3 +57,6 @@ jobs:
 
       - name: Test the publish gates (ref, staleness, version bump; MIP-1930)
         run: bash scripts/test_plugin_publish_gate.sh
+
+      - name: Test the plugin hooks (SessionStart, PostToolUse on Bash, Stop; MIP-2019)
+        run: bash scripts/test_plugin_hooks.sh

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Fixture tests for the Genos plugin hooks (plugins/genos-claude-plugin/hooks). Run: bash scripts/test_plugin_hooks.sh
+# Runs on macOS bash 3.2 and Linux. Needs no jq and no network.
+set -uo pipefail
+H="$(cd "$(dirname "$0")/.." && pwd)/plugins/genos-claude-plugin/hooks"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export TMPDIR="$T"
+pass=0; failn=0
+ok() { pass=$((pass+1)); echo "ok   $1"; }
+bad() { failn=$((failn+1)); echo "FAIL $1"; shift; for l in "$@"; do echo "     $l"; done; }
+# expect_out <name> <want-substring-or-empty> <script> <stdin>: exit 0 always; output holds the substring
+# (or is empty when the substring is empty).
+run() { # script stdin
+    printf '%s' "$2" | bash "$H/$1" 2>"$T/err"; echo $? > "$T/rc"
+}
+expect_out() {
+    local name=$1 want=$2 out rc
+    shift 2
+    out=$(run "$@"); rc=$(cat "$T/rc")
+    if [ "$rc" != 0 ]; then bad "$name" "exit code $rc"; return; fi
+    if [ -s "$T/err" ]; then bad "$name" "stderr: $(cat "$T/err")"; return; fi
+    if [ -z "$want" ]; then
+        [ -z "$out" ] && ok "$name" || bad "$name" "expected no output, got: $out"
+    else
+        case "$out" in *"$want"*) ok "$name" ;; *) bad "$name" "expected '$want', got: $out" ;; esac
+    fi
+}
+
+# hooks.json is valid JSON and names real scripts (python3 is on every CI runner; skipped when absent).
+if command -v python3 > /dev/null 2>&1; then
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert set(d["hooks"])=={"SessionStart","PostToolUse","Stop"}' "$H/hooks.json" > "$T/hj" 2>&1 && ok "hooks.json parses" || bad "hooks.json parses" "$(cat "$T/hj")"
+fi
+for s in lib.sh session-start.sh post-bash.sh stop.sh; do
+    [ -f "$H/$s" ] && bash -n "$H/$s" && ok "syntax $s" || bad "syntax $s"
+done
+
+# SessionStart
+expect_out "session-start emits additionalContext" '"hookEventName":"SessionStart","additionalContext":"Note from the Genos plugin' session-start.sh '{"session_id":"a","source":"startup"}'
+out=$(run session-start.sh '{}'); lines=$(printf '%s' "$out" | wc -l | tr -d ' ')
+[ "$lines" -le 1 ] && ok "session-start is one JSON line" || bad "session-start is one JSON line" "$out"
+case "$out" in *'\\'*) bad "session-start has no backslash except \\n" ;; *) ok "session-start has no stray backslash" ;; esac
+n=$(printf '%s' "$out" | sed 's/\\n/\n/g' | wc -l | tr -d ' ')
+[ "$n" -le 4 ] && ok "session-start is at most 4 lines" || bad "session-start is at most 4 lines" "$n"
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences session-start" "" session-start.sh '{}'
+
+# PostToolUse Bash
+bash_in() { printf '{"session_id":"a","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
+expect_out "git commit -> link suggestion" "add_task_delivery" post-bash.sh "$(bash_in 'git commit -m fix')"
+expect_out "git -C dir commit -> suggestion" "this commit" post-bash.sh "$(bash_in 'git -C /x commit -am y')"
+expect_out "chained cd && git commit -> suggestion" "this commit" post-bash.sh "$(bash_in 'cd /x && git add -A && git commit -m y')"
+expect_out "gh pr create -> PR suggestion" "this PR" post-bash.sh "$(bash_in 'gh pr create --draft --title t')"
+expect_out "git status is silent" "" post-bash.sh "$(bash_in 'git status')"
+expect_out "git commit-tree is silent" "" post-bash.sh "$(bash_in 'git commit-tree abc')"
+expect_out "git log is silent" "" post-bash.sh "$(bash_in 'git log --oneline')"
+expect_out "empty input is silent" "" post-bash.sh ''
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences post-bash" "" post-bash.sh "$(bash_in 'git commit -m x')"
+
+# Stop
+printf '%s\n' '{"type":"user","message":{"content":"hello"}}' '{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}' > "$T/quiet.jsonl"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git commit -m x"}}]}}' > "$T/commit.jsonl"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__plugin_genos_genos__get_task","input":{"task_id":"1"}}]}}' > "$T/genos.jsonl"
+stop_in() { printf '{"session_id":"%s","transcript_path":"%s","stop_hook_active":%s}' "$1" "$2" "$3"; }
+expect_out "stop: nothing happened is silent" "" stop.sh "$(stop_in q1 "$T/quiet.jsonl" false)"
+expect_out "stop: commit -> reminder (systemMessage, no block)" '"systemMessage":"Genos:' stop.sh "$(stop_in c1 "$T/commit.jsonl" false)"
+out=$(run stop.sh "$(stop_in c2 "$T/commit.jsonl" false)"); case "$out" in *'"decision"'*) bad "stop never blocks" "$out" ;; *) ok "stop never blocks" ;; esac
+expect_out "stop: same work again is silent (once per piece of work)" "" stop.sh "$(stop_in c1 "$T/commit.jsonl" false)"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh pr create --title t"}}]}}' >> "$T/commit.jsonl"
+expect_out "stop: new work -> reminder again" '"systemMessage"' stop.sh "$(stop_in c1 "$T/commit.jsonl" false)"
+expect_out "stop: Genos tool use -> reminder" '"systemMessage"' stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
+expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
+expect_out "stop_hook_active true is silent (no loop)" "" stop.sh "$(stop_in c9 "$T/commit.jsonl" true)"
+expect_out "stop: missing transcript is silent" "" stop.sh "$(stop_in m1 "$T/nope.jsonl" false)"
+expect_out "stop: empty input is silent" "" stop.sh ''
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences stop" "" stop.sh "$(stop_in o1 "$T/commit.jsonl" false)"
+
+echo "passed $pass, failed $failn"
+[ "$failn" -eq 0 ]
