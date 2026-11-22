@@ -2,6 +2,17 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Skills v2 layout and build checks (2026-11-23, MIP-2051; no skill change, no plugin version change)
+Changed: new folders `skills/genos/`, `skills/genos-engineering/`, `skills/genos-product/` (one skill per
+sub-folder), `skills/_shared/` (completion comment, decision record, findings note, task body: the templates of
+the old `genos-workflow`) and two empty plugins, `genos-engineering` and `genos-product`. `scripts/sync_plugin_skills.py`
+now copies `_shared/*.md` into the `references/` of every v2 skill, refuses frontmatter keys other than `name` and
+`description`, a description of 1536 characters or more, a v2 body over 50 lines (`setup`: 80) or without a `## Never`
+section, and can build a standalone zip whose skills are named `genos-<name>`. The publish job copies every plugin that
+has skills and lists each in the marketplace. The old three skills build as before until they are retired (MIP-2035).
+Real situation: the v2 design (runbooks users call) needs these limits enforced by a script, since claude.ai
+refuses any other frontmatter key and the listing cuts descriptions at 1536 characters.
+
 ## Plugin hooks: Genos without calling a skill (2026-11-22, MIP-2019; plugin 0.2.0, no skill change)
 Changed: the plugin now ships three suggestion-only hooks (`plugins/genos-claude-plugin/hooks/`): SessionStart adds a
 short note (start from get_my_briefing, keep tasks, decisions and the completion comment in Genos), PostToolUse on Bash
