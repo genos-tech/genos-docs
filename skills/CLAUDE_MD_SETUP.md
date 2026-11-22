@@ -37,7 +37,7 @@ on your plan; the full address, `.../api/public/v1/mcp`, is one connector with e
 In Claude Code, with the plugin installed, type `/genos:setup` (or say "set up Genos"). It:
 
 1. Checks the Genos tools are connected and that your plan allows them (it calls your briefing as the test).
-2. Offers the plugin and the role pack for your work. It installs nothing without your yes.
+2. Offers the plugin, and the pull request tools if your work needs them. It installs nothing without your yes.
 3. Reads your existing memory files without changing them, and looks for an earlier Genos block.
 4. Asks **where the rules go**, recommending the first:
 
@@ -106,6 +106,6 @@ Use a throwaway note for step 3 and delete it afterwards. Start a new session fi
 - **Change:** run `/genos:setup` again; it shows only what changes. Or edit the file: the text outside the markers
   is yours, and text inside them is replaced the next time setup runs.
 - **Remove:** delete the file (`~/.claude/rules/genos.md`) or the block between the markers. The session-start hook of
-  the plugin then reminds you once per session to run `/genos:setup`; set `GENOS_HOOKS=off` to silence it.
+  the plugin's session-start hook then asks Claude to suggest `/genos:setup` at each session start; set `GENOS_HOOKS=off` to silence it.
 - **Old skills:** if you copied `genos-workflow`, `genos-product-team` or `genos-setup` into `~/.claude/skills/`, delete
   them. They are retired; the runbooks and the rules file replace them ([changelog](CHANGELOG.md)).

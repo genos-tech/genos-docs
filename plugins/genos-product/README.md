@@ -11,6 +11,8 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-product --marketplace genos-tech/genos-claude-plugin
 ```
 
+(After `marketplace add`, `/plugin install genos-product@genos` does the same.)
+
 The plugin is published to the public repo only once it has at least one skill
 (`.github/workflows/publish-plugin.yml`). Bump `version` in `.claude-plugin/plugin.json` when the
 content changes.

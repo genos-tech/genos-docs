@@ -209,6 +209,17 @@ class V2LayoutTest(unittest.TestCase):
         (folder / "SKILL.md").write_text("---\nname: a\ndescription: x\n\n## Never\n")
         self.assert_refused("--validate", text="not closed")
 
+    def test_an_empty_skill_tree_is_refused_and_prunes_nothing(self) -> None:
+        make_skill(self.repo, "genos", "catchup")
+        run(self.repo)
+        shutil.rmtree(self.repo / "skills/genos/catchup")
+        before = len(plugin_files(self.repo))
+        self.assertGreater(before, 0)
+        result = run(self.repo)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no shareable skill files", result.stdout + result.stderr)
+        self.assertEqual(len(plugin_files(self.repo)), before)
+
     def test_name_must_match_the_folder(self) -> None:
         make_skill(self.repo, "genos", "catchup", frontmatter="name: other\ndescription: x")
         self.assert_refused("--validate", text="must equal the folder name")

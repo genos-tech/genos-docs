@@ -12,6 +12,8 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-engineering --marketplace genos-tech/genos-claude-plugin
 ```
 
+(After `marketplace add`, `/plugin install genos-engineering@genos` does the same.)
+
 The pull request steps use the `github` Genos address (`/api/public/v1/mcp/github`, one more connected app) and `gh`.
 
 The plugin is published to the public repo only once it has at least one skill
