@@ -2,6 +2,16 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## General rules from real use (2026-11-22, batch 2; genos-workflow v0.6, genos-product-team v0.5)
+Changed: `genos-workflow` now says every reference is a link (PRs and web addresses too, not only
+task chips; re-read before sending), a note is named by its title as a link, a status must be true
+(`WIP` only while someone works on it now; after a merge re-read the task the same day and set
+`Closed`, `Pending` with what it waits for, or `Open`). `genos-product-team` now says a task id that
+closes the task goes only on the change that finishes it, draft means do not merge yet and ready
+means safe, reports say "merge now: yes/no" with the link, and nothing is reported ready while a
+required check fails. Core rules changed: no. Real situation: people kept finding bare ids in
+reports, statuses that said `WIP` for work nobody was doing, and PRs called ready with red checks.
+
 ## Which Genos address (2026-11-22, MIP-1877, no skill version change; plugin 0.1.2)
 Changed: the plugin's `.mcp.json` now connects `https://api.genosai.dev/api/public/v1/mcp/core`
 instead of the full address (an existing user signs in again; revoke the old connection under
