@@ -23,9 +23,11 @@ acting for and what already exists ("You are Ana, team X, 3 members, no projects
 If the Genos tools are missing, do not guess; tell the person how to connect. The address to
 paste is shown in Genos under Settings > Developer > Connect an AI app. It is the **core**
 address (`.../api/public/v1/mcp/core`, the 22 tools for day-to-day work). Pull request tools
-(`.../mcp/github`) and the recovery and unread tools (`.../mcp/tasks`, `/notes`, `/me`) are separate
-addresses a person adds only if they need them; the full address (`.../api/public/v1/mcp`) has
-everything.
+(`.../mcp/github`) and the undo and unread tools (`.../mcp/tasks`, `/notes`, `/me`) are separate
+addresses; each one added is one more connected app on the plan. Say so up front when setting up:
+a person who wants undo (restore a task body or a note version) should add `/mcp/tasks` and
+`/mcp/notes` now, not after a mistake; the full address (`.../api/public/v1/mcp`) is one connector
+with everything.
 
 - **Claude (claude.ai, Desktop):** add Genos as a custom connector with that address, then
   approve access on the Genos consent page.
