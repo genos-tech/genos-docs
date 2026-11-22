@@ -88,7 +88,7 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 106 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 22 | day-to-day work: briefing, tasks, notes, search |
+| `/api/public/v1/mcp/core` | 34 | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` | 5 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
