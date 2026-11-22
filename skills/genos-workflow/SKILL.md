@@ -315,8 +315,7 @@ whole body unless you append or replace one passage, so read it first. When a ta
 check its parent, its milestone and the tasks waiting on it. Link every item you mention (tasks,
 notes, pull requests, web addresses) so the reader can open it. A status must be true: in progress
 only while someone is working on it now; after a change ships, re-read the task and update its
-status the same day. Every status change gets a short comment saying why (Closed: what shipped;
-Pending or Blocked: what it waits for and when it comes back; reopened: why).
+status the same day. Every status change gets a comment saying why.
 <!-- genos-core-rules:end -->
 
 ## Quick map of tools

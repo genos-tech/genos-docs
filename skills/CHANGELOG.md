@@ -4,9 +4,10 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Every status change gets a comment saying why (2026-11-22, MIP-1997; genos-workflow v0.7; plugin 0.1.4)
 Changed: `genos-workflow` (Statuses, and the core-rules paragraph every AI client gets from the
-connector) now says every status change gets a short comment saying why (Closed: what shipped;
-Pending or Blocked: what it waits for and when it comes back; reopened: why), and that a reason
-inside a bulk tool call is not a comment. Core rules changed: yes (genos-api copy and pin updated
+connector, in one short sentence) now says every status change gets a comment saying why; the
+Statuses section spells it out (Closed: what shipped; Pending or Blocked: what it waits for and
+when it comes back; reopened: why) and says a reason inside a bulk tool call is not a comment.
+Core rules changed: yes (genos-api copy and pin updated
 in the matching PR, which also makes the connector itself require a reason on every status change
 and post it as a comment). Real situation: a task turned `Pending` with no visible reason; the
 reason was only in an `update_tasks_bulk` rationale in the task history.
