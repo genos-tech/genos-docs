@@ -44,7 +44,7 @@ useful to everyone, it belongs in the base skill, not in a role skill.
 
 | Skill | Layer | For | Status |
 | --- | --- | --- | --- |
-| [`genos-workflow`](genos-workflow/SKILL.md) | base | Everyone: orient, plan, do, record, hand off; what goes in a task, comment or note; decisions and findings as notes; statuses and keeping parents and dependents in step; when to ask first | v0.6 |
+| [`genos-workflow`](genos-workflow/SKILL.md) | base | Everyone: orient, plan, do, record, hand off; what goes in a task, comment or note; decisions and findings as notes; statuses and keeping parents and dependents in step; when to ask first | v0.7 |
 | [`genos-product-team`](genos-product-team/SKILL.md) | role | Software engineers, product managers, designers, QA, data scientists: tasks and GitHub branches/PRs, bugs, sprints and milestones, releases, experiments | v0.5 |
 | [`genos-setup`](genos-setup/SKILL.md) | setup (layered on `genos-workflow`) | Anyone setting Genos up for the first time, after creating their account and team: check the connection, ask what the work is, first project, milestone and tasks, first records and the decision-note habit, hand back | v0.2 |
 

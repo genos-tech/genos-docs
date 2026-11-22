@@ -2,6 +2,15 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Every status change gets a comment saying why (2026-11-22, MIP-1997; genos-workflow v0.7; plugin 0.1.4)
+Changed: `genos-workflow` (Statuses, and the core-rules paragraph every AI client gets from the
+connector) now says every status change gets a short comment saying why (Closed: what shipped;
+Pending or Blocked: what it waits for and when it comes back; reopened: why), and that a reason
+inside a bulk tool call is not a comment. Core rules changed: yes (genos-api copy and pin updated
+in the matching PR, which also makes the connector itself require a reason on every status change
+and post it as a comment). Real situation: a task turned `Pending` with no visible reason; the
+reason was only in an `update_tasks_bulk` rationale in the task history.
+
 ## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change; plugin 0.1.3)
 Changed: the core-rules block (the paragraph every AI client gets from the Genos connector) now also
 says to link every item you mention and that a status must be true (in progress only while someone
