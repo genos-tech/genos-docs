@@ -118,7 +118,7 @@ whether it spends AI usage, and a test fails when a new one appears that is not 
 
 | Producer | Item type | AI? | What "turn off" does |
 | --- | --- | --- | --- |
-| Genos digest (`agent_digest`) | 6 | Yes: one agent run (surface `digest`). A plan feature, **not billed** to credits | sets the member's `digest_enabled` false |
+| Genos digest (retired, MIP-1968) | 6 | Nothing files it any more; items already delivered keep their cost line | none: the card shows no switch, and `off/` / `on/` answer 404 "retired" |
 | Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` and the run used it: `what_to_do_today`'s AI sentences (MIP-1210; the member can turn them off, and a run that asked no model is filed plain) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
 | Requests, ownership claims, notices, to-do and message reminders | 0-5, 7-9 | No | n/a |
 | Agent run completion notice | none | A web push after the member's own ask, not an Inbox item | n/a |
@@ -162,8 +162,8 @@ else's schedule reads as `gone` and switches nothing.
 
 | Call | Does |
 | --- | --- |
-| `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, used_ai, schedule_id?, gone?}` |
-| `POST /api/v2/inbox/<item_id>/ai/off/` | turns the source off: `{kind, enabled: false, was_enabled, label, what}`; `what` is a sentence ("Your Genos digest is off. No more will be written (and no more AI usage spent on it) until you turn it back on.", or "'Morning plan' is paused. It will not run, or spend AI usage, until you turn it back on.") |
+| `GET /api/v2/inbox/<item_id>/ai/` | `{kind: "digest"\|"schedule", enabled, label, used_ai, schedule_id?, gone?}` (an old digest item is always `gone: true`: retired, no switch) |
+| `POST /api/v2/inbox/<item_id>/ai/off/` | turns the source off: `{kind, enabled: false, was_enabled, label, what}`; `what` is a sentence ("'Morning plan' is paused. It will not run, or spend AI usage, until you turn it back on.") |
 | `POST /api/v2/inbox/<item_id>/ai/on/` | the undo: turns it back on. A Free member (plan without scheduled reports) gets **403** `{"error": "<the plan sentence>", "code": "plan_required"}`, the same as `/schedules/` (MIP-1231); any other schedule refusal is 400 `{error}` |
 
 Past items are never deleted. The Inbox list gives each digest and each scheduled report `aiSource`
@@ -856,14 +856,14 @@ write AI sentences:
 
 0. Set `REPORT_AI_SENTENCES=true` on every service that should write them: the API service (for "Run
    now") and `schedule-tick` (for scheduled runs).
-1. Give `schedule-tick` the model and meter variables the `agent-digest` service already has:
+1. Give `schedule-tick` the model and meter variables the (now retired) `agent-digest` service had; copy them from `backend-django`:
    `AI_COST_METER=true`, `GEMINI_USE_VERTEX`, `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
    `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE` (and `GEMINI_API_KEY` if that path is used), as
    references, following the rules above.
 2. **Change its start command to decode the model key first.** A Railway variable cannot hold a file,
    so the Google (Vertex) service-account key is stored as text in `GEMINI_SA_BASE64`, while the code
    needs a real file at the path in `GEMINI_SERVICE_ACCOUNT_FILE`. The digest service starts through
-   a small script, `railway-agent-digest-entrypoint.sh`, which writes the file and then starts the
+   a small script (the retired `railway-agent-digest-entrypoint.sh`; see `railway-schedule-tick-entrypoint.sh` for the surviving copy), which writes the file and then starts the
    digest. `schedule-tick` starts the scheduler directly, so no file exists and the model is
    unreachable (`model_unavailable`). Give it an entrypoint that does the same decode and ends with
    `exec python /app/manage.py schedule_tick "$@"` (copy the digest's script without its own `exec`),
