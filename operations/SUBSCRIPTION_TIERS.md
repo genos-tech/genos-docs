@@ -176,7 +176,6 @@ tests, on purpose.
 | --- | --- | --- | --- | --- |
 | MCP calls per minute, per key or connected app | 60 | 120 | 240 | unlimited |
 | MCP calls per day, per person across all keys and apps | 3,000 | 10,000 | 30,000 | unlimited |
-| `search_workspace` calls per day | 100 | 300 | 1,000 | unlimited |
 | API keys per person (new ones only) | 3 | 10 | 25 | unlimited |
 | Connected AI apps per person (new ones only) | 3 | 10 | 25 | unlimited |
 | `update_tasks_bulk` items per call | 10 | 30 | 30 | unlimited |
