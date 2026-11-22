@@ -10,7 +10,7 @@ are `catchup`, `wrapup`, `handoff` and `record-decision`, their templates are in
 delete them and run `/genos:setup`. `scripts/sync_plugin_skills.py` now refuses a skill folder directly under `skills/`
 (it must be in a pack), so a rule-book skill cannot come back unchecked. `skills/README.md`,
 `skills/CLAUDE_MD_SETUP.md` and the plugin README are rewritten around "connect once, run /genos:setup, optional extras";
-the Connect your AI page in the web app says the same. Core rules changed: no. Not published: the public repository's
+the Connect your AI page in the web app gets the same wording in [genos-frontend #1267](https://github.com/genos-tech/genos-frontend/pull/1267) (a draft for Ken). Core rules changed: no. Not published: the public repository's
 README and its v0.5.0 release are prepared and tagged by hand after a test (MIP-2036, MIP-2037). Real situation: two skills
 answering "catch me up" auto-loaded against each other, and the old setup docs described a model (paste a block, copy
 skills by hand) that `/genos:setup` replaced.
