@@ -79,7 +79,6 @@ sizes, per minute (every flip is a production write that needs Ken's go).
 | **Webhook endpoints per team** (live, MIP-1960) | 0 | 3 | 10 | 25 | unlimited |
 | **Scheduled reports per person** (live, MIP-1960) | none | 5 | 20 | 20 | 20 |
 | Team members per team | no cap (check first; no seat sale decided) | no cap | no cap | no cap | no cap |
-| Digest | none | none | weekly | daily | daily |
 | In-app agent: depth, tools, credits | as today (5 credits a month) | as today (30) | as today (70) | as today (150) | unlimited |
 | Support | community | email | priority email | priority email | by contract |
 | SSO, SCIM, audit export | no | no | no | no | with the first Enterprise contract |

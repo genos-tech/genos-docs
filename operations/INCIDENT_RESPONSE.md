@@ -363,7 +363,7 @@ logs with it.
 | # | Service | Why this position |
 | --- | --- | --- |
 | 1 | `backend-django` | Everything goes through it: the app API, the public API and **MCP**, media, billing webhooks. Collab fails closed and sockets forward to it, so both stop being useful the moment it is down |
-| 2 | The cron services that **send content out or spend money**: `webhook-deliver`, `email-notify`, `email-digest`, `agent-digest`, `reminder-tick`, `opensearch-reindexer`, `agent-judge-sampler` | They hold their own database access and variables and keep running without the web service. If the leak is by webhook, email or push, these are the leak |
+| 2 | The cron services that **send content out or spend money**: `webhook-deliver`, `email-notify`, `reminder-tick`, `opensearch-reindexer`, `agent-judge-sampler` | They hold their own database access and variables and keep running without the web service. If the leak is by webhook, email or push, these are the leak |
 | 3 | `backend-collab` | Holds `PG_PASSWORD` and writes `yjs_documents` directly |
 | 4 | `backend-flask` | Real-time chat; has no data store but receives live connections |
 | 5 | `frontend` | Static. Stop last, or leave it up if a broken-looking app is better than a Railway error |

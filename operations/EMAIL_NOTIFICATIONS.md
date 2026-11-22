@@ -25,8 +25,6 @@ event (mention / reply / assign / inbox …)
             └─ email_notify_tick cron (*/5)  → ONE batched email per user
                  · away ≥10 min · no visible tab · source still unread
                  · 30-min cooldown · prefs re-checked · not suppressed
-email_digest cron (hourly) → daily unread summary at the user's local 8am
-                 · minus everything the coalescer already emailed
 ```
 
 Design invariants — each of these was deliberate, most are test-pinned:
@@ -58,19 +56,15 @@ Design invariants — each of these was deliberate, most are test-pinned:
    link; the GET renders a confirm page, only POST mutates (RFC 8058
    one-click included). Tokens are `django.core.signing`, salt
    `email-unsub`, NO expiry — an expiring unsubscribe link is a
-   compliance failure. Scopes: all / category / digest.
+   compliance failure. Scopes: all / category (and the retired digest scope, still honoured).
 7. **Suppression protects the domain, not the user.** Bounces and
    complaints (Resend webhook → Anymail signal) stop notification
    email; a complaint also flips `email_enabled` off. The 4
    transactional mails deliberately IGNORE the list — a password reset
    must always work.
-8. **The email digest is not the agent digest.** All tiers, plain
-   unread summary, zero LLM cost, its own `email_digest_enabled` /
-   `email_digest_last_sent_at` fields — never shared with the agent
-   digest's, or one channel's send would suppress the other. The outbox
-   `sent` rows are the dedupe ledger between coalesced mail and digest.
-   A scheduled report (Inbox `item_type` 10, [SCHEDULER.md](SCHEDULER.md)) is never listed or
-   counted in it, and a member whose only unread item is one gets no mail (MIP-1158).
+8. **No daily summary email (MIP-1979).** The plain daily unread-summary email was
+   decommissioned; only the per-event batched mail above exists. Old "digest"-scope
+   unsubscribe links keep working.
 9. **Locale:** `CustomUser.language`, reported by the client at boot
    exactly like `timezone` (and re-reported on locale switch). Template
    dirs per locale (`emails/ja/…`) with English root fallback — a

@@ -99,10 +99,8 @@ one-line `last_result` on the schedule. Nothing else is written.
   the same dispatcher as the digest (title: the report's title, body: the summary, opens
   `/workspace/inbox`; the member's own Inbox notification preference still applies). A
   push that raises is logged at WARNING (the exception type only) and ignored: the report
-  is already in the Inbox. No email is queued, and the **daily email digest does not list or
-  count a report** (MIP-1158): it filters out `item_type` 10 both from the lines it shows and
-  from the unread count that decides whether a mail is sent at all, so a member whose only
-  unread item is a report gets no digest. Nobody asked for reports by email.
+  is already in the Inbox. No email is queued: nobody asked for reports by email (the daily email summary that used
+  to skip them was removed, MIP-1979).
 - **Owner only.** Every Inbox endpoint reads by the caller as receiver; no teammate or
   admin reads the item. Deleting the account deletes the member's report items and the
   export includes them (`schedule_reports`).
