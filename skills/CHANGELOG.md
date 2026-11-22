@@ -2,15 +2,28 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
-## Every status change gets a comment saying why (2026-11-22, MIP-1997; genos-workflow v0.7; plugin 0.1.4)
+## Every status change gets a comment saying why (2026-11-22, MIP-1997; genos-workflow v0.8; plugin 0.1.5)
 Changed: `genos-workflow` (Statuses, and the core-rules paragraph every AI client gets from the
 connector, in one short sentence) now says every status change gets a comment saying why; the
 Statuses section spells it out (Closed: what shipped; Pending or Blocked: what it waits for and
 when it comes back; reopened: why) and says a reason inside a bulk tool call is not a comment.
-Core rules changed: yes (genos-api copy and pin updated
-in the matching PR, which also makes the connector itself require a reason on every status change
-and post it as a comment). Real situation: a task turned `Pending` with no visible reason; the
-reason was only in an `update_tasks_bulk` rationale in the task history.
+Core rules changed: yes (genos-api copy and pin updated in the matching PR, which also makes the
+connector itself require a reason on every status change and post it as a comment). Real situation:
+a task turned `Pending` with no visible reason; the reason was only in an `update_tasks_bulk`
+rationale in the task history.
+
+## Place and link what you create (2026-11-22, genos-workflow v0.7, genos-product-team v0.6; plugin 0.1.4)
+Changed: `genos-workflow` now says that creating a task, one or many, includes deciding its parent,
+what blocks it and what it blocks (existing tasks too), wiring them from ids in read results and
+saying in the creation comment what was linked; for a batch the parent first, children under it,
+then one dependency call. A new habit says to keep everything you create organized so the user can
+recap it later: put items where a person would look, suggest a new milestone (with a recommendation)
+when new work is its own outcome, never create a project without asking, group siblings, attach notes
+to their task with searchable titles, use fitting tags, leave nothing loose at the top level. The Plan
+step points at both. `genos-product-team` places a filed bug the same way. Core rules changed: yes
+(one added sentence; genos-api copy and pin updated in the matching PR). Real situation: agents filed
+single tasks flat, with no parent or dependency links, and new work was dropped into a catch-all
+milestone, so the board could not be recapped later.
 
 ## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change; plugin 0.1.3)
 Changed: the core-rules block (the paragraph every AI client gets from the Genos connector) now also
