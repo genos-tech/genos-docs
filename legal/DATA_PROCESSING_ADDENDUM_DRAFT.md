@@ -7,7 +7,7 @@ make, so it is kept here.
 
 ## Facts the site already states (for counsel to check, not to re-draft)
 
-- Hosting: Railway; production runs there. Region not stated anywhere (operator to confirm).
+- Hosting: Railway; production runs there. The operator states (2026-11-22) that all cloud resources (Railway services and Postgres, Google Vertex AI, the Google Cloud Storage bucket) are in Southeast Asia (Singapore) for now; this will be updated if that changes.
 - Processors and what each receives: `/subprocessors` (source: `genos-frontend/src/lp/privacyProcessors.ts`).
 - Deletion: in-app Settings → Account → Delete account; what is not deleted automatically is
   listed in the privacy policy section 4 (processor copies, Stripe record, PostHog data, audit
@@ -25,8 +25,10 @@ make, so it is kept here.
    Counsel to confirm the no-training sentence can be made as a commitment (it is in the Terms).
 3. **Subprocessor changes:** notice period and objection right. The site says it updates the list
    when processors change; no notice period is promised.
-4. **Transfers outside Japan:** the site states no region. Counsel to say whether standard
-   contractual clauses or equivalent are needed for each processor, once regions are verified.
+4. **Transfers outside Japan:** the site does not yet state the region, but the operator
+   has stated it (2026-11-22): all cloud resources are in Southeast Asia (Singapore) for now, to be
+   updated if that changes. Counsel to say whether standard contractual clauses or equivalent are
+   needed for each processor, given that region.
 5. **Security incidents:** notification to customers, timing and content. Not stated on the site.
 6. **Audit and information rights:** whether customers may audit, and what Genos provides instead.
 7. **Retention and deletion commitments:** the site's facts are in privacy section 4. Counsel to
@@ -39,8 +41,6 @@ make, so it is kept here.
 
 ## Open facts for the operator (before counsel can finish)
 
-- Railway region for each service and for Postgres (only the cron services are declared,
-  `asia-southeast1`).
 - PostHog project region (US or EU) and host.
 - Whether any DPA has been accepted with Google, Stripe, Resend, OpenAI or Railway (THIRD_PARTY_REVIEW
   §2–3 records `TBD` for each).

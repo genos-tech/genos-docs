@@ -805,8 +805,8 @@ settled from the code.
    sufficient statement, given that Genos cannot see or promise what the provider does?
    (The draft deliberately makes no claim about training or retention at the provider.)
 8. **Transfers to the EEA and the UK, and outside Japan.** The app, and its provider,
-   may be anywhere. Production runs on Railway only (live page) and its region was not
-   verified. Does a member who connects a US-hosted app, from the EEA or the UK, create
+   may be anywhere. Production runs on Railway only (live page) and its region is Southeast
+   Asia (Singapore) for now, as the operator stated on 2026-11-22. Does a member who connects a US-hosted app, from the EEA or the UK, create
    a transfer by Genos, by the member, or by the app, and does the policy need a transfer
    statement? Does anything change for members in the EEA or the UK given that the live
    page asserts no compliance regime?
