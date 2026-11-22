@@ -36,6 +36,7 @@ Nothing was run against production.
 | 16 | **The sign-in page's own Google/GitHub button refuses a brand-new person** with a "terms required" message and sends them to sign-up; existing accounts are unaffected. Ken accepts this. | Fact only. | Privacy draft 3.10 |
 | 17 | **Accounts made before this have no consent record.** Ken: they were pre-launch testers who consented to him directly. | Fact only. | Privacy draft 3.10 |
 | 18 | **The complete vendor list is now in the privacy draft** (14 rows) and the terms say "for example". | Wording; see section 4, question 9. | Privacy draft 2.3, 3.11; terms draft 9-2 |
+| 19 | **A private log of what an app called is planned** (2026-11-22, MIP-1998 D1 to D8; MIP-2007; not built or switched on): one record per tool call with the tool name, item ids, outcome, time and app; never arguments, search text or results; visible to the member, counts to a team owner; kept 90 days, exported, deleted with the account. Ken wants the sentence approved before the log is switched on. | New sentence to approve, English and Japanese (the Japanese needs a native legal reader). | Privacy draft 2.1, 3.5; question 17 |
 
 ### Decided by the owner on 2026-11-14
 
