@@ -1,7 +1,7 @@
 name: publish-plugin
 
 # Publishes the Claude plugin to the public repository genos-tech/genos-claude-plugin (MIP-1870).
-# The plugin source stays here (plugins/genos-claude-plugin/, skills/ via scripts/sync_plugin_skills.py).
+# The plugin sources stay here (plugins/, skills/ via scripts/sync_plugin_skills.py).
 # On a change under those paths, on main, this job copies the plugin folder into the public repo
 # (plugins/<name>/: genos, genos-engineering, genos-product) and pushes it to that repo's main branch.
 # A plugin with no skills yet is skipped. The public repo's README, LICENSE and release workflow live only
@@ -17,7 +17,7 @@ on:
     branches: [main]
     paths:
       - skills/**
-      - plugins/genos-claude-plugin/**
+      - plugins/**
       - scripts/sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
       - .github/workflows/publish-plugin.yml

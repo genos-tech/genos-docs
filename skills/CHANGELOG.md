@@ -2,6 +2,19 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Retire the rule-book skills; docs around runbooks and /genos:setup (2026-11-23, MIP-2035; plugin `genos` 0.5.0, `genos-engineering` 0.1.1)
+Changed: `genos-workflow`, `genos-product-team` and `genos-setup` are removed from `skills/` and from the `genos` plugin
+(the plugin now ships the ten runbooks only). Their rules are the rules template that `/genos:setup` writes, their loops
+are `catchup`, `wrapup`, `handoff` and `record-decision`, their templates are in `skills/_shared/`, and the GitHub notes of
+`genos-product-team` are `references/github.md` of `open-pr` and `ready-to-merge`. If you copied the old skills by hand,
+delete them and run `/genos:setup`. `scripts/sync_plugin_skills.py` now refuses a skill folder directly under `skills/`
+(it must be in a pack), so a rule-book skill cannot come back unchecked. `skills/README.md`,
+`skills/CLAUDE_MD_SETUP.md` and the plugin README are rewritten around "connect once, run /genos:setup, optional extras";
+the Connect your AI page in the web app says the same. Core rules changed: no. Not published: the public repository's
+README and its v0.5.0 release are prepared and tagged by hand after a test (MIP-2036, MIP-2037). Real situation: two skills
+answering "catch me up" auto-loaded against each other, and the old setup docs described a model (paste a block, copy
+skills by hand) that `/genos:setup` replaced.
+
 ## Core-rules paragraph moves to skills/rules/genos.md (2026-11-23, MIP-2050; plugin 0.4.1)
 Changed: the marked `genos-core-rules` block moved, word for word, from `genos-workflow/SKILL.md` to the new
 `skills/rules/genos.md`; `genos-workflow` keeps a pointer where it was. `scripts/check_core_rules.py` and

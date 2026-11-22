@@ -98,8 +98,8 @@ descriptions, schemas and annotations are the same on every URL.
 - Not on `core` on purpose: `list_my_unread`, `get_note_history`, `restore_task_body`,
   `restore_note_version`. They are on the matching domain URL.
 - The public Claude plugin (`plugins/genos-claude-plugin/.mcp.json`) connects `core`
-  (MIP-1877, Ken's decision): the genos-workflow and genos-setup skills assume core; genos-product-team's
-  PR tools are on `github`, which the skill tells the person to add if needed. The skills name `/me`, `/tasks` and `/notes` for the four tools above.
+  (MIP-1877, Ken's decision): the general skills (`/genos:*`) assume core; the PR tools the engineer skills
+  use are on `github`, which `/genos:setup` and the skills tell the person to add if needed. The skills name `/me`, `/tasks` and `/notes` for the four tools above.
   Adding a catalog tool is not enough to reach those clients: place it in `surfaces.py` on purpose.
 
 Any MCP client works — nothing here is Claude-specific — but Claude Code
