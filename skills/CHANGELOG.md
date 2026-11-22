@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change)
+Changed: the core-rules block (the paragraph every AI client gets from the Genos connector) now also
+says to link every item you mention and that a status must be true (in progress only while someone
+works on it now; after a change ships, re-read the task and update it the same day). Core rules
+changed: yes (genos-api copy and pin updated in the matching PR). Real situation: clients that load
+no skills still wrote bare ids and left stale `WIP` statuses.
+
 ## General rules from real use (2026-11-22, batch 2; genos-workflow v0.6, genos-product-team v0.5)
 Changed: `genos-workflow` now says every reference is a link (PRs and web addresses too, not only
 task chips; re-read before sending), a note is named by its title as a link, a status must be true
