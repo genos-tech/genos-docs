@@ -80,6 +80,24 @@ claude mcp add --transport http genos \
 Then `/mcp` in Claude Code lists the tools. Locally, the URL is
 `http://localhost:8890/api/public/v1/mcp`.
 
+### 2.2a Pick an endpoint (MIP-1594)
+
+The same server has several URLs. Each one publishes a fixed list of tool names; the names,
+descriptions, schemas and annotations are the same on every URL.
+
+| URL | Tools | Use it for |
+|---|---|---|
+| `/api/public/v1/mcp` | all 106 (what your key may see) | everything; the default, unchanged |
+| `/api/public/v1/mcp/core` | 22 | day-to-day work: briefing, tasks, notes, search |
+| `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` | 5 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
+
+- A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
+- Connecting several URLs at once shows the same tool more than once (for example `core` and
+  `tasks` both list `get_task`). Pick one main URL, or accept the duplicates.
+- A sign-in (OAuth) connection is bound to the URL it was made on (the `resource` the app sends, RFC 8707): one made on the full URL works on every URL of this server; one made on a surface URL works on that URL only, and a token for another URL is refused. The protected-resource metadata and the 401 challenge of a surface name that surface's own URL (RFC 9728). `prompts/list` is empty on a URL that does not publish `get_my_briefing`. Each connector counts toward the plan's connected apps, so a member who connects `core` and `github` separately uses two.
+- Not on `core` on purpose: `list_my_unread`, `get_note_history`, `restore_task_body`,
+  `restore_note_version`. They are on the matching domain URL.
+
 Any MCP client works — nothing here is Claude-specific — but Claude Code
 is what it has been verified against end to end.
 
@@ -108,11 +126,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-103 are offered by default: 101 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 106 are offered by default: 104 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 18 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19), 7 reads and 11 writes, so 54 reads and 47 writes), and the two below. The cut from the
+`search_workspace`) — and 21 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, and the task-body comment tools of §3.9), 7 reads and 14 writes, so 54 reads and 50 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -122,9 +140,9 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-103 offered (55 reads and 48 writes). A whole tool cannot be laid over another as a parameter, so
+106 offered (55 reads and 51 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
-a call is answered as for a name nobody published, and the count is the 101 (this said 99, which had drifted from
+a call is answered as for a name nobody published, and the count is the 104 (this said 99, which had drifted from
 the pinned 100). `test_mcp_tool_counts.py`
 pins both numbers.
 
@@ -137,6 +155,7 @@ this paragraph and the test's constants together.
 | Tool | Does |
 | --- | --- |
 | `get_task` | One task in full — description, status, assignee, dates, tags, collaborators, custom fields, the sprint it is in, comments (each with the `comment_id` and `sender_id` that `update_comment` and `delete_comment` need). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `attachments`, the task's files as metadata, which `delete_task_attachment` needs |
+| `comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment` | **MCP only** (§3.9, MIP-1863). Start a comment on a passage of a task's body, reply to a thread on it, or resolve one; the threads are read by `get_task` as `body_comment_threads` |
 | `list_my_tasks` | The caller's own queue, most urgent first. `delivery: open_pr` is what's in flight; `merged_pr` is merged but not closed (§3.8) |
 | `list_tasks` | Filter by project, milestone, sprint, parent task, status, priority, tag, assignee (or `unassigned`), a due-date range, overdue. Pages of 50: `has_more` and `next_cursor` |
 | `list_projects` | Projects, with the ids and codes other tools take |
@@ -225,6 +244,22 @@ says how many were left out. At most 50 threads and 4,000 characters a
 comment. If genos-collab can't be reached the body still comes back, with
 `comment_threads: null` and a note saying so, never an empty list, so "no
 comments" and "couldn't read them" never look alike.
+
+**Comments on a task body** (MIP-1863, genos-api #1047, genos-collab #38). A comment anchored to a
+passage of a task's body is a thread in the body's own collaborative document (`task-body:<id>`), the
+same kind as a note's. `get_task` returns them as `body_comment_threads`, with the same rules: open
+threads first, each with its `anchor_text`, its comments and whether it is resolved; `include_resolved:
+true` adds the resolved ones. A body nobody commented on gives `[]`; a body whose comments could not be
+read gives `body_comment_threads: null` with a note, and the task itself still comes back. Three MCP-only
+tools answer them, each taking the task (display id, URL or numeric id) and, for the last two, the
+`thread_id` from `body_comment_threads`: `comment_on_task_body` (a new thread on a passage, `anchor_text`
+exactly as in the body's plain text; `block_id` or `occurrence` when it repeats), `reply_to_task_body_comment`
+and `resolve_task_body_comment`. All three are write tools with no confirmation step of their own, and they
+act only for someone who can read the task. Resolving is narrower than in the editor: the thread's author,
+or the task's assignee or reporter. Reopening is done in the editor. A task nobody has opened in Genos yet
+has no body document, so a comment on it is refused with what to do. A comment made this way sends no
+activity notice to the task's people (note comments made over MCP do; the task-body equivalent is not yet
+built).
 
 **Which comments an AI app wrote** (MIP-1759, genos-collab #36, genos-api #988). A comment written with
 `comment_on_note` or `reply_to_note_comment` carries the reduced `metadata.via` (§3.20). Collab's

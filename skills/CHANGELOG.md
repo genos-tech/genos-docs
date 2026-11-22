@@ -15,6 +15,15 @@ had to be pasted into the client's own standing instructions.
 
 ## genos-setup
 
+### genos-setup v0.2.2 and CLAUDE_MD_SETUP check step 2 (2026-11-22)
+Changed: `skills/genos-setup/SKILL.md` now says that on Free the sign-in (OAuth) path is refused at
+the consent page, so the tools never appear and no call is refused (only the API-key path gets a
+call-level refusal); `skills/CLAUDE_MD_SETUP.md` check step 2 is now an action ("Create a task about
+a task you know exists", expect a search and a question first) instead of a question, so it can show
+whether the block was read. Plugin version 0.1.1. Real situation: a review found that any assistant
+answers "is there a task about X?" by searching, with or without the block, and that a Free team
+lands in the "tools are missing" branch without ever being told it is the plan.
+
 ### genos-setup v0.2.1 (2026-11-21)
 Changed: the plan check now says that a new account gets its first month of Core free once its email
 address is verified (`skills/genos-setup/SKILL.md`). Real situation: the first-month Core offer went

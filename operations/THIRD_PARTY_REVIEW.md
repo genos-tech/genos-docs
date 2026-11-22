@@ -280,7 +280,11 @@ Consent-gated in code since genos-frontend [#1051](https://github.com/genos-tech
 - **Receives:** the three `ai-cost-dashboard-*` crons upload cost HTML to a
   `gs://` bucket with the Vertex service account
   ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)). The dashboards should hold usage
-  and cost, not tenant content (`TBD`: confirm by reading one).
+  and cost, not tenant content. Since MIP-1791 they are totals only (no user
+  ids; `--by-user` is refused with `--archive-dir`) and the bucket has a
+  400-day lifecycle rule plus a one-time purge of older pages that carried
+  per-user spend (`genos-platform/infra/gcp/README.md`). Still `TBD`: read one
+  live page to confirm.
 - **Needed:** probably not, or move the dashboards elsewhere. GCP is
   otherwise paused as of 2026-11-01. The leftover `<project>-media` bucket
   and the old service-account key file should be removed or disabled
