@@ -52,6 +52,9 @@ jobs:
         continue-on-error: true
         run: python3 scripts/sync_plugin_skills.py --check
 
+      - name: Check every skill (frontmatter keys, description length, body length; a failure here is real)
+        run: python3 scripts/sync_plugin_skills.py --validate
+
       - name: Test the sync script (a failure here is real, unlike the warn-only compare)
         run: python3 -m unittest scripts/test_sync_plugin_skills.py
 

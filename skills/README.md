@@ -40,6 +40,29 @@ useful to everyone, it belongs in the base skill, not in a role skill.
 3. Grep it for names, ids and internal details. Keep examples generic.
 4. Add a row below and a line to [`CHANGELOG.md`](CHANGELOG.md).
 
+## v2 layout (runbooks users call; being filled in, see MIP-2029)
+
+The old skills above stay until MIP-2035 retires them. New skills are runbooks, one job each, in packs:
+
+| Folder | Plugin | For |
+| --- | --- | --- |
+| `skills/genos/<skill>/SKILL.md` | `genos` (`plugins/genos-claude-plugin/`) | Everyone: setup and the general pack |
+| `skills/genos-engineering/<skill>/SKILL.md` | `genos-engineering` | Software engineers |
+| `skills/genos-product/<skill>/SKILL.md` | `genos-product` | Product managers |
+| `skills/_shared/*.md` | copied into every v2 skill's `references/` | Templates: completion comment, decision record, findings note, task body |
+| `skills/rules/` | not built by the sync script | The rules template (MIP-2050) |
+
+Rules the script enforces (`python3 scripts/sync_plugin_skills.py --validate`, run by CI and by the publish job):
+
+- Frontmatter holds only `name` and `description` (claude.ai refuses any other key). `name` equals the folder
+  name; names are unique across packs. The description is under 1536 characters.
+- The body is up to 50 lines (`setup`: 80) and has a `## Never` section. Put detail in the skill's own `references/`.
+- A skill's own `references/` file may not have the name of a `_shared` file.
+
+Build: `python3 scripts/sync_plugin_skills.py` (copies skills and `_shared` into each plugin's generated `skills/`).
+Standalone zip for hand copies, every skill named `genos-<name>`: `python3 scripts/sync_plugin_skills.py --standalone out.zip`.
+A plugin with no skills yet is not published; the marketplace lists each published plugin.
+
 ## Skills
 
 | Skill | Layer | For | Status |

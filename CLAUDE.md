@@ -82,6 +82,8 @@ stay at the root.
   `plugins/genos-claude-plugin/` packages the connector (`.mcp.json`, the production MCP URL, no secrets)
   with those skills as a Claude plugin (MIP-1648). Its `skills/` folder is generated: run
   `python3 scripts/sync_plugin_skills.py` after any skill change. The plugin's README holds the install steps.
+  v2 skills live in packs (`skills/genos/`, `skills/genos-engineering/`, `skills/genos-product/`), with shared
+  templates in `skills/_shared/`; the script checks them and builds three plugins (see `skills/README.md`).
 - **Chat system** → `chat/`.
 - **Design system** → `design/`: `DESIGN_SYSTEM.md` is the visual rules for
   the web client (MIP-1106): the decisions, color roles, the type, radius,

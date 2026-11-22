@@ -3,6 +3,7 @@
 #   plugin_publish_gate.sh ref <github.ref>
 #   plugin_publish_gate.sh stale <check-command...>      (runs the staleness check)
 #   plugin_publish_gate.sh version <src-plugin-dir> <public-plugin-dir>
+#   plugin_publish_gate.sh marketplace <marketplace.json> <name> <plugin.json>   (list the plugin, set its version)
 # Every error path exits non-zero; nothing here may print a token.
 set -euo pipefail
 
@@ -43,10 +44,28 @@ cmd_version() {
     echo "Version ${old:-none} -> ${new}: ok."
 }
 
+cmd_marketplace() {
+    local mp=$1 name=$2 manifest=$3 version desc
+    [ -f "$mp" ] || fail "no marketplace" "$mp does not exist."
+    version=$(jq -r '.version // empty' "$manifest")
+    [ -n "$version" ] || fail "no plugin version" "$manifest has no version."
+    desc=$(jq -r '.description // ""' "$manifest")
+    # Add the entry when the plugin is not listed yet; otherwise only move its version. Other fields stay.
+    jq --arg n "$name" --arg v "$version" --arg d "$desc" '
+        .plugins = ((.plugins // []) as $p
+            | if any($p[]; .name == $n)
+              then $p | map(if .name == $n then .version = $v else . end)
+              else $p + [{name: $n, source: ("./plugins/" + $n), description: $d, version: $v,
+                          author: {name: "Genos"}, homepage: "https://genosai.dev", category: "productivity"}]
+              end)' "$mp" > "$mp.tmp" || { rm -f "$mp.tmp"; fail "marketplace edit failed" "jq could not update $mp."; }
+    mv "$mp.tmp" "$mp"
+}
+
 sub=${1:-}; shift || true
 case "$sub" in
     ref) cmd_ref "$@" ;;
     stale) cmd_stale "$@" ;;
     version) cmd_version "$@" ;;
-    *) echo "usage: $0 ref|stale|version ..." >&2; exit 2 ;;
+    marketplace) cmd_marketplace "$@" ;;
+    *) echo "usage: $0 ref|stale|version|marketplace ..." >&2; exit 2 ;;
 esac

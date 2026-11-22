@@ -2,6 +2,17 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Skills v2 layout and build checks (2026-11-23, MIP-2051; no skill change, no plugin version change)
+Changed: new folders `skills/genos/`, `skills/genos-engineering/`, `skills/genos-product/` (one skill per
+sub-folder), `skills/_shared/` (completion comment, decision record, findings note, task body: the templates of
+the old `genos-workflow`) and two empty plugins, `genos-engineering` and `genos-product`. `scripts/sync_plugin_skills.py`
+now copies `_shared/*.md` into the `references/` of every v2 skill, refuses frontmatter keys other than `name` and
+`description`, a description of 1536 characters or more, a v2 body over 50 lines (`setup`: 80) or without a `## Never`
+section, and can build a standalone zip whose skills are named `genos-<name>`. The publish job copies every plugin that
+has skills and lists each in the marketplace. The old three skills build as before until they are retired (MIP-2035).
+Real situation: the v2 design (runbooks users call) needs these limits enforced by a script, since claude.ai
+refuses any other frontmatter key and the listing cuts descriptions at 1536 characters.
+
 ## Core address grows to 34 tools (2026-11-23, MIP-2049, no skill version change)
 Changed: the core address now also has get_current_user, get_team_members, list_projects, list_milestones, list_my_inbox,
 list_my_mentions, get_chat_thread, list_today_todos, create_todo_item, list_calendar_events, get_stale_tasks and

@@ -44,4 +44,22 @@ mk "$T/f_src" 0.1.0 new; mkdir -p "$T/f_pub"
 expect "first publish (empty public) ok" 0 "$G" version "$T/f_src" "$T/f_pub"
 mk "$T/g_src" 0.1.2 new; echo '{"name":"genos"}' > "$T/g_src/.claude-plugin/plugin.json"; mk "$T/g_pub" 0.1.1 old
 expect "changed, no version in source refused" 1 "$G" version "$T/g_src" "$T/g_pub"
+# marketplace listing
+cat_mp() { jq -c "$1" "$T/mp.json"; }
+echo '{"name":"genos","plugins":[{"name":"genos","source":"./plugins/genos","version":"0.1.0","category":"x"}]}' > "$T/mp.json"
+mk "$T/m_gen" 0.3.0; mk "$T/m_eng" 0.1.0; mk "$T/m_prod" 0.2.0
+expect "marketplace: existing entry version moves" 0 "$G" marketplace "$T/mp.json" genos "$T/m_gen/.claude-plugin/plugin.json"
+expect "marketplace: engineering added" 0 "$G" marketplace "$T/mp.json" genos-engineering "$T/m_eng/.claude-plugin/plugin.json"
+expect "marketplace: product added" 0 "$G" marketplace "$T/mp.json" genos-product "$T/m_prod/.claude-plugin/plugin.json"
+expect "marketplace: rerun is idempotent" 0 "$G" marketplace "$T/mp.json" genos-product "$T/m_prod/.claude-plugin/plugin.json"
+expect "marketplace lists the three plugins" 0 test "$(cat_mp '[.plugins[].name]|join(",")')" = '"genos,genos-engineering,genos-product"'
+expect "marketplace: existing field kept, version moved" 0 test "$(cat_mp '.plugins[0]|[.category,.version]|join(",")')" = '"x,0.3.0"'
+expect "marketplace: new entry source and version" 0 test "$(cat_mp '.plugins[2]|[.source,.version]|join(",")')" = '"./plugins/genos-product,0.2.0"'
+expect "marketplace: no duplicate after rerun" 0 test "$(cat_mp '.plugins|length')" = 3
+expect "marketplace: missing file refused" 1 "$G" marketplace "$T/none.json" genos "$T/m_gen/.claude-plugin/plugin.json"
+echo '{"name":"genos"}' > "$T/m_gen/.claude-plugin/plugin.json"
+expect "marketplace: manifest without version refused" 1 "$G" marketplace "$T/mp.json" genos "$T/m_gen/.claude-plugin/plugin.json"
+echo "not json" > "$T/bad.json"
+expect "marketplace: invalid json refused, file kept" 1 "$G" marketplace "$T/bad.json" genos "$T/m_eng/.claude-plugin/plugin.json"
+expect "marketplace: invalid file untouched" 0 test "$(cat "$T/bad.json")" = "not json"
 echo "$pass passed, $failn failed"; [ $failn -eq 0 ]

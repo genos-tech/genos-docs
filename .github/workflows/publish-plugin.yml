@@ -3,8 +3,9 @@ name: publish-plugin
 # Publishes the Claude plugin to the public repository genos-tech/genos-claude-plugin (MIP-1870).
 # The plugin source stays here (plugins/genos-claude-plugin/, skills/ via scripts/sync_plugin_skills.py).
 # On a change under those paths, on main, this job copies the plugin folder into the public repo
-# (plugins/genos/) and pushes it to that repo's main branch. The public repo's README, LICENSE,
-# marketplace file and release workflow live only there; this job never touches them.
+# (plugins/<name>/: genos, genos-engineering, genos-product) and pushes it to that repo's main branch.
+# A plugin with no skills yet is skipped. The public repo's README, LICENSE and release workflow live only
+# there; of its marketplace file this job touches only the plugin entries (adds a missing one, moves the version).
 #
 # It needs one repository secret, PLUGIN_REPO_TOKEN: a fine-grained token (or deploy key) with
 # Contents: read and write on genos-tech/genos-claude-plugin only. Until the secret exists the job
@@ -65,27 +66,31 @@ jobs:
           token: ${{ secrets.PLUGIN_REPO_TOKEN }}
           path: public
 
-      - name: Require a version bump when the plugin content changed
+      - name: Require a version bump when a plugin's content changed
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
           set -euo pipefail
-          # The plugin version must go up when the content changed (README.md is not published).
-          bash scripts/plugin_publish_gate.sh version plugins/genos-claude-plugin public/plugins/genos
+          # One pass per plugin that has skills (scripts/sync_plugin_skills.py --list-plugins prints
+          # "<folder under plugins/> <public name>"). A plugin with no skills yet is not published.
+          # README.md is not published, so it does not count as a change.
+          python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
+            bash scripts/plugin_publish_gate.sh version "plugins/$dir" "public/plugins/$name"
+          done
 
-      - name: Copy the plugin folder (README.md stays maintainer-only)
+      - name: Copy the plugin folders (README.md stays maintainer-only) and list them in the marketplace
         if: env.PLUGIN_REPO_TOKEN != ''
         run: |
           set -euo pipefail
-          mkdir -p public/plugins/genos
-          rsync -a --delete --exclude README.md --exclude '.DS_Store' \
-            plugins/genos-claude-plugin/ public/plugins/genos/
-          # Keep the marketplace entry's version in step with plugin.json (single source of truth).
           mp=public/.claude-plugin/marketplace.json
-          if [ -f "$mp" ]; then
-            new=$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)
-            jq --arg v "$new" '(.plugins[]? | select(.name == "genos") | .version) |= $v' "$mp" > "$mp.tmp"
-            mv "$mp.tmp" "$mp"
-          fi
+          python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
+            mkdir -p "public/plugins/$name"
+            rsync -a --delete --exclude README.md --exclude '.DS_Store' \
+              "plugins/$dir/" "public/plugins/$name/"
+            # Keep the marketplace entry in step with plugin.json (single source of truth for the version).
+            if [ -f "$mp" ]; then
+              bash scripts/plugin_publish_gate.sh marketplace "$mp" "$name" "plugins/$dir/.claude-plugin/plugin.json"
+            fi
+          done
 
       - name: Commit and push when the plugin changed
         if: env.PLUGIN_REPO_TOKEN != ''
@@ -94,7 +99,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A plugins/genos .claude-plugin
+          git add -A plugins .claude-plugin
           if git diff --cached --quiet; then
             echo "The public plugin already matches genos-docs at ${GITHUB_SHA}."
             exit 0
