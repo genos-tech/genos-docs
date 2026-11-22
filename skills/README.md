@@ -125,9 +125,12 @@ A plugin with no skills is not published; the public marketplace lists `genos`, 
   `/plugin install genos@genos` (and a role pack if you want it), then `/mcp` to sign in, then `/genos:setup`.
   The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
   copies are generated from this folder.
-- **claude.ai or Claude Desktop:** upload the plugin zip from the public repo's latest release under
-  Customize, Plugins, then connect Genos. There is no memory file there: the connector already sends the core rules,
-  and `/genos:setup` suggests a one-line personal preference instead.
+- **claude.ai or Claude Desktop:** upload a plugin zip from the public repo's latest release under
+  Customize, Plugins, then connect Genos. Each release carries three zips, one per plugin:
+  `genos-claude-plugin.zip` (the `genos` plugin: start here), `genos-engineering-plugin.zip` and
+  `genos-product-plugin.zip` (the role packs, optional, upload next to `genos`). The release tag follows the `genos`
+  plugin's version; a role pack carries its own version inside its zip. There is no memory file there: the connector
+  already sends the core rules, and `/genos:setup` suggests a one-line personal preference instead.
 - **By hand:** the standalone zip (above) holds one folder per skill, each named `genos-<name>`, so they cannot
   collide with your own skills. Copy folders into `~/.claude/skills/` (every project) or a project's
   `.claude/skills/`, or zip one folder (the folder itself at the top, containing `SKILL.md`) and add it under
