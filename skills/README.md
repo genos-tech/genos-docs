@@ -63,6 +63,25 @@ Build: `python3 scripts/sync_plugin_skills.py` (copies skills and `_shared` into
 Standalone zip for hand copies, every skill named `genos-<name>`: `python3 scripts/sync_plugin_skills.py --standalone out.zip`.
 A plugin with no skills yet is not published; the marketplace lists each published plugin.
 
+### v2 skills written so far (plugin `genos`)
+
+| Skill | Does | Writes |
+| --- | --- | --- |
+| `/genos:setup` | Connect check, plan check, plugin, the rules text written to the memory file the person picks, first catch-up | A rules file, after a yes |
+| `/genos:catchup` | Today on one screen and three next steps | Nothing |
+| `/genos:wrapup` | What you did, true statuses, comments, tomorrow's first step | Status fixes, comments, to-dos, after a yes |
+| `/genos:weekly-review` | Done, slipped, stuck, next week's top five | A personal note, after a yes |
+| `/genos:plan-project` | A goal becomes a milestone with tasks and blockers | A milestone, tasks, a note, after a yes |
+| `/genos:record-decision` | A "Decision: ..." note linked from the task | A note and a comment |
+| `/genos:meeting-notes` | Minutes, one task per action, decision notes | A note, tasks, comments, after a yes |
+| `/genos:triage` | Each inbox item and mention gets an outcome | Replies, tasks, to-dos you pick |
+| `/genos:tidy-board` | Stale or untrue statuses, loose tasks, missing links | One batched fix, after a yes |
+| `/genos:handoff` | Hand-off note, completion comment, true status | A note, a comment, a status, after a yes |
+
+The rules text `setup` writes is `skills/genos/setup/references/rules-template.md` (a hand-kept copy until MIP-2050
+moves the source to `skills/rules/`). A skill whose tool is not on the core address says so and skips that step; the
+core address gets the 12 missing tools in MIP-2049.
+
 ## Skills
 
 | Skill | Layer | For | Status |
