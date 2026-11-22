@@ -45,8 +45,63 @@ per the conversational-only standing rule):
 | **What it draws on** (`agent_memory`) † | `none` — this conversation | `own` — + your past conversations | `team` — + collected team answers | `team` | `team` |
 | **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
 | **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
-| **Hand it to an AI agent** (`mcp_enabled`) | — | MCP | MCP | MCP | MCP |
-| **Scheduled reports** (`schedules_enabled`) | — | ✓ | ✓ | ✓ | ✓ |
+| **Hand it to an AI agent** (`mcp_enabled`) | — (the first-month Core trial, §3.1, includes it) | MCP, 3 keys and apps | MCP, 10 keys and apps | MCP, 25 keys and apps | MCP, unlimited |
+| **Scheduled reports** (`schedules_enabled`, `schedules_max`) | — | ✓, up to 5 | ✓, up to 20 | ✓, up to 20 | ✓, up to 20 |
+| **Webhook endpoints per team** (`webhooks_max`) | 0 | 3 | 10 | 25 | unlimited |
+
+The MCP row's key and app counts are among the dark limits in §1.2 (**in shadow until flipped**); the
+scheduled-report and webhook counts are live (MIP-1960).
+
+#### The adopted v2 ladder (MCP-first), 2026-11-22
+
+Decided by Ken on 2026-11-22 (note "Decision: tier plan v2 (MCP-first) adopted with every
+recommendation" on MIP-1214, which adopts the draft's section 5 as written). Over MCP the model is the
+user's own, so the tiers differ by MCP reach and volume, team and admin features, and retention; the
+in-app agent and AI credits stay in the tiers as today, and credit packs are the top-up. Prices are
+unchanged (¥1,200 / ¥2,500 / ¥4,900; revisit after the trial month ends 2026-12-21 and the 2026-11-28
+shadow review). "Dark" means the limit is built but not enforced; "shadow" means it only logs what it
+would have limited, until each is flipped in the order keys and apps, daily totals, bulk and page
+sizes, per minute (every flip is a production write that needs Ken's go).
+
+| | Free ¥0 | Core ¥1,200 | Pro ¥2,500 | Max ¥4,900 | Enterprise |
+|---|---|---|---|---|---|
+| Workspace in the app | yes | yes | yes | yes | yes |
+| Creations a month (tasks and notes each) | 50 | 200 | 500 | unlimited | unlimited |
+| Connected AI apps over MCP, per person | none (first-month Core trial) | 3, in shadow until flipped | 10, in shadow until flipped | 25, in shadow until flipped | unlimited |
+| API keys, per person (new ones) | REST only, uncapped | 3, in shadow until flipped | 10, in shadow until flipped | 25, in shadow until flipped | unlimited |
+| MCP calls per minute, per key or app | none | 60, in shadow until flipped | 120, in shadow until flipped | 240, in shadow until flipped | unlimited |
+| MCP calls per day, per person | none | 3,000, in shadow until flipped | 10,000, in shadow until flipped | 30,000, in shadow until flipped | unlimited |
+| `search_workspace` per day | none | 100, in shadow until flipped | 300, in shadow until flipped | 1,000, in shadow until flipped | unlimited |
+| Bulk items per call / list page | none | 10 / 50, in shadow until flipped | 30 / 100, in shadow until flipped | 30 / 100, in shadow until flipped | unlimited |
+| Chat history (MCP reads follow it) | 180 days | 365 days | unlimited | unlimited | unlimited |
+| Upload size per file | 5 MB | 25 MB | 50 MB | 100 MB | 200 MB |
+| Total storage per team | n/a | no cap yet (byte accounting first) | no cap yet | no cap yet | no cap yet |
+| **Webhook endpoints per team** (live, MIP-1960) | 0 | 3 | 10 | 25 | unlimited |
+| **Scheduled reports per person** (live, MIP-1960) | none | 5 | 20 | 20 | 20 |
+| Team members per team | no cap (check first; no seat sale decided) | no cap | no cap | no cap | no cap |
+| Digest | none | none | weekly | daily | daily |
+| In-app agent: depth, tools, credits | as today (5 credits a month) | as today (30) | as today (70) | as today (150) | unlimited |
+| Support | community | email | priority email | priority email | by contract |
+| SSO, SCIM, audit export | no | no | no | no | with the first Enterprise contract |
+
+**Webhook endpoints per team** (`webhooks_max`). New endpoints over the cap are refused (HTTP 429,
+`code: plan_limit`, with `used` and `limit`) with a sentence naming the cap; endpoints that already exist
+are kept and keep delivering, also after a downgrade (deleting one frees a slot; auto-disabled endpoints
+count). The team's OWN plan (`TeamMaster.plan`) decides, not the creator's effective tier: an endpoint
+belongs to the team and outlives whoever made it. So a first-month Core trial, or a personal payer on a
+Free team, gets 0 on that team (open question for Ken, in the PR). Free is 0. There is no MCP tool that
+creates webhooks, so the REST create is the one place that enforces.
+
+**Scheduled reports per person** (`schedules_max`). Replaces the one constant `MAX_SCHEDULES_PER_MEMBER = 20`
+with the per-tier value. A new schedule over the cap is refused (HTTP 429, `code: plan_limit`) with a sentence naming the cap; schedules
+above a lowered cap are kept and keep running, and can be deleted or turned off. Free has none
+(`schedules_enabled`, MIP-1213).
+
+**Reports with AI sentences are charged to AI credits.** A scheduled report whose job uses AI (today:
+"What to do today") makes one model call for the report's sentences. Each run that makes the call posts
+ONE charge to the credit ledger (surface `schedule`, exactly once per request), like the other AI
+surfaces. When the member has no credits left the report still runs, without the AI sentences, and the
+report says so. A report whose AI part is off, or that has nothing to explain, costs nothing.
 
 The effort ceiling **clamps, never 403s** (a saved preference outlives
 a downgrade); agent-history windows **hide, never delete** (§5's rule,
@@ -96,7 +151,7 @@ tightened 10 → 5 MB.
 (incl. the capability ladder above), `test_creation_caps`,
 `test_message_retention`, `test_upload_size_tiers`,
 `test_agent_features_endpoint`, `test_stripe_billing`,
-`test_credit_benchmark`, and, for the MCP volume numbers below (proposed,
+`test_credit_benchmark`, `test_tier_plan_v2_caps` (webhook and schedule counts), and, for the MCP volume numbers below (proposed,
 dark), `test_mcp_tier_limits` and `test_mcp_key_connection_caps`. Changing one means changing the doc AND the
 tests, on purpose.
 
@@ -120,7 +175,6 @@ tests, on purpose.
 | --- | --- | --- | --- | --- |
 | MCP calls per minute, per key or connected app | 60 | 120 | 240 | unlimited |
 | MCP calls per day, per person across all keys and apps | 3,000 | 10,000 | 30,000 | unlimited |
-| `search_workspace` calls per day | 100 | 300 | 1,000 | unlimited |
 | API keys per person (new ones only) | 3 | 10 | 25 | unlimited |
 | Connected AI apps per person (new ones only) | 3 | 10 | 25 | unlimited |
 | `update_tasks_bulk` items per call | 10 | 30 | 30 | unlimited |

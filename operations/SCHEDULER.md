@@ -889,8 +889,13 @@ logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
 
 ## Limits
 
-- **20 schedules per member**, counted across all their teams
-  (`MAX_SCHEDULES_PER_MEMBER`, a constant in `schedules.py`, not a setting).
+- **Schedules per member by plan** (MIP-1960): Core 5, Pro 20, Max 20, Enterprise 20, counted across all
+  their teams (`schedules_max` in `TIER_QUOTAS`; `MAX_SCHEDULES_PER_MEMBER = 20` stays only as the
+  fallback when the plan cannot be read). A new one over the cap is refused (REST 429, `code: plan_limit`);
+  the ones that exist keep running, also after a downgrade.
+- **AI sentences cost AI credits** (MIP-1960): a run that calls the model posts one charge (surface
+  `schedule`). With credits authoritative and none left, the run skips the call, the report says "AI
+  notes were left out: you have no AI credits left this month", and the Inbox card shows why.
 - **Resolution is the tick:** five minutes. A schedule at 09:00 runs between 09:00
   and 09:05.
 - **A job has no timeout of its own.** The budget is checked between schedules,
