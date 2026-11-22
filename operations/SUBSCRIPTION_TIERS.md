@@ -49,7 +49,7 @@ per the conversational-only standing rule):
 | **Scheduled reports** (`schedules_enabled`, `schedules_max`) | — | ✓, up to 5 | ✓, up to 20 | ✓, up to 20 | ✓, up to 20 |
 | **Webhook endpoints per team** (`webhooks_max`) | 0 | 3 | 10 | 25 | unlimited |
 
-The MCP row's key and app counts are among the dark limits in §1.2 (**in shadow until flipped**); the
+The MCP row's key and app counts are among the MCP limits in §1.2 (**live in `TIER_QUOTAS` since MIP-1614; binding when `MCP_TIER_LIMITS_MODE=enforce`**); the
 scheduled-report and webhook counts are live (MIP-1960).
 
 #### The adopted v2 ladder (MCP-first), 2026-11-22
@@ -59,20 +59,20 @@ recommendation" on MIP-1214, which adopts the draft's section 5 as written). Ove
 user's own, so the tiers differ by MCP reach and volume, team and admin features, and retention; the
 in-app agent and AI credits stay in the tiers as today, and credit packs are the top-up. Prices are
 unchanged (¥1,200 / ¥2,500 / ¥4,900; revisit after the trial month ends 2026-12-21 and the 2026-11-28
-shadow review). "Dark" means the limit is built but not enforced; "shadow" means it only logs what it
-would have limited, until each is flipped in the order keys and apps, daily totals, bulk and page
-sizes, per minute (every flip is a production write that needs Ken's go).
+shadow review). The MCP numbers are live in `TIER_QUOTAS` (MIP-1614, Ken 2026-11-22) and bind when
+`MCP_TIER_LIMITS_MODE=enforce` is set on `backend-django` (production ran `shadow`, which only logs what it
+would have limited; the switch is a production write that needs Ken's go).
 
 | | Free ¥0 | Core ¥1,200 | Pro ¥2,500 | Max ¥4,900 | Enterprise |
 |---|---|---|---|---|---|
 | Workspace in the app | yes | yes | yes | yes | yes |
 | Creations a month (tasks and notes each) | 50 | 200 | 500 | unlimited | unlimited |
-| Connected AI apps over MCP, per person | none (first-month Core trial) | 3, in shadow until flipped | 10, in shadow until flipped | 25, in shadow until flipped | unlimited |
-| API keys, per person (new ones) | REST only, uncapped | 3, in shadow until flipped | 10, in shadow until flipped | 25, in shadow until flipped | unlimited |
-| MCP calls per minute, per key or app | none | 60, in shadow until flipped | 120, in shadow until flipped | 240, in shadow until flipped | unlimited |
-| MCP calls per day, per person | none | 3,000, in shadow until flipped | 10,000, in shadow until flipped | 30,000, in shadow until flipped | unlimited |
-| `search_workspace` per day | none | 100, in shadow until flipped | 300, in shadow until flipped | 1,000, in shadow until flipped | unlimited |
-| Bulk items per call / list page | none | 10 / 50, in shadow until flipped | 30 / 100, in shadow until flipped | 30 / 100, in shadow until flipped | unlimited |
+| Connected AI apps over MCP, per person | none (first-month Core trial) | 3, live (MIP-1614) | 10, live (MIP-1614) | 25, live (MIP-1614) | unlimited |
+| API keys, per person (new ones) | REST only, uncapped | 3, live (MIP-1614) | 10, live (MIP-1614) | 25, live (MIP-1614) | unlimited |
+| MCP calls per minute, per key or app | none | 60, live (MIP-1614) | 120, live (MIP-1614) | 240, live (MIP-1614) | unlimited |
+| MCP calls per day, per person | none | 3,000, live (MIP-1614) | 10,000, live (MIP-1614) | 30,000, live (MIP-1614) | unlimited |
+| `search_workspace` per day | none | no separate cap (a search spends AI credits) | no separate cap | no separate cap | unlimited |
+| Bulk items per call / list page | none | 10 / 50, live (MIP-1614) | 30 / 100, live (MIP-1614) | 30 / 100, live (MIP-1614) | unlimited |
 | Chat history (MCP reads follow it) | 180 days | 365 days | unlimited | unlimited | unlimited |
 | Upload size per file | 5 MB | 25 MB | 50 MB | 100 MB | 200 MB |
 | Total storage per team | n/a | no cap yet (byte accounting first) | no cap yet | no cap yet | no cap yet |
@@ -168,7 +168,7 @@ tests, on purpose.
 | `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 5 | 25 | 50 | 100 | 200 | per-file media storage |
 
-**MCP volume limits (proposed, dark: MIP-1367 phase 3).** Volume and reach only; which tools a plan gets is MIP-1614 and is not in this table. Every live value is `None` (unlimited) until flipped one at a time, and `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) is off by default; the numbers below are the *proposed* ones, pinned in `MCP_TIER_LIMITS_PROPOSED` (`genos-api/origin/services/mcp_tier_limits.py`), initial values Ken may tune. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
+**MCP volume limits (LIVE values: MIP-1367 phase 3, switched on by MIP-1614).** Volume and reach only; which tools a plan gets is MIP-1825 and is not in this table. The live values in `TIER_QUOTAS` equal the numbers below (pinned in `MCP_TIER_LIMITS_PROPOSED`, `genos-api/origin/services/mcp_tier_limits.py`, and a test compares the two); `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) decides whether they bind: `enforce` applies them. Every call weighs 1 and there is no separate search cap (MIP-1214 decisions, 2026-11-22). Ken may tune the numbers after asking pilot users. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
 
 | Limit | Core | Pro | Max | Enterprise |
 | --- | --- | --- | --- | --- |
@@ -321,8 +321,8 @@ gets are untouched. No card, no Stripe object, no charge, ever.
   US$6 at `credit_usd` 0.10, plus one request's overshoot; the monthly
   ceiling for Core ($4, `AI_CEILING_PAUSE` on in production) stops new asks
   per month. MCP `search_workspace` (a query rewrite plus an embedding) is not
-  a billable surface and the MCP volume limits are still dark: that part is
-  not bounded by credits.
+  a billable surface; the MCP volume limits (3,000 calls a day for Core, MIP-1614) bound it
+  once `MCP_TIER_LIMITS_MODE=enforce` is set.
 - **Not built yet.** The notices 5 days and 1 day before the end (MIP-1764).
 
 ```bash
@@ -347,7 +347,7 @@ blocks a write and never hides data.
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |
 | Note creations (monthly) | personal/task/chat note REST creates + `create_note` tool (one shared cap) | 429 / `ToolError` |
 | Upload size | every attachment endpoint **and all four avatar endpoints** (api #293) via `views/utils/upload_limits.check_upload_size`; the client guard resolves the same tier value (fe #371) | 413 with the same `limit_reached` payload |
-| MCP volume limits (dark; proposed, see §1.2) | `views/public/mcp/limit_gate.py` (`McpView._dispatch`: per minute, per day, search per day; `_call_tool`: bulk size, page size, chat window), `history_window.py` (`get_chat_thread`), `api_key_views.ApiKeyListCreateView.post` and `mcp_consent_views.McpConsentDecisionView.post` (new keys and connected apps only); accessors in `services/mcp_tier_limits.py` | 429 `{limit_reached, used, limit, category}` (JSON-RPC shaped with `Retry-After` on the MCP route), or an `isError` tool result; a plan that cannot be looked up is Core's row |
+| MCP volume limits (live values, applied in `enforce` mode; see §1.2) | `views/public/mcp/limit_gate.py` (`McpView._dispatch`: per minute, per day, search per day; `_call_tool`: bulk size, page size, chat window), `history_window.py` (`get_chat_thread`), `api_key_views.ApiKeyListCreateView.post` and `mcp_consent_views.McpConsentDecisionView.post` (new keys and connected apps only); accessors in `services/mcp_tier_limits.py` | 429 `{limit_reached, used, limit, category}` (JSON-RPC shaped with `Retry-After` on the MCP route), or an `isError` tool result; a plan that cannot be looked up is Core's row |
 | Message retention | `MessagesDeltaView` / `ThreadMessagesDeltaView` (filter + `retention` envelope key), `MessageDetailView` (404), and the RAG retrieval filter (§6) | hidden rows + frontend banner |
 
 > **Upload size is enforced in two places, and only one of them is the
