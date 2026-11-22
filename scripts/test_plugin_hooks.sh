@@ -5,6 +5,9 @@ set -uo pipefail
 H="$(cd "$(dirname "$0")/.." && pwd)/plugins/genos-claude-plugin/hooks"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export TMPDIR="$T"
+# Isolate from the real machine: no real ~/.claude rules and no real project files are read.
+export HOME="$T/home"; unset CLAUDE_CONFIG_DIR; export CLAUDE_PROJECT_DIR="$T/proj"
+mkdir -p "$HOME/.claude/rules" "$CLAUDE_PROJECT_DIR/.claude/rules"
 pass=0; failn=0
 ok() { pass=$((pass+1)); echo "ok   $1"; }
 bad() { failn=$((failn+1)); echo "FAIL $1"; shift; for l in "$@"; do echo "     $l"; done; }
@@ -42,6 +45,21 @@ case "$out" in *'\\'*) bad "session-start has no backslash except \\n" ;; *) ok 
 n=$(printf '%s' "$out" | sed 's/\\n/\n/g' | wc -l | tr -d ' ')
 [ "$n" -le 4 ] && ok "session-start is at most 4 lines" || bad "session-start is at most 4 lines" "$n"
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences session-start" "" session-start.sh '{}'
+expect_out "session-start suggests /genos:setup when no rules block" "run /genos:setup" session-start.sh '{}'
+# Rules block installed in any of the five places: silent. Other text in the same file does not count.
+printf '%s\n' '# notes' 'genos is nice' > "$HOME/.claude/CLAUDE.md"
+expect_out "session-start: file without marker still suggests setup" "run /genos:setup" session-start.sh '{}'
+rules_at() { # file: put the block there, check silence, remove it
+    mkdir -p "$(dirname "$2")"; printf '%s\n' '<!-- genos-rules:begin v2 -->' 'x' '<!-- genos-rules:end -->' > "$2"
+    expect_out "session-start silent: $1" "" session-start.sh '{}'
+    rm -f "$2"
+}
+rules_at "~/.claude/rules/genos.md" "$HOME/.claude/rules/genos.md"
+rules_at "~/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+rules_at "./CLAUDE.md" "$CLAUDE_PROJECT_DIR/CLAUDE.md"
+rules_at "./.claude/rules/genos-team.md" "$CLAUDE_PROJECT_DIR/.claude/rules/genos-team.md"
+rules_at "./CLAUDE.local.md" "$CLAUDE_PROJECT_DIR/CLAUDE.local.md"
+expect_out "session-start: block removed -> suggests setup again" "run /genos:setup" session-start.sh '{}'
 
 # PostToolUse Bash
 bash_in() { printf '{"session_id":"a","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
