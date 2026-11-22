@@ -2,6 +2,19 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Place and link what you create (2026-11-22, genos-workflow v0.7, genos-product-team v0.6; plugin 0.1.4)
+Changed: `genos-workflow` now says that creating a task, one or many, includes deciding its parent,
+what blocks it and what it blocks (existing tasks too), wiring them from ids in read results and
+saying in the creation comment what was linked; for a batch the parent first, children under it,
+then one dependency call. A new habit says to keep everything you create organized so the user can
+recap it later: put items where a person would look, suggest a new milestone (with a recommendation)
+when new work is its own outcome, never create a project without asking, group siblings, attach notes
+to their task with searchable titles, use fitting tags, leave nothing loose at the top level. The Plan
+step points at both. `genos-product-team` places a filed bug the same way. Core rules changed: yes
+(one added sentence; genos-api copy and pin updated in the matching PR). Real situation: agents filed
+single tasks flat, with no parent or dependency links, and new work was dropped into a catch-all
+milestone, so the board could not be recapped later.
+
 ## Core rules: link everything, statuses true (2026-11-22, MIP-1980, no skill version change; plugin 0.1.3)
 Changed: the core-rules block (the paragraph every AI client gets from the Genos connector) now also
 says to link every item you mention and that a status must be true (in progress only while someone
