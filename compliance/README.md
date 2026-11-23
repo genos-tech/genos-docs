@@ -82,8 +82,13 @@ that is still open (the gap list in the policy).
 | 12 Incident response | A.5.24 planning, A.5.25 assessment, A.5.26 response, A.5.27 learning, A.5.28 evidence, A.6.8 event reporting | CC7.3, CC7.4, CC7.5, P6.3 (mostly) |
 | 13 Acceptable use | A.5.10, A.6.2 terms of employment (mostly), A.6.7 remote working, A.6.4 disciplinary (not applicable: one person), A.7.7 clear desk and screen, A.8.1 user endpoint devices | CC1.1, CC1.4, CC5.3, CC6.7 |
 
-**Annex A controls with no policy here, to settle in the Statement of
-Applicability (MIP-2275):** A.5.3 (segregation of duties: compensating
+The full Statement of Applicability (all 93 Annex A controls, applicable or
+not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
+[`CONTROLS.md`](CONTROLS.md); the risk assessment and treatment plan is
+[`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft).
+
+**Annex A controls with no policy here, settled in the Statement of
+Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
 controls, see policy 01 §5), A.5.5 and A.5.6 (contact with authorities and
 groups), A.5.11 (return of assets: no staff), A.5.30 (see 11), A.6.1 to A.6.6
 and A.6.8 (people controls: one person, so mostly not applicable and to be
