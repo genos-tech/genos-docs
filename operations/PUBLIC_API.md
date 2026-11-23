@@ -239,13 +239,15 @@ every new model field silently join this contract.
 Per key rather than per user, so one noisy integration cannot spend
 another's budget — and revoking a key frees it. Over the limit is `429`.
 
-> ⚠️ **This fails OPEN.** The throttle is Redis-backed and
-> `DJANGO_REDIS_IGNORE_EXCEPTIONS = True`, so a Redis outage means
-> _unlimited_, not zero. That is house policy for quota
-> (`search_engine/quota.py` states it) and the right trade for the app —
-> but it makes this limit an **availability measure, not a security
-> control**. Anything that must hold under Redis loss needs enforcing
-> elsewhere.
+> **With Redis down it counts in this process** (MIP-2266). Before, a Redis
+> outage meant _unlimited_. Now each worker counts the key's requests itself
+> against the same rate and answers `429` past it, and logs
+> `throttle.cache_unavailable ... action=count_in_process|refuse`. The count is
+> per worker, so it can only under-count (N workers allow up to N times the
+> rate): a safety net during an outage, not a precise limit. The MCP endpoint's
+> own plan limits (calls per minute and per day, keys and connected apps per
+> person) are separate and are switched by `MCP_TIER_LIMITS_MODE`
+> (`off` | `shadow` | `enforce`; shadow only logs `mcp.tier_would_limit`).
 
 ---
 

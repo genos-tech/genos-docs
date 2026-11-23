@@ -274,6 +274,31 @@ a one-liner. Migrate with a dual-accept window: collab verifies RS256 *or* the
 old HS256 secret for one deploy cycle, then drop HS256. Getting the order wrong
 disconnects every open note editor.
 
+**Built (MIP-2243), inert until a switch is set.** The api's backend
+(`origin/services/jwt_backend.py`) and collab's verifier (`tokenVerify.js`) both
+choose the key from the token's `alg` header and then allow only that algorithm:
+HS256 with the shared secret while `JWT_ACCEPT_HS256` is on, RS256 with
+`JWT_PUBLIC_KEY`. `none`, HS512 and a public key used as an HMAC secret are
+refused. Signing stays HS256 until `JWT_SIGNING_ALGORITHM=RS256`.
+
+Rollout (every step is reversible until step 6; steps 1-3 sign nobody out):
+
+1. Merge and deploy the api and collab PRs with no new variables. Nothing changes.
+2. Generate the key pair off-box (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072`,
+   then `openssl pkey -pubout`); store the private key only in a password manager and on
+   backend-django.
+3. Set `JWT_PUBLIC_KEY` on **backend-collab first**, then on backend-django (verifiers
+   before the signer; the api still signs HS256). Redeploy both. Nothing changes.
+4. Set `JWT_PRIVATE_KEY` and `JWT_SIGNING_ALGORITHM=RS256` on backend-django and every cron.
+   New tokens are RS256; old HS256 tokens keep working. Nobody is signed out. Rollback: set
+   the algorithm back to `HS256`.
+5. Window: wait one refresh lifetime (7 days) so every client has swapped to RS256.
+6. Cutover, together with MIP-791 Tier C: set `JWT_ACCEPT_HS256=false` on backend-django,
+   the crons and collab, then **delete `JWT_SECRET_KEY` and `JWT_SECRET`** from collab and
+   rotate `JWT_SECRET_KEY` on the api (it is then only the `JWT_SECRET_KEY` the boot check
+   still wants: give it a fresh random value). Everyone still on an HS256 token is signed
+   out once; a token forged with the old secret is refused from this step on.
+
 ### 3.4 🔴 Password reset can give an OAuth-only account a real password
 
 Found while implementing §3.1. Neither `PasswordResetRequestView` nor
