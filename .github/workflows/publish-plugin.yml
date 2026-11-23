@@ -10,8 +10,12 @@ name: publish-plugin
 # scripts/plugin_release_zips.sh and plugin_release_upload.sh): this job copies them (MIP-2093). Writing a file under
 # .github/workflows needs the token to have the Workflows permission (fine-grained) or the workflow scope.
 #
-# It needs one repository secret, PLUGIN_REPO_TOKEN: a fine-grained token (or deploy key) with
-# Contents: read and write on genos-tech/genos-claude-plugin only. Until the secret exists the job
+# Two jobs (MIP-2270). "preview" has NO secret: it runs the gates, stages the outgoing tree and writes the diff
+# to the run summary. "publish" needs it and runs in the `plugin-publish` environment, which has a required
+# reviewer, so a person reads the diff and approves before anything reaches customers' agents.
+# The token, PLUGIN_REPO_TOKEN, is an environment secret of `plugin-publish` (not a repository secret): a
+# fine-grained PAT with Contents: read and write (+ Workflows) on genos-tech/genos-claude-plugin ONLY, with an
+# expiry (scope and expiry are recorded in operations/SECRETS_INVENTORY.md). Until the secret exists the job
 # logs a warning and exits green, so merging this file before the public repo exists is safe.
 # Publishing a release (a tag) is a separate, manual step in the public repo.
 
@@ -23,6 +27,8 @@ on:
       - plugins/**
       - scripts/sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
+      - scripts/plugin_publish_stage.sh
+      - scripts/plugin_publish_summary.sh
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
       - plugin-release/**
@@ -37,12 +43,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: copy the plugin to genos-claude-plugin
+  preview:
+    name: gates and outgoing diff (no secret)
     # Dispatch can pick any branch in the UI; only main may publish (MIP-1930).
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - name: Refuse any ref but main (defence in depth next to the job condition)
+        run: bash -c 'set -euo pipefail; [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error title=not main::only main may publish"; exit 1; }'
+
+      - name: Check out genos-docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Refuse to publish a plugin copy that is out of step with skills/
+        run: |
+          set -euo pipefail
+          # Fail closed: a crash, a ::warning:: line or a missing "matches" line stops the job.
+          bash scripts/plugin_publish_gate.sh stale python3 scripts/sync_plugin_skills.py --check
+
+      # The public repo is public, so reading it needs no token.
+      - name: Check out the public plugin repo (read only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: genos-tech/genos-claude-plugin
+          path: public
+          persist-credentials: false
+
+      - name: Require a version bump when a plugin's content changed
+        run: |
+          set -euo pipefail
+          # One pass per plugin that has skills (scripts/sync_plugin_skills.py --list-plugins prints
+          # "<folder under plugins/> <public name>"). A plugin with no skills yet is not published.
+          # README.md is not published, so it does not count as a change.
+          python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
+            bash scripts/plugin_publish_gate.sh version "plugins/$dir" "public/plugins/$name"
+          done
+
+      - name: Stage the outgoing tree and write the diff to the run summary
+        run: |
+          set -euo pipefail
+          bash scripts/plugin_publish_stage.sh public
+          bash scripts/plugin_publish_summary.sh public >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: copy the plugin to genos-claude-plugin (needs approval)
+    needs: preview
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Required reviewer (Ken) is configured on this environment in GitHub (MIP-2270). The job waits here.
+    environment: plugin-publish
     env:
       PLUGIN_REPO_TOKEN: ${{ secrets.PLUGIN_REPO_TOKEN }}
     steps:
@@ -56,13 +109,8 @@ jobs:
       - name: Check out genos-docs
         if: env.PLUGIN_REPO_TOKEN != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Refuse to publish a plugin copy that is out of step with skills/
-        if: env.PLUGIN_REPO_TOKEN != ''
-        run: |
-          set -euo pipefail
-          # Fail closed: a crash, a ::warning:: line or a missing "matches" line stops the job.
-          bash scripts/plugin_publish_gate.sh stale python3 scripts/sync_plugin_skills.py --check
+        with:
+          persist-credentials: false
 
       - name: Check out the public plugin repo
         if: env.PLUGIN_REPO_TOKEN != ''
@@ -72,39 +120,9 @@ jobs:
           token: ${{ secrets.PLUGIN_REPO_TOKEN }}
           path: public
 
-      - name: Require a version bump when a plugin's content changed
+      - name: Stage the same tree the reviewer approved
         if: env.PLUGIN_REPO_TOKEN != ''
-        run: |
-          set -euo pipefail
-          # One pass per plugin that has skills (scripts/sync_plugin_skills.py --list-plugins prints
-          # "<folder under plugins/> <public name>"). A plugin with no skills yet is not published.
-          # README.md is not published, so it does not count as a change.
-          python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
-            bash scripts/plugin_publish_gate.sh version "plugins/$dir" "public/plugins/$name"
-          done
-
-      - name: Copy the plugin folders (README.md stays maintainer-only) and list them in the marketplace
-        if: env.PLUGIN_REPO_TOKEN != ''
-        run: |
-          set -euo pipefail
-          mp=public/.claude-plugin/marketplace.json
-          python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
-            mkdir -p "public/plugins/$name"
-            rsync -a --delete --exclude README.md --exclude '.DS_Store' \
-              "plugins/$dir/" "public/plugins/$name/"
-            # Keep the marketplace entry in step with plugin.json (single source of truth for the version).
-            if [ -f "$mp" ]; then
-              bash scripts/plugin_publish_gate.sh marketplace "$mp" "$name" "plugins/$dir/.claude-plugin/plugin.json"
-            fi
-          done
-
-      - name: Copy the release workflow and its scripts (MIP-2093)
-        if: env.PLUGIN_REPO_TOKEN != ''
-        run: |
-          set -euo pipefail
-          mkdir -p public/.github/workflows public/scripts
-          cp plugin-release/release.yml public/.github/workflows/release.yml
-          cp scripts/plugin_release_zips.sh scripts/plugin_release_upload.sh public/scripts/
+        run: bash scripts/plugin_publish_stage.sh public
 
       - name: Commit and push when the plugin changed
         if: env.PLUGIN_REPO_TOKEN != ''

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Tests for the approval gate on publish-plugin.yml and its stage/summary scripts (MIP-2270).
+# Run: bash scripts/test_plugin_publish_workflow.sh   (needs python3, git, rsync; PyYAML is not needed)
+set -uo pipefail
+R="$(cd "$(dirname "$0")/.." && pwd)"
+W="$R/.github/workflows/publish-plugin.yml"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+pass=0; failn=0
+check() { # name cmd...
+    local name=$1; shift
+    if "$@" > "$T/out" 2>&1; then pass=$((pass+1)); echo "ok   $name"
+    else failn=$((failn+1)); echo "FAIL $name"; cat "$T/out"; fi
+}
+# Text of one job: from "  <job>:" to the next two-space-indented key (or end of file).
+job() { awk -v j="  $1:" '$0==j{p=1;next} p&&/^  [a-z_-]+:/{exit} p' "$W"; }
+
+check "two jobs: preview and publish" bash -c "grep -qx '  preview:' '$W' && grep -qx '  publish:' '$W'"
+check "publish runs in the plugin-publish environment" bash -c "job_txt=\$(awk '/^  publish:/{p=1;next} p' '$W'); echo \"\$job_txt\" | grep -qE '^    environment: plugin-publish\$'"
+check "publish waits for preview" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -qE '^    needs: preview\$'"
+check "preview job never references the token" bash -c "! awk '/^  preview:/{p=1;next} /^  publish:/{exit} p' '$W' | grep -q PLUGIN_REPO_TOKEN"
+check "preview job has no environment (so no environment secret)" bash -c "! awk '/^  preview:/{p=1;next} /^  publish:/{exit} p' '$W' | grep -qE '^    environment:'"
+check "preview writes the diff to the run summary" bash -c "awk '/^  preview:/{p=1;next} /^  publish:/{exit} p' '$W' | grep -q 'plugin_publish_summary.sh public >> \"\$GITHUB_STEP_SUMMARY\"'"
+check "token is used only in the publish job (once as env, once as checkout token)" bash -c "test \$(grep -c 'secrets.PLUGIN_REPO_TOKEN' '$W') = 2"
+check "publish job checks out with persist-credentials false for genos-docs" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -q 'persist-credentials: false'"
+check "no step pushes outside the publish job" bash -c "test \$(grep -c 'git push' '$W') = 1 && awk '/^  publish:/{p=1;next} p' '$W' | grep -q 'git push'"
+
+# Functional: stage into a fake public repo and read the summary.
+cd "$R"
+mkdir -p "$T/public/.claude-plugin"
+git -C "$T/public" init -q
+git -C "$T/public" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+check "stage runs" bash scripts/plugin_publish_stage.sh "$T/public"
+check "stage wrote the release workflow" test -f "$T/public/.github/workflows/release.yml"
+export GITHUB_SHA=abc123
+bash scripts/plugin_publish_summary.sh "$T/public" > "$T/summary.md" 2>&1
+check "summary names the target repo and the sha" bash -c "grep -q 'genos-claude-plugin' '$T/summary.md' && grep -q abc123 '$T/summary.md'"
+check "summary lists changed files" grep -q 'release.yml' "$T/summary.md"
+check "summary has a diff block" grep -q '^```diff' "$T/summary.md"
+# Cut: a tiny cap must say so and still list files.
+git -C "$T/public" reset -q
+bash scripts/plugin_publish_summary.sh "$T/public" 200 > "$T/cut.md" 2>&1
+check "summary says when the diff was cut" grep -q 'diff was cut' "$T/cut.md"
+# No change: commit what is staged, stage again, expect "No change".
+git -C "$T/public" -c user.email=t@t -c user.name=t commit -q -m staged
+bash scripts/plugin_publish_stage.sh "$T/public"
+bash scripts/plugin_publish_summary.sh "$T/public" > "$T/same.md" 2>&1
+check "summary says no change when the public repo matches" grep -q 'No change' "$T/same.md"
+check "stage refuses a missing directory" bash -c "! bash scripts/plugin_publish_stage.sh '$T/nope'"
+
+echo "$pass passed, $failn failed"; [ $failn -eq 0 ]
