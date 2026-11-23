@@ -200,8 +200,30 @@ Order matters. Each line is its own go.
 
 1. **Move every remaining hook** (§3.3 for the other teams: `migrate_github_hooks_to_app --apply`
    with no `--team`). The hooks that stay (`not covered`: a repo the App was never installed on) are
-   either installed now (Connect GitHub) or **deleted by hand on GitHub** and their rows dropped:
-   Genos will not watch those repos any more. **Do not revoke a registrar's grant before this**:
+   either installed now (Connect GitHub) or **unregistered** (Genos will not watch those repos any
+   more), with `--unregister`:
+
+   ```
+   python manage.py migrate_github_hooks_to_app --unregister owner/name [--unregister owner/name ...]        # report (default)
+   python manage.py migrate_github_hooks_to_app --unregister owner/name [--unregister owner/name ...] --apply 🔒
+   ```
+
+   Every repo is named (there is no "all"); covered or not does not matter. The report lists the
+   registration row(s) and the teams each writes for, and calls nothing. `--apply` reads the hook at
+   GitHub with the registrar's own stored connection, **deletes it only if it is this deployment's
+   Genos hook** (same rule as step 3.3), then deletes the registration row. A hook GitHub no longer
+   has counts as done (only when the registrar can still administer the repo). When the hook cannot
+   be deleted from here (the registrar has no usable connection or lost admin on the repo, e.g.
+   another organization's repo, or the hook points elsewhere) the row is removed anyway and the
+   line says `hook_left_no_token` / `hook_left_no_access` / `hook_left_not_ours`: the hook, if it
+   still exists, is for the repo's admin to delete in Settings → Webhooks (its deliveries then write
+   nothing: an unregistered repo fails closed). A transient GitHub failure (5xx, redirect, timeout)
+   changes nothing for that repo and the run exits non-zero: run again. Tasks and PR links already
+   stored for the repo stay. **Run it before step 3 below (the registrar's token is needed), and
+   revoke the grants after**: until then a member with admin on the repo who links one of its PRs
+   registers it again. The first use (Ken, 2026-11-23): `kentarokamiyajp/equity-investment` and
+   `weikiy-tech/chat-app-prototype`, which no installation covers and Ken chose to stop tracking.
+   **Do not revoke a registrar's grant before this**:
    `revoke_legacy_github_grants` holds such people back by default for exactly that reason (the
    reconcile cron and `rekey_github_webhooks` use the registrar's token).
 2. **Stop asking for `repo` 🔒:** set `GITHUB_CONNECT_REPO_SCOPE_REMOVED=1` and redeploy. **Check:**
@@ -231,10 +253,13 @@ Order matters. Each line is its own go.
    the legacy endpoint and fallback code. They stay until the reconcile cron and the PR scans read
    the repos from the installations instead of from those rows (MIP-2194, filed under
    the MIP-2057 tree). Until then the rows are only a list of repos Genos watches.
-6. **Privacy text:** the wording change (the App, read-only, no code access, no `repo` scope) is a
-   public legal text: it ships only when counsel has approved it (draft on
-   MIP-2091: "Draft for counsel: GitHub App privacy wording"). **Do not edit the
-   privacy page, the terms or `THIRD_PARTY_REVIEW.md` §3.10 before that.**
+6. **Privacy text:** counsel approved the wording as drafted (Ken, 2026-11-23: "Draft for counsel:
+   GitHub App privacy wording" on MIP-2091). It is the "GitHub" row of the processors list
+   (`genos-frontend/src/lp/privacyProcessors.ts`, Japanese and English, shown on `/privacy`), and
+   `THIRD_PARTY_REVIEW.md` §3.10 describes the same facts. Both changed in the last PR of MIP-2091;
+   the wording ships to production with the frontend deploy, so merge that PR when the App is on
+   for the deployment (§3.1), not before: until then the page would describe a connection people
+   do not have yet. No other wording changed.
 
 ### Rollback of phase 4
 
