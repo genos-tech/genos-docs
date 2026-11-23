@@ -22,14 +22,17 @@ mk() { # root name version
 }
 repo() { # dir
     rm -rf "$1"; mkdir -p "$1"
-    mk "$1" genos 0.5.1; mk "$1" genos-engineering 0.1.2; mk "$1" genos-product 0.1.1
+    mk "$1" genos 0.5.1
+    for n in engineering product designer founder marketing research sales student support teaching; do
+        mk "$1" "genos-$n" 0.1.0
+    done
     echo '{"mcpServers":{}}' > "$1/plugins/genos/.mcp.json"
 }
 
 R="$T/r"; repo "$R"
-expect "all three zips build" 0 bash "$Z" "$R" v0.5.1 "$T/o1"
-[ "$(wc -l < "$T/out")" = 3 ] && { pass=$((pass+1)); echo "ok   prints three zip names"; } || { failn=$((failn+1)); echo "FAIL zip names"; }
-for z in genos-claude-plugin genos-engineering-plugin genos-product-plugin; do
+expect "all eleven zips build" 0 bash "$Z" "$R" v0.5.1 "$T/o1"
+[ "$(wc -l < "$T/out")" = 11 ] && { pass=$((pass+1)); echo "ok   prints eleven zip names"; } || { failn=$((failn+1)); echo "FAIL zip names"; }
+for z in genos-claude-plugin genos-engineering-plugin genos-product-plugin genos-designer-plugin genos-founder-plugin genos-marketing-plugin genos-research-plugin genos-sales-plugin genos-student-plugin genos-support-plugin genos-teaching-plugin; do
     if unzip -p "$T/o1/$z.zip" .claude-plugin/plugin.json | python3 -m json.tool > /dev/null; then
         pass=$((pass+1)); echo "ok   $z.zip manifest at root"; else failn=$((failn+1)); echo "FAIL $z.zip root"; fi
 done
@@ -47,14 +50,17 @@ repo "$R"; mk "$R" genos-engineering latest
 expect "role pack version not semver" 1 bash "$Z" "$R" v0.5.1 "$T/o6"
 repo "$R"; echo '{"name":"other","version":"0.1.0"}' > "$R/plugins/genos-engineering/.claude-plugin/plugin.json"
 expect "role pack name differs from folder" 1 bash "$Z" "$R" v0.5.1 "$T/o7"
-repo "$R"; rm -r "$R/plugins/genos-product"
-expect "missing plugin" 1 bash "$Z" "$R" v0.5.1 "$T/o8"
+repo "$R"; rm -r "$R/plugins/genos"
+expect "missing genos plugin" 1 bash "$Z" "$R" v0.5.1 "$T/o8"
+repo "$R"; mk "$R" extra-new-pack 0.1.0
+expect "a new folder is zipped without editing the script" 0 bash "$Z" "$R" v0.5.1 "$T/o8b"
+[ -f "$T/o8b/extra-new-pack-plugin.zip" ] && { pass=$((pass+1)); echo "ok   new folder zip exists"; } || { failn=$((failn+1)); echo "FAIL new folder zip"; }
 repo "$R"; mk "$R" genos-engineering 0.9.0
 expect "role pack keeps its own version (differs from tag)" 0 bash "$Z" "$R" v0.5.1 "$T/o9"
 
 # upload script with a fake gh: records calls, `release view` succeeds only when EXISTS=1
 mkdir -p "$T/bin"
-printf '#!/bin/sh\necho "gh $*" >> "$GH_LOG"\nif [ "$1 $2" = "release view" ]; then [ "${EXISTS:-0}" = 1 ]; exit $?; fi\nexit 0\n' > "$T/bin/gh"
+printf '#!/bin/sh\necho "gh $*" >> "$GH_LOG"\nif [ "$1 $2" = "release view" ]; then [ "${EXISTS:-0}" = 1 ] && exit 0; echo "release not found" >&2; exit 1; fi\nif [ -n "${GH_FAIL:-}" ]; then echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; fi\nexit 0\n' > "$T/bin/gh"
 chmod +x "$T/bin/gh"
 touch "$T/a.zip" "$T/b.zip"
 export GH_LOG="$T/gh.log"; : > "$GH_LOG"
@@ -65,6 +71,10 @@ grep -q "release upload v0.5.1 .*a.zip .*b.zip --clobber" "$GH_LOG" && ! grep -q
 EXISTS=0 PATH="$T/bin:$PATH" expect "new release: create" 0 bash "$U" v0.5.2 "$T/a.zip" "$T/b.zip"
 grep -q "release create v0.5.2 .*a.zip .*b.zip" "$GH_LOG" && ! grep -q "release upload" "$GH_LOG" \
     && { pass=$((pass+1)); echo "ok   created, no upload"; } || { failn=$((failn+1)); echo "FAIL create"; cat "$GH_LOG"; }
+GH_FAIL=1 EXISTS=1 PATH="$T/bin:$PATH" expect "upload failure exits non-zero" 1 bash "$U" v0.5.1 "$T/a.zip"
+grep -q "HTTP 403" "$T/err" && { pass=$((pass+1)); echo "ok   upload failure prints gh error"; } || { failn=$((failn+1)); echo "FAIL gh error not printed"; }
+GH_FAIL=1 EXISTS=0 PATH="$T/bin:$PATH" expect "create failure exits non-zero" 1 bash "$U" v0.5.2 "$T/a.zip"
+grep -q "HTTP 403" "$T/err" && { pass=$((pass+1)); echo "ok   create failure prints gh error"; } || { failn=$((failn+1)); echo "FAIL gh error not printed"; }
 PATH="$T/bin:$PATH" expect "missing zip refused" 1 bash "$U" v0.5.1 "$T/none.zip"
 PATH="$T/bin:$PATH" expect "no files refused" 1 bash "$U" v0.5.1
 
