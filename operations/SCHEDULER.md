@@ -345,8 +345,8 @@ the headline counts for the top line ("🔥 2 overdue · 📅 3 due today"). A c
 
 **Section.** `heading` (as before), `key` (what the section is) and `emoji` (the server's
 emoji for that key), both optional. Keys: `start_with` 🎯, `overdue` 🔥, `due_today` 📅,
-`todos_today` ✅, `todos_earlier` 🕘, `calendar` 🗓️, `waiting_on_you` 🙋, `changed` 🔔,
-`waiting_on_others` ⏳, `gone_quiet` 💤, `tasks` 🛠️, `notes` 📝, `todos_done` ☑️, `messages` 💬,
+`todos_today` ⬜ (an empty box: unfinished, never a check), `todos_earlier` 🕘, `calendar` 🗓️, `waiting_on_you` 🙋, `changed` 🔔,
+`waiting_on_others` ⏳, `gone_quiet` 💤, `tasks` 🛠️, `notes` 📝, `todos_done` ✅ (a finished to-do: the only to-do mark that is a check), `messages` 💬,
 `looked_at` 👀, `still_open` 🔓, `closed` 🎉, `todos_left` 📌, `where_it_stands` 📊, `ready` 🚀,
 `blocked` 🚧; `stats` also uses `comments` 💭 and `items` 📋. A key not in the table is dropped.
 
