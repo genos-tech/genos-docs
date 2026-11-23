@@ -82,11 +82,11 @@ def make_skill(
 
 def clear_skills(repo: Path) -> None:
     """Remove the real skills (and their generated copies) so a test starts from an empty tree."""
-    for pack, plugin in (
-        ("genos", "genos-claude-plugin"),
-        ("genos-engineering", "genos-engineering"),
-        ("genos-product", "genos-product"),
-    ):
+    for pack_dir in sorted((repo / "skills").iterdir()):
+        if not pack_dir.is_dir() or pack_dir.name in ("_shared", "rules"):
+            continue
+        pack = pack_dir.name
+        plugin = "genos-claude-plugin" if pack == "genos" else pack
         for folder in (repo / "skills" / pack).iterdir():
             if folder.is_dir():
                 shutil.rmtree(folder)
@@ -329,15 +329,19 @@ class V2LayoutTest(unittest.TestCase):
             ["genos-claude-plugin genos", "genos-product genos-product"],
         )
 
-    def test_the_three_plugins_have_a_manifest(self) -> None:
+    def test_every_plugin_has_a_manifest(self) -> None:
         import json
 
         names = set()
-        for plugin in ("genos-claude-plugin", "genos-engineering", "genos-product"):
+        plugins = sorted(p.name for p in (self.repo / "plugins").iterdir() if p.is_dir())
+        for plugin in plugins:
             manifest = json.loads((self.repo / "plugins" / plugin / ".claude-plugin/plugin.json").read_text())
             self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+$")
+            self.assertTrue((self.repo / "plugins" / plugin / "README.md").is_file())
             names.add(manifest["name"])
-        self.assertEqual(names, {"genos", "genos-engineering", "genos-product"})
+        expected = {"genos" if p == "genos-claude-plugin" else p for p in plugins}
+        self.assertEqual(names, expected)
+        self.assertTrue({"genos", "genos-engineering", "genos-product"} <= names)
 
     # --- standalone zip ----------------------------------------------------------------------------
 

@@ -72,8 +72,10 @@ the core block into the project instructions.
 ## 3. Optional extras
 
 - **A role pack:** `/plugin install genos-engineering@genos` (start a task, file a bug, open a pull request, ready
-  to merge, close out) or `/plugin install genos-product@genos` (status report, spec, release notes, reprioritize).
-  More packs follow.
+  to merge, close out), `/plugin install genos-product@genos` (status report, spec, release notes, reprioritize), or
+  the pack for another kind of work: `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,
+  `genos-research`, `genos-teaching`, `genos-student` or `genos-founder` (for example
+  `/plugin install genos-sales@genos`).
 - **Pull request tools** for engineers: connect the `github` address too (one more connected app).
 - **Facts about you:** your main project, your work and your language, in the "About me" block, so new tasks land
   in the right project. Setup asks; skip any you like.

@@ -9,6 +9,33 @@ converted into each other. Core rules changed: no. Plugin copies synced. Real si
 a milestone linked as a task and display/numeric ids converted into each other; the wave-1 skills that read milestones and search hits
 have the same exposure. Merge order: `genos` 0.5.2 is also the value [genos-docs #442](https://github.com/genos-tech/genos-docs/pull/442) sets, so the two merge cleanly in either order; if #442 lands first and publishes 0.5.2, bump `genos` to 0.5.3 here.
 
+## Role packs, wave 2, part 2: research, teaching, student, founder (2026-11-23, MIP-2034; new plugins `genos-research`, `genos-teaching`, `genos-student`, `genos-founder` 0.1.0, first publish; plugin `genos` 0.5.2)
+Changed: 13 new skills: research `experiment-log`, `literature-review`, `study-plan`, `research-update`; teaching `course-plan`,
+`lesson-prep`, `grading-tracker`; student `assignment-plan`, `study-week`, `exam-prep`; founder `weekly-priorities`,
+`investor-update`, `feedback-to-tasks`. The four packs are registered in the sync script. `/genos:setup` step 8 now names all
+ten role packs and offers the one that fits (it said the other roles were not published yet); that is why `genos` goes to
+0.5.2. The four skills that create a milestone (`campaign-plan` from part 1, `study-plan`, `course-plan`, `exam-prep`) ask for
+the milestone's own tags, priority and effort as well as the tasks' (the second `create_task_plan` call otherwise stops, as it
+did for `plan-project` in MIP-2036). Student skills fall back to dated to-dos when the person has no project, and never
+create a project. Core rules changed: no. Real situation: all 26 wave-2 skills ran once, end to end, in fresh `claude -p`
+sessions against the core connector (findings note on MIP-2034): a skill that created a milestone asked for the tasks' fields
+only, and a founder skill read the real board but kept to counts as the skill says.
+
+## Role packs, wave 2, part 1: designer, sales, marketing, support (2026-11-23, MIP-2034; new plugins `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support` 0.1.0, first publish)
+Changed: 13 new skills, one folder each under `skills/genos-<role>/`: designer `design-review`, `design-handoff`, `ui-check`;
+sales `account-brief`, `call-follow-up`, `pipeline-review`; marketing `campaign-plan`, `content-week`, `launch-checklist`,
+`campaign-recap`; support `ticket-to-task`, `support-digest`, `escalate`. Each follows the runbook template (one job, exact
+tools, what it leaves, the four guardrails). The four packs are registered in `PACKS` / `PUBLIC_NAMES` of
+`scripts/sync_plugin_skills.py`, so the publish job adds them to the public marketplace; `scripts/test_sync_plugin_skills.py`
+now builds its list of packs from the folders instead of a fixed list of three. Every tool name was checked against the core
+connector's 34 tools (`surfaces.py`): `reply_to_note_comment` and `resolve_note_comment` (`design-review`) are on the `notes`
+address and the skill says so and shows the replies to paste when it is missing. Every skill's `## Never` carries one extra
+line about links: a task is `[#title](task:<numeric id>)`, a milestone `[#title](milestone:<milestone_id>)`, and a display id
+(`MIP-123`) and a numeric id are never converted into each other. Core rules changed: no. Real situation: each skill ran once
+in a fresh `claude -p` session against the core connector; a first run linked a milestone with its milestone id as a task, and
+two runs wrote a display id built from a numeric id (`MIP-3197`) or a numeric id built from a display id (`task:2109`), which
+is why that line exists.
+
 ## Fixes from the first end-to-end test of all 19 skills (2026-11-23, MIP-2036; plugin versions unchanged: 0.5.0 is not released yet)
 Changed: (1) `_shared/completion-comment.md` templates are plain markdown lists instead of `>` quote lines, with a format rule at
 the top, and `handoff`, `open-pr` and `close-out` say in their own steps to write one list item per label (the assistant did
