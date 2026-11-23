@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Wave-1 skills get the link rule (2026-11-23, MIP-2171; `genos` 0.5.2, `genos-engineering` 0.1.3, `genos-product` 0.1.2)
+Changed: the 19 wave-1 skills (general, engineering, product) carry the same extra `## Never` line as the wave-2 role packs: a task is
+`[#title](task:<numeric id>)`, a milestone `[#title](milestone:<milestone_id>)`, and a display id (`MIP-123`) and a numeric id are never
+converted into each other. Core rules changed: no. Plugin copies synced. Real situation: the wave-2 test ([#MIP-2034](task:3126)) saw
+a milestone linked as a task and display/numeric ids converted into each other; the wave-1 skills that read milestones and search hits
+have the same exposure. Merge order: `genos` 0.5.2 is also the value [genos-docs #442](https://github.com/genos-tech/genos-docs/pull/442) sets, so the two merge cleanly in either order; if #442 lands first and publishes 0.5.2, bump `genos` to 0.5.3 here.
+
 ## Fixes from the first end-to-end test of all 19 skills (2026-11-23, MIP-2036; plugin versions unchanged: 0.5.0 is not released yet)
 Changed: (1) `_shared/completion-comment.md` templates are plain markdown lists instead of `>` quote lines, with a format rule at
 the top, and `handoff`, `open-pr` and `close-out` say in their own steps to write one list item per label (the assistant did
