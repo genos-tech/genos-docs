@@ -62,6 +62,10 @@ stay at the root.
   `MCP_OAUTH.md` / `MCP_OAUTH_RUNBOOK.md` / `MCP_OAUTH_CLIENTS.md` are how
   claude.ai, Claude Desktop and ChatGPT connect on a member's behalf (the OAuth
   server: design, turning it on, per-client notes).
+  `GITHUB_APP_MIGRATION_RUNBOOK.md` is moving GitHub access from the OAuth `repo`
+  scope to the GitHub App (MIP-2057): registering the App, the phases, the legacy-hook
+  and legacy-grant commands (dry run first), checks, rollback and key rotation. Every
+  production step there needs Ken's go.
   `MEMBER_MANAGEMENT.md` is who may add, remove and cut off whom in a team, project and group
   chat (MIP-1371): the one removal rule, what a removal cleans up, the live socket cut-off, and what
   a team sees and ends of its members' API keys, connected AI apps and invites.
