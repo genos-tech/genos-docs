@@ -5,11 +5,12 @@ also covers which data stores are reachable from the internet and how to
 rotate their passwords without downtime. Production runs only on Railway
 ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md)).
 
-**Railway backups (2026-11-22, MIP-1976):** the workspace is on the Pro plan,
-`postgres-volume` is 5,000 MB (311 MB used), and **weekly backups are on for
-the Postgres volume** (§2.0). The backend-django uploads volume has **no
-backup** (§3.1). A test restore of a Railway backup by the workspace owner is
-still open (§9).
+**Railway backups (updated 2026-11-23, MIP-1976):** the workspace is on the Pro plan,
+`postgres-volume` is 5,000 MB (database about 165 MB on 2026-11-23). The Postgres volume has
+**daily and weekly backups** (daily added by Ken on 2026-11-23); the backend-django uploads
+volume has **weekly backups** (set by Ken on 2026-11-22). Retention follows Railway's schedule;
+the privacy page states the outer bound ("up to 27 days"), which daily backups do not change.
+A test restore of a Railway backup by the workspace owner is still open (§9).
 
 **Tested:** the Postgres and media restores below were rehearsed on
 2026-10-19 against a copy of the dev database (MIP-620), using the same
