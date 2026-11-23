@@ -133,12 +133,25 @@ deletion of hooks at GitHub), so it needs Ken's go.
    python manage.py migrate_github_hooks_to_app --team <team id> --apply
    ```
 
-   For each covered hook it reads the hook, **deletes it only if its URL path is the legacy webhook
-   path**, and treats "GitHub no longer has it" as done. The registration row **stays** (the
-   reconcile cron and the PR scans still read it) and stops accepting the shared secret. A hook it
-   cannot delete (the registrar lost admin or disconnected GitHub, GitHub unreachable, a renamed
-   repo that answers a redirect) stays, is listed, and the run exits non-zero; it keeps being
-   ignored by the legacy endpoint. Fix and run again: **running it twice is safe**.
+   For each covered hook it reads the hook, **deletes it only if its URL is this deployment's legacy
+   webhook** (same host as `BACKEND_BASE_URL`, path `/api/v2/github/webhook/`), and treats "GitHub no
+   longer has it" as done, **but only when the registrar's token can still see and administer the
+   repo** (GitHub answers 404 both for a missing hook and for a hook it will not show that token;
+   in the second case it reports `no_access` and leaves the hook). The registration row **stays**
+   (the reconcile cron and the PR scans still read it), loses its own secret and stops accepting
+   the shared one: that is also how `--restore` recognises the rows this command migrated. A hook
+   it cannot delete (the registrar lost admin or disconnected GitHub, GitHub unreachable, a renamed
+   repo that answers a redirect, a hook of another environment) stays, is listed, and the run
+   exits non-zero; it keeps being ignored by the legacy endpoint. Fix and run again: **running it
+   twice is safe**.
+
+   **The deletion does not repair itself.** Whether a team is covered is decided per delivery, but
+   deleting the hook is permanent: if the installation is later suspended or unlinked, the registrar
+   joins another team the App does not serve, or the App is switched off, a team that relied on the
+   App stops receiving events until the hook is back (`--restore --apply`; a task save does not
+   recreate it, because the row stays). So run step 3 only when the installation is settled, and
+   check `migrate_github_hooks_to_app` again (it says `partly_covered` or `not_covered` for a
+   changed situation) before relying on it.
 4. **Check:** repo → Settings → Webhooks no longer lists the Genos hook for the covered repos
    (the App webhook is not listed there: it belongs to the App). Open (or comment on) a PR on a
    covered repo whose branch names a task: the task updates once (App webhook delivery 200), the Activity feed has one entry,
@@ -158,8 +171,10 @@ deletion of hooks at GitHub), so it needs Ken's go.
   python manage.py migrate_github_hooks_to_app --restore --apply 🔒
   ```
 
-  It recreates, with a fresh secret of its own, every hook that GitHub no longer has, and updates
-  the row. A hook that still exists is left alone. Until it runs, PR state still reaches Genos
+  It recreates, with a fresh secret of its own, the hooks of the rows this command migrated whose
+  hook GitHub no longer has (and the registrar can administer), and updates the row. A hook that
+  still exists, and a hook an admin removed by hand from a row this command never migrated, is left
+  alone. Until it runs, PR state still reaches Genos
   through the `reconcile-pr-deliveries` cron (slower than an event, but it does not lose a merge).
 
 ## 4. Phase 3: switch on for everyone, 30 day window 🔒
