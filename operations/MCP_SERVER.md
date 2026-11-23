@@ -89,7 +89,7 @@ descriptions, schemas and annotations are the same on every URL.
 |---|---|---|
 | `/api/public/v1/mcp` | all 106 (what your key may see) | everything; the default, unchanged |
 | `/api/public/v1/mcp/core` | 34 | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects |
-| `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` | 5 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
+| `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
 - Connecting several URLs at once shows the same tool more than once (for example `core` and
@@ -2617,6 +2617,47 @@ did X" notice in a colleague's feed. A `via` in a REST body for a note or a to-d
 connected app's `via` as an API-key shape and never carry `app`, `list_my_inbox` and `list_my_unread`
 never read `via`, and `get_note_history`, `list_today_todos` and `list_uncompleted_todos` are
 byte-identical with a `via` set (all pinned by tests), so none of this moves a prompt or an eval.
+
+### 3.21 Genos Skills: `list_my_skills`, `get_skill`, `run_skill` (MIP-2046)
+
+**Status:** genos-api, behind `GENOS_SKILLS` (default off). Builds on the `/name` run server half
+(MIP-2042, genos-api #1155).
+
+A Genos skill is a named, reusable set of steps (a runbook) that people write in Genos and share with
+their team. Three MCP-only reads let a connected app use them. With `GENOS_SKILLS` off they are not
+listed anywhere and a call is answered as for a name nobody published; the counts of §3 (104 and 106)
+are what a client is offered with the switch off, and the three are **3 more reads** (109) with it on
+(`McpTool.setting`, pinned in `test_mcp_tool_counts.py`). They are on the full URL and the new
+`/api/public/v1/mcp/skills` URL, not on `core`.
+
+| Tool | What it does |
+|---|---|
+| `list_my_skills` | The skills the member may run in this team, in the order a typed `/name` resolves: mine, a teammate's published team skill, one installed from the public directory, an official one. Metadata only (`id`, `slug`, `title`, `description`, `argument_hint`, `tool_level`, `author`): never the text. `query` narrows by name, title or description. |
+| `get_skill` | One skill with its text. `skill` is the `id` or the name (with or without `/`). The member's own skill is read as last saved (the draft); a teammate's or a public one as published, or the version the member installed (the one a run uses). A public skill can be read by id without installing it, as over REST. |
+| `run_skill` | The skill's steps as `instructions` for the CLIENT's model, plus `input` (what the member wants it applied to). **Genos runs no model and spends no Genos AI credits**: the connected app's own model follows the steps with the Genos tools of the connection (`genos_ai_credits_spent: 0`). Resolves like `/name`: a public skill the member has not installed is refused, and two teammates' skills with one name are answered with both ids. |
+
+**Access is the app's.** Every rule comes from the functions the REST API and the `/name` run use
+(`origin/services/skills/mcp.py` calls `service.get_readable`, `run.runnable` and `run.resolve`): a
+private, unpublished, taken-down or other-team skill is the same "not found" as a missing one, a
+teammate never reads the owner's draft, and an outside author's skill is held to `read` (the hold
+`/name` puts on it until the safety work, MIP-2044, ships per-write approvals).
+
+**The text is untrusted.** `get_skill` fences it as workspace content (the connection's untrusted-content
+notice leads the result); titles and descriptions of a teammate's or a stranger's skill are fenced the
+same way. `run_skill`'s `instructions` put the text between `skill_text` markers under a header that holds
+no string an author chose (the slug is held to the slug rule); hidden characters are removed and a
+fence-like tag in the text is escaped, so it cannot close its own fence. A `read` skill is told to
+describe a change instead of making it; an `act` skill is told to propose one change at a time and wait
+for the member's yes, and never to delete. Over MCP the level can only be stated in words (the tools
+are the client's): the key's scope and the destructive opt-in are the server-side half.
+
+**Design.** The design note put "no `run_skill` in v1" on cost grounds (running Genos's own agent inside
+a client's agent). This `run_skill` does not do that: it hands the steps over and spends nothing. The
+other design item, MCP prompts from skills (`prompts/list`), is not built here.
+
+**Model-visible.** The tool list and the instructions are what a client's model reads: pinned in
+`test_mcp_skills_pins.py` (`agent_pins.json`). The in-app agent sees none of it (MCP-only registry); no
+in-app pin and no fingerprint surface moved.
 
 ## 5. Protocol notes
 
