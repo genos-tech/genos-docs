@@ -786,6 +786,13 @@ the catalog shows the member can pick either as the chat model, so section 2.3 s
 Production settings (which vendors are enabled, whether Gemini runs through Vertex AI) were
 not read, and no vendor contract was read.
 
+Update 2026-11-23 (MIP-2091): the "GitHub" row of that file now carries the counsel-approved GitHub
+App wording (the App installed on repositories the person chooses, read-only, no code access,
+tokens stored encrypted, the organization membership answer not kept, disconnect revokes at
+GitHub). The row count stays 14. The short line in section 2.3, "GitHub (sign-in, repositories)",
+is still accurate and unchanged. The wording itself is in the processors list and in
+`operations/THIRD_PARTY_REVIEW.md` §3.10; this draft does not repeat it.
+
 ---
 
 ## 4. Questions for counsel

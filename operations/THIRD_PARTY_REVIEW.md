@@ -246,18 +246,34 @@ Consent-gated in code since genos-frontend [#1051](https://github.com/genos-tech
   endpoint answers 503).
 - **Not on the privacy page.** **DPA:** `TBD`.
 
-### 3.10 GitHub (OAuth App, not a GitHub App)
+### 3.10 GitHub (GitHub App for repositories, OAuth App for sign-in)
 
-- **Receives / grants:** sign-in asks `read:user` and `user:email`. "Connect
-  GitHub" adds **`repo`**, full read and write on the user's private
-  repositories; Genos promises read-only behaviour in application logic only
-  (`origin/services/oauth/github.py`). Genos also registers a PR webhook on
-  the user's repos (`origin/services/github_webhooks.py`) with a per-hook
-  secret, and receives PR events at `GithubWebhookView`.
-- **Stores:** the user's OAuth token, Fernet-encrypted.
-- **Needed:** yes while PR linking ships. **Flag:** the scope is wider than
-  the feature; GitHub Apps with per-repo read-only permissions are the narrower
-  model. That is a product decision, not a quick fix.
+Counsel approved the privacy wording for this row as drafted (Ken, 2026-11-23, MIP-2091). It is the
+"GitHub" row of `genos-frontend/src/lp/privacyProcessors.ts` (Japanese and English); the facts
+behind it are below. The migration from the old connection is in
+[`GITHUB_APP_MIGRATION_RUNBOOK.md`](GITHUB_APP_MIGRATION_RUNBOOK.md).
+
+- **Receives / grants:** sign-in asks `read:user` and `user:email` (the OAuth App).
+  "Connect GitHub" installs the **Genos GitHub App** on the repositories the person
+  chooses (their account or an organization they belong to): read-only permissions
+  Metadata, Pull requests, Checks, Commit statuses, Issues and, for organizations,
+  Members. **No code access and no write permission.** PR events arrive at the
+  App's one webhook (no hook is created on the person's repositories). For an
+  organization Genos asks GitHub whether the person is an active member (an
+  administrator for the first connection) to decide whether they may link it; only the
+  resulting link is stored.
+- **Stores:** the installation (number, account or organization name and type, the
+  names of the repositories it covers, the linked Genos team, who linked it and
+  when); the person's App access token (about 8 hours) and refresh token (about 6
+  months), both Fernet-encrypted. One-hour installation tokens are minted on demand and
+  only held in an encrypted cache.
+- **Legacy (being retired, runbook phases 2 to 4):** the old OAuth `repo` grant (full
+  read and write on the person's private repositories, read-only only by our own code
+  discipline, `origin/services/oauth/github.py`) and the per-repo hooks Genos registered
+  with it (`origin/services/github_webhooks.py`). Until the runbook's phase 4 is done
+  some people and repos are still on it.
+- **Needed:** yes while PR linking ships. The permissions are per repository and read-only,
+  which resolves the old flag that `repo` was wider than the feature (§6, item 6).
 - **Security page:** `TBD`. Also the host of the source and CI (see
   [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4).
 
@@ -338,7 +354,8 @@ should be named in the privacy notes as a customer-directed transfer.
    in-app **Delete account** (`AccountDeletionView`). A support mailbox
    (`genos.support@genosai.dev`) is published there. Tracked as MIP-863
    (draft fix: genos-frontend #554).
-6. **GitHub `repo` scope** is broader than read-only PR linking needs (§3.10).
+6. **GitHub `repo` scope** was broader than read-only PR linking needs (§3.10). The GitHub
+   App replaces it; it stays open until the legacy grants are revoked (runbook phase 4).
 7. **Email carries message excerpts** (§3.7); consider whether the
    notification default should be an excerpt-free subject plus link.
 8. **No vendor agreement is recorded in the repos.** Keep a list of accepted
