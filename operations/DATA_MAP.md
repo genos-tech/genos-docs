@@ -1,0 +1,69 @@
+# Data map
+
+One row per model field or group of fields that holds personal data (PII) or
+user content: how it is protected, where it is copied, how long it is kept,
+who can read it, and why we hold it. Written for MIP-2256 on 2026-11-24 from
+the code on `origin/main`. It replaces the review note
+"Personal-data minimization review (2026-11-21)" as the maintained inventory.
+
+Names only, never values: no secret or personal data appears in this file.
+
+## How this file stays current
+
+- **Every column of every model is classified** in
+  `genos-api/origin/data_map/model_field_classes.yaml` as `pii`, `content` or
+  `none`. The test `origin.tests.test_data_map` (part of the normal CI test
+  run) fails when a model field has no entry, when an entry has no field, or
+  when a value is not one of the three. A new column therefore cannot merge
+  without someone deciding what it holds.
+- **A field classified `pii` or `content` needs a row here.** Add it in the
+  same PR (genos-docs PR next to the genos-api PR). The test cannot check this
+  file, so the PR author and reviewer do.
+- Classes: `pii` = identifies or is about a person (email, IP, location, text
+  they wrote about themselves). `content` = what users write or upload for the
+  product. `none` = ids, flags, counters, timestamps, enums, relations, config.
+  Credentials (tokens, hashes, keys) are class `none` in the YAML because they
+  are not personal data in themselves; they are listed in the Credentials row
+  below and in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
+- Retention is what the code does today. Where a purge command exists but is
+  not scheduled, the row says so (MIP-2251 schedules them).
+
+## Inventory
+
+| Category | Fields (model) | Class | Encrypted at rest in the app | Copies (index, cache, browser, vendors, backups) | Retention today | Who can read | Purpose / legal basis |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Identity | `CustomUser.email` (+ `email_hash` blind index), `username`, `role` (job title), `custom_status` | pii | email: Fernet; the rest plaintext | Stripe (email, name); Resend; the AI model via `get_current_user`; OpenSearch `author_name`; browser IndexedDB roster | Anonymised at account deletion | Self; team roster; the agent and MCP; Stripe | Contract (account and sign-in) |
+| Profile | `CustomUser.phone_number`, `current_location`, `about_me`, `timezone`, `location_shared`, `language`, `last_seen`, `ui_settings` | pii | phone, location and about_me: Fernet | Team roster API (phone: teammates only, never guests); browser IndexedDB (phone is not cached) | Nulled at account deletion | Team members (location can be opted out) | Contract (profile the user chose to share) |
+| Removed field | `CustomUser.base_country` | gone | n/a | n/a | Removed from the model and blanked in migration 0281 (MIP-2256): nothing read or edited it, it was only copied through payloads; the empty column is dropped in a follow-up migration one release later | n/a | n/a |
+| Avatar and images | `CustomUser.profile_image_*`, `Channel` / `ProjectMaster` / `TeamMaster` images, uploaded files | pii (user avatar), content (others) | No (media volume) | Media volume; weekly Railway volume backup | Avatar deleted at account deletion | Avatars are public; other files per-file ACL | Contract |
+| Credentials | OAuth tokens, push keys, webhook secrets, password / reset / verify hashes, API keys (SHA-256), DOT tokens (hashed) | none (secret) | Fernet or hashed | The provider | Deleted on disconnect or deletion; revoked at the provider | Server only | Contract, security |
+| Network | `SecurityEvent.ip`, `user_agent`, `actor_label`, `target_label`; `PushSubscription.user_agent` | pii | No | None (not in logs) | 365 days; blanked at account deletion | The team owner sees members' IP and user agent; self | Legitimate interest (security) |
+| Invites | `TeamInvite.invited_email` (+ hash) | pii | Fernet + blind index | Resend | Until the housekeeping prune (not yet scheduled, MIP-2251) | Team admins | Contract |
+| Team contact and billing | `TeamMaster.team_email`, `CustomUser.stripe_customer_id`, `TeamMaster.stripe_customer_id` | pii | team_email: Fernet; ids plaintext | Stripe | Kept after deletion for bookkeeping (MIP-874) | Operator | Legal obligation (accounts), contract |
+| Chat | `Message.body`, `body_text`, attachments, reactions, reminders | content | **No** (plaintext; Railway disk encryption) | OpenSearch (text, snippet, author, embedding); the embedding provider; Redis embedding cache (600 s); browser IndexedDB (wiped at sign-out); email excerpts; tenant webhooks | Deleted text is blanked; the index is swept every 10 min | Channel members, the agent, MCP, API keys | Contract (the product) |
+| Tasks | `TaskMaster.content`, `title`, `TaskComments.comment_body`, `TaskAttachments`, `TaskActivity.old_value` / `new_value` (full previous bodies) | content | No | OpenSearch; embedder; IndexedDB; `yjs_documents` | Deleted tasks kept until `purge_deleted_tasks` runs (not scheduled, MIP-2251); history forever | Project members, the agent, MCP | Contract |
+| Notes | Note bodies (chat, personal, task notes), `NoteVersionMaster.body` (no cap), `NoteHtmlRevision.html` (cap 20), Yjs docs | content | No | OpenSearch; embedder; IndexedDB; Postgres backups | Versions forever | Note ACL | Contract |
+| AI history | `AgentRun.query`, `final_answer_text`; `AgentStep.arguments_json`, `summary`, `result_json`; `AgentSession.rolling_summary_text`; `ThreadSummary` / `NoteSummary` text | content | No | OpenSearch conversation lane (per user) and shared-answer lane (team); embedder; judge sampler; localStorage Spotlight session (survives sign-out) | Deleted with the account; otherwise forever until the 180-day policy runs; none for `AgentSession` | Self; team via shared answers | Contract (the AI feature) |
+| Agent memory | `MemberEvent` (180 d), `MemberItemDay` (365 d): references and counts, no text | none | No | None | Pruned only when that member next writes | Self; MCP `get_my_memory` | Contract |
+| Outbound | `EmailNotificationEvent` title, body, actor; `WebhookDelivery.payload` | content, pii (actor) | No | Resend log; tenant URLs | Email 90 d approved but not running; webhooks forever | Operator | Contract |
+| Analytics | PostHog `identify(userId, {role, teamId})` after consent | n/a | n/a | PostHog (IP discarded) | PostHog's own; deleted by hand per the runbook | Operator | Consent |
+| Backups | Everything in Postgres and the uploads volume | all | Railway's disk encryption | Railway only | Up to 27 days | Railway account members | Security (availability) |
+
+**Not stored at all:** the contact form, calendar events (except inside agent
+tool output) and card numbers (Stripe holds them).
+
+## Decisions recorded here
+
+- `phone_number` stays: it is a profile field members edit in the profile
+  modal, so it is used. It is encrypted, shown to teammates only and never to
+  guests. Removing it would remove visible UI and needs Ken's decision.
+- `base_country` is removed: no screen showed or edited it and no logic read
+  it. The API, the exports and the roster no longer carry it, and the column
+  is blanked and removed from the model (genos-api migration 0281); the empty column is dropped one release later, because the previous release still selects it during a deploy.
+
+## Open items
+
+Tracked under the security milestone MIP-2200: scheduling the purge crons
+(MIP-2251), shortening retention (MIP-2252), the AI-history and log trims
+(MIP-2253, MIP-2255), and the encryption-at-rest attestation for customer
+content (MIP-2245).
