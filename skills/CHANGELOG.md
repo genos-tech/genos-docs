@@ -2,6 +2,21 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Role packs, wave 2, part 1: designer, sales, marketing, support (2026-11-23, MIP-2034; new plugins `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support` 0.1.0, first publish)
+Changed: 13 new skills, one folder each under `skills/genos-<role>/`: designer `design-review`, `design-handoff`, `ui-check`;
+sales `account-brief`, `call-follow-up`, `pipeline-review`; marketing `campaign-plan`, `content-week`, `launch-checklist`,
+`campaign-recap`; support `ticket-to-task`, `support-digest`, `escalate`. Each follows the runbook template (one job, exact
+tools, what it leaves, the four guardrails). The four packs are registered in `PACKS` / `PUBLIC_NAMES` of
+`scripts/sync_plugin_skills.py`, so the publish job adds them to the public marketplace; `scripts/test_sync_plugin_skills.py`
+now builds its list of packs from the folders instead of a fixed list of three. Every tool name was checked against the core
+connector's 34 tools (`surfaces.py`): `reply_to_note_comment` and `resolve_note_comment` (`design-review`) are on the `notes`
+address and the skill says so and shows the replies to paste when it is missing. Every skill's `## Never` carries one extra
+line about links: a task is `[#title](task:<numeric id>)`, a milestone `[#title](milestone:<milestone_id>)`, and a display id
+(`MIP-123`) and a numeric id are never converted into each other. Core rules changed: no. Real situation: each skill ran once
+in a fresh `claude -p` session against the core connector; a first run linked a milestone with its milestone id as a task, and
+two runs wrote a display id built from a numeric id (`MIP-3197`) or a numeric id built from a display id (`task:2109`), which
+is why that line exists.
+
 ## Fixes from the first end-to-end test of all 19 skills (2026-11-23, MIP-2036; plugin versions unchanged: 0.5.0 is not released yet)
 Changed: (1) `_shared/completion-comment.md` templates are plain markdown lists instead of `>` quote lines, with a format rule at
 the top, and `handoff`, `open-pr` and `close-out` say in their own steps to write one list item per label (the assistant did
