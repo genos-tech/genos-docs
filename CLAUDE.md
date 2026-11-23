@@ -23,7 +23,7 @@ Genos is split across repos under the `genos-tech` org
 ## Where to start
 
 Docs are grouped into topic folders (`spotlight/`, `search/`, `operations/`,
-`chat/`, `design/`, `legal/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md`
+`chat/`, `design/`, `legal/`, `compliance/`, `mvp_roadmap/`, `marketing/`); `README.md` + `CLAUDE.md`
 stay at the root.
 
 - **Spotlight / Genos AI** → `spotlight/`: `SPOTLIGHT_ARCHITECTURE.md` (current
