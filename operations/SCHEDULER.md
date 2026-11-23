@@ -85,9 +85,19 @@ one-line `last_result` on the schedule. Nothing else is written.
 - **The server never stores HTML, markup or script.** Every typed field below is kept only
   if it has the right type, is in its enum or within its length; anything else is dropped,
   never repaired, and no other key is stored.
-- **An empty report is still delivered.** "Nothing is overdue" is an answer; silence
-  looks like a broken schedule. A report with no summary gets "Nothing to report.", and
-  one with no title takes the schedule's name.
+- **A quiet day files nothing (MIP-1417).** A report that says "Nothing is overdue" is not
+  worth a push at nine every morning. A job marks a run `quiet: true` when it has nothing a
+  person could act on (no section, or only counts: `project_updates` with nothing done, moved,
+  slipped or blocked; `milestone_updates` with nothing changed or blocked; `team_activity`
+  and `chat_catch_up` with nothing to name; the Morning plan with nothing to do, even if the
+  calendar could not be read). A **scheduled** run of a quiet report files no Inbox item,
+  sends no push and posts nothing in a chat; the schedule's `last_result` says it ran with 0
+  items, so the Schedules page does not read as a broken schedule. **Run now** still files it
+  (the member asked; "nothing" is the answer), and a report that paid for AI is always filed
+  (the cost must be visible). A job that does not set `quiet` is filed as before: a report
+  with no summary gets "Nothing to report.", and one with no title takes the schedule's name.
+  A chat's audience rule is asked before the quiet check, so a reader who may not see the
+  report still fails the run in words.
 - **Idempotent per run.** The tick passes the scheduled time (`next_run_at` at claim). An
   item for the same (schedule, `run_at`) is filed once, so a run repeated after a
   taken-over claim does not duplicate. Items the member has deleted still count, so a
@@ -335,8 +345,8 @@ the headline counts for the top line ("🔥 2 overdue · 📅 3 due today"). A c
 
 **Section.** `heading` (as before), `key` (what the section is) and `emoji` (the server's
 emoji for that key), both optional. Keys: `start_with` 🎯, `overdue` 🔥, `due_today` 📅,
-`todos_today` ✅, `todos_earlier` 🕘, `calendar` 🗓️, `waiting_on_you` 🙋, `changed` 🔔,
-`waiting_on_others` ⏳, `gone_quiet` 💤, `tasks` 🛠️, `notes` 📝, `todos_done` ☑️, `messages` 💬,
+`todos_today` ⬜ (an empty box: unfinished, never a check), `todos_earlier` 🕘, `calendar` 🗓️, `waiting_on_you` 🙋, `changed` 🔔,
+`waiting_on_others` ⏳, `gone_quiet` 💤, `tasks` 🛠️, `notes` 📝, `todos_done` ✅ (a finished to-do: the only to-do mark that is a check), `messages` 💬,
 `looked_at` 👀, `still_open` 🔓, `closed` 🎉, `todos_left` 📌, `where_it_stands` 📊, `ready` 🚀,
 `blocked` 🚧; `stats` also uses `comments` 💭 and `items` 📋. A key not in the table is dropped.
 
@@ -363,9 +373,22 @@ or `text` only where the briefing already names someone the member may see.
 **Grouping and order (MIP-1207).** In every section of every job, task lines are grouped by
 project and sorted inside each group; to-dos, events, requests, notes and chats keep their own
 order and follow the project groups. The rule, `report_kit.arrange`: projects by name
-(case-insensitive, then id); inside a project by due date (so overdue comes first, the longest
-overdue first, then what is due soonest), tasks with no due date last, then by display id (the
-task number). The closing "and N more" line stays last.
+(case-insensitive, then id); inside a project overdue first, **the most important priority
+first and then the longest overdue** (a Low task a month late is not ahead of a Critical one
+that went late yesterday, MIP-1417), then what is due soonest (priority breaks a tie on the
+same day), tasks with no due date last, then by display id (the task number). The closing
+"and N more" line stays last.
+
+**One line per task (MIP-1417).** A task is listed once per report, in the first section that
+holds it (`report_kit.dedupe_tasks`). `what_to_do_today`: Start with, Overdue, Due today,
+Waiting on you, Changed, You are waiting on others, Gone quiet; the later section's sentence
+("commented by mina") moves to the kept row when that row has none, and a headline chip whose
+section is gone is not sent (the card names a chip by its section's heading). `project_updates`:
+Blocked, then Slipped, then Done, then Moved. `milestone_updates`: Waiting on blockers, Changed,
+Ready to start. `what_you_did`: Tasks before Looked at with your AI app. The sentence under a
+"Start with" row leaves out what its chips already show (days late, due date, priority). The
+urgent sections of `project_updates` and `milestone_updates` come first and "Where it stands"
+last, so the card, which opens its first two sections, opens what needs a decision.
 
 **"Start with" is the exception (MIP-1236).** It is the briefing's top three, ranked by what
 matters to the member (importance, `MCP_SERVER.md` section 3.14): grouping it by project would
