@@ -6,7 +6,8 @@ plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:catch
 `/genos:weekly-review`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
 `/genos:tidy-board` and `/genos:handoff`. Each skill is one job: it says which Genos tools it calls, what it leaves
 behind, and it asks before a write that touches other people. Role packs are separate plugins that install next to
-this one: `genos-engineering` and `genos-product`.
+this one: `genos-engineering`, `genos-product`, `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,
+`genos-research`, `genos-teaching`, `genos-student` and `genos-founder`.
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
 
@@ -63,7 +64,9 @@ The steps below are the same for every install.
    catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task in project PRJ for the
    login bug, after checking that no duplicate exists."
 
-Optional extras: a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`).
+Optional extras: a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`, or
+`genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
+`genos-student`, `genos-founder` the same way).
 
 You need a Genos plan that includes the connector (the Core plan or above). On the Free plan the connector
 refuses to list its tools, and upgrading makes the same connection start working.
@@ -113,8 +116,8 @@ update the plugin.
   (`/api/public/v1/mcp`) is one connector with all of them. Each connector counts as one connected app on the plan.
 - Upgrading from 0.1.1 moves the connection from the full address to core, which needs a new sign-in; revoke the old
   one under Settings > Developer > Connected apps.
-- Three plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, `plugins/genos-engineering/`,
-  `plugins/genos-product/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
+- Eleven plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, and the role packs
+  `plugins/genos-<role>/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
   changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills
   (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the ten runbooks.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo

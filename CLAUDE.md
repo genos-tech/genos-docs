@@ -75,13 +75,14 @@ stay at the root.
 - **Skills for AI assistants** → `skills/`: shareable **runbooks** that an assistant runs when the person calls them
   (`/genos:catchup`, `/genos:plan-project`, ...): one job each, the Genos tools every step uses, the result it
   leaves. `/genos:setup` connects, checks the plan and writes the working rules to the person's memory file
-  (`skills/rules/genos.md` holds the pinned paragraph that the connector also sends to every client). Three packs:
-  `skills/genos/` (setup + 9 general skills), `skills/genos-engineering/`, `skills/genos-product/`, with shared templates in
-  `skills/_shared/`. The rule-book skills `genos-workflow`, `genos-product-team` and `genos-setup` were retired (MIP-2035).
+  (`skills/rules/genos.md` holds the pinned paragraph that the connector also sends to every client). Eleven packs:
+  `skills/genos/` (setup + 9 general skills), `skills/genos-engineering/`, `skills/genos-product/` and the eight role packs
+  of wave 2 (`genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
+  `genos-student`, `genos-founder`, MIP-2034), with shared templates in `skills/_shared/`. The rule-book skills `genos-workflow`, `genos-product-team` and `genos-setup` were retired (MIP-2035).
   They are written for any user, so they stay general (no names, ids or internal details); `skills/README.md` explains
   the layout, how to add and improve a skill, and `skills/CLAUDE_MD_SETUP.md` is the user setup guide;
-  `skills/CHANGELOG.md` keeps the history. `plugins/genos-claude-plugin/` (plugin `genos`), `plugins/genos-engineering/`
-  and `plugins/genos-product/` package them as Claude plugins (MIP-1648); the first also holds the connector
+  `skills/CHANGELOG.md` keeps the history. `plugins/genos-claude-plugin/` (plugin `genos`) and `plugins/genos-<pack>/`
+  (one per other pack) package them as Claude plugins (MIP-1648); the first also holds the connector
   (`.mcp.json`, the production core MCP URL, no secrets) and the hooks. Their `skills/` folders are generated: run
   `python3 scripts/sync_plugin_skills.py` after any skill change, and bump the plugin `version` (the publish gate fails
   closed otherwise).

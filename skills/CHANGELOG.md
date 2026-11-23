@@ -2,6 +2,18 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Role packs, wave 2, part 2: research, teaching, student, founder (2026-11-23, MIP-2034; new plugins `genos-research`, `genos-teaching`, `genos-student`, `genos-founder` 0.1.0, first publish; plugin `genos` 0.5.2)
+Changed: 13 new skills: research `experiment-log`, `literature-review`, `study-plan`, `research-update`; teaching `course-plan`,
+`lesson-prep`, `grading-tracker`; student `assignment-plan`, `study-week`, `exam-prep`; founder `weekly-priorities`,
+`investor-update`, `feedback-to-tasks`. The four packs are registered in the sync script. `/genos:setup` step 8 now names all
+ten role packs and offers the one that fits (it said the other roles were not published yet); that is why `genos` goes to
+0.5.2. The four skills that create a milestone (`campaign-plan` from part 1, `study-plan`, `course-plan`, `exam-prep`) ask for
+the milestone's own tags, priority and effort as well as the tasks' (the second `create_task_plan` call otherwise stops, as it
+did for `plan-project` in MIP-2036). Student skills fall back to dated to-dos when the person has no project, and never
+create a project. Core rules changed: no. Real situation: all 26 wave-2 skills ran once, end to end, in fresh `claude -p`
+sessions against the core connector (findings note on MIP-2034): a skill that created a milestone asked for the tasks' fields
+only, and a founder skill read the real board but kept to counts as the skill says.
+
 ## Role packs, wave 2, part 1: designer, sales, marketing, support (2026-11-23, MIP-2034; new plugins `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support` 0.1.0, first publish)
 Changed: 13 new skills, one folder each under `skills/genos-<role>/`: designer `design-review`, `design-handoff`, `ui-check`;
 sales `account-brief`, `call-follow-up`, `pipeline-review`; marketing `campaign-plan`, `content-week`, `launch-checklist`,
