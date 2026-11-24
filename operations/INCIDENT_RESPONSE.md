@@ -278,6 +278,9 @@ check before you deactivate:
   stack).
 - The shell fallback writes no `SecurityEvent` row; `operator_cutoff` does.
   Either way, note the time in the incident record.
+- **Someone lost their phone and recovery codes (two-step verification):** not a
+  cut-off. Follow [`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md): prove
+  identity first, then `operator_mfa_reset` (audited).
 
 Other levers on one user:
 
