@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `html-page` skill: when a page beats a text note (2026-11-24, MIP-2342; `genos` 0.5.4)
+Changed: new general skill `/genos:html-page`. It says when a diagram, dashboard or chart belongs in one HTML page instead of a text note, calls `save_html_note` with a 1 to 3 sentence `summary`, points to the layout rules in the tool's own description (not copied, so they cannot drift), and says search finds the page's readable text. Core rules changed: no. Real situation: `save_html_note` was live in the connector but the plugin (0.5.3) had nothing telling Claude to use it. The tool is on the `/mcp/notes` address and the full address, not on `core` (which the plugin's `.mcp.json` uses), so the skill says so and stops when the tool is missing. Publishing: manual run of `publish-plugin`.
+
 ## Wave-1 skills get the link rule (2026-11-23, MIP-2171; `genos` 0.5.2, `genos-engineering` 0.1.3, `genos-product` 0.1.2)
 Changed: the 19 wave-1 skills (general, engineering, product) carry the same extra `## Never` line as the wave-2 role packs: a task is
 `[#title](task:<numeric id>)`, a milestone `[#title](milestone:<milestone_id>)`, and a display id (`MIP-123`) and a numeric id are never
