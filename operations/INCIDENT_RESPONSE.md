@@ -92,7 +92,10 @@ destroys evidence.
      state* and *Security alerts* step 1). A team owner also sees their own
      team's events in Settings, **Security log**.
    - Railway logs for the affected services (`railway logs --service <name>`).
-     Railway's log retention is `TBD (operator)`, so assume it is short.
+     Railway's log retention is `TBD (operator)`, so assume it is short. Once
+     [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) is set
+     up, backend-django's redacted logs of the last 90 days are also in Better
+     Stack, under a different login: export from there too.
    - For a Stripe or vendor concern: the request logs, events and charges for
      the window, **before** rolling that vendor's key (closeout §1.3).
    - GitHub: the org audit log and installed apps, tokens and deploy keys
@@ -346,7 +349,7 @@ File a task for a real suspend switch (it would be one flag read by
 
 **There is no maintenance page.** Stopping a service shows Railway's own
 error to users; the frontend cannot show a notice because it is the thing you
-may need to stop. There is also no status page and no in-app banner. All
+may need to stop. There is also no in-app banner, and the public status page (Better Stack, [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §4) exists only once Ken has created it: post the incident there first. All
 three are gaps ([`THREAT_MODEL.md`](THREAT_MODEL.md) §10).
 
 **Keep running** so the data stays intact and restore is quick: `Postgres`,
