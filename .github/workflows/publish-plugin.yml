@@ -10,13 +10,14 @@ name: publish-plugin
 # scripts/plugin_release_zips.sh and plugin_release_upload.sh): this job copies them (MIP-2093). Writing a file under
 # .github/workflows needs the token to have the Workflows permission (fine-grained) or the workflow scope.
 #
-# Two jobs (MIP-2270). "preview" has NO secret: it runs the gates, stages the outgoing tree and writes the diff
-# to the run summary. "publish" needs it and runs in the `plugin-publish` environment, which has a required
-# reviewer, so a person reads the diff and approves before anything reaches customers' agents.
-# The token, PLUGIN_REPO_TOKEN, is an environment secret of `plugin-publish` (not a repository secret): a
-# fine-grained PAT with Contents: read and write (+ Workflows) on genos-tech/genos-claude-plugin ONLY, with an
-# expiry (scope and expiry are recorded in operations/SECRETS_INVENTORY.md). Until the secret exists the job
-# logs a warning and exits green, so merging this file before the public repo exists is safe.
+# Two jobs (MIP-2270). "preview" has NO secret: on every push to main (and on a manual run) it runs the gates,
+# stages the outgoing tree and writes the diff to the run summary. "publish" runs ONLY on a manual run
+# (workflow_dispatch) of main started by the repository owner (job-level guard on github.actor): required-reviewer
+# environments are not available for private repos on the Free plan, so the human gate is "Ken reads the preview
+# summary, then runs this workflow by hand". A push never publishes.
+# The token, PLUGIN_REPO_TOKEN, is a repository secret: a fine-grained PAT with Contents: read and write
+# (+ Workflows) on genos-tech/genos-claude-plugin ONLY, with an expiry of 90 days at most (scope and expiry are
+# recorded in operations/SECRETS_INVENTORY.md). Until the secret exists the job logs a warning and exits green.
 # Publishing a release (a tag) is a separate, manual step in the public repo.
 
 on:
@@ -89,13 +90,12 @@ jobs:
           bash scripts/plugin_publish_summary.sh public >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: copy the plugin to genos-claude-plugin (needs approval)
+    name: copy the plugin to genos-claude-plugin (manual run by the owner only)
     needs: preview
-    if: github.ref == 'refs/heads/main'
+    # Manual run only, on main, by the owner. A push event never reaches the token (MIP-2270).
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'kentarokamiyajp'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Required reviewer (Ken) is configured on this environment in GitHub (MIP-2270). The job waits here.
-    environment: plugin-publish
     env:
       PLUGIN_REPO_TOKEN: ${{ secrets.PLUGIN_REPO_TOKEN }}
     steps:
