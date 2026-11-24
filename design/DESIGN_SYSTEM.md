@@ -293,6 +293,34 @@ These are what the counts enforce, and what reviewers should ask for:
 4. **Flat surfaces, quiet depth.** Gradient only on the primary `Button` and Genos
    moments, from tokens. No blur on regular surfaces. Weights 400 / 500 / 600.
 
+### Settings need a manual entry (MIP-2332)
+
+A new or changed setting (a Settings tab, or a row inside one) ships with its manual
+entry **in the same PR**. The user manual is how people, the in-app guide notes and
+Genos's help answers learn where a setting lives, so a setting without an entry does
+not exist for them.
+
+- **Where it lives:** `genos-frontend/src/manual/`. `settingsMap.ts` has one entry per
+  tab and per row (who can change it, plan, default, server switch); the text is
+  Markdown in `src/manual/en/*.md`, and a topic lists the map ids it explains in its
+  `settings:` front matter. Labels are not copied: the map points at the i18n string
+  the tab already shows.
+- **What to do:** give a new `SettingRow` a guide id and add that id to
+  `settingsMap.ts`; describe it in the topic that explains it; run
+  `npm run manual:export` and commit the regenerated `manual.en.json`.
+- **Who follows:** the generated JSON is the single copy. The genos-api guide notes use
+  a vendored copy refreshed by a sync script (genos-api
+  [#1237](https://github.com/genos-tech/genos-api/pull/1237), open at the time of
+  writing), and the help tool reads the same copy, so never edit either by hand.
+- **What enforces it:** `settingsGuideMapMIP2320` (a rendered setting with no map entry,
+  or an entry nothing renders, fails), `manualSourceMIP2321` (the manual and the map
+  agree) and `npm run manual:check` (the committed JSON is current). The tests catch a
+  missing entry; this rule is why it is there and how to fix it.
+
+Merged in [genos-frontend #1337](https://github.com/genos-tech/genos-frontend/pull/1337)
+(the map and its test) and [genos-frontend #1339](https://github.com/genos-tech/genos-frontend/pull/1339)
+(the manual source).
+
 ### What is counted
 
 Occurrences in source with comments removed, per area. An area is `features/<name>`,
