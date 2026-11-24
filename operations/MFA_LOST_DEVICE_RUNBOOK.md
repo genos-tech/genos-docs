@@ -79,10 +79,11 @@ else. Run this in the api container ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.
 get a shell; `railway ssh --service backend-django`):
 
 ```
-python manage.py shell -c "from origin.models.common.user_models import CustomUser as U; print(list(U.objects.filter(email__iexact='<the address on file>').values_list('id', flat=True)))"
+python manage.py shell -c "from origin.models.common.user_models import CustomUser as U; print(list(U.objects.with_email('<the address on file>').values_list('id', flat=True)))"
 ```
 
-Expect exactly one id. Zero: the person used another address; ask which, do not guess.
+`with_email` is the only way to find a user by address (the column is encrypted; a plain
+`email=` filter matches nothing and raises nothing). Expect exactly one id. Zero: the person used another address; ask which, do not guess.
 More than one: stop and investigate. Whether the person has two-step verification on is
 shown by the command itself in the dry run (§4): if it says "two-factor is not set up;
 nothing to do", they do not, and the sign-in problem is something else.
