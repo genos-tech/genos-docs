@@ -9,6 +9,15 @@ it and can't prove it.
 Production runs only on Railway ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)). DNS
 is at Cloudflare.
 
+**Decision D3 (Ken, 2026-11-24, MIP-2235): the Cloudflare free plan goes in
+front of `genosai.dev` and `api.genosai.dev`; sockets and collab stay
+unproxied until WebSockets are tested.** The exact dashboard steps, rule
+list, checks and rollback are in
+[`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md); the api reads the
+real client address through `RealClientIPMiddleware`. The table below says
+"Off" until Ken flips a host; update it then. TLS mode must be **Full
+(strict)** (§4).
+
 ## The hosts
 
 From the records in [`ENVIRONMENTS.md`](ENVIRONMENTS.md) Runbook B (last
