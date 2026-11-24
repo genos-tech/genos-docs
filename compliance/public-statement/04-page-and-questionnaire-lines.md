@@ -21,16 +21,16 @@ page copy and says the same.
 | # | Where on the page | Line (English) | Source (read 2026-11-24) | Limit |
 | --- | --- | --- | --- | --- |
 | P1 | "Where your data is kept" | "Railway states that it holds a SOC 2 Type II report and a SOC 3 report from an independent auditor, that all data stored on Railway is encrypted at rest with AES-256, and that its public endpoints require HTTPS with TLS 1.2 or 1.3. These are Railway's statements about its platform. Genos itself holds no certification." | [docs.railway.com/enterprise/security](https://docs.railway.com/enterprise/security): "Railway has a SOC 2 Type II report and a SOC 3 report from an independent auditor"; "All data stored on Railway is encrypted at rest with AES-256 in every region"; "public endpoints require HTTPS with TLS 1.2 or 1.3". [docs.railway.com/enterprise/compliance](https://docs.railway.com/enterprise/compliance) | It is Railway's attestation. We do not copy Railway's word "certified". The report period and issue date are not published in the docs (Ken's step 4). The TLS line is true of Railway's termination; the Cloudflare proxy was off for the app hosts on 2026-11-01 ([EDGE_TLS_POLICY](../../operations/EDGE_TLS_POLICY.md)): re-check before publishing |
-| P2 | New section "Guidance we follow" | "Genos is built and run with reference to public security guidance: the IPA guidelines for information security measures at small and medium-sized enterprises (version 4.0), the OWASP Application Security Verification Standard (version 5.0) and OWASP Top 10, and the NIST Cybersecurity Framework 2.0." | [IPA guideline page](https://www.ipa.go.jp/security/guide/sme/about.html), [OWASP ASVS](https://asvs.owasp.org/), [OWASP Top 10](https://top10.owasp.org/2025), [NIST CSWP 29](https://doi.org/10.6028/NIST.CSWP.29); the mapping in [`03-…`](03-framework-mapping.md) | "With reference to", never "compliant". No ASVS level is named |
-| P3 | Same section | "This is the guidance we check our work against. It is not an audit, and Genos has not been assessed or certified against any of them." | [`03-…`](03-framework-mapping.md) "What this mapping supports" | Optional: counsel may prefer to drop it. Dropping it does not change the truth, only the clarity |
+| P2 | New section "Guidance we refer to" | "Genos is built and run with reference to public security guidance: the IPA guidelines for information security measures at small and medium-sized enterprises (version 4.0), the OWASP Application Security Verification Standard (version 5.0) and OWASP Top 10 (2025), and the NIST Cybersecurity Framework 2.0." | [IPA guideline page](https://www.ipa.go.jp/security/guide/sme/about.html), [OWASP ASVS](https://asvs.owasp.org/), [OWASP Top 10](https://top10.owasp.org/2025), [NIST CSWP 29](https://doi.org/10.6028/NIST.CSWP.29); the mapping in [`03-…`](03-framework-mapping.md) | "With reference to", never "compliant". No ASVS level is named |
+| P3 | Same section | "This is the guidance we use as a reference when we design and review our work. It is not an audit, and Genos has not been assessed or certified against any of it." | [`03-…`](03-framework-mapping.md) "What this mapping supports" (a first pass, not a full check, so "use as a reference", not "check against") | Optional: counsel may prefer to drop it. Dropping it does not change the truth, only the clarity |
 | P4 | New section "Information security basic policy" | The five-article policy | [`02-…`](02-basic-policy-public.md) | Needs the 制定日 line on approval. Required before the declaration |
 | P5 | Same section, **only after the declaration** | See §2 | IPA | Not in the PR: added by a later one-line PR once the 自己宣言ID exists |
 
 The page changes the existing `/security` page only: two new text sections
-("Guidance we follow", "Information security basic policy") and one added
+("Guidance we refer to", "Information security basic policy") and one added
 paragraph in "Where your data is kept", each with a plain list of source links,
 in the same layout and with the same styles (the page component only gained
-the list of links). The page's test file pinned "no SOC 2, no certification
+a labelled list of links, opened in the same tab). The page's test file pinned "no SOC 2, no certification
 words"; that pin is replaced by stricter ones: SOC 2, SOC 3 and AES-256 may
 appear only in the hosting section and in a sentence that names Railway; the
 words "certified", "compliant" and an ASVS level are refused; "SECURITY ACTION"
@@ -69,6 +69,6 @@ Use after Ken has received the 自己宣言ID, and not before.
 | --- | --- | --- |
 | Railway holds SOC 2 Type II and SOC 3 reports | Railway's security and compliance pages | "Genos is SOC 2" or "our infrastructure is certified" |
 | Railway encrypts stored data with AES-256 | Railway's security page | "Customer data is encrypted" without the second half: the app does not encrypt customer content itself |
-| Genos follows the IPA guideline, OWASP and NIST CSF as references | The mapping | "Compliant", "conforms", "level 2" |
+| Genos uses the IPA guideline, OWASP and NIST CSF as references | The mapping | "Compliant", "conforms", "level 2" |
 | Genos has declared SECURITY ACTION ★★ (after the declaration) | IPA's scheme | "Certified", "approved" or "recognised by IPA" |
 | Genos publishes a security contact and a basic policy | `/security` and `/.well-known/security.txt` | "24/7 security team" (there is one person: the existing page test already forbids it) |

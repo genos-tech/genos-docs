@@ -11,7 +11,7 @@
 
 Ken, 2026-11-24 (decision note "Decision: no paid certification for now…" on
 MIP-2277): there is no budget for ISO 27001 or SOC 2 now. Genos says that it
-follows government guidance and common security rules, self-declares IPA's
+uses government guidance and common security rules as references, self-declares IPA's
 SECURITY ACTION, and states that its host, Railway, holds a SOC 2 Type II report
 and encrypts data. This supersedes decision D10 (ISO 27001 first).
 
@@ -48,9 +48,9 @@ IPA states: 「SECURITY ACTION」は情報セキュリティ対策状況等を�
 1. **Answer the 25 diagnosis items yourself**
    ([`01-…`](01-security-action-self-diagnosis.md)). Genos must have done the
    diagnosis before it declares, and IPA may ask for the result. The draft score
-   is provisional: 8 items have no evidence in the repos (your workplace and
-   your devices). Items 21, 24 and 25 also need the policy set approved
-   ([MIP-2274](../README.md)).
+   is provisional: 8 items have no evidence in the repos (your devices,
+   workplace, mail habits and contracts). Items 21, 24 and 25 also need the
+   policy set approved ([MIP-2274](../README.md)).
 2. **Approve the policy set** (MIP-2274) if you want items 21, 24 and 25 to read
    "implemented". The public basic policy is built from it.
 3. **Counsel reviews** the public basic policy, the page lines and the
@@ -99,8 +99,8 @@ and whenever a linked task closes).
 | NIST CSF 2.0 | <https://doi.org/10.6028/NIST.CSWP.29> | CSWP 29, 2024-02-26: six Functions, 22 Categories |
 
 **Not found and not claimed:** the period and issue date of Railway's SOC 2 and
-SOC 3 reports; any Railway ISO certification; OWASP's published definitions of
-ASVS levels 1 and 2 (the mapping therefore does not claim a level, see `03-…`).
+SOC 3 reports; any Railway ISO certification; OWASP's ASVS level
+definitions (not read for this task, so the mapping claims no level, see `03-…`).
 
 ## Review
 

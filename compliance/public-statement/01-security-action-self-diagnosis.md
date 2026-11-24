@@ -27,10 +27,10 @@ those agents.
 
 | | Items | Points |
 | --- | --- | --- |
-| 実施している (evidence in repo or docs) | 5, 9, 19, 23 | 16 |
-| 一部実施している | 1, 3, 4, 6, 7, 11, 13, 15, 18, 20, 21, 24, 25 | 26 |
+| 実施している (written and evidenced in code or CI) | 9, 19 | 8 |
+| 一部実施している | 1, 3, 4, 5, 6, 7, 11, 13, 15, 18, 20, 21, 23, 24, 25 | 30 |
 | Ken to answer (no evidence in the repos) | 2, 8, 10, 12, 14, 16, 17, 22 | 0 |
-| **Provisional total** | 25 items | **42 of 100** |
+| **Provisional total** | 25 items | **38 of 100** |
 | If Ken confirms every "to confirm" below | | up to 100 |
 
 Do not publish a score. IPA does not ask for one on the public page and the
@@ -50,7 +50,7 @@ can say. Policy numbers (`P01`..`P13`) are the draft set in
 | 2 | ウイルス対策ソフトを導入し最新に | Ken to answer | 0 | Policy requires a "malware check" on the device (P13 §2.4); no record of the product or its state ([P06 §4](../06-vulnerability-management.md) "evidence is `TBD (operator)`") | The product (or the OS's built-in protection) and that definitions update automatically |
 | 3 | 長く複雑なパスワード | 一部 | 2 | Rule: own named account with MFA on every console, secrets in a password manager ([P13 §2](../13-acceptable-use.md), [P02 §3](../02-access-control.md)). MFA state of each console is `TBD (operator)` ([ASSET_INVENTORY](../../operations/ASSET_INVENTORY.md), MIP-2280, MIP-771) | Password manager in use; MFA (passkey, hardware key or TOTP) on Railway, GitHub, Cloudflare, Stripe, Resend and the model vendors |
 | 4 | 共有設定を必要な人に限定 | 一部 | 2 | Product: `scope_guards` on every route, CI fails an unguarded route, ACL audit of 208 endpoints closed ([P02 §2](../02-access-control.md)). Company side: Ken is meant to be the only member of Railway, GitHub org and the vendors, verified by a quarterly review ([P02 §3](../02-access-control.md)); the member lists were not read (MIP-2280); private repos have no ruleset (MIP-2272) | The member lists of Railway, the GitHub org, Cloudflare, Stripe, Resend |
-| 5 | 定期的にバックアップ | **実施** | 4 | Postgres: Railway volume backups, daily (from 2026-11-23) and weekly; uploads weekly; restore from a dump rehearsed 2026-10-19 ([P10](../10-backup-and-recovery.md), [BACKUP_RESTORE](../../operations/BACKUP_RESTORE.md)). Not yet: a timed restore from a Railway backup (MIP-2248), a copy outside Railway (MIP-773) | The schedules are live in the Railway console (no console was read) |
+| 5 | 定期的にバックアップ | 一部 | 2 | Postgres: Railway volume backups, daily (from 2026-11-23) and weekly; uploads weekly; restore from a dump rehearsed 2026-10-19 ([P10](../10-backup-and-recovery.md), [BACKUP_RESTORE](../../operations/BACKUP_RESTORE.md)). Not yet: a timed restore from a Railway backup (MIP-2248), a copy outside Railway (MIP-773) | The schedules are live in the Railway console (no console was read, so this is not upgraded to 実施 yet) |
 | 6 | 新たな脅威を知り対策する仕組み | 一部 | 2 | Dependabot and the audit checks on every PR; yearly threat-model review (last 2026-11-24); vendor disclosures read the day they arrive (Railway's 2026-10-21 notice was handled) ([P06 §2](../06-vulnerability-management.md)) | You read IPA or JPCERT/CC alerts (a mailing list or feed), so "know new attack methods" is a habit and not only tooling |
 
 ### Part 2 従業員としての対策
@@ -78,7 +78,7 @@ can say. Policy numbers (`P01`..`P13`) are the draft set in
 | 20 | 従業員への教育・注意喚起 | 一部 | 2 | One person: Ken reads the runbooks when they change and runs a yearly incident exercise (not yet run: MIP-2262, MIP-775); every agent brief carries the standing security rules ([P01 §6](../01-information-security-policy.md)) | You keep up with the IPA 情報セキュリティ6か条 and the 解説編, and the yearly exercise is scheduled |
 | 21 | 個人所有機器の業務利用のルール | 一部 | 2 | P13 §2.4 and §2.5 state the rules for any device (disk encryption, lock, updates, no customer content on a personal device). They are **drafts** until Ken approves MIP-2274 | Approve the policy set. Then this reads 実施している |
 | 22 | 取引先との契約に秘密保持条項 | Ken to answer | 0 | Customer terms and the data-processing addendum are drafts with counsel ([`../../legal/`](../../legal/)). Vendor DPAs were read, and **none is recorded as accepted** (Q-DPA in [SUBPROCESSORS](../../operations/SUBPROCESSORS.md)) | That the published terms contain a confidentiality clause, and which vendor DPAs you accepted |
-| 23 | 外部サービスを安全・信頼性を把握して選定 | **実施** | 4 | Vendor register with what each vendor receives, where it runs, retention and DPA status, read from the vendors' own pages on 2026-11-24 ([SUBPROCESSORS](../../operations/SUBPROCESSORS.md), [P07](../07-vendor-management.md)); Railway holds a SOC 2 Type II report ([README sources](README.md)) | None (the register's "Ken to confirm" cells are tracked separately, MIP-2246) |
+| 23 | 外部サービスを安全・信頼性を把握して選定 | 一部 | 2 | Vendor register with what each vendor receives, where it runs, retention and DPA status, read from the vendors' own pages on 2026-11-24 ([SUBPROCESSORS](../../operations/SUBPROCESSORS.md), [P07](../07-vendor-management.md)); Railway states that it holds a SOC 2 Type II report ([README sources](README.md)). Not 実施 yet: no vendor DPA is recorded as accepted (item 22) and several vendor facts are still "Ken to confirm" (MIP-2246) | Which vendor DPAs you accepted, and the register's open questions |
 | 24 | 事故に備えた体制・手順 | 一部 | 2 | Incident runbook and policy: roles, severity, kill switches, who to tell ([INCIDENT_RESPONSE](../../operations/INCIDENT_RESPONSE.md), [P12](../12-incident-response.md)). Not yet: an exercise (MIP-2262), a second operator (MIP-2248, MIP-773), a named legal advisor (P12 §7) | Run the exercise once. Then this reads 実施している |
 | 25 | 対策をルール化し明示 | 一部 | 2 | The 13-policy set, written to match what is true today, is the rule book; it is **draft** until Ken approves MIP-2274 ([`../README.md`](../README.md)). Items 1 to 24 are each covered by a policy or runbook except 2, 8, 10, 12, 14, 16 and 17 (device and workplace) | Approve the policy set (MIP-2274) and add the device and workplace rules (items 2, 10, 12, 14, 16, 17) to P13 |
 
@@ -90,7 +90,9 @@ the policy set (+2 each on 21 and 25); run the yearly exercise (+2 on 24
 and +2 on 20); record MFA and member lists (+2 each on 3 and 4); confirm
 device encryption, locking and updates (+2 each on 1, 13, 15); read IPA's
 alerts (+2 on 6); sort out mail and social media habits (+2 each on 7
-and 11); the firewall at your workplace (+2 on 18).
+and 11); the firewall at your workplace (+2 on 18); check the backup
+schedules in the Railway console (+2 on 5); record the vendor DPAs you
+accepted (+2 on 23). Total: 32 + 30 = 62, which takes 38 to 100.
 
 ## Findings this exercise surfaced
 

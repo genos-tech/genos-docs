@@ -34,7 +34,7 @@ the name. If counsel wants the name on the policy, add it there.
 > 当社は、運営者の主導で、組織的かつ継続的に情報セキュリティの改善・向上に努めます。方針の承認、事故対応の判断、本番環境への変更の最終承認は、運営者が行います。
 >
 > **2. 体制の整備**
-> 当社は、運営者が責任者となり、AI のコーディング・運用エージェントの支援を受けて運営しています。情報セキュリティ対策は社内の規程として文書に定め、サービスの変更はすべてレビューと必須の自動チェックを通してから反映します。エージェントは、運営者が与えた指示の範囲でのみ動き、運営者の許可なく本番環境へ書き込むことも、秘密情報を出力することもありません。
+> 当社は、運営者が責任者となり、AI のコーディング・運用エージェントの支援を受けて運営しています。情報セキュリティ対策は社内の規程として文書に定めています。サービスの変更は、レビューと自動チェックを通してから反映します。エージェントは運営者が与えた指示の範囲で動くよう運用し、本番環境への書き込みには運営者の承認を必要とします。
 >
 > **3. 取組み**
 > 運営者は、情報セキュリティのために必要とされる知識と技術を習得し続けます。社内の規程は少なくとも年に 1 回、また重大な事故や委託先の変更のあとに見直します。
@@ -55,7 +55,7 @@ the name. If counsel wants the name on the policy, add it there.
 >
 > **1. Responsibility of the owner.** The company works on a continual, organised basis to improve information security, led by its operator. The operator approves this policy, decides how to respond to an incident, and gives the final approval for every change to the production environment.
 >
-> **2. Organisation.** The operator is the person responsible, and runs Genos with the help of AI coding and operations agents. Security measures are written down as internal rules, and every change to the service goes through review and required automated checks before it is released. An agent works only within the instructions the operator gives it. It does not write to production, and does not output secrets, without the operator's permission.
+> **2. Organisation.** The operator is the person responsible, and runs Genos with the help of AI coding and operations agents. Security measures are written down as internal rules. Changes to the service go through review and automated checks before release. Agents are run within the operator's instructions, and writes to production need the operator's approval.
 >
 > **3. Practice.** The operator keeps learning the knowledge and skills that information security requires. The internal rules are reviewed at least once a year, and after a serious incident or a change of supplier.
 >
@@ -71,8 +71,8 @@ the name. If counsel wants the name on the policy, add it there.
 | --- | --- | --- |
 | Operator approves policy, decides incident response, final approval of production changes | [P01 §2](../01-information-security-policy.md), [P03 §1](../03-change-management-and-secure-development.md), [P12](../12-incident-response.md) | Draft policies (MIP-2274) |
 | One operator, supported by AI agents | [README](../README.md) "The company and the scope" | True today |
-| Rules written down; every change reviewed with required checks | [P03 §2 to §3](../03-change-management-and-secure-development.md); required checks recorded in [ASSET_INVENTORY §4](../../operations/ASSET_INVENTORY.md). Gap: private repos have no ruleset (MIP-2272), an Admin can bypass the PR rule (compensating controls in [P01 §5](../01-information-security-policy.md)) | True for the two public repos; partly for the rest |
-| Agents act within the brief; no production writes or secret output without permission | [P03 §4](../03-change-management-and-secure-development.md), [P13 §3](../13-acceptable-use.md). Enforced by briefs, permission modes and review, not by technical blocks (P13 §5) | True as practice |
+| Rules written down; changes reviewed and checked before release (worded "go through review and automated checks", not "every change", because of the gaps named here) | [P03 §2 to §3](../03-change-management-and-secure-development.md); required checks recorded in [ASSET_INVENTORY §4](../../operations/ASSET_INVENTORY.md). Gap: private repos have no ruleset (MIP-2272), an Admin can bypass the PR rule (compensating controls in [P01 §5](../01-information-security-policy.md)) | True for the two public repos; partly for the rest |
+| Agents are run within the operator's instructions; production writes need the operator's approval (worded as a practice, not as a technical guarantee) | [P03 §4](../03-change-management-and-secure-development.md), [P13 §3](../13-acceptable-use.md). Enforced by briefs, permission modes and review, not by technical blocks (P13 §5) | True as practice |
 | Review at least yearly, and after an incident or a supplier change | [README review cycle](../README.md) | A commitment; first review due 2027-11-24 |
 | Compliance with laws and contracts | [P01 §7](../01-information-security-policy.md); legal drafts in [`../../legal/`](../../legal/) with counsel | The sample's own sentence; counsel to review |
 | Handle incidents by procedure, tell affected customers where appropriate | [INCIDENT_RESPONSE](../../operations/INCIDENT_RESPONSE.md), [P12 §6](../12-incident-response.md). "Where appropriate" is deliberate: a breach-notice duty is counsel's question (Q-DISCLOSE) | Runbook exists; no exercise run yet (MIP-2262) |

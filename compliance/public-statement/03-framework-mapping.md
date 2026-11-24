@@ -30,11 +30,13 @@ Ken approves MIP-2274. Production and console values were **not** read.
 ### The 25 diagnosis items
 
 Mapped one by one in [`01-security-action-self-diagnosis.md`](01-security-action-self-diagnosis.md).
-Summary: Part 1 基本的対策 (items 1 to 6) is partly in place (backups and
-dependency updates yes; device and account facts to be confirmed by Ken); Part 2
-従業員としての対策 (7 to 17) depends on Ken's devices and workplace, which the
-repos cannot show; Part 3 組織としての対策 (18 to 25) is in place for the
-website, vendors and the written rules, and partly for incident preparation.
+Summary: Part 1 基本的対策 (items 1 to 6) is partly in place (software
+updates and backups are controls in the repos, but the device and console
+facts are Ken's to confirm); Part 2 従業員としての対策 (7 to 17) depends on Ken's
+devices and workplace, which the repos cannot show; Part 3 組織としての対策
+(18 to 25) is in place for the website and partly for vendors, the written
+rules and incident preparation (the rules and the vendor facts wait for
+Ken's approval and answers).
 
 ### The appendix tools
 
@@ -103,7 +105,7 @@ Six functions and 22 categories, from CSWP 29 (<https://doi.org/10.6028/NIST.CSW
 | GV.RR Roles, Responsibilities, Authorities | One owner for everything; agents act under written briefs | [P01 §2](../01-information-security-policy.md), [P03 §4](../03-change-management-and-secure-development.md) | Partly: no backup operator (MIP-2248, MIP-773) |
 | GV.PO Policy | 13 policies with owner, review date and gaps | [`../README.md`](../README.md) | Draft until MIP-2274 is approved |
 | GV.OV Oversight | Yearly findings review (last 2026-11-24); a scheduled evidence job is the missing half | [P01 §8](../01-information-security-policy.md) | Partly: evidence job not built (MIP-2276) |
-| GV.SC Supply Chain Risk Management | Vendor register with data sent, region, retention, DPA status; vendors' own pages read 2026-11-24; host holds a SOC 2 Type II report (Vendor) | [`SUBPROCESSORS.md`](../../operations/SUBPROCESSORS.md), [P07](../07-vendor-management.md) | Partly: DPA acceptance and several vendor facts are Ken's to confirm (MIP-2246) |
+| GV.SC Supply Chain Risk Management | Vendor register with data sent, region, retention, DPA status; vendors' own pages read 2026-11-24; Railway states that it holds a SOC 2 Type II report (Vendor; the report is not yet read) | [`SUBPROCESSORS.md`](../../operations/SUBPROCESSORS.md), [P07](../07-vendor-management.md) | Partly: DPA acceptance and several vendor facts are Ken's to confirm (MIP-2246) |
 | **IDENTIFY** | | | |
 | ID.AM Asset Management | Inventories of services, accounts, repos, secrets and data | [`ASSET_INVENTORY.md`](../../operations/ASSET_INVENTORY.md), [`SECRETS_INVENTORY.md`](../../operations/SECRETS_INVENTORY.md), [`DATA_MAP.md`](../../operations/DATA_MAP.md) | In place; MFA column and rotation dates incomplete |
 | ID.RA Risk Assessment | Threat model from code; vulnerability sources ranked; findings note | [`THREAT_MODEL.md`](../../operations/THREAT_MODEL.md), [P06](../06-vulnerability-management.md) | In place; no external penetration test yet (MIP-2278, MIP-2267) |
@@ -120,7 +122,7 @@ Six functions and 22 categories, from CSWP 29 (<https://doi.org/10.6028/NIST.CSW
 | **RESPOND** | | | |
 | RS.MA Incident Management | Roles, severities, runbook | [P12](../12-incident-response.md), [INCIDENT_RESPONSE](../../operations/INCIDENT_RESPONSE.md) | Partly: never exercised |
 | RS.AN Incident Analysis | Assessment and evidence steps; append-only events | [P12](../12-incident-response.md) | Partly: no audit row for hand-typed operator commands (MIP-2260) |
-| RS.CO Response Reporting and Communication | Who to tell and when; counsel for breach questions | [P12 §6](../12-incident-response.md) | Gap: no named legal advisor; disclosure wording undecided (Q-DISCLOSE) |
+| RS.CO Incident Response Reporting and Communication | Who to tell and when; counsel for breach questions | [P12 §6](../12-incident-response.md) | Gap: no named legal advisor; disclosure wording undecided (Q-DISCLOSE) |
 | RS.MI Incident Mitigation | Kill switches (`AGENT_DISABLED_TOOLS`), operator cutoff, rotate-and-redeploy procedure | [P03 §2](../03-change-management-and-secure-development.md), [SECRETS_INVENTORY](../../operations/SECRETS_INVENTORY.md) | In place; no tenant-suspend switch by design |
 | **RECOVER** | | | |
 | RC.RP Incident Recovery Plan Execution | Restore from a Railway backup or a dump, with a verification list; rollback | [P10 §3](../10-backup-and-recovery.md), [BACKUP_RESTORE](../../operations/BACKUP_RESTORE.md) | Partly: no timed restore from a Railway backup (MIP-2248); erasures not replayed after a restore (MIP-2249) |
