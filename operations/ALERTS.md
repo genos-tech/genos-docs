@@ -422,3 +422,9 @@ raised?), then `railway logs --service ops-alert-tick`.
   its anchor in `RUNBOOK_ANCHORS`.
 - **A new public host:** add it to `TARGETS` in genos-frontend's
   `scripts/uptime-probe.mjs`, and to the table under [Uptime](#uptime).
+
+---
+
+## Log archive silent
+
+Better Stack's own alert "Source has no logs for 30 minutes" (set up in [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §1 step 7) means backend-django has stopped shipping, or is down. Check the Uptime section first. If the app is healthy, the variables were removed or the Better Stack token was rotated: compare `BETTERSTACK_*` on backend-django (names only) with the source page. The app itself is unaffected; Railway still has the logs.
