@@ -87,7 +87,7 @@ not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
 [`CONTROLS.md`](CONTROLS.md); the risk assessment and treatment plan is
 [`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft).
 
-**Public statement without a paid certification (MIP-2284, Draft).** Ken
+**Public statement without a paid certification (MIP-2284; wording approved by Ken and counsel on 2026-11-24).** Ken
 decided on 2026-11-24 not to buy a certification now. The folder
 [`public-statement/`](public-statement/README.md) holds the IPA SECURITY ACTION
 ★★ preparation (the pre-filled 25-item self-diagnosis and the public basic

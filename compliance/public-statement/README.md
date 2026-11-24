@@ -1,9 +1,11 @@
-# Security statement without a paid certification (DRAFT)
+# Security statement without a paid certification (wording approved by Ken and counsel on 2026-11-24)
 
-> **DRAFT for Ken and counsel. Not approved, not published.** Written
+> **Wording approved by Ken and counsel on 2026-11-24.** Written
 > 2026-11-24 for MIP-2284 (security milestone MIP-2200, group MIP-2273).
-> Nothing in this folder is customer-facing until Ken approves it and counsel
-> reviews the wording a customer or buyer will read.
+> Ken and counsel approved the customer-facing wording as it stands.
+> **Exception:** [`01-security-action-self-diagnosis.md`](01-security-action-self-diagnosis.md)
+> stays provisional (facts only Ken can confirm), and the SECURITY ACTION line
+> is not on the page until Ken declares.
 > **Genos itself holds no certification.** No sentence in this folder or in the
 > matching page draft may say or imply otherwise.
 

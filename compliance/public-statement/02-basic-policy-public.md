@@ -1,6 +1,6 @@
-# Public 情報セキュリティ基本方針 / Information security basic policy (DRAFT)
+# Public 情報セキュリティ基本方針 / Information security basic policy (wording approved by Ken and counsel on 2026-11-24)
 
-> **DRAFT for Ken and counsel. Not approved, not published.** Written 2026-11-24
+> **Wording approved by Ken and counsel on 2026-11-24.** Written 2026-11-24
 > (MIP-2284). Index: [`README.md`](README.md).
 
 **What this is.** The text IPA's SECURITY ACTION ★★ needs published on the

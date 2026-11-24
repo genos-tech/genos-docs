@@ -1,6 +1,6 @@
 # SECURITY ACTION 二つ星: 5分でできる！情報セキュリティ自社診断, pre-filled (DRAFT)
 
-> **DRAFT for Ken. Provisional answers, not a declaration.** Written 2026-11-24
+> **Stays PROVISIONAL (not part of the 2026-11-24 wording approval).** Its answers are facts only Ken can confirm, not wording, and the SECURITY ACTION line is still NOT on the page until Ken declares. Provisional answers, not a declaration. Written 2026-11-24
 > (MIP-2284). The diagnosis is **Ken's to answer**: Genos must have done it
 > before it declares ★★, and IPA may ask for the result
 > (ロゴマーク使用規約 §5(1)). This file only pre-fills what the repos and docs

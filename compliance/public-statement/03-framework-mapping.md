@@ -1,6 +1,6 @@
-# Framework mapping: what Genos does, against public guidance (DRAFT, internal)
+# Framework mapping: what Genos does, against public guidance (internal; approved by Ken and counsel on 2026-11-24)
 
-> **DRAFT, internal. Not approved, not for customers.** Written 2026-11-24
+> **Internal, not for customers. The public sentence it supports was approved by Ken and counsel on 2026-11-24.** Written 2026-11-24
 > (MIP-2284 step 2). Index: [`README.md`](README.md). It reuses the risk
 > register and control map ([`../RISK_REGISTER.md`](../RISK_REGISTER.md),
 > [`../CONTROLS.md`](../CONTROLS.md), MIP-2275) and the policy set

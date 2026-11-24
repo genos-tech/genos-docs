@@ -1,8 +1,7 @@
-# Security page and questionnaire lines (DRAFT for Ken and counsel)
+# Security page and questionnaire lines (approved by Ken and counsel on 2026-11-24)
 
-> **DRAFT. Nothing here is live.** Written 2026-11-24 (MIP-2284 step 3).
-> Index: [`README.md`](README.md). Counsel reviews every line before it is
-> published or sent to a buyer. **No line says or implies that Genos is
+> **Wording approved by Ken and counsel on 2026-11-24; goes live when the PRs merge. The SECURITY ACTION line (section 2) is NOT live until Ken declares.** Written 2026-11-24 (MIP-2284 step 3).
+> Index: [`README.md`](README.md). **No line says or implies that Genos is
 > certified.**
 
 The `/security` page was shipped in genos-frontend #1081 (MIP-1248) with only

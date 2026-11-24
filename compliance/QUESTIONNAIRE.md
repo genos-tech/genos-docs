@@ -263,15 +263,15 @@ Customer-chosen webhook URLs are the customer's own endpoint, not a
 subprocessor. Browser push services (Apple, Google, Mozilla) see an encrypted
 payload and timing only. Cohere and WarpStream are not used.
 
-## Public statement lines (DRAFT, MIP-2284)
+## Public statement lines (MIP-2284, approved by Ken and counsel on 2026-11-24)
 
-> **DRAFT for Ken and counsel. Not approved.** Ken decided on 2026-11-24 (note
+> **Wording approved by Ken and counsel on 2026-11-24.** Ken decided on 2026-11-24 (note
 > "Decision: no paid certification for now…" on MIP-2277) to say that Genos
 > follows public guidance and that its host holds a SOC 2 Type II report, and
 > to say nothing that implies a certification of Genos. These are the same
 > lines as the `/security` page draft
 > ([`public-statement/04-…`](public-statement/04-page-and-questionnaire-lines.md)),
-> worded for a buyer's reply. Use them **only after counsel's review**. Sources
+> worded for a buyer's reply. Counsel has reviewed these lines (2026-11-24). Sources
 > and read dates: [`public-statement/README.md`](public-statement/README.md).
 
 | Line | Question it answers | Line to use | Source | Do not say |
