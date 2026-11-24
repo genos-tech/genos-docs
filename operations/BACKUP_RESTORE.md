@@ -209,6 +209,16 @@ the backup.
 
 This is the last resort: every write since the dump is lost. If it's needed:
 
+0. **Before touching anything**, while the live database is still the
+   current one, export the erasure log (MIP-2249). It lists object types,
+   ids and times only, no personal data, and it lives in the database the
+   restore replaces, so it must be saved first:
+   ```bash
+   railway ssh --service backend-django \
+     "python manage.py replay_erasures --export /tmp/erasures.json"
+   ```
+   Copy the file off the container. Note the backup's time (the restore
+   point), which is the `--since` value in step 5.
 1. Stop writes first: pause backend-django, backend-flask, backend-collab
    and every cron service. A collab server still holding an open document
    writes its in-memory copy back over the restored row.
@@ -229,6 +239,21 @@ This is the last resort: every write since the dump is lost. If it's needed:
 4. Redeploy the services, then run `media_check` (§4) and
    `opensearch_reindex` ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7). The
    index still holds documents the restore removed.
+5. **Replay the erasures** (MIP-2249). The restore brought back accounts,
+   teams, tasks and messages that people erased after the backup; they must
+   stay erased. Put the exported file on the service, dry run first (counts
+   only), then apply:
+   ```bash
+   python manage.py replay_erasures --from-file erasures.json --since <backup time, ISO>
+   python manage.py replay_erasures --from-file erasures.json --since <backup time, ISO> --apply
+   ```
+   It re-runs the same deletion services (account deletion, team purge,
+   deleted-task purge, message tombstone), accounts first. It is idempotent:
+   a second run reports everything as `gone`. An account that owns a team
+   with other members is reported as `skipped`, not deleted: transfer
+   ownership, then run it again. Then redo the search reindex of step 4, so
+   the replayed deletions leave the index. The log rows are pruned after 35
+   days by `prune_housekeeping` (set `erasure_events`).
 
 ## 3. Media volume
 
@@ -335,7 +360,7 @@ confirms each one and fills in the answer and the date.
 | Media volume backups: on? schedule? retention? | backend-django → Backups | **Off**: no backup exists. Recommend weekly (§3.1) | 2026-11-22 |
 | Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Open: not done yet | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
-| Encryption at rest for databases and volumes | Railway's security docs, or their support | Not stated on the volume-backups page (read 2026-11-22); ask Railway support | |
+| Encryption at rest for databases and volumes | Railway's security docs, or their support | Railway security docs, read 2026-11-24: "All data stored on Railway is encrypted at rest with AES-256 in every region" (volumes, backups, PITR archives). Vendor statement, not audited; SOC 2 request drafted in [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md) | |
 | Postgres TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756); `railway tcp-proxy list` is empty |
 | Redis TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756) |
 | Who can open the dashboard (every member can read every variable) | Project → Members | Open | |

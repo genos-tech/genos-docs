@@ -147,7 +147,7 @@ User uploads on `backend-django-volume` at `DJANGO_MEDIA_ROOT`.
 
 | Store | Note |
 | --- | --- |
-| Railway logs | Redaction of secrets and emails in log lines (`apis/log_redaction`, MIP-622). `TBD`: Railway's log retention and who can read them (any project member) |
+| Railway logs | Redaction of secrets and emails in log lines (`apis/log_redaction`, MIP-622). `TBD`: Railway's log retention and who can read them (any project member). Second copy: backend-django ships its redacted logs to Better Stack once Ken sets the two variables ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md), MIP-2261); until then there is none |
 | Browser storage | The team cache in IndexedDB is wiped on sign-out (MIP-809). Teammates' phone numbers are no longer stored there (MIP-768). Access token is in memory only |
 | Local laptops and agent sessions | The operator's machine holds the `railway` and `gh` CLI logins, the Genos MCP key (plaintext in `~/.claude.json`; the closeout §4 says to rotate it and accept or avoid that), and local Claude Code transcripts, one of which printed the MCP key on 2026-11-01 (MIP-733). AI coding agents run with those logins. `TBD (operator)`: FileVault, screen lock, and what is kept in transcripts |
 
@@ -222,11 +222,11 @@ Resend, each LLM and search vendor, PostHog, GIPHY, WarpStream. Full list in
 | Topic | State | Open |
 | --- | --- | --- |
 | TLS | TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted on all four public hosts; certificates valid to Dec 16 and Dec 26 (closeout, 2026-11-01). HSTS `max-age=31536000; includeSubDomains`, no `preload` ([`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)) | Certificates are monitored by the `uptime` workflow |
-| Cloudflare proxy / WAF | **Not in front of any host** (no `cf-ray`; the edge is Railway's). Decision recorded as "leave it off for now, revisit before launch" (closeout §5, MIP-754) | No WAF and no edge DDoS absorption. The `*.up.railway.app` collab domain is reachable directly (it bypasses nothing today) |
+| Cloudflare proxy / WAF | **Not in front of any host** (no `cf-ray`; the edge is Railway's). Decision recorded as "leave it off for now, revisit before launch" (closeout §5, MIP-754); **2026-11-24 (MIP-2235, D3): free plan in front of the apex and api, steps in [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md), not yet flipped** | No WAF and no edge DDoS absorption. The `*.up.railway.app` collab domain is reachable directly (it bypasses nothing today) |
 | Sockets (`genos-sockets`) | Never verifies a token itself; forwards the client's bearer to the api for every event; refuses to boot with a wildcard CORS entry | MIP-856 (Low): `app.genosai.dev` sets `chat_app_cookie` with `HttpOnly` but no `Secure` or `SameSite`; nothing in current source sets it. It carries no data |
 | Collab (`genos-collab`) | Verifies the JWT, then asks the api per document; fails closed; viewers read-only; re-check every 60 s; internal body push signed with its own `COLLAB_INTERNAL_SECRET` (MIP-621, MIP-714) | Collab shares `JWT_SECRET` with the api, so it can mint tokens as well as verify them ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §3.3; asymmetric signing not done) |
 | Fail-closed config | A missing secret stops a service booting (`RAILWAY_DEPLOY.md` §3.1, MIP-719); `DJANGO_DEBUG` is off unless exactly `true` | Optional features that are unset are skipped silently by design |
-| Availability and recovery | Alerts by email (`ops-alert-tick`) plus the outside `uptime` probe ([`ALERTS.md`](ALERTS.md)); rollback by redeploy ([`ROLLBACK.md`](ROLLBACK.md)) | **No maintenance page, no status page, no way to message users in bulk.** Railway outage means Genos is down and only the GitHub probe knows. See [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §6 |
+| Availability and recovery | Alerts by email (`ops-alert-tick`) plus the outside `uptime` probe ([`ALERTS.md`](ALERTS.md)); rollback by redeploy ([`ROLLBACK.md`](ROLLBACK.md)) | **No maintenance page. A public status page with e-mail subscribers is designed (Better Stack, [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §4, MIP-2261) but does not exist until Ken creates it.** Railway outage means Genos is down and only the GitHub probe knows. See [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §6 |
 | Domain | `genosai.dev` registered 2026-05-20 at Cloudflare Registrar, expires 2027-05-20; the probe alerts 30 days before | Registrar MFA and lock: `TBD (operator)` |
 
 ---
