@@ -1,9 +1,9 @@
 # Genos Claude plugin
 
-This plugin connects Claude to your Genos workspace and gives it eleven runbooks you call by name. It bundles the
+This plugin connects Claude to your Genos workspace and gives it twelve runbooks you call by name. It bundles the
 Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
 plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:catchup`, `/genos:wrapup`,
-`/genos:weekly-review`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
+`/genos:weekly-review`, `/genos:create-task`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
 `/genos:tidy-board`, `/genos:handoff` and `/genos:html-page`. Each skill is one job: it says which Genos tools it calls, what it leaves
 behind, and it asks before a write that touches other people. Role packs are separate plugins that install next to
 this one: `genos-engineering`, `genos-product`, `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,
@@ -73,7 +73,7 @@ refuses to list its tools, and upgrading makes the same connection start working
 
 ## What you will see on first connect
 
-- After step 1, the plugin lists its eleven skills. Claude loads a skill automatically when a request matches
+- After step 1, the plugin lists its twelve skills. Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
 - After step 2, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.
@@ -119,7 +119,7 @@ update the plugin.
 - Eleven plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, and the role packs
   `plugins/genos-<role>/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
   changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills
-  (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the eleven runbooks.
+  (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the twelve runbooks.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
   (`plugins/genos/`, README excluded). The `preview` job (no secret) runs the gates and writes the outgoing diff to the run summary; the `publish` job runs only when the owner starts the workflow by hand on `main` (a push never publishes) and uses the repository secret `PLUGIN_REPO_TOKEN` (a fine-grained token for the plugin repo only, with an expiry; see `operations/SECRETS_INVENTORY.md`). Without the secret the job warns and does nothing.
   The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here (its
