@@ -87,6 +87,14 @@ not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
 [`CONTROLS.md`](CONTROLS.md); the risk assessment and treatment plan is
 [`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft).
 
+**Public statement without a paid certification (MIP-2284, Draft).** Ken
+decided on 2026-11-24 not to buy a certification now. The folder
+[`public-statement/`](public-statement/README.md) holds the IPA SECURITY ACTION
+★★ preparation (the pre-filled 25-item self-diagnosis and the public basic
+policy), the mapping of what Genos does to the IPA guideline, OWASP ASVS 5.0 and
+NIST CSF 2.0, and the proposed lines for the `/security` page and the
+questionnaire pack. Genos itself is not certified; the folder says how to say so.
+
 **Annex A controls with no policy here, settled in the Statement of
 Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
 controls, see policy 01 §5), A.5.5 and A.5.6 (contact with authorities and
