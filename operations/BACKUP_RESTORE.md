@@ -335,7 +335,7 @@ confirms each one and fills in the answer and the date.
 | Media volume backups: on? schedule? retention? | backend-django → Backups | **Off**: no backup exists. Recommend weekly (§3.1) | 2026-11-22 |
 | Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Open: not done yet | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
-| Encryption at rest for databases and volumes | Railway's security docs, or their support | Not stated on the volume-backups page (read 2026-11-22); ask Railway support | |
+| Encryption at rest for databases and volumes | Railway's security docs, or their support | Railway security docs, read 2026-11-24: "All data stored on Railway is encrypted at rest with AES-256 in every region" (volumes, backups, PITR archives). Vendor statement, not audited; SOC 2 request drafted in [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md) | |
 | Postgres TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756); `railway tcp-proxy list` is empty |
 | Redis TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756) |
 | Who can open the dashboard (every member can read every variable) | Project → Members | Open | |

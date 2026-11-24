@@ -64,7 +64,10 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 - **Flags:**
   - 2026-10-21 disclosure: variables may have been read; rotation is MIP-791
     ([`THREAT_MODEL.md`](THREAT_MODEL.md) §1).
-  - Encryption at rest, backup schedule and retention, and log retention are
+  - Encryption at rest: Railway states AES-256 for volumes and backups (docs, read
+    2026-11-24); the SOC 2 request is drafted in
+    [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md).
+  - Backup schedule and retention, and log retention are
     dashboard or support facts, `TBD` (MIP-756).
   - Region: the cron services declare `asia-southeast1-eqsg3a`
     (`.railway/railway.ts`). The region of the other services and of Postgres
