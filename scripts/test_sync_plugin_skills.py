@@ -122,7 +122,14 @@ class V2LayoutTest(unittest.TestCase):
         self.assertEqual(run(self.repo).returncode, 0)
         shared = sorted(p.name for p in (self.repo / "skills/_shared").glob("*.md"))
         self.assertEqual(
-            shared, ["completion-comment.md", "decision-record.md", "findings-note.md", "task-body.md"]
+            shared,
+            [
+                "completion-comment.md",
+                "decision-record.md",
+                "findings-note.md",
+                "task-body.md",
+                "task-relations.md",
+            ],
         )
         for plugin, skill in (
             ("genos-claude-plugin", "catchup"),
