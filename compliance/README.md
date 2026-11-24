@@ -1,0 +1,114 @@
+# Genos information security policy set (ISMS)
+
+> **DRAFT. Not approved.** Written 2026-11-24 for MIP-2274 (milestone MIP-2200).
+> The approval is Ken's: it is recorded as a dated comment on MIP-2274, and only
+> then do the status lines below change from `Draft` to `Approved`. Nothing in
+> this folder is published to customers. Wording that a customer, auditor or
+> buyer will read (anything quoted in a questionnaire, a trust page or the
+> privacy policy) also needs counsel's review first.
+
+These are the rules Genos runs by, written to match what is true **today**.
+Each policy is short, names its owner and review date, links the evidence
+(the runbook, the code, the CI check) and lists the **known gaps** with the
+task that closes each one. A gap is stated, not hidden: an auditor reads the
+gap list first, and a policy that claims more than the company does is worse
+than none.
+
+## The company and the scope
+
+Genos is run by one person, **Ken** (owner of every policy; incident lead,
+engineer, approver of every merge), working with **AI coding and operations
+agents** that run on Ken's machines and act only on briefs Ken's master
+session gives them (see
+[`03-change-management-and-secure-development.md`](03-change-management-and-secure-development.md)).
+There is no second human today. Where a standard expects separation of duties,
+the policies name the **compensating controls** instead (required CI checks,
+agent PRs reviewed and merged by the owner only, append-only audit events,
+alert emails).
+
+In scope: the Genos product (genos-api, genos-sockets, genos-collab,
+genos-frontend), its production environment on **Railway** (the only host),
+the six repos under the GitHub org `genos-tech`, the accounts listed in
+[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md), and the
+processors in [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md).
+Out of scope: the paused GCP project (not used for the app; only Vertex AI
+calls and some Cloud Storage buckets) and the customers' own systems.
+
+## The policies
+
+| # | Policy | Owner | Status | Next review |
+| --- | --- | --- | --- | --- |
+| 01 | [Information security policy](01-information-security-policy.md) | Ken | Draft | 2027-11-24 |
+| 02 | [Access control](02-access-control.md) | Ken | Draft | 2027-11-24 |
+| 03 | [Change management and secure development (incl. AI coding agents)](03-change-management-and-secure-development.md) | Ken | Draft | 2027-11-24 |
+| 04 | [Cryptography and key management](04-cryptography-and-key-management.md) | Ken | Draft | 2027-11-24 |
+| 05 | [Logging and monitoring](05-logging-and-monitoring.md) | Ken | Draft | 2027-11-24 |
+| 06 | [Vulnerability management](06-vulnerability-management.md) | Ken | Draft | 2027-11-24 |
+| 07 | [Vendor management](07-vendor-management.md) | Ken | Draft | 2027-11-24 |
+| 08 | [Data classification and handling](08-data-classification.md) | Ken | Draft | 2027-11-24 |
+| 09 | [Retention and deletion](09-retention-and-deletion.md) | Ken | Draft | 2027-11-24 |
+| 10 | [Backup and recovery](10-backup-and-recovery.md) | Ken | Draft | 2027-11-24 |
+| 11 | [Business continuity](11-business-continuity.md) | Ken | Draft | 2027-11-24 |
+| 12 | [Incident response](12-incident-response.md) | Ken | Draft | 2027-11-24 |
+| 13 | [Acceptable use](13-acceptable-use.md) | Ken | Draft | 2027-11-24 |
+
+**Review cycle (all policies).** At least once a year, after every security
+incident that exposed a gap, and whenever a service, vendor or repo is added or
+removed. The review is recorded as a dated comment on the policy's Genos task
+and the "Next review" date above moves. A policy not reviewed by its date is
+overdue, and the evidence job (MIP-2276) should report it.
+
+## Control map: ISO/IEC 27001:2022 Annex A and SOC 2 (2017 Trust Services Criteria, 2022 points of focus)
+
+This maps each policy to the Annex A controls and the SOC 2 criteria it is the
+written basis for. A policy is the *design*; the evidence that it *operates* is
+collected by MIP-2276 and the risk register (MIP-2275), which are separate
+tasks. "Mostly" means a part of the control needs a technical or evidence item
+that is still open (the gap list in the policy).
+
+| Policy | ISO 27001:2022 Annex A | SOC 2 criteria |
+| --- | --- | --- |
+| 01 Information security | A.5.1 policies, A.5.2 roles, A.5.4 management responsibilities, A.5.8 security in projects, A.5.36 compliance with policies, A.6.3 awareness (mostly) | CC1.1, CC1.2, CC1.3, CC1.4, CC2.1, CC2.2, CC3.1 to CC3.4, CC5.3 |
+| 02 Access control | A.5.15 access control, A.5.16 identity management, A.5.17 authentication information, A.5.18 access rights, A.8.2 privileged access, A.8.3 information access restriction, A.8.5 secure authentication | CC6.1, CC6.2, CC6.3, CC6.6 |
+| 03 Change and secure development | A.5.8, A.8.4 source code access, A.8.25 to A.8.29 secure development and testing, A.8.31 environment separation, A.8.32 change management, A.8.33 test information | CC8.1, CC7.1, CC3.4, CC5.2 |
+| 04 Cryptography | A.8.24 use of cryptography, A.5.17, A.8.5 | CC6.1, CC6.7 |
+| 05 Logging and monitoring | A.8.15 logging, A.8.16 monitoring activities, A.8.17 clock synchronization (platform-provided), A.8.11 data masking (log redaction) | CC7.1, CC7.2, CC4.1, CC4.2 |
+| 06 Vulnerability management | A.8.8 technical vulnerabilities, A.8.7 malware (mostly: endpoint is Ken's machines), A.8.9 configuration management, A.8.19 software installation, A.5.7 threat intelligence (mostly), A.8.34 audit-test protection | CC7.1, CC7.2, CC3.2, CC4.1 |
+| 07 Vendor management | A.5.19 supplier relationships, A.5.20 supplier agreements, A.5.21 ICT supply chain, A.5.22 monitoring suppliers, A.5.23 cloud services | CC9.2, CC3.2, C1.1, P6.4 (mostly) |
+| 08 Data classification | A.5.9 inventory of assets, A.5.10 acceptable use of assets, A.5.12 classification, A.5.13 labelling, A.5.14 information transfer, A.8.10 information deletion (with 09) | C1.1, C1.2, CC6.1, P1.1 |
+| 09 Retention and deletion | A.5.33 protection of records, A.5.34 privacy and PII, A.8.10 information deletion, A.5.31 legal requirements (mostly) | C1.2, P4.2, P4.3, P5.x (mostly), CC6.5 |
+| 10 Backup and recovery | A.8.13 information backup, A.8.14 redundancy (mostly), A.5.29 security during disruption | A1.2, A1.3, CC9.1 |
+| 11 Business continuity | A.5.29, A.5.30 ICT readiness for continuity, A.8.14 | A1.1, A1.2, A1.3, CC9.1 |
+| 12 Incident response | A.5.24 planning, A.5.25 assessment, A.5.26 response, A.5.27 learning, A.5.28 evidence, A.6.8 event reporting | CC7.3, CC7.4, CC7.5, P6.3 (mostly) |
+| 13 Acceptable use | A.5.10, A.6.2 terms of employment (mostly), A.6.7 remote working, A.6.4 disciplinary (not applicable: one person), A.7.7 clear desk and screen, A.8.1 user endpoint devices | CC1.1, CC1.4, CC5.3, CC6.7 |
+
+The full Statement of Applicability (all 93 Annex A controls, applicable or
+not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
+[`CONTROLS.md`](CONTROLS.md); the risk assessment and treatment plan is
+[`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft).
+
+**Annex A controls with no policy here, settled in the Statement of
+Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
+controls, see policy 01 §5), A.5.5 and A.5.6 (contact with authorities and
+groups), A.5.11 (return of assets: no staff), A.5.30 (see 11), A.6.1 to A.6.6
+and A.6.8 (people controls: one person, so mostly not applicable and to be
+justified), A.7.x physical controls (hosting is Railway's; the office is Ken's
+home or workplace: to be justified), A.8.6 (capacity management), A.8.12 (data
+leakage prevention), A.8.20 to A.8.23 (network, web filtering: provider-side),
+A.8.30 (outsourced development: AI agents, see policy 03).
+
+## Where the facts come from
+
+Every statement below the policies was read from these on 2026-11-24 and must
+be re-checked when they change: [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md),
+[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md),
+[`../operations/SECRETS_INVENTORY.md`](../operations/SECRETS_INVENTORY.md),
+[`../operations/ALERTS.md`](../operations/ALERTS.md),
+[`../operations/BACKUP_RESTORE.md`](../operations/BACKUP_RESTORE.md),
+[`../operations/INCIDENT_RESPONSE.md`](../operations/INCIDENT_RESPONSE.md),
+[`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md),
+[`../operations/AUTH_SECURITY_PLAN.md`](../operations/AUTH_SECURITY_PLAN.md),
+and the findings note on MIP-2200 (2026-11-24). **Production values and
+console settings were not read** for this set: Railway variables, members,
+log retention, GitHub org settings and vendor console settings are marked
+`TBD (operator)` wherever a policy depends on them.

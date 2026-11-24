@@ -374,6 +374,45 @@ railway domain --service backend-flask
 > (`railway variables --service backend-flask --remove JWT_SECRET_KEY`).
 > Nothing reads it any more.
 
+#### 4.2.1 Flood limits on sockets and collab (MIP-2233)
+
+Both realtime services limit a single client on the server, because a
+client-side debounce is only a request. All values are optional environment
+variables; the defaults sit far above what the real client does, so nothing
+needs setting at deploy time. A refused connection or message is logged with its
+reason (never a token, an address or content). Set a value to `0` to switch that
+one limit off. Addresses and the failed-token cache live in memory only, so a
+restart clears them.
+
+**`backend-flask` (genos-sockets)**
+
+| Variable | Default | Limit |
+| --- | --- | --- |
+| `SOCKETS_RATE_TYPING` | `6:1` | Token bucket per socket, `burst:per_second`; `typing` over it is dropped |
+| `SOCKETS_RATE_PRESENCE_PING` | `3:0.1` | Same, `presence.ping` (about one per 30 s from a real client) |
+| `SOCKETS_RATE_HEARTBEAT` | `5:0.2` | Same, the legacy `heartbeat` |
+| `SOCKETS_MAX_CONNECTIONS_PER_USER` | `20` | Open sockets per verified user, both namespaces together |
+| `SOCKETS_MAX_CONNECTIONS_PER_IP` | `100` | Open sockets per client address |
+| `SOCKETS_BAD_TOKEN_TTL_SECONDS` | `30` | A token genos-api answered 401/403 for is refused for this long without asking again (a 5xx or timeout is never cached) |
+| `SOCKETS_TRUSTED_PROXY_HOPS` | `1` | Proxies in front of the service |
+
+**`backend-collab` (genos-collab)**
+
+| Variable | Default | Limit |
+| --- | --- | --- |
+| `COLLAB_MAX_UPDATE_BYTES` | `5242880` | Largest single client message; a bigger one closes that connection (code 1009) |
+| `COLLAB_MAX_DOCUMENT_BYTES` | `26214400` | Stored size of one document; at the cap, writes are refused and reads still work |
+| `COLLAB_CONNECTS_PER_MINUTE` | `120` | Connection attempts per address per minute, then a ban |
+| `COLLAB_CONNECT_BAN_SECONDS` | `120` | Length of that ban |
+| `COLLAB_TRUSTED_PROXY_HOPS` | `1` | Proxies in front of the service |
+
+The client address is the `X-Forwarded-For` entry the **last** trusted proxy
+appended, counted from the right (Railway's edge is one hop). If a custom
+domain or CDN is ever put in front, raise `*_TRUSTED_PROXY_HOPS` to match, or
+every client behind it shares one address and one limit. A document that hits
+`COLLAB_MAX_DOCUMENT_BYTES` can still be read and exported; raise the limit
+(and restart) if a real note needs more.
+
 ### 4.3 backend-collab
 
 ```bash
