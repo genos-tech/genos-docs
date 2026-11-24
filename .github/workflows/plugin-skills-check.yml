@@ -18,6 +18,10 @@ on:
       - scripts/test_sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
+      - scripts/test_plugin_publish_workflow.sh
+      - scripts/plugin_publish_stage.sh
+      - scripts/plugin_publish_summary.sh
+      - .github/workflows/publish-plugin.yml
       - scripts/test_plugin_hooks.sh
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
@@ -33,6 +37,10 @@ on:
       - scripts/test_sync_plugin_skills.py
       - scripts/plugin_publish_gate.sh
       - scripts/test_plugin_publish_gate.sh
+      - scripts/test_plugin_publish_workflow.sh
+      - scripts/plugin_publish_stage.sh
+      - scripts/plugin_publish_summary.sh
+      - .github/workflows/publish-plugin.yml
       - scripts/test_plugin_hooks.sh
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
@@ -68,6 +76,9 @@ jobs:
 
       - name: Test the publish gates (ref, staleness, version bump; MIP-1930)
         run: bash scripts/test_plugin_publish_gate.sh
+
+      - name: Test the publish approval gate and its stage/summary scripts (MIP-2270)
+        run: bash scripts/test_plugin_publish_workflow.sh
 
       - name: Test the release zips and the create-or-upload step (MIP-2093)
         run: bash scripts/test_plugin_release_zips.sh
