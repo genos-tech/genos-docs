@@ -12,6 +12,246 @@ tools (MIP-1151, `MCP_SERVER.md` §3.10) and the REST API behind Settings > Sche
 retention for reports (MIP-1159). Scheduled reports are **Core and up** (MIP-1213, 2026-11-08, "Plans"). Until the `schedule-tick` Railway service has its
 variables and a first heartbeat, a schedule is saved but nothing runs it (see "Running the scheduler on Railway").
 
+**What changed on 2026-11-24/25 (milestone MIP-2345):** jobs gained an opt-in "by Genos AI" mode
+(MIP-2350, [genos-api #1257](https://github.com/genos-tech/genos-api/pull/1257)); AI reports may be
+posted into shared chats, with the cost shown only to the owner (MIP-2351,
+[genos-api #1262](https://github.com/genos-tech/genos-api/pull/1262)); the HTML-note save became a
+shared service ([genos-api #1256](https://github.com/genos-tech/genos-api/pull/1256), MIP-2352); and a
+new job, `ai_dashboard`, keeps one living HTML page per dashboard
+([genos-api #1261](https://github.com/genos-tech/genos-api/pull/1261), MIP-2353). They are described in
+"Architecture at a glance" right below. The older sections of this page are corrected where they
+disagreed with the code.
+
+## Architecture at a glance (genos-api `main`, 2026-11-25)
+
+Everything in this section was checked against genos-api `main` at `efa9b28a` (2026-11-25), and
+only merged work is described as built. Work still in review is listed in "In review, not on `main`".
+This is the API side: it does not describe the screens of genos-frontend.
+
+### One run, end to end
+
+```mermaid
+flowchart TD
+    cron["Railway cron service 'schedule-tick'<br/>every 5 minutes"] --> tick["manage.py schedule_tick<br/>sync_plan, run_due, seed_pending"]
+    tick --> claim["claim each due MemberSchedule<br/>skip if over 3 h late"]
+    claim --> chat_gate{"posts to a chat AND<br/>AI is on for these params?"}
+    chat_gate -- yes --> audience["schedule_audience.problem<br/>(before any model call)"]
+    chat_gate -- no --> job
+    audience -- refused --> fail["run fails in words,<br/>nothing spent"]
+    audience -- allowed --> job
+    job["job.run(ctx, params)<br/>as the schedule's owner"] --> ai{"ai_sentences true?"}
+    ai -- no --> report["Report (plain)"]
+    ai -- yes --> gates["report_ai gates:<br/>REPORT_AI_SENTENCES, cost meter,<br/>credentials, credits, demo cap"]
+    gates -- "a gate says no" --> plain["plain Report + ai_skipped code"]
+    gates -- ok --> call["one metered model call<br/>surface 'schedule'"]
+    call --> report
+    plain --> report
+    report --> note{"job.delivers_note?<br/>(ai_dashboard)"}
+    note -- yes --> save["deliver_note: render page,<br/>html_notes.save_page"]
+    note -- no --> deliver
+    save --> deliver["schedule_delivery.deliver"]
+    deliver --> where{"deliver_channel set?"}
+    where -- no --> inbox["Inbox item type 10<br/>(report + cost block)"]
+    where -- yes --> chatmsg["chat message (report only)<br/>+ cost-only Inbox item for the owner"]
+```
+
+Code: `origin/management/commands/schedule_tick.py` (the entry point), `origin/services/schedules.py`
+(`run_due`, `_execute`), `origin/services/schedule_jobs/` (the jobs), `origin/services/report_ai/`
+(the AI part), `origin/services/schedule_delivery.py` and `origin/services/schedule_dashboard_note.py`
+(delivery).
+
+Things the runner guarantees (all in `schedules._execute` and `run_due`):
+
+- The job runs inside its own savepoint, and the delivery in a second one. A job that called a model
+  has already recorded its spend when it returns, so a delivery that fails does not roll the spend
+  record back. A job flagged `unwrapped` (only `run_skill`, a long model loop) has no savepoint at
+  all, so the record of money already charged survives a crash.
+- When a schedule posts to a chat and AI is on for its params, the audience rule is checked **before**
+  the model is called, so a person added to the chat since the schedule was saved stops the run before
+  anything is spent.
+- A run is claimed, and a claim older than 15 minutes is taken over; a run more than 3 hours late is
+  skipped and recorded (`LATE_GRACE`, `STALE_CLAIM`); three failures in a row pause the schedule
+  (`MAX_FAILURES`). A scheduled run is keyed by `(schedule, run_at)`, so a repeat after a crash
+  delivers once.
+
+### The job catalog
+
+`origin/services/schedule_jobs/__init__.py` holds the registry (`JOBS`). Each job says whether it can
+use AI (`uses_ai`, `ai_when`) and who may read its report in a chat (`share_project`, `share_team`,
+`share_chats`, `ai_in_private_chat`).
+
+| Job key | AI mode (`ai_sentences: true`) | Posted into a chat read by other people |
+| --- | --- | --- |
+| `what_to_do_today` | one short sentence under tasks whose comments or history explain their state ("AI sentences in `what_to_do_today`", below) | never: it is about the owner (Inbox, or a chat only the owner is in) |
+| `what_you_did` | none (a log) | never: about the owner |
+| `what_is_left` | a 2 to 4 sentence summary of the report | never: about the owner |
+| `project_updates` | a 2 to 4 sentence summary of the report | only if every reader of the chat is on that project |
+| `milestone_updates` | a 2 to 4 sentence summary of the report | only if every reader is on the milestone's project |
+| `team_activity` | a 2 to 4 sentence summary of the report | only if every reader is on the team (no guest, no external member) |
+| `chat_catch_up` | none (it promises never to show what was said) | only if every reader is in the group chat it names (optional `channel_id`, MIP-2348) |
+| `run_skill` | always AI (it runs a skill; offered only while `GENOS_SKILLS` is on) | only a chat the owner is in alone |
+| `ai_dashboard` | one optional summary paragraph on the page | `kind` `project` or `milestone`: as `project_updates`; `kind` `mine`: only a chat the owner is in alone |
+
+The four "summary" jobs and `ai_dashboard` share `ai_sentences` (a boolean, **absent means off**) and use
+`report_ai.narrative`, which reads only what the report already shows, so the prompt holds nothing the
+reader could not see in the card. `what_to_do_today` has its own sentence-per-task step
+(`report_ai.sentences`). Migration `0267` pinned an explicit `true` on the `what_to_do_today` schedules
+that existed when AI became opt-in (MIP-1969), so they kept their behaviour.
+
+The client shows the choice as a "Scheduled job" / "Scheduled job by Genos AI" mode
+([genos-frontend #1351](https://github.com/genos-tech/genos-frontend/pull/1351), MIP-2349); the API is
+unchanged by it, and the job catalog (`schedule_views`) tells the client which jobs are `usesAi`.
+
+### AI mode: switches, credits and the cost meter
+
+```mermaid
+flowchart LR
+    on["ai_sentences = true<br/>(the member's choice, per schedule)"] --> s1["1. REPORT_AI_SENTENCES<br/>operator switch, off unless true"]
+    s1 --> s2["2. AI_COST_METER on<br/>no unrecorded spend, ever"]
+    s2 --> s3["3. model credentials<br/>present in this process"]
+    s3 --> s4["4. credit_block<br/>the member still has AI credits"]
+    s4 --> s5["5. demo_block<br/>demo visitor's daily cap"]
+    s5 --> go["one metered call<br/>effort = low / medium / high"]
+```
+
+Code: `origin/services/report_ai/llm.py` (`preflight`, `credit_block`, `demo_block`, `complete`),
+`effort.py`, `narrative.py`, `sentences.py`, `estimate.py`.
+
+- **The only `REPORT_AI_*` switch on `main` is `REPORT_AI_SENTENCES`.** It gates the AI part of every
+  scheduled report, the sentence-per-task and the summary alike, and it is **off unless set to true**:
+  merging code never spends. A second switch for dashboards (`REPORT_AI_DASHBOARDS`) is in review (below);
+  it does not exist on `main`, so a dashboard with AI on is gated by `REPORT_AI_SENTENCES` today.
+- **No gate ever fails a run.** Each one makes the run a plain report and sets `ai_skipped` to a code:
+  `operator_off`, `cost_meter_off`, `model_unavailable`, `no_model_for_level`, `call_failed`,
+  `no_credits`, `demo_limit` (`report_ai.llm`), or `cached` when the same prompt was already answered.
+  The card says "No AI used"; only `no_credits` is shown to the member with its reason.
+- **Credits.** `surface=schedule` is in `billable_surfaces` of `apis/credit_policy.yaml` (decided
+  2026-11-22, MIP-1960): a run that made the model call posts one charge, like any other AI use. At zero
+  credits (when credits are the limit, `credit_ledger.credits_authoritative()`) the call is skipped and
+  the plain report says so. An unreadable balance fails open (the call may go ahead).
+- **The cost meter.** Every call goes through `metered_request(surface="schedule")`, so each
+  `AiSpendEvent` and the `AiRequestCost` row carry the surface and the effort. A job that can use AI must
+  name the request that paid (`Report.ai_request_id`) or say why it spent nothing (`ai_skipped`); if it
+  names neither, `inbox_ai.require_cost` raises and **nothing is filed or posted**. The cost is stored as
+  the `ai` block on the Inbox item (`item_optionals["ai"]`, never in `item_body`, which a model can read).
+  Spend purposes are `report_sentences` and `report_narrative`.
+- **Effort.** A schedule's `ai_effort` (`low`, `medium`, `high`, or blank for the job's default) picks
+  the model rung and a thinking budget of 0, 0 or 512; it is held to the plan's ceiling. The default is
+  `low` for the four summary jobs, the dashboard and `what_to_do_today`, and `medium` for `run_skill`.
+  The cost estimate in the catalog is computed from prompt size and catalog prices; no model is called
+  to make it (`estimate.py`).
+- **"Run now"** on a job that spends AI is limited to 3 a day per schedule (`AI_RUN_NOW_PER_DAY`).
+
+### Delivery and who may read what
+
+`schedule_delivery.deliver` is the one function the runner calls:
+
+- **Inbox (default).** One Genos-report item (type 10) for the owner, with the report and, when AI was
+  used, the cost block. Owner only.
+- **A chat (`deliver_channel`, MIP-1420).** The report is posted as one author-less message (no push, no
+  ring). The audience rule is `origin/services/schedule_audience.py`, run when the schedule is saved and
+  before every run:
+
+```mermaid
+flowchart TD
+    start["report for a chat"] --> basic{"chat is a group or project chat,<br/>not archived, not external,<br/>not a public group chat?"}
+    basic -- no --> refuse["refused in words"]
+    basic -- yes --> alone{"only the owner reads it?"}
+    alone -- yes --> okay["allowed (as private as the Inbox)"]
+    alone -- no --> skill{"run_skill with AI on?"}
+    skill -- yes --> refuse
+    skill -- no --> kind{"which kind of job?"}
+    kind -- "about the owner" --> refuse
+    kind -- "project / milestone / dashboard of a project" --> proj["allowed if every reader<br/>is on that project"]
+    kind -- "team_activity" --> team["allowed if every reader<br/>is on the team"]
+    kind -- "chat_catch_up" --> grp["allowed if every reader is<br/>in the chosen group chat"]
+```
+
+  An AI part does **not** change who may read a report: it follows the rule of its own kind (MIP-2351).
+  The one exception is `run_skill` (it runs on the owner's own skills and data), which goes only to a chat
+  the owner is in alone. Refusals say "not everyone", never who.
+- **Cost is owner-only ([genos-api #1262](https://github.com/genos-tech/genos-api/pull/1262)).** The chat
+  message never carries a cost line. After the message, in the same transaction, `_file_cost` files a
+  cost-only Inbox item for the owner (text of the form `Posted in CHAT. Only you see this cost. AI usage:
+  0.12 credits.`, plus the `ai` block), and the cost is kept on the schedule's `last_result["ai"]`, so Plan & usage, the
+  one-click switch and the daily limit on hand-made runs see it as before. No push.
+- **If the chat changed while the model ran** (someone joined it, the owner left), the report that
+  already cost something is filed in the Inbox with its cost instead of being posted, so the spend is
+  never lost (`deliver`).
+- A quiet scheduled run files and posts nothing, unless it paid for AI (MIP-1417, below).
+
+### The shared HTML save service and the `ai_dashboard` job
+
+```mermaid
+flowchart LR
+    mcp["MCP tool save_html_note<br/>(needs HTML_NOTES)"] --> svc["services/html_notes.save_page"]
+    dash["ai_dashboard delivery<br/>schedule_dashboard_note.deliver_note"] --> svc
+    svc --> checks["plan limits: size, note count,<br/>saves per hour, monthly note quota<br/>access, archived check"]
+    checks --> scan["page scan (advice, not a boundary)"]
+    scan --> store["note + NoteHtmlRevision<br/>keeps the last 20 revisions"]
+    store --> push["push_note_body_now<br/>(replace only: refresh an open editor)"]
+```
+
+- **`html_notes.save_page(args, ctx)`** ([genos-api #1256](https://github.com/genos-tech/genos-api/pull/1256),
+  MIP-2352) is the create-or-replace core that used to live in the MCP tool. The tool is now a thin wrapper
+  that checks the `HTML_NOTES` switch and calls it. The service itself does not read that switch, so a
+  caller inside the API (the dashboard delivery) is not blocked by the MCP feature flag. Order: the plan
+  first (Free gets a suggestion and nothing is stored: HTML notes are Core and up), then size and title,
+  then access, the monthly note quota, the count of HTML notes, the hourly rate, and only then the scan.
+  Core: 512 KB per page, 100 HTML notes, 30 saves an hour; Pro and up: 1 MB, 500, 60
+  (`html_note_limits.HTML_NOTE_LIMITS`, the one table). Replacing never converts an ordinary note.
+- **`ai_dashboard`** ([genos-api #1261](https://github.com/genos-tech/genos-api/pull/1261), MIP-2353): `kind`
+  `milestone`, `project` or `mine` (my progress); `period` `week`, `month`, `quarter` or `year`, which is
+  a **data window** of 7, 30, 91 or 365 days and not a new recurrence; an optional `focus`; and
+  `ai_sentences`. The job reads the numbers through the agent's own summary tools (`get_milestone_summary`,
+  `get_project_summary`, `get_my_throughput`) and returns a normal `Report` plus a `dashboard`. The page is
+  rendered by the server (`services/dashboard_page.py`): everything a person or the model wrote is
+  HTML-escaped, there is no script and no network, the charts are inline SVG with an `aria-label`, and the
+  model only adds the escaped summary paragraph.
+- **`deliver_note`** (`schedule_dashboard_note.py`) runs before `deliver`. The first run creates one
+  personal HTML note for the owner; every later run **replaces** its page (20 revisions kept), so a
+  dashboard is one living note. Its id lives in the server-set `MemberSchedule.output` (migration `0293`,
+  never in `params`, so a member cannot point a schedule at someone else's note). The run is keyed by
+  `(schedule, run_at)`: a repeated tick saves once, "Run now" replaces on each press. The Inbox item or chat
+  message then carries a link to the note.
+- **Failure modes.** A note that was deleted, or that its owner can no longer open, **pauses** the
+  schedule with `paused_reason = "note"`; resuming makes a new note. A plan limit or a refused save fails
+  the run with the service's own sentence. A Free member cannot save the schedule at all
+  (`ai_dashboard._check_params`).
+- **What the page may name** is limited to tasks the owner may open (`visible_tasks`). Narrowing that to
+  what every reader of the note may open is in review (MIP-2354, below), so until it merges, treat a
+  dashboard note that is shared as showing the owner's view.
+
+### The `schedule-tick` cron and its variables
+
+- **Service:** `.railway/railway.ts`, `schedule-tick`, cron `*/5 * * * *`, 0.5 CPU, 500 MB, restart policy
+  `NEVER`. Start command: `sh /app/railway-schedule-tick-entrypoint.sh --heartbeat schedule-tick`. The
+  entrypoint decodes `GEMINI_SA_BASE64` into the file `GEMINI_SERVICE_ACCOUNT_FILE` names (a Railway
+  variable cannot hold a file) and then `exec`s `manage.py schedule_tick`. It runs no migrations and no
+  OpenSearch setup. The heartbeat is registered in `CRON_SCHEDULES` at 20 minutes.
+- **Variables declared in `railway.ts` (all `preserve()`, so they must exist on the service first):**
+  `ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`, `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`,
+  `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`, `LOG_FORMAT`; the calendar's `GOOGLE_OAUTH_CLIENT_ID` and
+  `GOOGLE_OAUTH_CLIENT_SECRET`; the AI part's `REPORT_AI_SENTENCES`, `AI_COST_METER`, `GEMINI_USE_VERTEX`,
+  `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`, `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE`;
+  and the web push keys `WEBPUSH_MEDIA_BASE_URL`, `WEBPUSH_VAPID_ADMIN_EMAIL`, `WEBPUSH_VAPID_PRIVATE_KEY`,
+  `WEBPUSH_VAPID_PUBLIC_KEY`.
+- **Not declared yet:** `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`. The dashboard save pushes the new
+  page into an open editor through genos-collab (`push_note_body_now`); without these two on `schedule-tick`
+  the note is saved but an open editor does not refresh after a scheduled run. They are added by
+  [genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267) (in review).
+- **The AI part is off in a scheduled run unless the variables are really set**: the tick then files a plain
+  report with `ai_skipped` `operator_off`, `cost_meter_off` or `model_unavailable`. Turning it on is a
+  decision to spend, so it is made by the operator: see "Turning on AI sentences for scheduled runs".
+
+### In review, not on `main`
+
+| PR | What it adds |
+| --- | --- |
+| [genos-api #1265](https://github.com/genos-tech/genos-api/pull/1265) (MIP-2354) | a dashboard shows only what **every** reader of its note may open; optional `save_to` / `folder_id` choose where a new note lands |
+| [genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267) (MIP-2355, draft) | a dashboard chat notice with a note link; the `REPORT_AI_DASHBOARDS` switch; the collab variables on `schedule-tick` |
+| [genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268) (MIP-2358, draft) | `create_my_schedule` / `update_my_schedule` accept `deliver_chat_id`, `save_to`, `folder_id` for dashboards |
+
 ## What a schedule is
 
 A member's own rule: **run this job at this local time on these days**, for
@@ -127,7 +367,7 @@ whether it spends AI usage, and a test fails when a new one appears that is not 
 | Producer | Item type | AI? | What "turn off" does |
 | --- | --- | --- | --- |
 | Genos digest (retired, MIP-1968) | 6 | Nothing files it any more; items already delivered keep their cost line | none: the card shows no switch, and `off/` / `on/` answer 404 "retired" |
-| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai` and the run used it: `what_to_do_today`'s AI sentences (MIP-1210; the member can turn them off, and a run that asked no model is filed plain) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
+| Scheduled report (`schedule_delivery`) | 10 | Only when its job says `uses_ai`, the member turned `ai_sentences` on and the run used it: `what_to_do_today`'s sentences (MIP-1210), the summary of `project_updates`, `milestone_updates`, `team_activity`, `what_is_left` and `ai_dashboard` (MIP-2350, MIP-2353), and `run_skill` (always AI). A run that asked no model is filed plain. A report posted in a chat files a cost-only item for the owner (MIP-2351) | pauses that schedule (`paused_reason` `manual`), **whether or not it used AI** (MIP-1234) |
 | Requests, ownership claims, notices, to-do and message reminders | 0-5, 7-9 | No | n/a |
 | Agent run completion notice | none | A web push after the member's own ask, not an Inbox item | n/a |
 
@@ -511,14 +751,18 @@ read/unread toggle and Mark all as read: see `chat/inbox-read-state.md`.)
 
 ## The jobs
 
-Built-in, nothing written to the workspace, and no model except the one optional AI part of
-`what_to_do_today` ("AI sentences", below). Each reads
+Built-in. Nothing is written to the workspace by a job itself (the one thing a run writes is the
+dashboard note, saved by the delivery step: "The shared HTML save service and the `ai_dashboard`
+job"), and no model is called unless a member turned the AI part on (`ai_sentences`, off by default;
+see the job catalog above for which jobs offer it). The table below lists the first jobs in detail;
+`team_activity`, `chat_catch_up`, `run_skill` and `ai_dashboard` are summarized in the catalog above and
+described in their own module docstrings (`origin/services/schedule_jobs/`). Each reads
 through the briefing's own sections (`services/briefing.py`), so it follows the same access
 rules as the briefing in Claude and in the app.
 
 | Key | Parameters | Report |
 | --- | --- | --- |
-| `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional), `ai_sentences` (boolean, default **on**; false = the plain report) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others (tasks blocked by others, and the tasks you made and handed to someone, with who has them, at most 8 and a count of the rest: MIP-1538); Gone quiet. Empty sections are left out |
+| `what_to_do_today` | `changed_hours` (1-168, default 24), `project_id` (optional), `ai_sentences` (boolean, default **off** since MIP-1969; true = AI sentences) | Start with; Overdue; Due today; To-dos for today and left over; On your calendar; Waiting on you; Changed in the last N hours; You are waiting on others (tasks blocked by others, and the tasks you made and handed to someone, with who has them, at most 8 and a count of the rest: MIP-1538); Gone quiet. Empty sections are left out |
 | `what_you_did` | `day` (`today` or `yesterday`, default today) | Tasks (changes and comments with the time of day); Notes edited; To-dos finished; Messages sent (counted per chat, never quoted). A day with nothing saved says so |
 | `what_is_left` | `days` (1-31, default 7) | "What is left from last week": Still open from last time (tasks you worked on that are not closed), Closed after your work, To-dos left unfinished (earlier than today; today's belong to `what_to_do_today`). Read from what you did, as in `what_you_did`; nothing saved says so |
 | `milestone_updates` | `milestone_id` (required), `hours` (1-720, default 168) | One milestone: Where it stands (counts by status, overdue, due date); Changed in the last N hours (by anyone, on tasks you may open); Ready to start; Waiting on blockers. Read through `get_milestone_summary`, so you must be in the milestone's project: one you cannot open **fails the run with the sentence** ("not found", "not a member of that project"), it never reads as an empty milestone. A task you may not open is not named, and a list that dropped one gives no "and N more" |
@@ -576,18 +820,20 @@ agent evals).
 - **Spend survives a failed delivery.** The runner runs the job and the delivery as two savepoints, so a
   delivery that raises after a paid call does not roll back its `AiSpendEvent` / `AiRequestCost` rows
   (a test pins it).
-- **Billing.** `surface=schedule` is not in the credit policy's `billable_surfaces`, so a report's AI
-  is metered and shown on the item (the cost and "0 deducted") but not charged, like the digest.
-  Billing it is a product decision (Ken said members pay for AI reports: that is the plan gate today).
+- **Billing.** `schedule` IS in the credit policy's `billable_surfaces` (`apis/credit_policy.yaml`,
+  decided 2026-11-22, MIP-1960): a run that made the model call posts one charge, and a member with no
+  credits left gets a plain report ("Credits" in "AI mode: switches, credits and the cost meter").
+  (Earlier text here said it was metered but not charged; that was true before MIP-1960.)
   `monthly_ceiling_usd` in `credit_policy.yaml` is a policy number only; nothing enforces it.
 - **"Run now" on an AI report** is limited to 3 a day per schedule that actually spent AI (a press that
   used the cache or no model is not counted; a scheduled run is not counted), then answers 400 with a
   sentence saying so and how to lift it (turn the AI sentences off). A plain job's "Run now" is
   unchanged.
-- **Member parameter default on** (`ai_sentences` absent = on): schedules exist only for Core and up,
-  who pay for AI reports; the cost is on every item and the item has its one-click off; a member can
-  switch it off in the schedule's params. Once the operator switch is on, existing "Morning plan"
-  schedules go from plain to AI.
+- **Member parameter default off** (`ai_sentences` absent = off, MIP-1969; `report_kit.ai_sentences_on`
+  is true only for an explicit `true`). Until then it was on; migration `0267` gave the schedules that
+  existed an explicit `true`, so they kept what they did, and new schedules start plain. The cost is on
+  every AI item and the item has its one-click off. (An earlier version of this page said the default was
+  on; the code says off.)
 
 **Held rows cost nothing.** MIP-1211 decides which task rows are listed before the AI step runs, and
 only listed rows are put in the prompt, so a row held back as unchanged or quieted is never sent.
@@ -846,14 +1092,18 @@ section needs the Google OAuth client to refresh the member's token, MIP-1333) a
 ### What the service is and what it needs
 
 - **Definition:** `.railway/railway.ts`, service `schedule-tick`, cron `*/5 * * * *`, start command
-  `python /app/manage.py schedule_tick --heartbeat schedule-tick`, 0.5 CPU, 500 MB, restart policy
+  `sh /app/railway-schedule-tick-entrypoint.sh --heartbeat schedule-tick` (the entrypoint decodes the
+  model key, then runs `schedule_tick`), 0.5 CPU, 500 MB, restart policy
   `NEVER`. Merging the code does not create or change the service: after the change is on `main`, from
   the genos-api checkout run `railway config plan`, review it, then `railway config apply` (see
   `.railway/README.md`, "Adding a cron").
 - **Variables it has:** the eight every Django cron needs (`ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`,
   `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`,
   `LOG_FORMAT`; without the two encryption key sets a member's data cannot be read) plus
-  `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (the calendar).
+  `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (the calendar), the AI and model variables
+  (`REPORT_AI_SENTENCES`, `AI_COST_METER`, `GEMINI_*`) and the four `WEBPUSH_*` keys. The full list is in
+  "Architecture at a glance", "The `schedule-tick` cron and its variables". `COLLAB_INTERNAL_URL` and
+  `COLLAB_INTERNAL_SECRET` are not declared on `main` yet (in review, genos-api #1267).
 - **How to add a variable to a cron (the rules that are easy to get wrong):**
   1. **Set it on the service as a reference** to the API service's value, so no secret is copied:
      `railway variables --service schedule-tick --set 'NAME=${{backend-django.NAME}}' --skip-deploys`.
@@ -869,11 +1119,14 @@ section needs the Google OAuth client to refresh the member's token, MIP-1333) a
 
 ### Turning on AI sentences for scheduled runs (optional, spends AI credits)
 
-Today the AI step is off everywhere: reports say "No AI used" and nothing is spent. A scheduled
-(tick) run that would use AI is a plain report and records why in `last_result.ai_skipped`
-(`cost_meter_off` or `model_unavailable`); it never fails and never spends. Turning it on is a decision
-to spend, so it is made on purpose, after the cost measurement is approved (MIP-1210). To make the tick
-write AI sentences:
+The AI step is off unless the operator switch `REPORT_AI_SENTENCES` is true, and a member also has to
+choose AI mode on the schedule. Otherwise reports say "No AI used" and nothing is spent. A scheduled
+(tick) run that would use AI but cannot is a plain report and records why in `last_result.ai_skipped`
+(`operator_off`, `cost_meter_off` or `model_unavailable`); it never fails and never spends. Turning it
+on is a decision to spend, so it is made on purpose, after the cost measurement is approved (MIP-1210).
+Steps 1 and 2 below are already done in `.railway/railway.ts` (the model and meter variables are
+declared, and the start command goes through the entrypoint); what remains per environment is that the
+variables exist on the service with real values. To make the tick write AI sentences:
 
 0. Set `REPORT_AI_SENTENCES=true` on every service that should write them: the API service (for "Run
    now") and `schedule-tick` (for scheduled runs).
@@ -923,7 +1176,8 @@ logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
   not inside one, so one slow job can overrun the tick. Jobs must be fast reads.
 - **At-least-once after a crash.** A tick that dies mid-run leaves its claim; it
   is taken over after 15 minutes and the job may run a second time. Jobs only
-  read, and the Inbox delivery tolerates a repeat (below).
+  read, and the Inbox delivery, the chat delivery and the dashboard note save each tolerate a repeat
+  (keyed by schedule and `run_at`).
 - **No catch-up.** A missed run is never replayed; one more than 3 hours late is
   skipped and recorded.
 - **Reports are kept 30 days, at most 60 per schedule** (above); a member who wants one
