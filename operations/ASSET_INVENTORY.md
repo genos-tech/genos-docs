@@ -106,10 +106,10 @@ is Cloudflare. Confirm whether that is one login or two.
 
 | Store | Owner | Holds | Sensitivity | Encryption | Reachable from internet? |
 | --- | --- | --- | --- | --- | --- |
-| Postgres `origin` | Ken | Users, teams, chats, tasks, notes, billing state, API keys (SHA-256 hashes), OAuth tokens (Fernet), audit log, every collaborative document (`yjs_documents`), AI usage ledger | **High**. Content is plaintext; PII columns are Fernet-encrypted (MIP-619) | In transit: TLS 1.2+. At rest: app-level for PII only; Railway volume encryption `TBD` (MIP-756) | No (proxy deleted) |
+| Postgres `origin` | Ken | Users, teams, chats, tasks, notes, billing state, API keys (SHA-256 hashes), OAuth tokens (Fernet), audit log, every collaborative document (`yjs_documents`), AI usage ledger | **High**. Content is plaintext; PII columns are Fernet-encrypted (MIP-619) | In transit: TLS 1.2+. At rest: app-level for PII only; Railway states AES-256 at rest for volumes and backups (docs.railway.com/enterprise/security, read 2026-11-24; not audited, SOC 2 report requested: `RAILWAY_ATTESTATION_REQUEST.md`) | No (proxy deleted) |
 | Redis | Ken | Caches, throttle counters, presence | Medium (cached responses) | TLS to public hosts only; private network otherwise. At rest `TBD` | No (proxy deleted) |
 | OpenSearch | Ken | Search index of tenant content | **High** (plaintext content) | TLS on HTTP and transport; auth required (MIP-721). Certs expire (date `TBD`, see `SECRETS_INVENTORY.md`) | No |
-| Media volume | Ken | User uploads | **High** | None at app level; Railway `TBD` | Through the api only, per-file ACL |
+| Media volume | Ken | User uploads | **High** | None at app level; Railway states AES-256 at rest (2026-11-24, see Postgres row) | Through the api only, per-file ACL |
 | Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Any project member |
 | Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM, `TBD` |
 | Off-Railway backup | Ken | **Does not exist yet** (MIP-773, Blocked on a location decision) | n/a | n/a | n/a |
