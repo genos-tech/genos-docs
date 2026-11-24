@@ -10,25 +10,9 @@ resetting two-step verification hands the account to whoever asks, so the comman
 the reset and records it, and **this page decides who may ask**. No answer to "prove
 identity how?" is a social-engineering hole.
 
-## Decision for Ken (open: this PR stays DRAFT until you confirm)
+## Rule (decided by Ken, 2026-11-24)
 
-How does support prove the person is the account holder before running the reset? The
-steps below use **Option A**. If you pick B or C, only §2 changes.
-
-| | Rule | Strong when | Weak when | Cost |
-| --- | --- | --- | --- | --- |
-| **A (recommended)** | A reply **from the address on file** to a message we send there, **plus one fact only the owner can know** that support checks inside Genos (for example the title of a recent private task or note they made, or the name of a team they belong to and when they joined). Two independent proofs, no call needed. | The attacker has the password but not the mailbox (the usual case: a reused password). | The attacker has the mailbox too. Then they can already reset the password, so two-step verification was the only thing left; the shared fact is the second barrier. | A few minutes by email, works across time zones. |
-| **B** | A. **Plus a live video call** where the person shows a government ID matching the name on the account, for **admin or owner** accounts (people who can reach other people's data). Members stay on A. | Takeover of a high-privilege account. | Needs a second person on our side to be sure the ID is real; we are one operator today. | Slow; a call for every admin. |
-| **C** | **Reset only by the team owner or admin** for members of a team, and only the owner of the account itself needs A. Support never decides alone for a member. | Teams where an admin knows the member. | A personal account has no admin; an owner locked out has nobody. | Needs an in-app path that does not exist yet. |
-
-Why A: it is the proportionate rule for one operator. It costs the account holder little,
-it needs the attacker to beat two unrelated barriers, and it can be run today without new
-code. B adds a call only where the damage is largest; consider it once there is a second
-operator ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §1, and the single-operator gap in
-`compliance/11-business-continuity.md`).
-
-Whichever you pick, record it in a "Decision: ..." note on
-[#MIP-2291](task:3383) and replace this section with the one-line rule.
+**Rule A:** reset only when the request comes from the address on file **and** the person correctly answers one account fact that support checks inside Genos (§2). Reasons and the alternatives not chosen (B: plus a video call with ID for admins and owners; C: reset by the team admin): [#Decision: lost-phone 2FA reset identity proof = rule A](note:task:336). Revisit B or C when there are admin accounts outside Ken's team.
 
 ## 1. When this applies, and when it does not
 
@@ -46,7 +30,7 @@ did not make, a request that does not match what we know), **do not reset**: tre
 an incident ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §3) and, if needed, cut the
 account off (§5.2 there).
 
-## 2. Prove identity first (Option A)
+## 2. Prove identity first (rule A)
 
 Never reset from a chat message, a social profile, a phone number, or an email that arrives
 from a different address. Do all of it in order:
@@ -67,7 +51,7 @@ from a different address. Do all of it in order:
 5. **Both must match**, from the same mailbox, within 24 hours. One wrong answer: do not
    reset, do not hint; ask a second, different fact once. A second wrong answer ends the
    request: tell them to write again after thinking it over, and note it (§6).
-6. Under Option A the rule is the same for every role; the `--reason` says whether the
+6. Under rule A the rule is the same for every role; the `--reason` says whether the
    person is a member or a team owner or admin.
 
 Keep the proof out of the audit row: only the *method* goes in `--reason` (§4).
