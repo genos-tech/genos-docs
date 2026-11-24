@@ -18,7 +18,7 @@ existing `/security` page (`https://genosai.dev/security#policy`), added by the
 draft genos-frontend PR. The wording below and the page copy are the same text;
 change both together.
 
-**To fill before publishing (Ken).** The 制定日 line: the date Ken approves it.
+**制定日 (date established).** 2026-11-24, the day Ken and counsel approved the policy.
 The sample also has a company name and a representative: Genos is run by a sole
 proprietor, and the page does not name the operator, so the text says "the
 operator of Genos" / 「Genos の運営者」; the legal notice page (`/legal`) carries
@@ -45,7 +45,7 @@ the name. If counsel wants the name on the policy, add it there.
 > **5. 違反及び事故への対応**
 > 当社は、情報セキュリティに関わる法令違反、契約違反及び事故が発生した場合には、手順に従って適切に対処し、必要に応じて影響を受けるお客様にお知らせし、再発防止に努めます。
 >
-> 制定日：【Ken が承認した日】
+> 制定日：2026年11月24日
 
 ## English
 
@@ -63,7 +63,7 @@ the name. If counsel wants the name on the policy, add it there.
 >
 > **5. Violations and incidents.** If a violation of law or contract, or an incident, occurs, the company handles it by procedure, informs the customers affected where appropriate, and works to prevent it from happening again.
 >
-> Established: [date Ken approves it]
+> Established: 24 November 2026
 
 ## Where each statement comes from
 
