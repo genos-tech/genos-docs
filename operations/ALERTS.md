@@ -12,6 +12,7 @@ alert go dead.
 | `Cron … failed`, `Cron … hasn't succeeded for …`, `Cron … has never succeeded`, `The outside uptime probe hasn't checked in` | [Cron failed or missed](#cron-failed-or-missed) |
 | `10+ server errors in 60 s` | [Server errors](#server-errors) |
 | `OpenSearch … certificate expires in …`, `… no longer verifies` | [Certificate expiring](#certificate-expiring) |
+| `OpenSearch disk is N% full`, `OpenSearch heap has been over N%`, `OpenSearch index holds N documents` | [OpenSearch capacity](#opensearch-capacity) |
 | A failed `uptime` run in genos-frontend | [Uptime](#uptime) |
 
 ---
@@ -257,6 +258,41 @@ variables are missing there.
 
 The public certificates (genosai.dev and the other hosts) are the uptime
 probe's: see below.
+
+---
+
+## OpenSearch capacity
+
+**`OpenSearch disk is N% full`**, **`OpenSearch heap has been over N% for M
+checks`**, **`OpenSearch index holds N documents`** (MIP-2385). Checked on
+every `ops-alert-tick` run (5 minutes) from the node's own stats and a count
+of the search alias. Limits, all optional variables on `ops-alert-tick`:
+
+| Alert | Variable | Default |
+| --- | --- | --- |
+| Disk used | `OPS_OPENSEARCH_DISK_PERCENT` | 70 |
+| JVM heap used, sustained | `OPS_OPENSEARCH_HEAP_PERCENT` / `OPS_OPENSEARCH_HEAP_TICKS` | 80 / 3 checks (15 min) |
+| Documents in the index | `OPS_OPENSEARCH_DOC_LIMIT` | 150000 |
+
+Why it exists: 1536-dimension float vectors take about 6 KB each, so the
+index grows with the corpus (about 2k chunks a day lately, 100k documents by
+February 2027). The fix needs a reindex and an eval, so the alert is the lead
+time. Each alert resolves by itself once the reading is back under its limit.
+
+1. **Look first:** is it real growth or leftovers? Deleted documents (the daily
+   `opensearch-maintenance` cron expunges above 5%), chunks of deleted teams,
+   a runaway re-index.
+2. **Next step for disk or documents:** either fp16 quantization of the
+   vectors (halves vector memory and disk, needs a reindex and the retrieval
+   eval) or a bigger Railway volume and node. A bigger volume alone is the
+   cheap stopgap for disk.
+3. **Next step for heap:** a bigger node (the heap is half the container
+   memory), or quantization as above.
+4. Never run the reindex inside a production web container: use a cron or
+   a dedicated service.
+
+If the tick says `Not checked: OpenSearch capacity`, it can't reach the node
+(the reindexer's failures say so too) or the node reported no stats.
 
 ---
 
