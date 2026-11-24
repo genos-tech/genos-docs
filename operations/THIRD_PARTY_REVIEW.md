@@ -22,6 +22,8 @@ still needs it. Written for MIP-729.
   filter to names, and never paste the output.
 - "Needed?" is a recommendation for the operator to confirm, not a decision.
 
+**Vendor terms, retention, training and the live providers are in [`SUBPROCESSORS.md`](SUBPROCESSORS.md) (2026-11-24). This page keeps the code-level data flows.**
+
 Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §5,
 [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).

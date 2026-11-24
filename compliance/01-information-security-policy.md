@@ -1,0 +1,95 @@
+# 01. Information security policy
+
+> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> Index and control map: [`README.md`](README.md).
+
+## 1. Purpose and scope
+
+Protect the confidentiality, integrity and availability of customers' content
+(messages, tasks, notes, files, AI history), their personal data, and the
+credentials and systems that hold them. Scope is in the [`README`](README.md):
+the four services, their Railway production environment, six GitHub repos,
+and the accounts and processors in the inventories.
+
+## 2. Roles
+
+| Role | Who | Does |
+| --- | --- | --- |
+| Owner, incident lead, engineer, approver | Ken | Holds every console login. Sets and approves policy. Reviews and merges every change. Decides whether to tell customers. Decides money, legal and publishing questions |
+| AI agents (coding, review, operations) | Run on Ken's machines | Draft code, docs and reviews inside a git worktree and open pull requests. They never merge, never write to production without Ken's explicit go, never print secrets. See policy 03 §4 |
+| Legal / privacy advisor | `TBD (operator)` | Counsel reviews customer-facing wording and breach questions (policy 12 §6) |
+| Backup operator | **None** | Open gap: nobody else can rotate a secret, restore the database or take Genos offline (MIP-2248, MIP-773) |
+
+## 3. Principles
+
+1. **Fail closed.** The API denies by default (DRF `IsAuthenticated`, JWT only;
+   API keys work only under `/api/public/`), and production refuses to boot on
+   development keys, a wildcard CORS entry or a wildcard `ALLOWED_HOSTS`.
+2. **Least data.** Do not collect, send to a processor or keep personal data
+   that is not needed (policy 08, 09). Every AI call is a data transfer and a cost.
+3. **Tenant isolation is a control, not a feature.** Every route is guarded by
+   `scope_guards`, and CI fails any unguarded route.
+4. **Secrets live in Railway variables, never in a repo, a log, a ticket or an
+   agent transcript.** Names only in documents (policy 04).
+5. **Changes go through a reviewed pull request with required checks** (policy 03).
+6. **Say what is true.** Documents state gaps and task numbers instead of
+   claiming controls that do not run.
+
+## 4. Risk management
+
+Risks are recorded in the risk register and control map (MIP-2275, not yet
+written), seeded from [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md)
+and the findings note of 2026-11-24 on MIP-2200. The owner re-ranks open risks
+at least quarterly and when an incident or a vendor disclosure changes them.
+The ranked gap list is the working backlog: the milestone MIP-2200.
+
+## 5. Segregation of duties (compensating controls)
+
+One person cannot review their own work in the usual sense. Until a second
+person exists, these stand in, and an auditor can verify each:
+
+- Required status checks on `genos-api` and `genos-frontend` default branches
+  (tests, `pip-audit` or `npm audit`, `gitleaks`, build, `migration-leaf`),
+  with force-push and branch deletion forbidden
+  ([`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4).
+- AI-agent pull requests are authored by the agent and merged only by Ken.
+- `SecurityEvent` rows are append-only; alert emails go to the owner
+  ([`../operations/ALERTS.md`](../operations/ALERTS.md)).
+- Production changes through an agent need Ken's explicit go each time.
+
+Known weakness: the repository Admin role can bypass the pull-request rule,
+the rule needs 0 approvals, and the private repos (`genos-sockets`,
+`genos-collab`, `genos-platform`, `genos-docs`) have no ruleset on the current
+GitHub plan (MIP-2272).
+
+## 6. Awareness
+
+Ken reads the runbooks above when they change and runs the yearly incident
+exercise (policy 12 §5). Every agent brief carries the standing security rules
+(no secrets in output, no production writes, never merge). Customers and
+members are told about their own controls in the product (Security log,
+API-key notices) and in the privacy policy, which counsel approves.
+
+## 7. Compliance and exceptions
+
+Legal and contractual duties are tracked with counsel (the legal drafts in
+[`../legal/`](../legal/)). An exception to any policy is written down: what,
+why, who approved (Ken), when it ends. Exceptions are a dated comment on the
+task of the affected policy.
+
+## 8. Known gaps
+
+| Gap | Task |
+| --- | --- |
+| Risk register, control map and Statement of Applicability | MIP-2275 |
+| Evidence collected on a schedule | MIP-2276 |
+| No second operator; recovery codes not escrowed | MIP-2248, MIP-773 |
+| MFA status of every console not recorded | MIP-2280, MIP-771 |
+| Branch rulesets missing on private repos | MIP-2272 |
+| Certification path decision (money) | MIP-2277 |
+
+## 9. Evidence
+
+[`../operations/`](../operations/) runbooks; CI workflows in each repo's
+`.github/workflows/`; `.github/dependabot.yml`; `SecurityEvent` model and
+Settings → Security log; the findings note on MIP-2200.

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Stage the outgoing plugin tree into a checkout of the public plugin repo (MIP-2270).
+# Used by BOTH jobs of publish-plugin.yml, so the diff a reviewer approves is built by the same code
+# that publishes. It only writes files into <public-dir>; it never commits or pushes.
+#
+# Usage: bash scripts/plugin_publish_stage.sh <public-dir>
+# Run from the genos-docs checkout root.
+set -euo pipefail
+
+public=${1:?usage: plugin_publish_stage.sh <public-dir>}
+[ -d "$public" ] || { echo "::error title=stage::$public is not a directory"; exit 1; }
+
+mp="$public/.claude-plugin/marketplace.json"
+python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
+    mkdir -p "$public/plugins/$name"
+    rsync -a --delete --exclude README.md --exclude '.DS_Store' \
+        "plugins/$dir/" "$public/plugins/$name/"
+    # Keep the marketplace entry in step with plugin.json (single source of truth for the version).
+    if [ -f "$mp" ]; then
+        bash scripts/plugin_publish_gate.sh marketplace "$mp" "$name" "plugins/$dir/.claude-plugin/plugin.json"
+    fi
+done
+
+# The public repo's release workflow is generated from plugin-release/release.yml (MIP-2093).
+mkdir -p "$public/.github/workflows" "$public/scripts"
+cp plugin-release/release.yml "$public/.github/workflows/release.yml"
+cp scripts/plugin_release_zips.sh scripts/plugin_release_upload.sh "$public/scripts/"

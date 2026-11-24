@@ -121,7 +121,7 @@ update the plugin.
   changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills
   (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the ten runbooks.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
-  (`plugins/genos/`, README excluded). It needs the `PLUGIN_REPO_TOKEN` secret; without it the job warns and does nothing.
+  (`plugins/genos/`, README excluded). The `preview` job (no secret) runs the gates and writes the outgoing diff to the run summary; the `publish` job runs only when the owner starts the workflow by hand on `main` (a push never publishes) and uses the repository secret `PLUGIN_REPO_TOKEN` (a fine-grained token for the plugin repo only, with an expiry; see `operations/SECRETS_INVENTORY.md`). Without the secret the job warns and does nothing.
   The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here (its
   README still describes the three retired skills until the v0.5.0 release is prepared there).
 - Check the plugin with `claude plugin validate --profile directory ./plugins/genos-claude-plugin` before
