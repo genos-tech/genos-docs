@@ -198,9 +198,36 @@ with it (V2 §2.3). Values live in `credit_policy.yaml`
 | over the monthly ceiling | logs a WARNING | always on |
 | `AI_CEILING_ROUTE_CHEAPEST` | serves the cheapest same-provider rung | off |
 | `AI_CEILING_PAUSE` | 429s new asks | off |
-| `AI_TEAM_MONTHLY_CEILING_JPY` | logs a WARNING (never blocks) | 0 = off |
+| `AI_TEAM_MONTHLY_CEILING_USD` | WARNING, and **soft stop** for that team (below) | 0 = off |
 | global budget 50% / 80% | WARNING, cron stays green | needs `AI_MONTHLY_BUDGET_JPY` |
 | global budget 100% | ERROR — reds the cron | needs `AI_MONTHLY_BUDGET_JPY` |
+| month's spend ≥ the whole budget | **soft stop** for everyone (below) | needs `AI_MONTHLY_BUDGET_JPY` |
+
+### The monthly soft stop (MIP-2363)
+
+When the calendar month's (UTC) ledger spend reaches `AI_MONTHLY_BUDGET_JPY`
+(the whole product) or `AI_TEAM_MONTHLY_CEILING_USD` (one team), AI features run
+plain until the month ends, taking the same way out as zero credits. Nothing
+errors and no data is lost. The code is `origin/search_engine/spend_limits.py`.
+
+| Path | While the limit is reached |
+| --- | --- |
+| ask (including in-app skill runs) | 429 `category=ai_monthly_limit`, money-free sentence |
+| thread and note summary | a cached summary still shows; a new one gets the same 429 |
+| scheduled report and dashboard AI part | the report is filed plain and says why |
+| scheduled skill run | one line saying why; the schedule stays on |
+| MCP `search_workspace` | plain search with its own notice |
+
+It applies with credits authoritative or not, to every plan (enterprise and demo
+included). **Not stopped:** index and query embeddings, Spotlight search, the
+judge sampler, evals, the approval of an ask that is already paused, and a run
+already under way. Totals are cached for 5 minutes, so a limit can be passed by
+that much plus the runs in flight. A limit that cannot be read stops nothing.
+With `AI_COST_METER` off nothing is counted.
+
+The variables must have the **same values on the web service and on
+`schedule-tick`** (and on the service running `ai_cost_report`, so the alert and
+the stop agree). The stop logs a WARNING per limit, at most hourly.
 
 The 50/80 lines matter: the cron **must stay green below 100%**, or a
 red run stops meaning "over budget". Routing reuses the quota-fallback

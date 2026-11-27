@@ -310,7 +310,7 @@ same arithmetic by `test_ai_cost_dashboard.py` instead.
 
 ## 5. Safety controls
 
-Three, at three deliberate strengths. All ship **off**; all fail **open**
+Each at a deliberate strength. All ship **off**; all fail **open**
 — a check that cannot run must never block a paying user.
 
 | Setting | Strength | Default |
@@ -318,7 +318,8 @@ Three, at three deliberate strengths. All ship **off**; all fail **open**
 | `AI_REQUEST_MAX_JPY_MILLI` | **blocks** the run | `0` (off) |
 | `AI_USER_DAILY_ALERT_JPY` | logs a WARNING | `0` (off) |
 | `AI_AGENT_KILL_SWITCH` | 503s new asks | `false` |
-| `AI_MONTHLY_BUDGET_JPY` | reds the daily cron | `0` (off) |
+| `AI_MONTHLY_BUDGET_JPY` | reds the daily cron, and **soft stop** of AI features once the month reaches it | `0` (off) |
+| `AI_TEAM_MONTHLY_CEILING_USD` | **soft stop** for that team | `0` (off) |
 
 The asymmetry is the design. A runaway single request is a bug to stop
 mid-flight; an expensive user is *information we want*, and the strategy
@@ -332,6 +333,10 @@ cannot: one pathological request looping to the step cap on the priciest
 model can burn a day's budget faster than any daily check runs. Its
 user-facing message deliberately says nothing about money — the user
 never chose a budget and cannot act on a yen figure.
+
+**Monthly soft stop (MIP-2363).** The two monthly limits also make AI features
+run plain, the way zero credits does:
+[AI_CREDIT_ENGINE.md §5](AI_CREDIT_ENGINE.md).
 
 **Why the budget alarm is ledger-derived and not a GCP billing budget.**
 Anthropic and OpenAI bill outside GCP, so a `google_billing_budget` is

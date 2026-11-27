@@ -1185,6 +1185,11 @@ Leave `AI_MONTHLY_BUDGET_JPY`, `AI_REQUEST_MAX_JPY_MILLI` and
 exists. A threshold guessed before measurement either cries wolf on day
 one or never fires.
 
+`AI_MONTHLY_BUDGET_JPY` and `AI_TEAM_MONTHLY_CEILING_USD` are not only alarms:
+reaching either one **stops AI features softly** for the rest of the month (see
+[the monthly soft stop](ai_usage_metering/AI_CREDIT_ENGINE.md)). Set the same
+values on `backend-django` and `schedule-tick`.
+
 **Look at it immediately, without any of the setup below:**
 
 ```bash
