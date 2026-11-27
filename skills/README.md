@@ -49,6 +49,8 @@ has it and is skipped.
 | `/genos:handoff` | Hand-off note, completion comment, true status | A note, a comment, a status, after a yes |
 | `/genos:html-page` | A diagram, dashboard or chart as one HTML page (`save_html_note`), with a summary search finds | One HTML note |
 | `/genos:dashboard-page` | The starter for a dashboard made by a skill: reads your tasks (or a project or milestone) and answers with the data a dashboard schedule draws | Nothing |
+| `/genos:unread-summary` | Unread messages by chat and thread with a gist each, then what to read first, ranked by what it asks of you, all linked | Nothing |
+| `/genos:comments-waiting-on-me` | Task and milestone comments you have not answered, ranked by urgency, with what each needs from you and a link | Nothing |
 
 ### Plugin `genos-engineering`: software engineers
 

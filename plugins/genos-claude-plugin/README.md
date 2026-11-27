@@ -1,10 +1,10 @@
 # Genos Claude plugin
 
-This plugin connects Claude to your Genos workspace and gives it thirteen runbooks you call by name. It bundles the
+This plugin connects Claude to your Genos workspace and gives it fifteen runbooks you call by name. It bundles the
 Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
 plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:catchup`, `/genos:wrapup`,
 `/genos:weekly-review`, `/genos:create-task`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
-`/genos:tidy-board`, `/genos:handoff`, `/genos:html-page` and `/genos:dashboard-page`. Each skill is one job: it says which Genos tools it calls, what it leaves
+`/genos:tidy-board`, `/genos:handoff`, `/genos:html-page`, `/genos:dashboard-page`, `/genos:unread-summary` and `/genos:comments-waiting-on-me`. Each skill is one job: it says which Genos tools it calls, what it leaves
 behind, and it asks before a write that touches other people. Role packs are separate plugins that install next to
 this one: `genos-engineering`, `genos-product`, `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,
 `genos-research`, `genos-teaching`, `genos-student` and `genos-founder`.
@@ -73,7 +73,7 @@ refuses to list its tools, and upgrading makes the same connection start working
 
 ## What you will see on first connect
 
-- After step 1, the plugin lists its thirteen skills. Claude loads a skill automatically when a request matches
+- After step 1, the plugin lists its fifteen skills. Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
 - After step 2, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.
@@ -109,7 +109,7 @@ update the plugin.
   `claude -p --plugin-dir ./plugins/genos-claude-plugin --output-format stream-json --verbose --include-hook-events`.
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
-- The MCP endpoint lives in `.mcp.json`: `core` (34 tools). It is a public URL, and must never contain a key or token.
+- The MCP endpoint lives in `.mcp.json`: `core` (38 tools). It is a public URL, and must never contain a key or token.
   Tools the skills name that core lacks are on other addresses, which a person adds only if they need them: the pull
   request tools on `/mcp/github`, `list_my_unread` on `/mcp/me`, `restore_task_body` on `/mcp/tasks`,
   `get_note_history` and `restore_note_version` on `/mcp/notes`; the skills say so. The full address
@@ -119,7 +119,7 @@ update the plugin.
 - Eleven plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, and the role packs
   `plugins/genos-<role>/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
   changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills
-  (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the thirteen runbooks.
+  (`genos-workflow`, `genos-product-team`, `genos-setup`): the skills folder now holds only the fifteen runbooks.
 - Publishing: merging a change here runs `publish-plugin.yml`, which copies this folder into the public repo
   (`plugins/genos/`, README excluded). The `preview` job (no secret) runs the gates and writes the outgoing diff to the run summary; the `publish` job runs only when the owner starts the workflow by hand on `main` (a push never publishes) and uses the repository secret `PLUGIN_REPO_TOKEN` (a fine-grained token for the plugin repo only, with an expiry; see `operations/SECRETS_INVENTORY.md`). Without the secret the job warns and does nothing.
   The public repo's README, LICENSE, `marketplace.json` and release workflow are maintained there, not here (its

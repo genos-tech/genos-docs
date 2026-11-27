@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `unread-summary` and `comments-waiting-on-me` (2026-11-28, MIP-2485; `genos` 0.8.0)
+Changed: two new general skills, both read-only. `/genos:unread-summary` reads `list_my_unread` and answers by chat and thread with a "read first" list ranked by what each message asks. `/genos:comments-waiting-on-me` reads the new `list_my_waiting_comments` and answers with the task and milestone comments that ask something and have no reply or reaction, ranked by urgency. Core rules changed: no. Real situation: the owner, back after days off, could not tell which of 100+ messages to read first, or which task comments they had not answered. Needs genos-api deployed (the new tool, and `url` and `title` on `list_my_unread`; both tools join the `core` address, 38 tools). Publishing: after that deploy, a manual run of `publish-plugin`, then release tag `v0.8.0` in the public repo, before genos-api's catalog is synced.
+
 ## `dashboard-page`: attention cards take every row, and a note ref names note_id (2026-11-27, MIP-2440; `genos` 0.7.1)
 Changed: `references/data-shape.md` asks for every attention row read (at most 15 per group; the page shows 3 and counts the rest) instead of 3 per group, and names `note_id` for a note ref. Core rules changed: no. Real situation: the dashboard instruction genos-api sends said "3 rows each", so a model sent 3 and the card never showed "+N more"; it also gave a milestone ref the task id rule (fixed in genos-api, this skill already named milestone_id). Publishing: manual run of `publish-plugin` after the owner merges.
 
