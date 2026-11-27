@@ -19,7 +19,7 @@ after any suspected exposure.
 | --- | --- | --- |
 | Data in transit, public hosts | TLS; HSTS with subdomains; strict CSP | [`../operations/EDGE_TLS_POLICY.md`](../operations/EDGE_TLS_POLICY.md) |
 | Internal traffic between services | Railway private network; shared secrets sign internal calls (`COLLAB_INTERNAL_SECRET`, `SOCKETS_INTERNAL_SECRET`) | SECRETS_INVENTORY |
-| Identity and profile PII (email, phone, location, about me), connected-account tokens, webhook secrets, invited emails | Fernet (AES-128-CBC with HMAC-SHA256) in the application, key list `FIELD_ENCRYPTION_KEYS` (first key encrypts, all decrypt, so a key can be rotated without downtime) | `genos-api` |
+| Identity and profile PII (email, location, about me, and phone numbers stored before they were removed, MIP-2464), connected-account tokens, webhook secrets, invited emails | Fernet (AES-128-CBC with HMAC-SHA256) in the application, key list `FIELD_ENCRYPTION_KEYS` (first key encrypts, all decrypt, so a key can be rotated without downtime) | `genos-api` |
 | Email lookups | HMAC blind index, keys `BLIND_INDEX_KEYS` | `genos-api` |
 | Passwords, reset and verification tokens | Salted password hash (Django's auth framework); reset and verify tokens 256-bit and stored hashed | `genos-api` |
 | API keys, OAuth tokens | SHA-256 hash; the plaintext is shown once | `genos-api` |
