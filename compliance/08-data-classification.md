@@ -48,7 +48,9 @@ When unsure, treat it as the higher class.
 
 Postgres (including Yjs documents), the OpenSearch index (text, snippets,
 embeddings), the uploads volume, Redis (short-lived embedding cache, 600 s),
-the browser (IndexedDB, wiped at sign-out), email excerpts through Resend,
+the browser (IndexedDB; and, in localStorage for at most 7 days, task
+description and note text a save could not store; both wiped at sign-out),
+email excerpts through Resend,
 embeddings and LLM requests at the processors, Railway backups. This is the
 list a deletion or breach assessment walks.
 
