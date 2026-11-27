@@ -373,7 +373,7 @@ Five different kinds of decision on one task — a slip, a bump, a handoff, then
 
 The escalation story: blocked, then pushed to Critical in two steps, then pulled onto the engineer's own plate. This is also the task Act VIII reprioritizes, so the two acts reinforce each other — **film this one before Act VIII** if you want the "before" state on camera.
 
-**Then zoom out — the Velocity chart.** Dashboard → **Sprint Insights** tab (also on **My Tasks**) → the **Velocity** section, subtitled *"Tasks created, started, closed & updated over time"*. The in-view total line reads like *"In view — 25 created, 2 started, 3 closed, N updated"* over the 14-week window.
+**Then zoom out — the Pace chart.** Dashboard → **Sprint Insights** tab (also on **My Tasks**) → the **Pace** section, subtitled *"Tasks created, started, closed & updated over time"*. The in-view total line reads like *"In view — 25 created, 2 started, 3 closed, N updated"* over the 14-week window.
 
 Why this act shines:
 
@@ -555,7 +555,7 @@ Decision history (Act X — NO AI, no prompts, just clicks):
   WRD-2  Spike: framer-motion       4 rows  (Closed/Low  — ties back to prompt 5)
   QRD-8  Define Q3 OKRs draft       5 rows  (richest feed)
   QRD-12 Integrate payment sandbox  5 rows  (film BEFORE prompt 21)
-  then Dashboard -> Sprint Insights -> Velocity chart
+  then Dashboard -> Sprint Insights -> Pace chart
 
 Hybrid web (Act XI, needs TAVILY_API_KEY):
   25 How can I unblock the framer-motion spike using web best practices?
@@ -601,7 +601,7 @@ Google Calendar (Act XIV, requires Calendar OAuth on a real account):
 | Spotlight types a query but no results appear | OpenSearch reindex hasn't reached that entity yet | First rows land ~4s after signin; the full index takes **~54s**. Wait a minute and retry — and don't start the AI acts before then, or answers will cite a partial workspace |
 | Agent answer is "I don't have access to that information" | Either the reindex is still running, or `OPENAI_API_KEY` / `GEMINI_API_KEY` are unset | Check the backend service env vars; the demo seeder doesn't configure these for you |
 | `Which tasks are stale?` returns nothing | **Expected, not a bug.** Staleness reads the *updated* timestamp, which the seeder deliberately keeps fresh so the search index stays warm. Every window 1–90 days is empty | Nothing to fix. Either keep it as an honest-refusal moment or cut the prompt (Act III, Prompt 8) |
-| `get_task_throughput_stats` / "how many did we close?" / "who closes the most?" answer **0 closed** | **A real product bug, not missing data.** Three agent tools count closes by an activity type nothing emits, while the Velocity chart derives them correctly from status changes. Same rows, two readers: the chart reports **25 created / 2 started / 3 closed**, the tools report 0 | Don't ask throughput/closer questions on camera. Use the **Velocity chart** (Act X) for any "how much did we ship" moment. Tracked for a fix in genos-api |
+| `get_task_throughput_stats` / "how many did we close?" / "who closes the most?" answer **0 closed** | **A real product bug, not missing data.** Three agent tools count closes by an activity type nothing emits, while the Pace chart derives them correctly from status changes. Same rows, two readers: the chart reports **25 created / 2 started / 3 closed**, the tools report 0 | Don't ask throughput/closer questions on camera. Use the **Pace chart** (Act X) for any "how much did we ship" moment. Tracked for a fix in genos-api |
 | Activity tab looks empty or you can't find it | It's the **4th tab** in the task panel and is **never** auto-selected — the panel always opens on Comments | Click **Activity** explicitly. If a task genuinely shows one row, you're on a task you created during the recording (see Act XII) |
 | Sprint picker shows two empty sprints | **Expected.** All 25 tasks are in Sprint 3; Sprints 1–2 are dated shells with no work | Don't film the sprint picker. Act X's activity feeds are the history shot |
 | A note's "created" date says yesterday, contradicting the 3-month story | **Expected.** Backdating covers messages / tasks / comments / activity, but not notes — all 6 seed one day old | Cite notes by content, don't pan their metadata |
