@@ -543,12 +543,25 @@ milestone, and its sub-tasks follow either way. A project move takes the task
 and its sub-tasks to a project of the same team that you belong to. They are
 renumbered there, so **the display id changes** (the result gives the new
 one), and tags, milestone and sprint are cleared, as the project picker does.
+The old display id **keeps opening the task** (MIP-2497, see below).
 A task under another task follows that task's project, so move the parent, or
 send `parent_task_id: ''` together with `project_id` to take it out as it
 moves. Send only one of `milestone_id`, `parent_task_id` and `project_id` per
 call, since each one decides where the task sits. A milestone row can't be
 moved by either; that is the milestone's own menu in the app. `create_task`
 takes `parent_task_id` too, but not together with `milestone_id`.
+
+**Old display ids after a move** (MIP-2497). Every project move, by the app, by
+`update_task` or with a milestone, records the number it frees
+(`TaskNumberAlias`: project, number, task; `origin/services/task_number_alias.py`).
+A display id given as a task reference, the exact-id lookups in the app (`#`
+menus, search), a chip written as `#PRJ-123`, `find_task_by_delivery`, and a pull
+request's branch or "Closes / Part of" text all find the task by its old id, with
+the same team and access rules as its current one; results show the current id.
+The old number is never given to another task of that project, and a task that
+moves back gets it again. Not covered: moves made before this shipped (the old
+number was never stored), and a project whose code was renamed (the old code
+stops resolving, as before; aliases follow the new code).
 
 **Who is assigned, and what a project move ended** (MIP-1609, behind the third flag
 `AGENT_TASK_MOVE_PARITY`, **on by default since 2026-11-16**, after the grouped run, arm
@@ -1834,7 +1847,7 @@ in `unattached`; it is never guessed onto an item.
 | A merged PR | `TaskDelivery` rows in state `merged` (linking and unlinking are history rows) | `task` |
 | A task note | the versions of the notes whose `task` is this task; each event carries a short fenced `text` snippet (the start of the version, 140 characters, read now through the note rule and never stored; MIP-1286) | `note_task` |
 | The linked chat thread | `TaskMaster.thread_id`: the root message, its replies, the reactions on them. A thread claimed by two live tasks attaches to neither; a thread id that is not a root message links nothing | `thread` |
-| A `#` task chip | a `hashTask` chip with a `taskId` (string or number) in a chat message, a task comment or a note version. A chip with only a display id is **not** followed: display ids are renumbered when a task moves project | `chip` |
+| A `#` task chip | a `hashTask` chip with a `taskId` (string or number) in a chat message, a task comment or a note version. A chip with only a display id is **not** followed: display ids are renumbered when a task moves project (this timeline does not read the old-id aliases) | `chip` |
 | The member's AI-app markers | `MemberEvent` of the member by item id: a task, a milestone (its backing task), a task note, a thread linked to a task. **Any `kind`** is read, so new kinds appear with no change here | `marker` |
 
 `@` mentions are not items: they are listed on the event (`mentions`) and feed `people`.

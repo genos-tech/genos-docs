@@ -78,6 +78,7 @@ Features driven by this convention:
 
 - Stored as `project.code` + `task.project_task_number`. Backend exposes a computed `display_id` property; views emit it as `displayId` in JSON responses.
 - Auto-derived from project name on create, user-editable from project settings.
+- A task that moves project is renumbered; its old display ids stay as aliases (`TaskNumberAlias`, MIP-2497), and every branch / PR match below reads them too. Moves made before that shipped have no alias.
 - Fallback `#<task_id>` for orphan tasks / pre-migration rows — this fallback **disqualifies** a task from all auto-link features (because `#127` would alias every task in the team).
 
 ### 3.2 Branch-name match (`_branch_match_re`)
