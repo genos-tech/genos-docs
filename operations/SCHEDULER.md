@@ -22,10 +22,11 @@ new job, `ai_dashboard`, keeps one living HTML page per dashboard
 "Architecture at a glance" right below. The older sections of this page are corrected where they
 disagreed with the code.
 
-## Architecture at a glance (genos-api `main`, 2026-11-25)
+## Architecture at a glance (genos-api `main`)
 
-Everything in this section was checked against genos-api `main` at `efa9b28a` (2026-11-25), and
-only merged work is described as built. Work still in review is listed in "In review, not on `main`".
+This section was checked against genos-api `main` at `efa9b28a` (2026-11-25); the dashboard parts, the
+switches and the cron variables were checked again at `b4d6aae2` (2026-11-27). Only merged work is
+described as built.
 This is the API side: it does not describe the screens of genos-frontend.
 
 ### One run, end to end
@@ -90,7 +91,7 @@ use AI (`uses_ai`, `ai_when`) and who may read its report in a chat (`share_proj
 | `team_activity` | a 2 to 4 sentence summary of the report | only if every reader is on the team (no guest, no external member) |
 | `chat_catch_up` | none (it promises never to show what was said) | only if every reader is in the group chat it names (optional `channel_id`, MIP-2348) |
 | `run_skill` | always AI (it runs a skill; offered only while `GENOS_SKILLS` is on) | only a chat the owner is in alone |
-| `ai_dashboard` | one optional summary paragraph on the page | `kind` `project` or `milestone`: as `project_updates`; `kind` `mine`: only a chat the owner is in alone |
+| `ai_dashboard` | one optional summary paragraph on the page; a page made by a skill is always AI | `kind` `project` or `milestone`: as `project_updates`; `kind` `mine`: only a chat the owner is in alone |
 
 The four "summary" jobs and `ai_dashboard` share `ai_sentences` (a boolean, **absent means off**) and use
 `report_ai.narrative`, which reads only what the report already shows, so the prompt holds nothing the
@@ -117,10 +118,12 @@ flowchart LR
 Code: `origin/services/report_ai/llm.py` (`preflight`, `credit_block`, `demo_block`, `complete`),
 `effort.py`, `narrative.py`, `sentences.py`, `estimate.py`.
 
-- **The only `REPORT_AI_*` switch on `main` is `REPORT_AI_SENTENCES`.** It gates the AI part of every
-  scheduled report, the sentence-per-task and the summary alike, and it is **off unless set to true**:
-  merging code never spends. A second switch for dashboards (`REPORT_AI_DASHBOARDS`) is in review (below);
-  it does not exist on `main`, so a dashboard with AI on is gated by `REPORT_AI_SENTENCES` today.
+- **Two `REPORT_AI_*` switches, both off unless set to true**, so merging code never spends.
+  `REPORT_AI_SENTENCES` gates the AI part of every scheduled report, the sentence-per-task and the summary
+  alike. `REPORT_AI_DASHBOARDS` ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267),
+  MIP-2355) is needed **on top of it** for the summary of a built-in dashboard; without it that page is
+  filed plain (`operator_off`). A dashboard made by a skill is gated by `GENOS_SKILLS` instead, like
+  `run_skill`, and not by either `REPORT_AI_*` switch.
 - **No gate ever fails a run.** Each one makes the run a plain report and sets `ai_skipped` to a code:
   `operator_off`, `cost_meter_off`, `model_unavailable`, `no_model_for_level`, `call_failed`,
   `no_credits`, `demo_limit` (`report_ai.llm`), or `cached` when the same prompt was already answered.
@@ -138,6 +141,8 @@ Code: `origin/services/report_ai/llm.py` (`preflight`, `credit_block`, `demo_blo
 - **Effort.** A schedule's `ai_effort` (`low`, `medium`, `high`, or blank for the job's default) picks
   the model rung and a thinking budget of 0, 0 or 512; it is held to the plan's ceiling. The default is
   `low` for the four summary jobs, the dashboard and `what_to_do_today`, and `medium` for `run_skill`.
+  Known defect (MIP-2423): a dashboard made by a skill runs at `medium` when no level is stored, although
+  the catalog says `low`.
   The cost estimate in the catalog is computed from prompt size and catalog prices; no model is called
   to make it (`estimate.py`).
 - **"Run now"** on a job that spends AI is limited to 3 a day per schedule (`AI_RUN_NOW_PER_DAY`).
@@ -218,9 +223,30 @@ flowchart LR
   schedule with `paused_reason = "note"`; resuming makes a new note. A plan limit or a refused save fails
   the run with the service's own sentence. A Free member cannot save the schedule at all
   (`ai_dashboard._check_params`).
-- **What the page may name** is limited to tasks the owner may open (`visible_tasks`). Narrowing that to
-  what every reader of the note may open is in review (MIP-2354, below), so until it merges, treat a
-  dashboard note that is shared as showing the owner's view.
+- **Who reads the page** (`ai_dashboard.audience_problem`,
+  [genos-api #1265](https://github.com/genos-tech/genos-api/pull/1265), MIP-2354). `save_to` (`me`,
+  `personal_folder`, `team_folder`) with `folder_id` chooses where a new note lands; once the note exists
+  the schedule cannot move it. The page names only what **every** reader of the note may open. A project or
+  milestone page is refused when a reader is outside that project, and `mine` counts only the projects all
+  readers are on. Checked when the schedule is saved and again before every run.
+- **A page made by a skill** (`source = "skill"`,
+  [genos-api #1286](https://github.com/genos-tech/genos-api/pull/1286), MIP-2399): params `skill_id`, the
+  pinned `version_no` and an optional `input`. The skill runs as in `run_skill` (published version,
+  read-only tools, the member's credit budget) and answers with **one JSON object, never markup**;
+  `skill_dashboard.parse_dashboard` cleans every field and the server draws the page. Only the owner may
+  read such a page (more than one reader is refused at save and before the model is called). A bad or empty
+  answer, or credits running out, keeps the previous page. Every run is an AI run: no summary cache.
+- **Chat notice** ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267), MIP-2355): a
+  dashboard posted to a chat is a short notice (title, one line, a link to the note), not the report.
+- **Over MCP** ([genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268), MIP-2358):
+  `create_my_schedule` and `update_my_schedule` take `deliver_chat_id`, `save_to` and `folder_id`.
+- **Run right away** ([genos-api #1283](https://github.com/genos-tech/genos-api/pull/1283), MIP-2402): a
+  `POST` with `runNow` on a one-time schedule creates it and runs it in the same request. A failed run
+  leaves no schedule. The name check applies as for any schedule
+  ([genos-api #1284](https://github.com/genos-tech/genos-api/pull/1284), MIP-2407).
+- **In the app** ([genos-frontend](https://github.com/genos-tech/genos-frontend)): Task Stats, "Custom
+  dashboards by AI", has New dashboard, Run now, Open note, Share (the note's own sharing window, with a
+  warning), Edit and Delete. Delete removes the schedule and keeps the page as an ordinary note.
 
 ### The `schedule-tick` cron and its variables
 
@@ -236,21 +262,12 @@ flowchart LR
   `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`, `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE`;
   and the web push keys `WEBPUSH_MEDIA_BASE_URL`, `WEBPUSH_VAPID_ADMIN_EMAIL`, `WEBPUSH_VAPID_PRIVATE_KEY`,
   `WEBPUSH_VAPID_PUBLIC_KEY`.
-- **Not declared yet:** `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`. The dashboard save pushes the new
-  page into an open editor through genos-collab (`push_note_body_now`); without these two on `schedule-tick`
-  the note is saved but an open editor does not refresh after a scheduled run. They are added by
-  [genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267) (in review).
+- **For dashboards** ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267)):
+  `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`, so a saved page refreshes an open editor
+  (`push_note_body_now`), and `REPORT_AI_DASHBOARDS`.
 - **The AI part is off in a scheduled run unless the variables are really set**: the tick then files a plain
   report with `ai_skipped` `operator_off`, `cost_meter_off` or `model_unavailable`. Turning it on is a
   decision to spend, so it is made by the operator: see "Turning on AI sentences for scheduled runs".
-
-### In review, not on `main`
-
-| PR | What it adds |
-| --- | --- |
-| [genos-api #1265](https://github.com/genos-tech/genos-api/pull/1265) (MIP-2354) | a dashboard shows only what **every** reader of its note may open; optional `save_to` / `folder_id` choose where a new note lands |
-| [genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267) (MIP-2355, draft) | a dashboard chat notice with a note link; the `REPORT_AI_DASHBOARDS` switch; the collab variables on `schedule-tick` |
-| [genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268) (MIP-2358, draft) | `create_my_schedule` / `update_my_schedule` accept `deliver_chat_id`, `save_to`, `folder_id` for dashboards |
 
 ## What a schedule is
 
@@ -1102,8 +1119,8 @@ section needs the Google OAuth client to refresh the member's token, MIP-1333) a
   `LOG_FORMAT`; without the two encryption key sets a member's data cannot be read) plus
   `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (the calendar), the AI and model variables
   (`REPORT_AI_SENTENCES`, `AI_COST_METER`, `GEMINI_*`) and the four `WEBPUSH_*` keys. The full list is in
-  "Architecture at a glance", "The `schedule-tick` cron and its variables". `COLLAB_INTERNAL_URL` and
-  `COLLAB_INTERNAL_SECRET` are not declared on `main` yet (in review, genos-api #1267).
+  "Architecture at a glance", "The `schedule-tick` cron and its variables". The dashboard save also needs
+  `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`.
 - **How to add a variable to a cron (the rules that are easy to get wrong):**
   1. **Set it on the service as a reference** to the API service's value, so no secret is copied:
      `railway variables --service schedule-tick --set 'NAME=${{backend-django.NAME}}' --skip-deploys`.
