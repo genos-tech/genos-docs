@@ -3413,14 +3413,21 @@ how urgent) to the model that asked.
 - **Open:** not Closed or Deleted, also through a closed parent or milestone. No other status matters.
 - **Waiting:** someone else's comment, newer than your last comment there (or your last reply in
   the task's project-chat thread), that you have not reacted to (from the task or from the chat).
+  A comment an AI app or API key posted as you does **not** count as your reply; it is returned as
+  `your_ai_app_comment` so the reader can judge. A later comment of your own does clear everything
+  before it, also a question from a person you did not answer by it.
 - **Arguments:** `days` (default 30, at most 90), `limit` (tasks, default 25, at most 50),
   `offset`, `task_id`.
+- **Size:** the tasks of one answer stay under the result cap (§6.3); `next_offset` counts what was
+  really returned.
 - **Result:** `stats` (`tasks`, `comments`, `complete`) and `tasks`, the newest waiting comment
   first: ids, title, `your_roles`, `your_last_comment`, and up to 8 `comments` (text up to 700
-  characters, `mentions_you`, `unread`). Over MCP each task and comment has its web `url`.
+  characters, the oldest and the newest; `mentions_you`, `unread`). Over MCP each task and comment has its web `url`.
 - Not covered: comments on a task's description (§3.9) and on notes.
 - In the app it exists only while `AGENT_INAPP_WAITING_COMMENTS_TOOL` is on (default **off**:
   not measured). Code: `origin/services/comments_for_me.py`.
 
 `list_my_unread` (§3.17) gained, for `unread-summary`: a chat item's `title`, a task item's
-`project_id`, and over MCP each chat and task item's web `url`.
+`project_id`, `offset` / `next_offset`, and over MCP each chat and task item's web `url`, a `url`
+per chat message, message text cut at 500 characters unless one chat or task is asked for, and
+only as many items per answer as fit the result cap.
