@@ -211,8 +211,8 @@ flowchart LR
   `ai_sentences`. The job reads the numbers through the agent's own summary tools (`get_milestone_summary`,
   `get_project_summary`, `get_my_throughput`) and returns a normal `Report` plus a `dashboard`. The page is
   rendered by the server (`services/dashboard_page.py`): everything a person or the model wrote is
-  HTML-escaped, there is no script and no network, the charts are inline SVG with an `aria-label`, and the
-  model only adds the escaped summary paragraph.
+  HTML-escaped, there is no script of the page's own and no network, and the model only adds the escaped
+  summary (one or two sentences are shown). What the page looks like: "Layout" below.
 - **`deliver_note`** (`schedule_dashboard_note.py`) runs before `deliver`. The first run creates one
   personal HTML note for the owner; every later run **replaces** its page (20 revisions kept), so a
   dashboard is one living note. Its id lives in the server-set `MemberSchedule.output` (migration `0293`,
@@ -240,6 +240,49 @@ flowchart LR
   member has one to pick or copy. Its runbook is `skills/genos/dashboard-page/` here; its in-app text is
   genos-api `scripts/official_inapp/dashboard-page.md`. It appears after the catalog is rebuilt from the plugin
   release and `manage.py sync_official_skills --apply` has run.
+- **Layout** (MIP-2420). A page is a list of typed **blocks** the server draws in HTML and CSS (no text
+  inside a drawing, so it stays readable at 390 px): `hero` (progress ring), `headline`, `numbers`,
+  `status`, `meters`, `workload`, `timeline`, `attention`, `clear`, `trend`, `done`, `bars`, `table`,
+  `list`, `text`. Each built-in kind has its own layout (`schedule_jobs/dashboard_blocks.py`):
+  - milestone: progress and verdict, status bar, needs attention, due-date timeline, workload, done lately;
+  - project: headline numbers, one meter per milestone, status, pace, workload, needs attention, done lately;
+  - my progress: closed against the period before, needs you, next up, done lately.
+  The page's own words and dates are in the owner's UI language (7 locales, `dashboard_strings.py`).
+  Every task named in a block, and the open work's counts, passed `visible_tasks`; the totals are the
+  summary tools' own, as before. The `stats` and `lists` of the job's
+  data are unchanged and still make the chat notice and the Inbox item. `data_fingerprint` covers the
+  blocks, so an unchanged page spends no AI. Data without `blocks` still renders.
+  - **Verdict** (`dashboard_page.verdict`): "Done" when nothing is left and "Past due" after the due date
+    with work left. Otherwise nothing is judged in a milestone's first 7 days. With no closes in the last 14
+    days it says "No recent progress" if the due date is within 30 days; with 1 or 2 it says nothing. With 3
+    or more, a finish date is worked out at that pace: on or before the due date is "On track", late by no more
+    than 20% of the remaining days (at least 3) is "Tight", later is "At risk". Without a due date only the
+    finish date is shown. It assumes no new tasks. A skill's page gets no verdict.
+  - **A skill** chooses blocks and their order from a fixed set, data only, at most 7, each with its own
+    limit (`skill_dashboard.BLOCK_LIMITS`); unknown blocks and keys are ignored.
+- **Links** (MIP-2417). A row, number or title may carry `ref {kind, id}`; `services/dashboard_links.py`
+  alone turns it into a `/workspace/...` path, from the database row, and only when **every** reader may
+  open it. A skill's `ref` is kept only for an id that a Genos tool returned in that run. The delivery
+  saves the revision with `NoteHtmlRevision.server_rendered = true` (migration `0295`); only then does the
+  page route add the click script (under a nonce-only `script-src`) and the frame endpoint answer
+  `links: true`, which is the only case the viewer listens. Any other save of the page clears it. The
+  sandbox stays `allow-scripts` alone.
+
+```mermaid
+sequenceDiagram
+    participant J as ai_dashboard job
+    participant N as note (server_rendered)
+    participant V as HtmlNoteView
+    participant F as sandboxed frame
+    J->>J: link_page: path only if every reader may open it
+    J->>N: save_page(..., server_rendered=True)
+    V->>N: GET .../html/frame (note ACL): path, nonce, links
+    V->>F: iframe src=/h/token (sandbox allow-scripts)
+    F-->>V: click posts {path, nonce}
+    V->>V: check frame, nonce, allowed route
+    V->>V: open preview or navigate (the app's own ACL applies)
+```
+
 - **Chat notice** ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267), MIP-2355): a
   dashboard posted to a chat is a short notice (title, one line, a link to the note), not the report.
 - **Over MCP** ([genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268), MIP-2358):
