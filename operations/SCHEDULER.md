@@ -94,6 +94,7 @@ use AI (`uses_ai`, `ai_when`) and who may read its report in a chat (`share_proj
 | `chat_catch_up` | none (it promises never to show what was said) | only if every reader is in the group chat it names (optional `channel_id`, MIP-2348) |
 | `run_skill` | always AI (it runs a skill; offered only while `GENOS_SKILLS` is on) | only a chat the owner is in alone |
 | `ai_dashboard` | one optional summary paragraph on the page; a page made by a skill is always AI | `kind` `project` or `milestone`: as `project_updates`; `kind` `mine`: only a chat the owner is in alone |
+| `scheduled_message` | none (not a report: it posts the member's own message) | any group chat (public too) or project chat the owner is a member of; never the Inbox ("Scheduled message", below) |
 
 The four "summary" jobs and `ai_dashboard` share `ai_sentences` (a boolean, **absent means off**) and use
 `report_ai.narrative`, which reads only what the report already shows, so the prompt holds nothing the
@@ -1163,6 +1164,36 @@ in use (MIP-1201).
    unknown parameter names are refused when a schedule is saved.
 4. Test it with the member's access, not an admin's: a stranger's task must not
    appear in the report.
+
+## Scheduled message (MIP-2482)
+
+`scheduled_message` is not a report. The member writes a message in the chat editor and a run posts it
+**as them**. No model is called and no credits are spent.
+
+```mermaid
+flowchart LR
+    form["Schedule form<br/>(chat editor + chat picker)"] -->|"params.body, deliverChannelId"| save["services/schedules<br/>check_body + send_problem"]
+    save --> row[("MemberSchedule")]
+    tick["schedule-tick / Run now"] --> row
+    tick --> post["schedule_delivery.post_as_owner<br/>send_problem + check_body again"]
+    post --> send["the hand-send function<br/>_allocate_seq_and_create_message_with_activities"]
+    send --> live["realtime push, activities,<br/>Web Push, webhook"]
+```
+
+| | |
+| --- | --- |
+| Registry | `Job.posts_as_owner` (needs a chat, `run` is not called) and `Job.max_params_bytes` |
+| Body | `params.body`: the BlockNote blocks of a chat message. At most 40,000 bytes, 500 blocks, 12 levels. Images, files, video and audio are refused, because an upload belongs to one chat (`services/schedule_message.py`) |
+| Targets | `schedule_audience.send_problem`: group and project chats of the team the owner is a member of. Refused: DMs, multi-person DMs, archived chats or projects, chats shared with other teams. The report audience rules do not apply: the owner wrote every word |
+| Picker | REST `messageChatTargets` (public group chats included); `chatTargets` is unchanged |
+| The message | sender = owner, no metadata marker, fresh block ids on every post. Mentions of chat members notify them; someone who left the chat is not told |
+| Read mark | moved past the new message only when the owner had read the chat to the end |
+| Once | a tick's run is keyed (`correlation_id`); "Run now" posts every time |
+| Failure | as other schedules: skipped when more than 3 hours late, paused after 3 failed runs |
+| Connected AI apps | not offered the job and cannot create, change or run it. They can list it (without the text), pause it or delete it |
+
+`schedule-tick` needs `SOCKETS_INTERNAL_URL` and `SOCKETS_INTERNAL_SECRET` for the message to appear
+live in open apps; without them it appears at the next sync.
 
 ## Privacy
 
