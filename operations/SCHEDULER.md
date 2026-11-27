@@ -236,6 +236,10 @@ flowchart LR
   `skill_dashboard.parse_dashboard` cleans every field and the server draws the page. Only the owner may
   read such a page (more than one reader is refused at save and before the model is called). A bad or empty
   answer, or credits running out, keeps the previous page. Every run is an AI run: no summary cache.
+- **A starter skill** (MIP-2409): the official skill `dashboard-page`, tagged `template` and `dashboard`, so a
+  member has one to pick or copy. Its runbook is `skills/genos/dashboard-page/` here; its in-app text is
+  genos-api `scripts/official_inapp/dashboard-page.md`. It appears after the catalog is rebuilt from the plugin
+  release and `manage.py sync_official_skills --apply` has run.
 - **Layout** (MIP-2420). A page is a list of typed **blocks** the server draws in HTML and CSS (no text
   inside a drawing, so it stays readable at 390 px): `hero` (progress ring), `headline`, `numbers`,
   `status`, `meters`, `workload`, `timeline`, `attention`, `clear`, `trend`, `done`, `bars`, `table`,
@@ -248,11 +252,12 @@ flowchart LR
   summary tools' own, as before. The `stats` and `lists` of the job's
   data are unchanged and still make the chat notice and the Inbox item. `data_fingerprint` covers the
   blocks, so an unchanged page spends no AI. Data without `blocks` still renders.
-  - **Verdict** (`dashboard_page.verdict`): "Past due" after the due date with work left; otherwise only
-    when the milestone is at least 7 days old and at least 3 tasks were closed in the last 14 days:
-    finish date at that pace on or before the due date is "On track", within 20% of the remaining days
-    (at least 3) "Tight", later "At risk". No closes and due within 30 days is "No recent progress".
-    Else nothing is said. It assumes no new tasks.
+  - **Verdict** (`dashboard_page.verdict`): "Done" when nothing is left and "Past due" after the due date
+    with work left. Otherwise nothing is judged in a milestone's first 7 days. With no closes in the last 14
+    days it says "No recent progress" if the due date is within 30 days; with 1 or 2 it says nothing. With 3
+    or more, a finish date is worked out at that pace: on or before the due date is "On track", late by no more
+    than 20% of the remaining days (at least 3) is "Tight", later is "At risk". Without a due date only the
+    finish date is shown. It assumes no new tasks. A skill's page gets no verdict.
   - **A skill** chooses blocks and their order from a fixed set, data only, at most 7, each with its own
     limit (`skill_dashboard.BLOCK_LIMITS`); unknown blocks and keys are ignored.
 - **Links** (MIP-2417). A row, number or title may carry `ref {kind, id}`; `services/dashboard_links.py`

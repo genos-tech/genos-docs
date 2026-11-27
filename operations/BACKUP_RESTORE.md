@@ -134,8 +134,11 @@ create yourself (a plain `postgres` container) has to offer TLS too, or the
 api won't boot against it. That's intended. For a local drill only, run the
 api with `DJANGO_DEBUG=true` and `?sslmode=disable`.
 
-The api runs `migrate` on boot. A dump from an older release gains the
-newer migrations at the first deploy against it. That's expected.
+On Railway, `migrate` runs in `backend-django`'s pre-deploy step
+([RAILWAY_DEPLOY.md](RAILWAY_DEPLOY.md) §6), so a dump from an older release
+gains the newer migrations at the first deploy against it. That's expected.
+The api image's own start command does not migrate: for a restore target
+outside that pipeline, run `python manage.py migrate` yourself.
 
 ### 2.4 Verify a restore
 

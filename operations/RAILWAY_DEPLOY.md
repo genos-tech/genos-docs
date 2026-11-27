@@ -634,8 +634,8 @@ The api change refuses to talk to an unsecured node, so the order matters:
    still deployed ignores the login and the CA, so its searches and cron runs
    fail until step 3. That's expected, and nothing is lost: the reindex in
    step 3 rebuilds everything from Postgres.
-3. Merge the genos-api PR. Its deploy redeploys `backend-django`, and the
-   boot CMD's `opensearch_setup` creates the index on the new node. Then run
+3. Merge the genos-api PR. Its deploy redeploys `backend-django`, and its
+   pre-deploy `opensearch_setup` (§6) creates the index on the new node. Then run
    one full pass from the `backend-django` shell, as in §7:
    ```bash
    python manage.py opensearch_reindex
@@ -2298,13 +2298,22 @@ railway redeploy --service backend-collab  --yes
 railway redeploy --service frontend        --yes
 ```
 
-`backend-django`'s startup sequence (defined in `backend_django/Dockerfile`) runs automatically on every deploy:
+Every `backend-django` deploy runs in two steps (since MIP-938).
+
+**1. Pre-deploy command** (`preDeployCommand` of `backend-django` in genos-platform [`.railway/railway.ts`](https://github.com/genos-tech/genos-platform/blob/main/.railway/railway.ts)). It runs in its own container, with no volume, while the previous deployment is still serving, with a 600 s timeout:
+
+1. `manage.py migrate` — if it fails, the deploy stops and the previous deployment keeps serving
+2. `manage.py opensearch_setup` — creates the physical index and alias if they don't exist; idempotent; a failure is logged and does not block the deploy
+
+Because the old code is still live at this point, a migration that drops or renames a column in use breaks the old container until the swap.
+
+**2. Container start** (the `CMD` of genos-api [`Dockerfile`](https://github.com/genos-tech/genos-api/blob/main/Dockerfile)):
 
 1. Decode Vertex AI service-account (if `GEMINI_SA_BASE64` is set)
 2. `manage.py collectstatic`
-3. `manage.py migrate`
-4. `manage.py opensearch_setup` — creates the physical index and alias if they don't exist; idempotent
-5. Start gunicorn
+3. Start gunicorn
+
+The pre-deploy command is **not** in `railway.toml`, and the `CMD` no longer runs `migrate`. A `backend-django` service configured from the toml alone (§5) applies no migrations: set the command above on it, through `.railway/railway.ts` (read genos-platform [`.railway/README.md`](https://github.com/genos-tech/genos-platform/blob/main/.railway/README.md) before any apply).
 
 Tail logs:
 
@@ -2317,7 +2326,7 @@ railway logs --service frontend       --lines 100
 
 ## 7. First reindex (one-time, after initial deploy)
 
-`opensearch_setup` creates the empty index automatically at startup. You still need to populate it from Postgres once.
+`opensearch_setup` creates the empty index automatically in the pre-deploy step (§6). You still need to populate it from Postgres once.
 
 `railway run` executes commands **on your local machine** and cannot reach `*.railway.internal` hostnames. Run the reindex from inside the Railway container instead:
 
@@ -2773,7 +2782,7 @@ Then re-run the check and read the `opensearch` service logs for OOM / `bind` / 
 
 ### `index_not_found_exception` / `no such index [knowledge_chunks_current]` (404)
 
-OpenSearch is reachable but the index is gone. With the MVP's ephemeral storage an OpenSearch restart/redeploy wipes the index — and `opensearch_setup` only runs in `backend-django`'s boot CMD (`backend_django/Dockerfile`), so an _independent_ OpenSearch restart leaves the index missing until `backend-django` redeploys or you recreate it by hand. The incremental cron can't recover it: it neither creates the index nor (with `--since-minutes`) repopulates older rows.
+OpenSearch is reachable but the index is gone. With the MVP's ephemeral storage an OpenSearch restart/redeploy wipes the index. An _independent_ OpenSearch restart does not run `backend-django`'s pre-deploy `opensearch_setup` (§6). The next `opensearch-reindexer` run does (its entrypoint runs `opensearch_setup` first), which recreates an empty index, but its incremental pass (`--since-minutes`) does not bring back older content: that needs a full reindex.
 
 Recover from the dashboard shell on `backend-django` (after confirming the embedding provider matches §4.7):
 
@@ -2784,7 +2793,7 @@ python manage.py opensearch_reindex   # FULL pass (no --since) — repopulates t
 
 `opensearch_setup` clearing the `RagChunk` table is essential here: those rows track "already indexed" by content hash, so a reindex against a freshly-wiped index would otherwise see every chunk as "unchanged" and skip it, leaving search empty.
 
-**Durable fix:** attach a persistent volume to the `opensearch` service (§4.4 Post-MVP) so the index survives restarts. Until then, every OpenSearch restart needs the two commands above (or a `backend-django` redeploy followed by a manual full reindex).
+**Durable fix:** attach a persistent volume to the `opensearch` service (§4.4 Post-MVP) so the index survives restarts. Until then, every OpenSearch restart needs a manual full reindex (the second command above; the first only if the index is still missing).
 
 ### `FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gemini-sa.json'` (reindexer, Vertex)
 
