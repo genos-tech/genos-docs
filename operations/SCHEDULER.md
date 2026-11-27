@@ -219,6 +219,16 @@ flowchart LR
   never in `params`, so a member cannot point a schedule at someone else's note). The run is keyed by
   `(schedule, run_at)`: a repeated tick saves once, "Run now" replaces on each press. The Inbox item or chat
   message then carries a link to the note.
+- **The Inbox item is only a pointer** ([genos-api #1289](https://github.com/genos-tech/genos-api/pull/1289)
+  is its base; MIP-2419). A run that saved a page files the dashboard's name and one link, "Dashboard page":
+  `text` is "Dashboard page" (what a push shows), and the single section has no heading, so the card draws
+  just the link. No summary, numbers, lists or written text: the page holds them. The AI cost and the "no AI
+  credits" reason stay in `item_optionals`. A chat's notice is not affected (title, one summary line, note
+  chip). A dashboard run that saved no page (a skipped skill run) is filed as an ordinary report with its reason.
+- **Which Notes address** (MIP-2408). A page in a team folder is linked as `/workspace/notes/team/<id>`
+  (report link; chat chip `noteKind: team`; the Custom dashboards tab, by `inTeamFolder` in
+  `GET /api/v2/schedules/dashboards/`), so Notes opens Team Notes at it. Elsewhere `/workspace/notes/my/<id>`
+  (`shared` for a teammate).
 - **Failure modes.** A note that was deleted, or that its owner can no longer open, **pauses** the
   schedule with `paused_reason = "note"`; resuming makes a new note. A plan limit or a refused save fails
   the run with the service's own sentence. A Free member cannot save the schedule at all
