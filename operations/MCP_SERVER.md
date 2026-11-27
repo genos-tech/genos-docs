@@ -2632,7 +2632,7 @@ are what a client is offered with the switch off, and the three are **3 more rea
 
 | Tool | What it does |
 |---|---|
-| `list_my_skills` | The skills the member may run in this team, in the order a typed `/name` resolves: mine, a teammate's published team skill, one installed from the public directory, an official one. Metadata only (`id`, `slug`, `title`, `description`, `argument_hint`, `tool_level`, `author`): never the text. `query` narrows by name, title or description. |
+| `list_my_skills` | The skills the member may run in this team, in the order a typed `/name` resolves: mine, a teammate's published team skill, one installed from the public directory, an official one. Metadata only (`id`, `slug`, `title`, `description`, `tags`, `argument_hint`, `tool_level`, `author`): never the text. `tags` are names (`dashboard` marks a skill made for a dashboard page). `query` narrows by name, title, description or tag. |
 | `get_skill` | One skill with its text. `skill` is the `id` or the name (with or without `/`). The member's own skill is read as last saved (the draft); a teammate's or a public one as published, or the version the member installed (the one a run uses). A public skill can be read by id without installing it, as over REST. |
 | `run_skill` | The skill's steps as `instructions` for the CLIENT's model, plus `input` (what the member wants it applied to). **Genos runs no model and spends no Genos AI credits**: the connected app's own model follows the steps with the Genos tools of the connection (`genos_ai_credits_spent: 0`). Resolves like `/name`: a public skill the member has not installed is refused, and two teammates' skills with one name are answered with both ids. |
 
