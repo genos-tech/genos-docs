@@ -165,13 +165,19 @@ Three rungs per provider — light / middle / highend:
 
 | Class | Gemini (Vertex) | Claude (direct, api.anthropic.com) | OpenAI (direct) |
 | --- | --- | --- | --- |
-| **light** | `gemini-3.5-flash-lite` $0.30 / $2.50 | `claude-haiku-5-5` $0.10 / $0.50 (over 100K prompt tokens: $0.50 / $2.50) | `gpt-5.6-luna` $1 / $6 |
-| **middle** | `gemini-3.6-flash` $1.50 / $7.50 ← **server default** | `claude-sonnet-5-5` $2 / $10 | `gpt-5.6-terra` $2.50 / $15 |
-| **highend** | `gemini-3.1-pro-preview` $2 / $12 | `claude-opus-5-5` $4 / $20 | `gpt-5.6-sol` $5 / $30 |
+| **light** | `gemini-3.5-flash-lite` $0.30 / $2.50 | `claude-haiku-5-5` $0.10 / $0.50 (over 100K prompt tokens: $0.50 / $2.50) | `gpt-5.6-luna` $0.20 / $1.20 |
+| **middle** | `gemini-3.6-flash` $1.50 / $7.50 ← **server default** | `claude-sonnet-5-5` $2 / $10 | `gpt-5.6-terra` $2 / $12 |
+| **highend** | `gemini-3.1-pro-preview` $2 / $12 | `claude-opus-5-5` $4 / $20 | `gpt-5.6-sol` $4 / $20 (promotional, see below) |
 
-Cached input: `gemini-3.6-flash` $0.15, `claude-sonnet-5-5` $0.10 and `claude-opus-5-5` $0.20 (5% of input; earlier Claude models read at 10%), GPT $0.10 / $0.25 / $0.50 — a **10×**
+Cached input: `gemini-3.6-flash` $0.15, `claude-sonnet-5-5` $0.10 and `claude-opus-5-5` $0.20 (5% of input; earlier Claude models read at 10%), GPT $0.02 / $0.20 / $0.40 — a **10×**
 discount in both cases, which matters more here than the headline rate (§2).
 `gemini-embedding-001` is $0.15/1M (§4 — irrelevant).
+
+**OpenAI** ([pricing page](https://developers.openai.com/api/docs/pricing),
+Standard tier, read 2026-11-27, MIP-2372): a cache write bills at 1.25x input
+($0.25 / $2.50 / $5.00), and a request over 272K prompt tokens bills wholly at
+2x input and cache rates and 1.5x output. The page says the Sol price is
+promotional until 2026-11-30 and gives no price for after: re-read it.
 
 Retired 2026-07-25: `gemini-3.5-flash` ($1.50/$9.00), `gemini-2.5-flash`
 ($0.30/$2.50), `claude-sonnet-4-6`, `claude-opus-4-7`, `claude-opus-4-8`.
