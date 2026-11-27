@@ -141,10 +141,10 @@ Code: `origin/services/report_ai/llm.py` (`preflight`, `credit_block`, `demo_blo
 - **Effort.** A schedule's `ai_effort` (`low`, `medium`, `high`, or blank for the job's default) picks
   the model rung and a thinking budget of 0, 0 or 512; it is held to the plan's ceiling. The default is
   `low` for the four summary jobs, the dashboard and `what_to_do_today`, and `medium` for `run_skill`.
-  Known defect (MIP-2423): a dashboard made by a skill runs at `medium` when no level is stored, although
-  the catalog says `low`.
+  That includes a dashboard made by a skill.
   The cost estimate in the catalog is computed from prompt size and catalog prices; no model is called
-  to make it (`estimate.py`).
+  to make it (`estimate.py`). It is made from the size of a report summary, so the form shows none for
+  "Run a skill" or for a dashboard made by a skill.
 - **"Run now"** on a job that spends AI is limited to 3 a day per schedule (`AI_RUN_NOW_PER_DAY`).
 
 ### Delivery and who may read what
