@@ -277,6 +277,22 @@ flowchart LR
   page route add the click script (under a nonce-only `script-src`) and the frame endpoint answer
   `links: true`, which is the only case the viewer listens. Any other save of the page clears it. The
   sandbox stays `allow-scripts` alone.
+- **Interactive parts** (MIP-2452). A reader can open a "+N more" (attention cards, due-date timeline, done
+  lately), sort the timeline by due date, status or owner, filter it by status or person and the attention
+  cards by person, sort a table by a column, hover, tap or arrow through chart values, and fold a section.
+  Nothing is saved.
+  - **One fixed script.** `services/dashboard_ui.js` is the same bytes on every page. The page route adds it,
+    in its own element with the load's CSP nonce, only to a `server_rendered` revision. The saved HTML holds
+    no script, so free-form HTML notes never get it. Neither the policy nor the sandbox changed.
+  - **Data only through markup.** The renderer writes escaped `data-gd-*` attributes (listed in the module
+    note of `dashboard_page.py`); the script only moves, hides and shows what is there. Old revisions get
+    today's script, so keep those names stable.
+  - **Without script** the page reads as before. Held-back rows and the controls sit in `<template>`
+    elements, which are not drawn and which the note's search text does not read.
+  - **Held-back rows** come from the same `visible_tasks`-filtered set as the drawn ones, capped at 12 per
+    card, 22 on the timeline and 5 under done lately, and are linked after the drawn rows. They and the
+    rows' `owner` are left out of `data_fingerprint`, so adding them spends no AI.
+  - A page saved before this shows the controls from its next run.
 
 ```mermaid
 sequenceDiagram
