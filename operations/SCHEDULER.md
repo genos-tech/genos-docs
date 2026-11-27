@@ -70,8 +70,10 @@ Things the runner guarantees (all in `schedules._execute` and `run_due`):
 - When a schedule posts to a chat and AI is on for its params, the audience rule is checked **before**
   the model is called, so a person added to the chat since the schedule was saved stops the run before
   anything is spent.
-- A run is claimed, and a claim older than 15 minutes is taken over; a run more than 3 hours late is
-  skipped and recorded (`LATE_GRACE`, `STALE_CLAIM`); three failures in a row pause the schedule
+- A run is claimed, and a live run refreshes a heartbeat; a claim whose heartbeat stopped for 60
+  seconds is taken over (`HEARTBEAT_STALE`; a claim with no heartbeat, 15 minutes: `STALE_CLAIM`,
+  see [Run now](#run-now-where-it-runs-mip-2457)). A run more than 3 hours late is skipped and
+  recorded (`LATE_GRACE`); three failures in a row pause the schedule
   (`MAX_FAILURES`). A scheduled run is keyed by `(schedule, run_at)`, so a repeat after a crash
   delivers once.
 
@@ -298,8 +300,9 @@ sequenceDiagram
 - **Over MCP** ([genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268), MIP-2358):
   `create_my_schedule` and `update_my_schedule` take `deliver_chat_id`, `save_to` and `folder_id`.
 - **Run right away** ([genos-api #1283](https://github.com/genos-tech/genos-api/pull/1283), MIP-2402): a
-  `POST` with `runNow` on a one-time schedule creates it and runs it in the same request. A failed run
-  leaves no schedule. The name check applies as for any schedule
+  `POST` with `runNow` on a one-time schedule creates it and runs it at once. A run that failed in
+  the request leaves no schedule; a slow one runs in the background and keeps its row (see
+  [Run now](#run-now-where-it-runs-mip-2457)). The name check applies as for any schedule
   ([genos-api #1284](https://github.com/genos-tech/genos-api/pull/1284), MIP-2407).
 - **In the app** ([genos-frontend](https://github.com/genos-tech/genos-frontend)): Task Stats, "Custom
   dashboards by AI", has New dashboard, Run now, Open note, Share (the note's own sharing window, with a
@@ -372,7 +375,7 @@ Wednesday: milestone X updates", "17:00 every Friday: project X updates" or "17:
 | `enabled`, `paused_reason` | `manual`, `failures`, `left_team` or `inactive`; blank when running |
 | `tz_used`, `next_run_at` | the zone the next run was computed in; the next run in UTC (null when paused or a one-off has run); indexed with `enabled` |
 | `last_run_at`, `last_status`, `last_error`, `last_result`, `consecutive_failures` | how the last run went: `ok`, `failed`, `skipped_late`, `skipped_access`; an error in words we wrote; `{title, items}` only |
-| `claimed_at` | the tick's claim on a due run |
+| `claimed_at`, `heartbeat_at` | the claim on a run (the tick's or Run now's), and when the run last said it was alive (migration `0296`) |
 | `deliver_push` | whether a run also sends a web push (default off); see [Delivery](#delivery-the-inbox) |
 | `ai_effort` | `low`, `medium`, `high`, or blank (the job's own default): the AI effort of a job that uses AI (MIP-1212, migration `0237`) |
 
@@ -594,7 +597,7 @@ Daylight saving, by hand-checked examples:
       a little late still runs) and look again at whether it is due. "09:00"
       follows the member to a new city.
    2. **Claim.** One `UPDATE` sets `claimed_at` where the row is still enabled,
-      still due and unclaimed (or its claim is older than 15 minutes). One row
+      still due and unclaimed (or its claim's heartbeat stopped for 60 seconds). One row
       updated means this tick owns the run; zero means another tick does, and
       this one moves on. Two overlapping ticks never run one schedule twice.
    3. **Access.** The account must be active and not deleted, and the member
@@ -1028,7 +1031,7 @@ member's own in the team they name:
 | `POST /api/v2/schedules/` | create (`team_id` in the body); 201 `{schedule}` |
 | `PATCH /api/v2/schedules/<id>/?team_id=` | change, or pause and resume with `enabled`; `{schedule}` |
 | `DELETE /api/v2/schedules/<id>/?team_id=` | delete; 204 |
-| `POST /api/v2/schedules/<id>/run/?team_id=` | run now; `{status, error, title, items}`; the report arrives in the Inbox |
+| `POST /api/v2/schedules/<id>/run/?team_id=` | run now; `{status, error, title, items}`; `status` `started` (with `startedAt`) for a slow report that runs in the background; the report arrives in the Inbox |
 
 Keys are camelCase on the wire (`timeOfDay`, `monthDay`, `runDate`, `deliverPush`, `nextRun`,
 `lastRun`, `lastStatus`, `lastResult`, `pausedReason`, `jobTitle`). A schedule comes back with
@@ -1149,13 +1152,33 @@ in use (MIP-1201).
   seeding marker (the account is soft-deleted, so no foreign-key cascade fires and the purge
   is explicit), and the data export includes them.
 
+## Run now: where it runs (MIP-2457)
+
+A report that can be slow never runs inside the web request: gunicorn kills a worker past
+`GUNICORN_TIMEOUT` (60 s), with every other request on it, and nothing is recorded. "Slow" is a job
+that holds a model loop (`run_skill`, a skill dashboard), saves a page (`delivers_note`) or spends AI
+usage. A plain report still runs in the request.
+
+- The web request **claims** the schedule (any frequency) and starts `manage.py schedule_run_now` as
+  a child process of the API service (`services/schedule_runner.py`), so it has that service's
+  variables and outlives a gunicorn worker restart. The answer is `status: "started"`.
+- The run refreshes `heartbeat_at` every 10 s. The list endpoints send `running` / `runningSince`
+  from it, and the app shows "Running…" and reads again every 5 s.
+- A run that dies (a deploy replaces the container, out of memory) is **not retried** (it may have
+  spent AI usage). Its schedule can be run again after about a minute; the next `schedule-tick` pass
+  records it as `failed` with "The run stopped before it finished".
+- Limits: at most `SCHEDULE_RUN_NOW_MAX_PROCS` (2) children per API process, each stopped after
+  `SCHEDULE_RUN_NOW_TIMEOUT_S` (900). A child is a second Django process: watch the service's memory.
+- Rollback: `SCHEDULE_RUN_NOW_MODE=sync` runs everything in the request again.
+- A run on the schedule's **set time** still runs on `schedule-tick`, below.
+
 ## Running the scheduler on Railway: the `schedule-tick` service
 
 **Where a report runs decides what it can do.**
 
 | Where | Which process | What it has |
 | --- | --- | --- |
-| **"Run now"** (the button) | the API service (`backend-django`) | everything the API has: model credentials, the cost meter |
+| **"Run now"** (the button) | the API service (`backend-django`; a slow report in a child process of it) | everything the API has: model credentials, the cost meter |
 | **A scheduled run** (for example "Morning plan" at 09:00) | the `schedule-tick` cron service, every 5 minutes | only the variables it was given (listed below) |
 
 `schedule-tick` is a small separate copy of the app, so it only knows what is set on that Railway
