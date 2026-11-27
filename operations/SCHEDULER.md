@@ -353,6 +353,7 @@ sequenceDiagram
   | `REPORT_AI_SENTENCES`, `REPORT_AI_DASHBOARDS`, `HTML_NOTES` | the AI sentences and the dashboard summary are off (`HTML_NOTES` is kept the same as the web's) |
   | `LLM_PROVIDER`, `GEMINI_*`, `CLAUDE_*`, `OPENAI_API_KEY` | no model (`ai_skipped`); `CLAUDE_*` and `OPENAI_API_KEY` only matter when `LLM_PROVIDER` says so |
   | `AI_COST_METER`, `AI_CREDITS_SHADOW`, `AI_CREDITS_AUTHORITATIVE` | scheduled spend is not recorded or charged, and not stopped at zero credits |
+  | `AI_AGENT_KILL_SWITCH`, `AI_MONTHLY_BUDGET_JPY`, `AI_TEAM_MONTHLY_CEILING_USD` | the emergency stop and the monthly limits do not apply to scheduled runs |
   | `AGENT_EFFORT_LEVELS`, `AGENT_TWO_TIER_LOOP`, `MCP_RESULT_LIMITS`, `LLM_LOG_USAGE_METADATA` | a skill run behaves differently from Spotlight (steps, models, result sizes, usage logs) |
   | `OPENSEARCH_*`, `EMBEDDING_PROVIDER`, `VERTEX_EMBEDDING_*`, `OPENAI_EMBEDDING_*` | a skill run's search fails |
   | `REDIS_URL` | no presence check for web push, demo users' AI is refused, shared limits are off |
@@ -364,10 +365,9 @@ sequenceDiagram
   | `WEBPUSH_*` (four) | no web push |
 
   `origin/tests/test_railway_schedule_tick_env.py` (genos-api) fails when the code reads a variable that is
-  neither declared here nor listed there with the reason no job needs it. A variable that **no** service
-  sets today (an emergency switch such as `AI_AGENT_KILL_SWITCH`, a spend limit such as
-  `AI_TEAM_MONTHLY_CEILING_USD`) is not declared: when you set one on `backend-django`, set and declare it
-  on `schedule-tick` too.
+  neither declared here nor listed there with the reason no job needs it. A tuning variable that **no**
+  service sets today is not declared: when you set one on `backend-django` that changes what a job does,
+  set and declare it on `schedule-tick` too.
 - **The AI part is off in a scheduled run unless the variables are really set**: the tick then files a plain
   report with `ai_skipped` `operator_off`, `cost_meter_off` or `model_unavailable`. Turning it on is a
   decision to spend, so it is made by the operator: see "Turning on AI sentences for scheduled runs".
