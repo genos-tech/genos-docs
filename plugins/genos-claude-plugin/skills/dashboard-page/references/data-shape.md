@@ -28,7 +28,7 @@ Rules.
 
 - Dates are YYYY-MM-DD. Counts are whole numbers. Write headings and labels in the person's language.
 - Plain text only. Never write a URL, a path, a link or any markup: the server drops them.
-- A row about one thing you read may carry "ref": {"kind": "task", "milestone", "project" or "note", "id": number}. Copy the numeric id from a tool result (not the display id); a note also needs "note_type". The server makes the link.
+- A row about one thing you read may carry "ref": {"kind": "task", "milestone", "project" or "note", "id": number}. Copy the numeric id from a tool result, never the display id: for a task its task_id, for a milestone its milestone_id (not the task_id on the same row), for a project its project_id. A note also needs "note_type". The server makes the link.
 - Never invent a number or a name. Leave out a block you have no data for.
 
 Example. Its numbers and ids are made up: yours come from this run.
