@@ -645,17 +645,18 @@ The api change refuses to talk to an unsecured node, so the order matters:
 4. Check one search from the app, and that the `opensearch` logs show no
    `FAILED_LOGIN` from our own services.
 
-> **No volume needed for MVP.** OpenSearch data is a derived cache of Postgres — the `opensearch-reindexer` cron rebuilds it from Postgres every 10 minutes. Using the container's ephemeral filesystem avoids Railway's volume permission issue entirely. The only trade-off is a short cold-start window (≤10 min) after a redeploy while the first reindex pass completes.
+#### The persistent volume
 
-#### Post-MVP: adding a persistent volume
+**Production has one:** `opensearch-volume`, mounted at
+`/usr/share/opensearch/data` (checked 2026-11-27 with `railway volume list`).
+Add one to any new environment too.
 
-Add a volume when **any** of these become true:
-
-| Trigger                                 | Why it matters                                                 |
-| --------------------------------------- | -------------------------------------------------------------- |
-| Full reindex takes >10 minutes          | Cold-start window after every deploy exceeds one cron cycle    |
-| Workspace has >10 000 entities          | Full reindex cost (OpenAI embedding calls) becomes significant |
-| Search must work instantly after deploy | No tolerance for a cold-start window                           |
+OpenSearch data is a derived cache of Postgres, but **nothing rebuilds a wiped
+index by itself.** Without a volume, a restart or redeploy of `opensearch`
+loses the index. The next `opensearch-reindexer` run creates an empty one (its
+entrypoint runs `opensearch_setup` first), and its incremental pass
+(`--since-minutes 11 --catch-up`) brings back only recent changes. Older
+content comes back only with a manual full reindex (§7).
 
 **How to add it:**
 
@@ -674,7 +675,7 @@ Add a volume when **any** of these become true:
    ```
    (`opensearch_setup` clearing `RagChunk` on a fresh index is what lets the reindex re-push everything.)
 
-After the volume is attached, restarts and redeploys no longer wipe the index — an OOM-restart or deploy comes back with its data intact, and the incremental cron only picks up what changed.
+With the volume attached, restarts and redeploys don't wipe the index — an OOM-restart or deploy comes back with its data intact, and the incremental cron only picks up what changed.
 
 ### 4.5 frontend
 
@@ -2338,11 +2339,10 @@ railway logs --service frontend       --lines 100
 python manage.py opensearch_reindex
 ```
 
-**Option B — Wait for the cron**
+Waiting for the `opensearch-reindexer` cron is not an option: its pass is
+incremental, so it never picks up rows older than its window.
 
-The `opensearch-reindexer` cron runs every 10 minutes and will pick up all existing rows within two passes. On a small workspace this is usually fine.
-
-**Option C — One-off commands from the CLI**
+**Option B — One-off commands from the CLI**
 
 `railway ssh` runs a command inside the container, so it reaches Postgres, Redis and OpenSearch alike:
 
@@ -2771,7 +2771,7 @@ certificate names. `AuthenticationException(401)` means `OPENSEARCH_PASSWORD`
 isn't the node's current `OPENSEARCH_APP_PASSWORD`; the node's logs show it as
 `FAILED_LOGIN`.
 
-- **Transient** — health responds, count > 0, only some ticks error: OpenSearch restarted mid-reindex. The 512 MB heap (§4.4) is tight for OpenSearch 3.x; an OOM-restart drops connections mid-`_bulk`. With the MVP's ephemeral storage the index is also rebuilt after every redeploy, leaving a ≤10-min cold-start window. Raise the heap (`-Xms1g -Xmx1g`, ≥2 GB RAM) and/or attach a volume (§4.4 Post-MVP).
+- **Transient** — health responds, count > 0, only some ticks error: OpenSearch restarted mid-reindex. The 512 MB heap (§4.4) is tight for OpenSearch 3.x; an OOM-restart drops connections mid-`_bulk`. Raise the heap (`-Xms1g -Xmx1g`, ≥2 GB RAM). On a node with no volume, each restart also loses the index (see the next entry).
 - **Persistent** — the check itself gets `ConnectionError ... Connection refused`, count is 0 / every tick errors: the node isn't reachable on the private network at all. Railway private networking is IPv6-only (legacy) / dual-stack (new), but the stock image binds `network.host: 0.0.0.0` (IPv4 only), so connections over the IPv6 `*.railway.internal` address are refused. Bind IPv6 and redeploy:
 
 ```bash
@@ -2782,7 +2782,7 @@ Then re-run the check and read the `opensearch` service logs for OOM / `bind` / 
 
 ### `index_not_found_exception` / `no such index [knowledge_chunks_current]` (404)
 
-OpenSearch is reachable but the index is gone. With the MVP's ephemeral storage an OpenSearch restart/redeploy wipes the index. An _independent_ OpenSearch restart does not run `backend-django`'s pre-deploy `opensearch_setup` (§6). The next `opensearch-reindexer` run does (its entrypoint runs `opensearch_setup` first), which recreates an empty index, but its incremental pass (`--since-minutes`) does not bring back older content: that needs a full reindex.
+OpenSearch is reachable but the index is gone. On a node with no volume, an OpenSearch restart/redeploy wipes the index (production has a volume, §4.4). An _independent_ OpenSearch restart does not run `backend-django`'s pre-deploy `opensearch_setup` (§6). The next `opensearch-reindexer` run does (its entrypoint runs `opensearch_setup` first), which recreates an empty index, but its incremental pass (`--since-minutes`) does not bring back older content: that needs a full reindex.
 
 Recover from the dashboard shell on `backend-django` (after confirming the embedding provider matches §4.7):
 
@@ -2793,7 +2793,7 @@ python manage.py opensearch_reindex   # FULL pass (no --since) — repopulates t
 
 `opensearch_setup` clearing the `RagChunk` table is essential here: those rows track "already indexed" by content hash, so a reindex against a freshly-wiped index would otherwise see every chunk as "unchanged" and skip it, leaving search empty.
 
-**Durable fix:** attach a persistent volume to the `opensearch` service (§4.4 Post-MVP) so the index survives restarts. Until then, every OpenSearch restart needs a manual full reindex (the second command above; the first only if the index is still missing).
+**Durable fix:** keep a persistent volume on the `opensearch` service (§4.4) so the index survives restarts. Without one, every OpenSearch restart needs a manual full reindex (the second command above; the first only if the index is still missing).
 
 ### `FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gemini-sa.json'` (reindexer, Vertex)
 
@@ -2905,7 +2905,7 @@ railway variables --service backend-collab \
 railway domain --service backend-collab
 
 # opensearch: source genos-platform, Dockerfile docker/opensearch/Dockerfile;
-# no public domain; no volume needed. Run make-certs.sh first and paste
+# no public domain; attach a volume (§4.4). Run make-certs.sh first and paste
 # OPENSEARCH_APP_PASSWORD + OPENSEARCH_TLS_{CA,CERT,KEY} in the Raw Editor (§4.4).
 railway add --service opensearch
 railway variables --service opensearch \
@@ -3016,7 +3016,7 @@ railway variables --service backend-flask \
 
 # Dashboard one-time steps (§5):
 #   - Set Root Directory + Config Path per service
-#   - opensearch: disable public domain (no volume needed — ephemeral storage is fine)
+#   - opensearch: disable public domain; attach a volume at /usr/share/opensearch/data (§4.4)
 #   - opensearch-reindexer: set Root Directory=/ and Config Path=backend_django/railway-reindexer.toml
 #   - demo-user-cleanup: set Root Directory=/ and Config Path=backend_django/railway-demo-cleanup.toml
 #   - agent-judge-sampler: set Root Directory=/ and Config Path=backend_django/railway-judge-sampler.toml
