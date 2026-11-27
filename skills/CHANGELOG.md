@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `dashboard-page`: attention cards take every row, and a note ref names note_id (2026-11-27, MIP-2440; `genos` 0.7.1)
+Changed: `references/data-shape.md` asks for every attention row read (at most 15 per group; the page shows 3 and counts the rest) instead of 3 per group, and names `note_id` for a note ref. Core rules changed: no. Real situation: the dashboard instruction genos-api sends said "3 rows each", so a model sent 3 and the card never showed "+N more"; it also gave a milestone ref the task id rule (fixed in genos-api, this skill already named milestone_id). Publishing: manual run of `publish-plugin` after the owner merges.
+
 ## `dashboard-page` skill: the starter for a dashboard made by a skill (2026-11-27, MIP-2409; `genos` 0.7.0)
 Changed: new general skill `/genos:dashboard-page`. It reads the person's tasks (or a project or milestone they name) and answers with one JSON object, the data a Genos dashboard schedule draws; the shape, limits and an example are in its `references/data-shape.md`. The exact rule is the instruction genos-api sends with every dashboard run (`skill_dashboard.DIRECTIVE`), which wins; genos-api keeps its own in-app text (`scripts/official_inapp/dashboard-page.md`) and a test pins it to that instruction. Core rules changed: no. Real situation: a dashboard made by a skill needs a skill to pick, and there was no starting one to copy. Needs the block-based data shape of genos-api (MIP-2420). Publishing: manual run of `publish-plugin`, then release tag `v0.7.0` in the public repo, before genos-api rebuilds its official catalog from it.
 
