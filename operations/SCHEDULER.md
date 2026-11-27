@@ -236,6 +236,10 @@ flowchart LR
   `skill_dashboard.parse_dashboard` cleans every field and the server draws the page. Only the owner may
   read such a page (more than one reader is refused at save and before the model is called). A bad or empty
   answer, or credits running out, keeps the previous page. Every run is an AI run: no summary cache.
+- **A starter skill** (MIP-2409): the official skill `dashboard-page`, tagged `template` and `dashboard`, so a
+  member has one to pick or copy. Its runbook is `skills/genos/dashboard-page/` here; its in-app text is
+  genos-api `scripts/official_inapp/dashboard-page.md`. It appears after the catalog is rebuilt from the plugin
+  release and `manage.py sync_official_skills --apply` has run.
 - **Chat notice** ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267), MIP-2355): a
   dashboard posted to a chat is a short notice (title, one line, a link to the note), not the report.
 - **Over MCP** ([genos-api #1268](https://github.com/genos-tech/genos-api/pull/1268), MIP-2358):

@@ -48,6 +48,7 @@ has it and is skipped.
 | `/genos:tidy-board` | Stale or untrue statuses, loose tasks, missing links | One batched fix, after a yes |
 | `/genos:handoff` | Hand-off note, completion comment, true status | A note, a comment, a status, after a yes |
 | `/genos:html-page` | A diagram, dashboard or chart as one HTML page (`save_html_note`), with a summary search finds | One HTML note |
+| `/genos:dashboard-page` | The starter for a dashboard made by a skill: reads your tasks (or a project or milestone) and answers with the data a dashboard schedule draws | Nothing |
 
 ### Plugin `genos-engineering`: software engineers
 
