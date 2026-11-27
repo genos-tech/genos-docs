@@ -191,7 +191,7 @@ flowchart TD
 flowchart LR
     mcp["MCP tool save_html_note<br/>(needs HTML_NOTES)"] --> svc["services/html_notes.save_page"]
     dash["ai_dashboard delivery<br/>schedule_dashboard_note.deliver_note"] --> svc
-    svc --> checks["plan limits: size, note count,<br/>saves per hour, monthly note quota<br/>access, archived check"]
+    svc --> checks["plan limits: page size, storage quota,<br/>saves per hour, monthly note quota<br/>access, archived check"]
     checks --> scan["page scan (advice, not a boundary)"]
     scan --> store["note + NoteHtmlRevision<br/>keeps the last 20 revisions"]
     store --> push["push_note_body_now<br/>(replace only: refresh an open editor)"]
@@ -202,9 +202,22 @@ flowchart LR
   that checks the `HTML_NOTES` switch and calls it. The service itself does not read that switch, so a
   caller inside the API (the dashboard delivery) is not blocked by the MCP feature flag. Order: the plan
   first (Free gets a suggestion and nothing is stored: HTML notes are Core and up), then size and title,
-  then access, the monthly note quota, the count of HTML notes, the hourly rate, and only then the scan.
-  Core: 512 KB per page, 100 HTML notes, 30 saves an hour; Pro and up: 1 MB, 500, 60
-  (`html_note_limits.HTML_NOTE_LIMITS`, the one table). Replacing never converts an ordinary note.
+  then access, the monthly note quota, the storage quota, the hourly rate, and only then the scan.
+  Core: 512 KB per page, 200 MB of HTML storage, 30 saves an hour; Pro and up: 1 MB, 1 GB, 60
+  (`html_note_limits.HTML_NOTE_LIMITS`, the one table). The number of HTML notes is not limited. Replacing
+  never converts an ordinary note.
+- **HTML storage** (MIP-2453) is the `size` of every kept `NoteHtmlRevision` (20 per note) of the HTML notes
+  a member **owns**: personal, task and chat, in every team (`html_note_limits.storage_used`, one query).
+  A save is refused when it would take the usage past the quota; nothing is stored. A replace frees the
+  revision it pushes past 20, so a save that adds nothing is always taken, also by a member already over
+  the quota (after a downgrade): a daily dashboard stops growing once it has 20 revisions. A replace of
+  someone else's note counts against the **owner** and is checked against the owner's quota (Core's, when
+  the owner's plan no longer has HTML notes); the editor is told no numbers, and that save is counted in
+  the editor's hourly limit before the check. Deleting a note frees its revisions at once. Two saves at the
+  same moment can each pass the check, by at most the pages in flight. `/agent/features/` sends
+  `html_notes.max_storage_bytes` and `used_bytes` for Settings → Plan & Usage, and the plans endpoint
+  sends `html_pages` (renamed from `html_notes`, so a web client built for the page count drops those
+  rows instead of failing).
 - **`ai_dashboard`** ([genos-api #1261](https://github.com/genos-tech/genos-api/pull/1261), MIP-2353): `kind`
   `milestone`, `project` or `mine` (my progress); `period` `week`, `month`, `quarter` or `year`, which is
   a **data window** of 7, 30, 91 or 365 days and not a new recurrence; an optional `focus`; and
