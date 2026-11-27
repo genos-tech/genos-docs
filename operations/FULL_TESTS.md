@@ -431,7 +431,7 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [x] Modal opens with "My Profile" for own profile
 - [x] Modal shows "{username}'s Profile" for other users
 - [x] Avatar displays correctly (image or initial letter)
-- [x] Email, phone, team name, team ID, user ID are displayed
+- [x] Email, team name, team ID, user ID are displayed (no phone number: removed, MIP-2464)
 - [x] Joined date shows correctly (or "N/A")
 
 ### 10-2. Profile Image Upload

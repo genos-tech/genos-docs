@@ -33,7 +33,8 @@ Names only, never values: no secret or personal data appears in this file.
 | Category | Fields (model) | Class | Encrypted at rest in the app | Copies (index, cache, browser, vendors, backups) | Retention today | Who can read | Purpose / legal basis |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Identity | `CustomUser.email` (+ `email_hash` blind index), `username`, `role` (job title), `custom_status` | pii | email: Fernet; the rest plaintext | Stripe (email, name); Resend; the AI model via `get_current_user`; OpenSearch `author_name`; browser IndexedDB roster | Anonymised at account deletion | Self; team roster; the agent and MCP; Stripe | Contract (account and sign-in) |
-| Profile | `CustomUser.phone_number`, `current_location`, `about_me`, `timezone`, `location_shared`, `language`, `last_seen`, `ui_settings` | pii | phone, location and about_me: Fernet | Team roster API (phone: teammates only, never guests); browser IndexedDB (phone is not cached) | Nulled at account deletion | Team members (location can be opted out) | Contract (profile the user chose to share) |
+| Profile | `CustomUser.current_location`, `about_me`, `timezone`, `location_shared`, `language`, `last_seen`, `ui_settings` | pii | location and about_me: Fernet | Team roster API; browser IndexedDB | Nulled at account deletion | Team members (location can be opted out) | Contract (profile the user chose to share) |
+| Removed field | `CustomUser.phone_number` | pii | Fernet while it exists | Backups. No API answer, export, screen or search copy carries it | Not collected since MIP-2464. Values stored earlier stay encrypted until the clearing migration runs (it waits for Ken); account deletion clears them | Server only | n/a |
 | Removed field | `CustomUser.base_country` | gone | n/a | n/a | Removed from the model and blanked in migration 0281 (MIP-2256): nothing read or edited it, it was only copied through payloads; the empty column is dropped in a follow-up migration one release later | n/a | n/a |
 | Avatar and images | `CustomUser.profile_image_*`, `Channel` / `ProjectMaster` / `TeamMaster` images, uploaded files | pii (user avatar), content (others) | No (media volume) | Media volume; weekly Railway volume backup | Avatar deleted at account deletion | Avatars are public; other files per-file ACL | Contract |
 | Credentials | OAuth tokens, push keys, webhook secrets, password / reset / verify hashes, API keys (SHA-256), DOT tokens (hashed) | none (secret) | Fernet or hashed | The provider | Deleted on disconnect or deletion; revoked at the provider | Server only | Contract, security |
@@ -54,9 +55,10 @@ tool output) and card numbers (Stripe holds them).
 
 ## Decisions recorded here
 
-- `phone_number` stays: it is a profile field members edit in the profile
-  modal, so it is used. It is encrypted, shown to teammates only and never to
-  guests. Removing it would remove visible UI and needs Ken's decision.
+- `phone_number` is removed (Ken, 2026-11-27, MIP-2464): holding it is a
+  risk and nobody needs to set it. It is no longer asked for, accepted, shown,
+  returned or exported. Clearing the values stored earlier, and then dropping
+  the column, are separate steps.
 - `base_country` is removed: no screen showed or edited it and no logic read
   it. The API, the exports and the roster no longer carry it, and the column
   is blanked and removed from the model (genos-api migration 0281); the empty column is dropped one release later, because the previous release still selects it during a deploy.
