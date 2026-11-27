@@ -26,7 +26,8 @@ telemetry was **off** until this investigation turned it on.
    $9.00 out per 1M**, i.e. 5×/3.6× `gemini-2.5-flash`, and output is billed
    **including thinking tokens** (§3). The 2026-07-25 catalog refresh split
    that: the light rung is now `gemini-3.5-flash-lite` ($0.30/$2.50) and the
-   default is `gemini-3.6-flash` ($1.50/$7.50). (`gemini-3.8-flash`, same price, was tried in the 2026-11 MIP-859 refresh and not adopted: it timed out on Vertex.) Two rungs, one word.
+   default became `gemini-3.6-flash` ($1.50/$7.50), replaced in MIP-2366
+   (2026-11-27) by `gemini-4-hydrogen` ($1.50/$7.50, cache reads $0.075). (`gemini-3.8-flash`, same price, was tried in the 2026-11 MIP-859 refresh and not adopted: it timed out on Vertex.) Two rungs, one word.
 4. **Embeddings are financially irrelevant.** `gemini-embedding-001` at
    $0.15/1M made **¥212 of a ~¥55k month** (§4). Do not spend optimization
    effort here.
@@ -166,11 +167,11 @@ Three rungs per provider — light / middle / highend:
 | Class | Gemini (Vertex) | Claude (direct, api.anthropic.com) | OpenAI (direct) |
 | --- | --- | --- | --- |
 | **light** | `gemini-3.5-flash-lite` $0.30 / $2.50 | `claude-haiku-5-5` $0.10 / $0.50 (over 100K prompt tokens: $0.50 / $2.50) | `gpt-5.6-luna` $0.20 / $1.20 |
-| **middle** | `gemini-3.6-flash` $1.50 / $7.50 ← **server default** | `claude-sonnet-5-5` $2 / $10 | `gpt-5.6-terra` $2 / $12 |
+| **middle** | `gemini-4-hydrogen` $1.50 / $7.50 ← **server default** | `claude-sonnet-5-5` $2 / $10 | `gpt-5.6-terra` $2 / $12 |
 | **highend** | `gemini-3.1-pro-preview` $2 / $12 | `claude-opus-5-5` $4 / $20 | `gpt-5.6-sol` $5 / $30 (above OpenAI's promotional price, see below) |
 
-Cached input: `gemini-3.6-flash` $0.15, `claude-sonnet-5-5` $0.10 and `claude-opus-5-5` $0.20 (5% of input; earlier Claude models read at 10%), GPT $0.02 / $0.20 / $0.50 — a **10×**
-discount in both cases, which matters more here than the headline rate (§2).
+Cached input: `gemini-4-hydrogen` $0.075, `claude-sonnet-5-5` $0.10 and `claude-opus-5-5` $0.20 (5% of input; earlier Claude models read at 10%), GPT $0.02 / $0.20 / $0.50 — a **10×**
+discount or more in each case (20x for `gemini-4-hydrogen`), which matters more here than the headline rate (§2).
 `gemini-embedding-001` is $0.15/1M (§4 — irrelevant).
 
 **OpenAI** ([pricing page](https://developers.openai.com/api/docs/pricing),
@@ -186,6 +187,9 @@ never under-charged. Re-price Sol when OpenAI publishes its new price.
 
 Retired 2026-07-25: `gemini-3.5-flash` ($1.50/$9.00), `gemini-2.5-flash`
 ($0.30/$2.50), `claude-sonnet-4-6`, `claude-opus-4-7`, `claude-opus-4-8`.
+Retired 2026-11-27 (MIP-2366): `gemini-3.6-flash` (Google's Vertex lifecycle page gives
+it a retirement date of 2026-11-19). `gemini-4-neon` was chosen for the highend rung and is
+not listed yet (access is limited to verified customers).
 Retired 2026-11 (MIP-859): `claude-haiku-4-5`,
 `claude-sonnet-5`, `claude-opus-5`.
 
@@ -194,7 +198,7 @@ Retired 2026-11 (MIP-859): `claude-haiku-4-5`,
 - **`gemini-3.1-pro-preview` steps to $4.00 / $18.00 above 200K context.**
   Genos re-sends 57 tool schemas on every call, so ordinary asks reach long
   contexts and the *effective* rate is often the higher one. It is also the
-  weakest highend rung — `gemini-3.6-flash` reportedly beats it on coding at
+  weakest highend rung — the newer Flash line reportedly beats it on coding at
   lower cost, so "highend" here means thinking depth, not dominance.
 - **The Sonnet 5 intro price became permanent.** The catalog carried $3/$15
   (the expected post-intro rate) until MIP-859 corrected it to $2/$10, so
