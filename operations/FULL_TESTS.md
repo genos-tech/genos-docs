@@ -55,7 +55,7 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 
 ### 2-3. Happy Path
 - [x] Enter valid email + password → submit
-- [x] On success, `localStorage` is populated: `isSigningIn`, `userName`, `userId`, `tsJoined`, `role`, `baseCountry`, `customStatus`, `userEmail`, `avatarImgPath`
+- [x] On success, `localStorage` is populated: `isSigningIn`, `userName`, `userId`, `tsJoined`, `isOfflineForced`, `role`, `locationShared`, `customStatus`, `avatarImgPath`
 - [x] Redirects to `/JoinTeam`
 
 ### 2-4. Remember Me
@@ -442,7 +442,7 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 
 ### 10-3. Profile Fields
 - [x] `UserProfileRole` — role is displayed/editable (for own profile)
-- [x] `UserProfileBaseCountry` — country is displayed/editable
+- [x] `UserProfileLocation` — the Location row shows the detected or picked zone (own profile can change it), with `UserProfileLocalTime` and, on your own profile, the `UserProfileLocationShare` switch
 - [x] `UserProfileStatus` — custom status with emoji picker works
 - [x] Emoji picker opens and allows selecting emoji
 
