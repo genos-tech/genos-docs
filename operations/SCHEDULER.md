@@ -360,9 +360,13 @@ sequenceDiagram
   | `SOCKETS_INTERNAL_URL`, `SOCKETS_INTERNAL_SECRET` | no live update of the Inbox or a chat report (both or neither, or the service does not boot) |
   | `COLLAB_INTERNAL_URL`, `COLLAB_INTERNAL_SECRET` | an open dashboard note does not refresh ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267)) |
   | `FRONTEND_BASE_URL` | links in a chat report point at `localhost` |
-  | `GITHUB_APP_ENABLED`, `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_WEBHOOK_SECRET` | a skill run cannot read pull requests through the owner's App connection (all or none: the service does not boot with the switch on and one missing) |
   | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | no calendar section |
   | `WEBPUSH_*` (four) | no web push |
+
+  **The GitHub App variables (`GITHUB_APP_*`) are left out on purpose** (MIP-2460, 2026-11-27), so the
+  App's private key is not copied to this service and the App stays off here. A scheduled skill run's
+  pull request tools therefore use only the owner's GitHub OAuth connection: an owner who connected
+  GitHub through the App alone has no pull request access in a scheduled run.
 
   `origin/tests/test_railway_schedule_tick_env.py` (genos-api) fails when the code reads a variable that is
   neither declared here nor listed there with the reason no job needs it. A tuning variable that **no**
