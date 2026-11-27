@@ -236,6 +236,8 @@ Since genos-api #154 the catalog lives in **[`genos-api/apis/llm_models.yaml`](.
 | `explicit_cache: false` | No explicit context cache (not supported), even with `GEMINI_EXPLICIT_CACHE=true`. Implicit caching still applies. |
 | `group_parallel_calls: true` | Replays one parallel turn as one turn of calls and one turn of results, with the thought signature on the first call only. The interleaved form is a 400. |
 
+When you swap a model, give the new entry `replaces: [<old id>]`: a member whose saved model is the old one then keeps that effort level instead of dropping to the default (low).
+
 Optional per-model keys: `supports_temperature`, `caps:` (per-tier override), `effort:` (Claude: `low|medium|high|xhigh|max`, pins thinking depth), and `long_prompt_price:` (a second rate card for a request whose prompt is over `above_tokens`; today only `claude-haiku-5-5`). The full field list is the comment block at the top of the YAML.
 
 No migration, no frontend change (labels and notes are served from here via `GET /agent/models/`), and **no per-tier quota edit** — daily caps are declared per *class* in the same file, so a swapped model inherits its predecessor's cap.
