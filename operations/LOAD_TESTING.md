@@ -92,9 +92,10 @@ this is past saturation and latency is queueing: all p50 1200, p95 2900, p99 360
 - Posting a message is the slowest call by a wide margin (p50 150 ms) because it writes one
   `origin_activity` row per other channel member: 1049 messages in a 50-member channel made 51412
   activity rows. The cost grows with channel size.
-- `GET channel messages` without `since` loads every message of the channel (no page limit). In a run
-  that keeps posting, it grows from tens to hundreds of rows and its p95 rises with it (3.7 s at 50
-  users).
+- `GET channel messages` without `since` returns the newest 500 top-level messages
+  (`MAX_MESSAGES_PER_DELTA`), not the whole channel, and has no cursor for older ones. In a run that
+  keeps posting, the response grows from tens to hundreds of rows until it reaches that cap, and its
+  p95 rises with it (3.7 s at 50 users, while the single worker was saturated).
 
 **Caveats, read before quoting a number**
 
