@@ -244,7 +244,8 @@ flowchart LR
   - project: headline numbers, one meter per milestone, status, pace, workload, needs attention, done lately;
   - my progress: closed against the period before, needs you, next up, done lately.
   The page's own words and dates are in the owner's UI language (7 locales, `dashboard_strings.py`).
-  Every task named **or counted** in a block passed `visible_tasks`. The `stats` and `lists` of the job's
+  Every task named in a block, and the open work's counts, passed `visible_tasks`; the totals are the
+  summary tools' own, as before. The `stats` and `lists` of the job's
   data are unchanged and still make the chat notice and the Inbox item. `data_fingerprint` covers the
   blocks, so an unchanged page spends no AI. Data without `blocks` still renders.
   - **Verdict** (`dashboard_page.verdict`): "Past due" after the due date with work left; otherwise only
