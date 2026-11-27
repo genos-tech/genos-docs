@@ -949,12 +949,14 @@ credits at the credit policy (what Plan & usage shows). A daily report is 30 run
 | Effort | Model | Input tokens | Output tokens | Per run | Per month (daily, cold cache) |
 | --- | --- | --- | --- | --- | --- |
 | low | `gemini-3.5-flash-lite` | 2,771 - 4,156 | 278 - 407 | $0.0015 - $0.0023 (0.015 - 0.023 credits) | $0.05 - $0.07 |
-| medium | `gemini-3.6-flash` | 2,771 - 4,156 | 278 - 407 | $0.0062 - $0.0093 (0.06 - 0.09 credits) | $0.19 - $0.28 |
+| medium | `gemini-4-hydrogen` | 2,771 - 4,156 | 278 - 407 | $0.0062 - $0.0093 (0.06 - 0.09 credits) | $0.19 - $0.28 |
 | high | `gemini-3.1-pro-preview` (thinking budget 512) | 2,771 - 4,156 | 278 - 919 | $0.0089 - $0.0193 (0.09 - 0.19 credits) | $0.27 - $0.58 |
 
 Japanese comments are nearer 1 to 2 characters per token, so expect up to 2 to 3 times the input. The
 effort level changes the model rung and the thinking budget (low 0, medium 0, high 512, explicit
-because the default is dynamic thinking billed as output) and nothing else. **"Low" is not measured
+because the default is dynamic thinking billed as output) and nothing else. On a Gemini 4 model
+(the medium rung since MIP-2366) thinking cannot be turned off: the budget becomes `thinking_level:
+low`, and the table does **not** include those thinking tokens, so medium can cost more than it says. **"Low" is not measured
 cheaper in the ledger yet** (MIP-928 saved nothing): this table is arithmetic, not a measurement.
 
 What a report does and does not do:
@@ -988,7 +990,7 @@ ignores it and the catalog says so.
   summarises many comments declares `medium`. Nothing is measured yet: the member's choice, not Genos,
   decides when a more expensive level is worth it.
 - **What the level changes**, for that schedule's AI call only: the model rung of the server's default
-  provider (Gemini: `gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.1-pro-preview`) and the
+  provider (Gemini: `gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-3.1-pro-preview`) and the
   thinking budget (0, 0, 512). The spend rows carry the level (`AiSpendEvent.effort`), so the cost on
   the item follows. The runner hands the level to the job under the run-time key `_ai_effort`, which a
   member cannot send as a parameter.
