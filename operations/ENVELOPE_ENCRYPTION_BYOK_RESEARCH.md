@@ -58,7 +58,7 @@ ask. That is a real but narrow set.
 
 | Column | Model | Owning tenant |
 | --- | --- | --- |
-| `email`, `phone_number`, `base_country`, `current_location`, `about_me` | `CustomUser` (`user_models.py`) | **None.** A user belongs to many teams via `TeamMembers`. |
+| `email`, `current_location`, `about_me` | `CustomUser` (`user_models.py`) | **None.** A user belongs to many teams via `TeamMembers`. |
 | `provider_email`, OAuth access/refresh tokens | `ConnectedAccount` | The user |
 | `p256dh`, `auth` | `PushSubscription` | The user |
 | `address` | `EmailSuppression` (`notification_models.py`) | Global |
