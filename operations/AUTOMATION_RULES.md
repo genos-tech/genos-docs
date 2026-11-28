@@ -12,10 +12,9 @@ rule builder of [genos-frontend #1453](https://github.com/genos-tech/genos-front
 ([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks or,
 with `applies_to: milestone`, on milestones
 ([genos-api #1347](https://github.com/genos-tech/genos-api/pull/1347)). The screen writes task rules
-only ([MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)). A rule cannot
-trigger on or set **Rejected** yet
-([MIP-2525](https://app.genosai.dev/workspace/tasks/project/1/task/3628)), so the screen does not
-offer it.
+only ([MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)). Rules can
+trigger on and set **Rejected**, also through a custom status of that category
+([MIP-2525](https://app.genosai.dev/workspace/tasks/project/1/task/3628)).
 
 Code: `origin/services/automation_rules.py` (what a rule may say, the guards),
 `automation_engine.py` (running them), `automation_milestones.py` (what differs
