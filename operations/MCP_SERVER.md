@@ -2282,7 +2282,7 @@ for the audit line, which a person does not need).
 
 | Where | What |
 | --- | --- |
-| Activity feed (Chats > Activity) | A row with the app's name and what it did ("created task QR-7 Fix login", "set 3 tasks to Closed" with the first ids below it); a click opens the item and marks the row read. Its own "AI app" chip; not counted under the Tasks filter |
+| Activity feed (Chats > Activity) | A row with the app's name and what it did ("created task QR-7 Fix login", "set 3 tasks to Closed" with the first ids below it); a click opens the item and marks the row read. A task, a task comment (scrolled to it), a milestone, a note and a to-do open in a modal over the chat, the URL staying on the chat (MIP-1755); a project, a connected app and a deleted note or milestone have no modal. A teammate's card for a change made through a connected app opens in the same modal (a card written with an API key carries no mark and keeps its old click). Its own "AI app" chip; not counted under the Tasks filter |
 | Toast | The same sentence, while the app is open and visible |
 | Web Push | When the member is away from a device (presence scope "device"), in English like every other push |
 | Email | **Never** |
