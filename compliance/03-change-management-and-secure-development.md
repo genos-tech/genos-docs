@@ -126,7 +126,7 @@ back through a PR the same day.
 - Railway deploys `main` without waiting for CI (`checkSuites: false`).
 - Only the API's production image is built from its pinned Dockerfile; sockets,
   collab and frontend are built by Railway's Nixpacks, whose base is not pinned
-  (MIP-2269).
+  (MIP-2635).
 - Private repos without rulesets (MIP-2272).
 - Publishing skills to the public plugin repo is a manual run by the owner;
   an approval environment needs a paid GitHub plan (MIP-2270).
