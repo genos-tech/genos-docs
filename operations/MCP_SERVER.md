@@ -2647,9 +2647,19 @@ are what a client is offered with the switch off, and the three are **3 more rea
 
 | Tool | What it does |
 |---|---|
-| `list_my_skills` | The skills the member may run in this team, in the order a typed `/name` resolves: mine, a teammate's published team skill, one installed from the public directory, an official one. Metadata only (`id`, `slug`, `title`, `description`, `tags`, `argument_hint`, `tool_level`, `author`): never the text. `tags` are names (`dashboard` marks a skill made for a dashboard page). `query` narrows by name, title, description or tag. |
-| `get_skill` | One skill with its text. `skill` is the `id` or the name (with or without `/`). The member's own skill is read as last saved (the draft); a teammate's or a public one as published, or the version the member installed (the one a run uses). A public skill can be read by id without installing it, as over REST. |
-| `run_skill` | The skill's steps as `instructions` for the CLIENT's model, plus `input` (what the member wants it applied to). **Genos runs no model and spends no Genos AI credits**: the connected app's own model follows the steps with the Genos tools of the connection (`genos_ai_credits_spent: 0`). Resolves like `/name`: a public skill the member has not installed is refused, and two teammates' skills with one name are answered with both ids. |
+| `list_my_skills` | The skills the member may run in this team (their own and the installed ones, see below), in the order a typed `/name` resolves: mine, an installed team skill, an installed public one. Metadata only (`id`, `slug`, `title`, `description`, `tags`, `argument_hint`, `tool_level`, `author`): never the text. `tags` are names (`dashboard` marks a skill made for a dashboard page). `query` narrows by name, title, description or tag. |
+| `get_skill` | One skill with its text. `skill` is the `id` or the name (with or without `/`). The member's own skill is read as last saved (the draft); an installed one as the version the member installed (the one a run uses). A skill the member has not installed is refused, with where to install it. |
+| `run_skill` | The skill's steps as `instructions` for the CLIENT's model, plus `input` (what the member wants it applied to). **Genos runs no model and spends no Genos AI credits**: the connected app's own model follows the steps with the Genos tools of the connection (`genos_ai_credits_spent: 0`). Resolves like `/name`: a skill the member has not installed is refused with where to install it, and two teammates' skills with one name are answered with both ids. |
+
+**Install to run (MIP-2589).** Only a member's own skills and the ones they installed can be picked or
+run, in the app, by a schedule and over MCP. A team skill (from Team skills) and a public one (from the
+Genos Hub, official skills included) both need an install, which pins the published version and stays
+usable only while the member can still read the skill. Five general official skills (`unread-summary`,
+`comments-waiting-on-me`, `triage`, `wrapup`, `weekly-review`) are installed for every account and can be
+uninstalled (`origin/services/skills/defaults.py`). A run of a skill that is not installed is answered
+`install_required` with `where` (`team` or `hub`); over MCP the sentence carries the app address
+(`/workspace?settings=spotlight&skills=team|hub`). Installs that Genos makes itself do not move the Hub's
+install count.
 
 **Access is the app's.** Every rule comes from the functions the REST API and the `/name` run use
 (`origin/services/skills/mcp.py` calls `service.get_readable`, `run.runnable` and `run.resolve`): a
