@@ -124,9 +124,8 @@ back through a PR the same day.
 - The public `genos-claude-plugin` repo, which customers install from, has no
   branch protection or ruleset (read 2026-11-29).
 - Railway deploys `main` without waiting for CI (`checkSuites: false`).
-- Only the API's production image is built from its pinned Dockerfile; sockets,
-  collab and frontend are built by Railway's Nixpacks, whose base is not pinned
-  (MIP-2635).
+- The frontend's base image is pinned in `nixpacks.toml`, which Dependabot does
+  not read: it is moved by hand.
 - Private repos without rulesets (MIP-2272).
 - Publishing skills to the public plugin repo is a manual run by the owner;
   an approval environment needs a paid GitHub plan (MIP-2270).
