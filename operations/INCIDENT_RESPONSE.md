@@ -4,7 +4,10 @@ What to do when Genos is breached, abused or down, in the order to do it.
 Written for MIP-729 on 2026-11-01. It points at the docs that hold the
 detail (secrets, alerts, backups, rollback) instead of repeating them.
 
-**Rehearsal status.** Nothing here has been run as an incident exercise. The
+**Rehearsal status.** A paper tabletop with two AI-agent scenarios was run on
+2026-11-29 ([`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md)); the owner's
+walk-through on a local stack is still to do, so nothing here has been exercised
+as a live incident. The
 Postgres and media restore was rehearsed on 2026-10-19 on a copy of the dev
 database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)), and alert drills 3 to 6
 were run on 2026-11-01 ([`ALERTS.md`](ALERTS.md)). Everything else below is
