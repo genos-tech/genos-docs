@@ -25,7 +25,7 @@ sign-in, it only adds instructions) and never block you or Claude: each script e
 | When | What it does |
 | --- | --- |
 | Session start (`SessionStart`) | **Silent once `/genos:setup` has written the Genos rules** (it looks for the `genos-rules:begin` marker in your memory files, locally). Until then it adds a short note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created; and "run /genos:setup once". Claude ignores it when no Genos tools are connected. |
-| After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). Silent for every other command. |
+| After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). It reads the command only, never its output, so a command that merely mentions them is silent, as is every other command. |
 | When Claude finishes a turn (`Stop`) | If the session made commits or PRs, or used Genos tools, shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
 
 **Turn them off**

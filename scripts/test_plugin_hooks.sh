@@ -71,6 +71,15 @@ expect_out "git status is silent" "" post-bash.sh "$(bash_in 'git status')"
 expect_out "git commit-tree is silent" "" post-bash.sh "$(bash_in 'git commit-tree abc')"
 expect_out "git log is silent" "" post-bash.sh "$(bash_in 'git log --oneline')"
 expect_out "empty input is silent" "" post-bash.sh ''
+# MIP-2626: only the command is read, and only where it runs something: not its output, not a mention.
+expect_out "output mentioning gh pr create is silent" "" post-bash.sh '{"tool_name":"Bash","tool_input":{"command":"cat notes.txt"},"tool_response":{"stdout":"we run gh pr create later"}}'
+expect_out "output mentioning git commit is silent" "" post-bash.sh '{"tool_name":"Bash","tool_input":{"command":"cat notes.txt","description":"d"},"tool_response":{"stdout":"then git commit -m x\n\"command\": \"git commit\""}}'
+expect_out "command quoting gh pr create is silent" "" post-bash.sh "$(bash_in 'echo \"we run gh pr create later\"')"
+expect_out "grep for git commit is silent" "" post-bash.sh "$(bash_in 'grep -rn \"git commit\" .')"
+expect_out "commit after an escaped quote -> suggestion" "this commit" post-bash.sh "$(bash_in 'echo \"a\" && git commit -m y')"
+expect_out "commit on a second line -> suggestion" "this commit" post-bash.sh "$(bash_in 'cd /x\ngit commit -m y')"
+expect_out "env prefix gh pr create -> suggestion" "this PR" post-bash.sh "$(bash_in 'GH_TOKEN=x timeout 60 gh pr create --title t')"
+expect_out "gh pr create in a substitution -> suggestion" "this PR" post-bash.sh "$(bash_in 'url=$(gh pr create --fill)')"
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences post-bash" "" post-bash.sh "$(bash_in 'git commit -m x')"
 
 # Stop
