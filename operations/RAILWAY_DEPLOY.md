@@ -215,7 +215,7 @@ are for local development only.
 
 ### 3.2 PII keyrings: every genos-api service needs both (MIP-619)
 
-PII is encrypted at rest. That covers the user's email, phone, country,
+PII is encrypted at rest. That covers the user's email,
 location and bio, plus the connected-account, team, invite and
 suppressed-address emails. The keys are two separate rings:
 
