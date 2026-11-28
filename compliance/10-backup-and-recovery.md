@@ -1,6 +1,6 @@
 # 10. Backup and recovery
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: [`../operations/BACKUP_RESTORE.md`](../operations/BACKUP_RESTORE.md)
 > (the how-to, in full), [`../operations/ROLLBACK.md`](../operations/ROLLBACK.md).
 
@@ -15,7 +15,7 @@ backup nobody has restored is a hope.
 | Store | Backup | Notes |
 | --- | --- | --- |
 | Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Backups stay inside Railway and restore only into the same project and environment. Wiping a volume deletes its backups |
-| Uploads volume (files, avatars) | Railway weekly backup | Worst-case loss up to 7 days of uploads |
+| Uploads volume (files, avatars) | Weekly schedule reported 2026-11-22; **unconfirmed** (the runbook also says none exists, §7) | Up to 7 days of uploads if the schedule exists; otherwise everything since the last manual copy |
 | OpenSearch | Not backed up: rebuilt from Postgres by the reindexer | Recovery means a reindex |
 | Redis | Not backed up: cache and rate-limit state only | |
 | Source and docs | Git remotes (GitHub) and local clones | |
@@ -32,13 +32,13 @@ and §2.3 (from a dump), media §3. Replacing production's data with a backup
 is §2.6 and needs Ken's explicit decision. Verification after a restore: the
 row-count comparison, the `yjs_documents` hash, the API boots, a task, a note
 and a chat open (§2.4). After a restore of data older than a deletion, replay
-the erasures (gap, MIP-2249).
+the erasures (BACKUP_RESTORE, `replay_erasures`).
 
 ## 4. Targets
 
 | Measure | Target today | Basis |
 | --- | --- | --- |
-| Recovery point (data loss) | 24 hours for Postgres, 7 days for uploads | daily and weekly schedules |
+| Recovery point (data loss) | 24 hours for Postgres; 7 days for uploads, unconfirmed | daily and weekly schedules |
 | Recovery time | Not measured. Proposed: 4 hours for the database | The 2026-10-19 rehearsal ran on a dev copy; no timed restore from a Railway backup yet (MIP-2248) |
 
 ## 5. Testing
@@ -53,13 +53,14 @@ rehearsed on 2026-10-19.
 ## 6. Protection of backups
 
 Backups are Railway's, readable by Railway project members and covered by the
-member control in policy 02. Whether Railway encrypts backups at rest is
-attested only by a forum answer (MIP-2245, MIP-756). A dump taken for a
+member control in policy 02. Railway's encryption of backups at rest is
+stated in Railway's documentation as AES-256 (read 2026-11-24); its audit report
+has not been read. A dump taken for a
 purpose is stored encrypted, kept for the task only and deleted after it.
 
 ## 7. Known gaps
 
-No copy outside Railway and no timed restore from one (MIP-773, Blocked);
-first Railway restore drill not done (MIP-2248); erasures return after a
-restore (MIP-2249); backup encryption attested only by a forum answer
-(MIP-2245); no backup operator.
+No copy outside Railway and no key escrow (MIP-773, Blocked); no timed restore
+from a Railway backup (MIP-2248); Railway's SOC 2 report not read; no backup
+operator (MIP-2280). BACKUP_RESTORE's header and §1 table disagree on whether
+the uploads volume has a schedule: Ken to confirm in the dashboard.

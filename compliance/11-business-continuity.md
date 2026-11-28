@@ -1,6 +1,6 @@
 # 11. Business continuity
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: [`../operations/INCIDENT_RESPONSE.md`](../operations/INCIDENT_RESPONSE.md)
 > §6 and §8, [`../operations/ROLLBACK.md`](../operations/ROLLBACK.md),
 > [`../operations/BACKUP_RESTORE.md`](../operations/BACKUP_RESTORE.md),
@@ -17,7 +17,7 @@ restore first are made now, not during the outage.
 
 One Railway project: backend-django (API), backend-flask (sockets),
 backend-collab, frontend, Postgres, Redis, OpenSearch and the cron services;
-DNS at Cloudflare; email through Resend; AI through Google, OpenAI and others
+DNS at Cloudflare; email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice; policy 07)
 (asset inventory §1 to §5). All production is on Railway: a Railway outage is
 a Genos outage, and there is no second host.
 
@@ -52,10 +52,11 @@ unavailable (the index is a derived copy).
 
 ## 6. Communication
 
-Customers are told through an in-product banner or email if downtime or an
-incident affects them. There is no status page, maintenance page or
-broadcast email path yet. Wording that customers read is approved by Ken
-and, for breach notices, counsel (policy 12 §6).
+Customers are told by email if downtime or an incident affects them. A public
+status page with subscribers is designed (Better Stack) and **does not exist
+yet** (MIP-2296); there is no maintenance page or in-app banner. Wording that
+customers read is approved by Ken and, for breach notices, counsel
+(policy 12 §6).
 
 ## 7. Testing and review
 
@@ -64,7 +65,6 @@ exercise (policy 12 §5) are the tests. The plan is reviewed after each.
 
 ## 8. Known gaps
 
-No second operator or break-glass copy of recovery codes (MIP-2248, MIP-773);
-no failover host; no status page or broadcast path (INCIDENT_RESPONSE §9);
-recovery time not measured (policy 10); the owner-unavailable case has no
-procedure.
+No second operator or break-glass copy of recovery codes (MIP-2280, MIP-773);
+no failover host; no status page yet (MIP-2296); recovery time not measured
+(MIP-2248); the owner-unavailable case has no procedure (MIP-2280).

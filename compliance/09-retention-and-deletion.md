@@ -1,9 +1,9 @@
 # 09. Retention and deletion
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > **Customer-visible retention periods are policy wording: Ken and counsel
 > approve the numbers before they appear on the privacy page.** The periods
-> in §3 are the owner's working rules and the code defaults, not a published promise.
+> in §3 are what runs in production, not a published promise.
 > Index: [`README.md`](README.md). Evidence: `retention_purge`,
 > `prune_housekeeping`, `purge_deleted_tasks`, `origin/services/account_deletion.py`
 > in genos-api; [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md) §4.1.
@@ -16,40 +16,44 @@ by a job that runs, not by hand.
 
 ## 2. Deletion on request
 
-- **Account deletion** soft-deletes then anonymises: email, name and profile
+- **Account deletion** cancels the person's Stripe subscription first (it stops if
+  Stripe cannot be reached), then soft-deletes and anonymises: email, name and profile
   fields are nulled or replaced, avatar and media removed, connected-account
   tokens revoked at the provider, API keys and sessions ended, IP and user
-  agent blanked, AI history deleted. Billing identity stays at Stripe for
-  bookkeeping (decision of 2026-11-02, MIP-874); the subscription is to be
-  cancelled at deletion (gap, MIP-2254).
+  agent blanked, AI history deleted. The Stripe customer record is kept for
+  bookkeeping (decision of 2026-11-02, MIP-874).
 - **Closed-team purge** removes a team's content.
 - **Content deletion.** A deleted message or task body is blanked; the search
   index is swept every 10 minutes. Yjs documents are not yet purged (MIP-812).
 - **Export.** A member can download their own data; each export raises an alert.
-- **After a restore** erasures made since the backup must be replayed
-  (gap, MIP-2249).
+- **After a restore** erasures made since the backup are replayed from an
+  ids-only log kept 35 days
+  ([`../operations/BACKUP_RESTORE.md`](../operations/BACKUP_RESTORE.md)).
 
 ## 3. Retention schedule
 
-"Running" means the cron is scheduled in production. Today **none of the purge
-crons is declared in the Railway IaC**, so every period below that depends on
-one is, in practice, "forever" until MIP-2251 schedules them. The owner confirms
-live state before this policy is approved.
+Ken approved the numbers on 2026-11-24 (decision D5 on MIP-2200). The purge
+crons were created and first ran successfully on **2026-11-28** (MIP-2251, where
+the period variables set on `retention-purge` are recorded; not re-read since).
+An unset period means "keep forever" and the job still succeeds, so the evidence
+job should check the values, not only the heartbeat (MIP-2276).
 
 | Data | Period | Mechanism | Running |
 | --- | --- | --- | --- |
-| Security events (`SecurityEvent`) | 365 days (minimum 90) | `SECURITY_EVENT_RETENTION_DAYS` | via the purge job |
-| IP and user agent on security events | Blank after 90 days (proposed) | MIP-2252 | no |
-| AI runs, steps, summaries | 180 days for runs; tool output 30 days (proposed) | `retention_purge` | no |
-| Agent memory events and item-days | 180 / 365 days | pruned when a member writes; daily sweep proposed | partly |
-| Email notification events | 90 days (approved by Ken) | `retention_purge` | no |
-| Webhook delivery payloads | 30 days (proposed) | MIP-2252 | no |
-| Housekeeping rows (expired tokens, invites, verification) | Expiry plus a short margin | `prune_housekeeping` | no |
-| Tasks with status Deleted | Purged after the grace period | `purge_deleted_tasks` | no |
-| Task activity history | 365 days; old bodies blanked at 30 days (proposed) | MIP-2252 | no |
-| Note versions | Cap or 90 days (proposed) | MIP-2252 | no |
+| Security events (`SecurityEvent`) | 365 days; high-volume rows 90 | `security-event-prune`, `retention-purge` | yes |
+| IP and user agent on security events | Blanked after 90 days | `retention-purge` | yes |
+| AI runs / agent step output / agent sessions | 180 / 30 / 180 days (answer source ids kept with the run) | `retention-purge` | yes |
+| Email notification events | 90 days | `retention-purge` | yes |
+| Webhook delivery payloads | 30 days | `retention-purge` | yes |
+| Note versions | 90 days | `retention-purge` | yes |
+| Task activity history | 365 days; old bodies blanked at 30 | `retention-purge` | yes |
+| Expired tokens, invites, verification, push subscriptions | Expiry plus a margin | `housekeeping-prune` | yes |
+| Deletion tombstones; member activity rows | Per the job | `tombstone-prune`, `member-memory-sweep` | yes |
+| Closed teams; demo accounts | Per the job | `closed-team-purge`, `demo-user-cleanup` | scheduled |
+| Orphaned collaborative documents | Idle 30 days | `collab-orphan-sweep` | scheduled; whether it deletes or only reports is not confirmed |
+| Tasks with status Deleted; orphaned and detached files | After a grace period | purge commands, **run by hand** (they need the uploads volume) | no (MIP-2281) |
 | Messages, tasks, notes, files | While the account or team exists | product content | n/a |
-| Deleted accounts | Anonymised at once; billing id kept for bookkeeping, redacted after the bookkeeping period | MIP-2252 | partly |
+| Deleted accounts | Anonymised at once; billing record kept at Stripe | account deletion | yes |
 | Backups | Up to 27 days (Railway), then gone | policy 10 | yes |
 | Logs | Railway's retention (`TBD (operator)`); no content in them | provider | n/a |
 
@@ -58,7 +62,8 @@ live state before this policy is approved.
 1. Every new table or log with Restricted data ships with a retention rule
    and a job in the same change (policy 08).
 2. A purge job is a cron service with a heartbeat, so a missed run alerts
-   (policy 05). It is dry-run first, and a production run is counts only.
+   (policy 05). It was dry-run before its first real run. The scheduled jobs delete (`--apply`);
+   a run by hand is a dry run that reports counts, unless Ken says to apply.
 3. Legal hold: if counsel or an authority requires data to be kept, Ken records
    the hold on a task and the affected job skips it.
 4. Retention figures that customers will read are approved by Ken and counsel
@@ -66,7 +71,6 @@ live state before this policy is approved.
 
 ## 5. Known gaps
 
-Purge crons not in the IaC (MIP-2251); shorter periods not yet implemented
-(MIP-2252); Stripe subscription after deletion (MIP-2254); Yjs documents
-(MIP-812); erasures after a restore (MIP-2249); agent session summary has no
-policy (MIP-2255).
+Deleted tasks and orphaned files are not purged on a schedule (MIP-2281); the
+collaborative-document sweep's live mode is unconfirmed; the privacy page's
+retention sentence is not yet updated (MIP-2289).

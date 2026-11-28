@@ -1,6 +1,6 @@
 # 13. Acceptable use
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > This is the **internal** rule for people and AI agents who work on Genos.
 > The rules customers accept (what they may do in the product) are in the terms
 > of service ([`../legal/TERMS_OF_SERVICE_DRAFT.md`](../legal/TERMS_OF_SERVICE_DRAFT.md)),
@@ -36,7 +36,7 @@ the owner is responsible for what it does.
 The same policy as policy 03 §4, in one list. An agent must:
 
 - work only inside the worktree, repo and task its brief names;
-- never merge, push to `main`, or force-push;
+- never merge unless delegated for that occasion (policy 03 §1), never push to `main` or force-push;
 - never write to production, flip a switch, change a console or GitHub setting
   without Ken's explicit go; read production as counts only;
 - never print, log, commit or post a secret, an email address or customer

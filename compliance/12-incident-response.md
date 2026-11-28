@@ -1,6 +1,6 @@
 # 12. Incident response
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > The runbook [`../operations/INCIDENT_RESPONSE.md`](../operations/INCIDENT_RESPONSE.md)
 > holds the steps; this policy states the rules and links it. Do not copy the
 > steps here. Index: [`README.md`](README.md).
@@ -54,17 +54,21 @@ are updated. Nothing in the runbook has yet been run as a real exercise.
 
 ## 6. Notification and communication
 
-Whether personal data was involved is decided in runbook §7.1. **Breach
-notification duties and deadlines have not been verified with counsel**
-(runbook §7: "not decided"); naming and instructing a legal advisor before an
-incident is an open item. Customers, regulators and vendors are contacted only
-after Ken decides, with counsel for wording. The security contact for outside
-reporters is today the support mailbox; a published security address and
-`security.txt` are an open item.
+Whether personal data was involved is decided in runbook §7.1. Authorities
+that may need notice include Japan's Personal Information Protection
+Commission (APPI) and, where an affected customer is established in the EU or
+UK, that supervisory authority; counsel confirms duties and deadlines.
+**Breach notification duties and deadlines have not been verified with
+counsel** (runbook §7: "not decided"); naming and instructing a legal advisor
+before an incident is an open item. Customers, regulators and vendors are contacted only
+after Ken decides, with counsel for wording. The contact for outside reporters is the support mailbox,
+published in `security.txt` and on the `/security` page; there is no separate
+security address. (INCIDENT_RESPONSE §1 and §9 still say none is published:
+MIP-2634.)
 
 ## 7. Known gaps
 
-No legal advisor named (runbook §1); no published security contact
-(MIP-729 half); no exercise run yet (MIP-2262, MIP-775); no second operator;
-no tenant suspend switch (deliberately not built, runbook §9); no broadcast
-email path; what is typed in an operator shell is not recorded (MIP-2260).
+No legal advisor named in the runbook; breach-notification duties and deadlines
+not decided; no exercise run yet (MIP-2262); no second operator; no tenant
+suspend switch (deliberately not built, runbook §9); no status page or broadcast
+path yet (MIP-2296); what is typed in an operator shell is not recorded (MIP-2260).
