@@ -258,7 +258,8 @@ rather the cut-off win during an incident, use the shell fallback and note the
 time. The operator name it records is the container's OS user, which on
 Railway is often `root`: put who you are in `--reason`.
 
-**Shell fallback** (before #464 is deployed; writes no audit row), verbatim
+**Shell fallback** (when `operator_cutoff` cannot be used; the audit records
+only that a shell was open), verbatim
 from [`ALERTS.md`](ALERTS.md):
 
 ```
@@ -276,7 +277,9 @@ check before you deactivate:
   refused. Whether an already-open Socket.IO connection keeps receiving room
   broadcasts until it drops is `TBD` (not verified; test it on the local
   stack).
-- The shell fallback writes no `SecurityEvent` row; `operator_cutoff` does.
+- The shell fallback writes only that a shell was open (`ops.shell_opened` /
+  `ops.shell_closed`, MIP-2260), not what it did; `operator_cutoff` records the
+  action and its target.
   Either way, note the time in the incident record.
 - **Someone lost their phone and recovery codes (two-step verification):** not a
   cut-off. Follow [`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md): prove
@@ -527,7 +530,7 @@ number is given.
 | A single MCP off switch | MIP-865 (genos-api #464: `PUBLIC_API_DISABLED`, `MCP_DISABLED`) |
 | A bulk "revoke every API key" command | MIP-865 (#464 has `team-keys` per team; there is still no install-wide command) |
 | A broadcast email path with a vetted template | No |
-| Audit rows for operator actions | MIP-865 (genos-api #464: `operator_cutoff`; a hand-typed shell line still writes none) |
+| Audit rows for operator actions | Done: `ops.command` and `ops.shell_*` rows for every production command, shell and inline script (MIP-2260). What was typed inside a shell is still not recorded |
 | An off-Railway backup and escrowed keys | MIP-773 |
 | MFA recorded per console | MIP-771 |
 | An incident exercise | MIP-775 (yearly) |

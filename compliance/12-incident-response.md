@@ -71,4 +71,4 @@ MIP-2634.)
 No legal advisor named in the runbook; breach-notification duties and deadlines
 not decided; no exercise run yet (MIP-2262); no second operator; no tenant
 suspend switch (deliberately not built, runbook §9); no status page or broadcast
-path yet (MIP-2296); no audit row for hand-typed operator commands (MIP-2260).
+path yet (MIP-2296); what is typed in an operator shell is not recorded (MIP-2260).

@@ -126,9 +126,8 @@ back through a PR the same day.
 - Railway deploys `main` without waiting for CI (`checkSuites: false`).
 - Only the API's production image is built from its pinned Dockerfile; sockets,
   collab and frontend are built by Railway's Nixpacks, whose base is not pinned
-  (MIP-2269).
+  (MIP-2635).
 - Private repos without rulesets (MIP-2272).
-- Image pinning and dependency-update follow-ups still open (MIP-2269).
 - Publishing skills to the public plugin repo is a manual run by the owner;
   an approval environment needs a paid GitHub plan (MIP-2270).
 - GitHub secret-scanning registration for Genos API keys waits for the partner

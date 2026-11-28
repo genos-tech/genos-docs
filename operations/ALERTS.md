@@ -145,6 +145,25 @@ The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
 
 ---
 
+## Operator ran a command outside the allowlist
+
+`alert.ops_command_unlisted` (MIP-2260). The subject names the command:
+`shell`, a `manage.py` command not on the allowlist in
+`origin/services/operator_audit.py`, or `python -c`, `python -` (piped or
+REPL) and `python <script>.py` for an inline script that loaded Django. A
+read-only count run that way alerts too: the app cannot tell what a script
+did. One open incident per command name; repeats join it.
+
+1. **Was it you, or an agent you told to?** Compare the time with the task or
+   chat that asked for it.
+2. **Read the rows:** `SecurityEvent` with `source="operator"` has the command,
+   the redacted arguments, the OS user and the start and end. The code of a
+   shell or inline script is not stored.
+3. **If nobody expected it,** treat the Railway login as taken over
+   ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §4.3).
+
+---
+
 ## Cron failed or missed
 
 Every genos-api cron runs with `--heartbeat <service>`, which records its

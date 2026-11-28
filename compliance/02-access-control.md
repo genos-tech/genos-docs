@@ -82,8 +82,9 @@ Reading production is read-only and counts only: a query inside
 chunker run in the production web container (an earlier dry run
 out-of-memory-killed the backend for about a minute). Writes, `--apply`
 repairs and switch flips need Ken's explicit go and are recorded in the
-task. A hand-typed shell line writes no audit row (gap, MIP-2260); until that
-is closed the task comment is the record.
+task. Production records each command, shell and inline script as a security
+event (MIP-2260), not what was typed inside it, so the task comment stays the
+record of what was changed.
 
 ## 6. Known gaps
 
@@ -92,4 +93,4 @@ is closed the task comment is the record.
 | One shared HMAC signs sessions, so a service that holds it can mint one. RS256 support is merged; the key switch is not done | MIP-2243 |
 | Console MFA and member lists not recorded per account | MIP-771, MIP-2280 |
 | GitHub organisation does not require 2FA | MIP-2272 |
-| A hand-typed operator command leaves no audit row | MIP-2260 |
+| What is typed inside an operator shell, and direct database access, are not recorded | MIP-2260 |
