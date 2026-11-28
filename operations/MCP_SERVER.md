@@ -488,7 +488,7 @@ all, and is refused with an actionable message if it asks for one anyway
 | `add_task_delivery` | Link a branch and/or PR to a task, for a branch whose name doesn't carry the display id. Safe to repeat (§3.8) |
 | `remove_task_delivery` | Take back a branch or PR link that was recorded by hand (§3.8) |
 | `create_task` | Split discovered work into its own task — markdown body, `milestone_id` files it under a milestone, `parent_task_id` files it as a sub-task, and `start_date`, `collaborators` and `custom_fields` are set at creation. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `status`, `reporter_id`, `links`, `template`, and a body from the project's default template when none is sent. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** a task that lacks a field the project requires is refused, naming the fields |
-| `assign_task` | Assign or unassign a task |
+| `assign_task` | Assign or unassign a task. On a milestone's own row it writes the milestone's assignees: the one person replaces them all (none clears them), and the caller must be on the project (MIP-2557) |
 | `update_tasks_bulk` | Priority / due date / start date / status / effort / tags / `milestone_id` across many tasks at once |
 | `update_task_dependencies` | Add or remove "X blocks Y" between **existing** tasks, both ends by display id, in one call (MIP-730) |
 | `create_task_plan` | A milestone with its tasks **and their dependencies**, in one call. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** each task takes `status` and `template`. **With `AGENT_PARITY_FOLLOWUPS` (on by default since 2026-11-15, §3.2 "Follow-ups"):** a task or a new milestone that lacks a field the project requires refuses the whole plan, row by row |

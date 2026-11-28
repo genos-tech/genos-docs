@@ -27,7 +27,10 @@ The project's "…" menu → **Statuses and automation** → **Automation** tab 
 A rule is written as one sentence (When / If / Then). **Every save and every turn-on goes through
 the dry run**, which is asked with the unsaved definition, so it is judged for the person looking:
 they are who the rule will run as. Turning a rule off needs no preview and no plan. A rule whose
-destination the viewer is not on is not named and can only be turned off or deleted.
+destination the viewer is not on is not named and can only be turned off or deleted. When the
+destination project's row is gone, nobody is shown the values that belonged to it (its custom status,
+assignee, tag and the full reason), and saving the rule keeps none of them unless it sends them
+(MIP-2559).
 
 ## A rule
 
