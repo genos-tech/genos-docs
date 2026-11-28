@@ -1485,6 +1485,7 @@ arrived:
 | `pr_merge` | Closed by a merged GitHub PR (`pr_url` says which). No actor — the webhook is unauthenticated |
 | `dependencies` | The automatic Open↔Blocked flip when a blocker opens or closes |
 | `github` | A linked PR or a PR comment arriving from GitHub |
+| `rule` | A project automation rule, with `AGENT_HISTORY_RULES` on (default **off**; off, these rows read `unknown`). `rule_name` is the name the history row stored, fenced; every reader of the task gets it, as in the app. A sub-task a rule moved along with its parent has no `rule_name`. A rule that was not applied also says why in the entry's `reason`. `get_progress_history` names the rule the same way |
 | `unknown` | Recorded before MIP-690, or by a process with no request (a management command) |
 
 A `description_edited` entry whose `restorable` is true also carries an
