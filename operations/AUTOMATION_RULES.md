@@ -7,10 +7,10 @@ set a status, assign it or add a tag. Task:
 [genos-api #1343](https://github.com/genos-tech/genos-api/pull/1343) and
 [genos-frontend #1448](https://github.com/genos-tech/genos-frontend/pull/1448).
 
-**Status (2026-11-28):** the rules run and have a REST API. The rule builder
-([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)) is in review and not on
-`main` yet. Rules act on tasks only; milestones are
-[MIP-2521](https://app.genosai.dev/workspace/tasks/project/1/task/3624).
+**Status (2026-11-28):** the rules run and have a REST API; their screen is the
+rule builder of [genos-frontend #1453](https://github.com/genos-tech/genos-frontend/pull/1453)
+([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks only;
+milestones are [MIP-2521](https://app.genosai.dev/workspace/tasks/project/1/task/3624).
 
 ## The screen
 
