@@ -67,7 +67,11 @@ A bad value is a 400 with `{"error": ...}`.
   own live connections for this team.
 - `text` is plain text, one line, at most 280 characters (a longer one ends with `…`). It is a
   comment's words or an old and new value of a short field; the web app renders it as text, never
-  as HTML or Markdown. A deleted comment has no text.
+  as HTML or Markdown. A deleted comment has no text. No id reaches it (MIP-2551): an assignee or
+  reporter is a name (by the `get_team_members` rule), a milestone, sprint, project or parent is the
+  row's saved name when the reader may see it, a tag or member custom field is the option or person
+  names; otherwise `text` is `null`. The briefing's lines follow the same rule and say "changed the
+  reporter" (milestone, sprint) with no values.
 - A group is listed when it has work of the filtered kind; `counts` in a group and `totals` keep
   every agent, so a filter by agent can leave a group out.
 

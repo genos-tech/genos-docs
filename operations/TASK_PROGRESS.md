@@ -80,14 +80,15 @@ missing task would fail the foreign key at COMMIT, past any savepoint.
 | Table | A **Last Progress** column (an age, "3 days ago"; the exact time on hover; "-" when none) and a sort choice of the same name. Visible by default. |
 | Milestone card | "Last progress 3 days ago" under the progress bar. |
 | Favorites | The task sidebar's Favorites list is ordered by each milestone's `last_progress_at`, most recent first (MIP-1352): the server orders `GET /api/v2/milestone/favorite/list/` that way (nulls last, then most recently opened) and sends `lastProgressAt` on each favorite; the client re-sorts by the live milestone's value when it is newer. Opening a milestone no longer lifts it. Each row also shows its project's image. |
-| Progress endpoint | `GET /api/v2/task/progress/?task_id=&min_depth=&since=&limit=&cursor=` (MIP-1365): what changed at or under a task or milestone, newest first. Each entry is the activity row exactly as `GET /api/v2/task/activity/` serialises it, plus `factId`, `depth` and `sourceTask` (`id`, `displayId`, `title`, `isMilestone`, `isDeleted`); `nextCursor` is an opaque (time, id) pair, and a made-up one is the first page. Project membership is required, and a missing, deleted or unreadable task is the same 404. |
+| Progress endpoint | `GET /api/v2/task/progress/?task_id=&min_depth=&since=&limit=&cursor=` (MIP-1365): what changed at or under a task or milestone, newest first. Each entry is the activity row exactly as `GET /api/v2/task/activity/` serialises it, plus `factId`, `depth` and `sourceTask` (`id`, `displayId`, `title`, `isMilestone`, `isDeleted`); `nextCursor` is an opaque (time, id) pair, and a made-up one is the first page. Project membership is required, and a missing, deleted or unreadable task is the same 404. A change to a task the caller cannot open (it has since moved to a project they are not on) is left out whole, filtered in the query so pages stay full; a deleted task they could otherwise open stays (MIP-2550). |
 | Activity tab | A task or milestone that has sub-tasks gets **Own changes / Under it** at the top of its Activity tab (MIP-1366). "Under it" lists the changes below it, each headed by the task it happened to (a link, or just the name for a deleted one), drawn by the same feed as the task's own history, with Load more. It reads again whenever the item's `lastProgressAt` moves, so a sub-task change shows up without reopening. |
 
 `get_progress_history(task_id, since?, limit?)` is **MCP-only**: what changed at or
 under a task or milestone, newest first (which task, `depth`, kind of change, who,
 when, `via`). It needs **project membership**, which is stricter than `get_task`: an
 assignee who is not a member can read their task but not what happened to its
-siblings. Bulk moves and derived flips are not listed because they are not facts.
+siblings. As on the endpoint, a change to a task the caller cannot open is left out, title and id
+included (MIP-2550). Bulk moves and derived flips are not listed because they are not facts.
 
 **`get_stale_tasks`** counts progress under a task as activity: a task is stale only
 when *both* its own `ts_updated_at` and its `last_progress_at` are older than the
