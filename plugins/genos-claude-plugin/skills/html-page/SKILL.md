@@ -1,6 +1,6 @@
 ---
 name: html-page
-description: Explain or describe something visual in Genos with a page instead of a text note: a diagram, flow, architecture, state or status flow, timeline, comparison, dashboard, chart or visual report, saved as one self-contained HTML page shown in the note viewer, with a short summary that search finds. Use it without being named whenever an explanation is visual, and when the person says "explain this visually", "show me the flow", "make a page", "draw a diagram", "build a dashboard", "visual report", "chart this", "HTML note", or types /genos:html-page. Uses save_html_note, search_workspace, get_note. Writes one HTML note, or a new version of one the person names.
+description: Explain or describe something visual in Genos with a page instead of a text note: a diagram, flow, architecture, state or status flow, timeline, comparison, dashboard, chart or visual report, saved as one self-contained HTML page shown in the note viewer, with a short summary that search finds. Use it without being named whenever an explanation is visual, and when the person says "explain this visually", "show me the flow", "make a page", "draw a diagram", "build a dashboard", "visual report", "chart this", "HTML note", or types /genos:html-page. Uses save_html_note, search_workspace, get_note, and create_note where HTML notes are not available. Writes one HTML note, or a new version of one the person names.
 ---
 
 # Make an HTML page
