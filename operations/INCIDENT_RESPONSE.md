@@ -78,7 +78,9 @@ destroys evidence.
 | What happened | Contain with |
 | --- | --- |
 | A **secret** is, or may be, exposed (committed, pasted, a vendor or Railway disclosure) | §4 *Rotate*. Order matters |
-| One **API key** is misused | §5.1 |
+| One **API key** is misused | §5.1; walk it with §5.7 |
+| A **connected AI app** (OAuth) is misused or its token leaked | §5.1a; walk it with §5.7 |
+| A **skill** tells agents to do harm | §5.5; walk it with §5.8 |
 | One **user account** is misused or compromised | §5.2 |
 | A **tenant** is the source of abuse | §5.3 (no single switch exists) |
 | The **AI agent** is leaking or doing something it should not | §5.4 |
@@ -159,6 +161,7 @@ The rules that matter in a hurry, from those docs:
 | `DATABASE_URL` / `PG_PASSWORD` | No | Tier D, two-login recipe. Check for pasted copies of the URL first |
 | `OPENSEARCH_APP_PASSWORD` / TLS material | No | Tier D |
 | A user's `gnos_…` API key | Revoking it (§5.1) | §5.1 |
+| A connected app's OAuth token | Yes, but narrower: end the connection | §5.1a |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | n/a | Tier A. Export Stripe logs **first** |
 | An LLM, search or email vendor key | n/a | Tier A. Revoke at the vendor, check its usage log for the window |
 | `COLLAB_INTERNAL_SECRET`, `OPS_HEALTH_TOKEN`, `FLASK_SECRET_KEY` | n/a | Tier A |
@@ -195,9 +198,23 @@ attacker still reaches is read again (closeout §1, MIP-791 step 0):
 ## 5. Cut off a key, a user, a tenant, the agent
 
 Django's admin is **disabled** (`apis/urls.py`), so every command below runs
-from a shell inside the container:
-`railway ssh --service backend-django "python manage.py shell -c \"…\""`
-(the pattern [`ALERTS.md`](ALERTS.md) uses).
+inside the container, from the laptop with the `railway` CLI:
+`railway ssh --service backend-django "python manage.py <command> …"`
+(and `… manage.py shell -c \"…\"` where there is no command, as
+[`ALERTS.md`](ALERTS.md) does). What can be done from a phone is §5.6.
+
+**How a step below is marked.** *Run 2026-11-29* means it was run on a local
+database against genos-api `main` plus the pull requests named, not on
+production. *Untested* means read in the code or the docs only. *After PR n*
+means the command exists only once that pull request is merged and deployed
+(#1414 was merged on 2026-11-29; whether it is deployed was not checked):
+
+| Mark | Pull request |
+| --- | --- |
+| after #1414 | [genos-api #1414](https://github.com/genos-tech/genos-api/pull/1414): `operator_cutoff mcp-connection`, `team-connections`, `--show` |
+| after #1418 | [genos-api #1418](https://github.com/genos-tech/genos-api/pull/1418): `operator_access_report` |
+| after #1416 | [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416): alerts on reading under the plan limits |
+| after #1415 | [genos-api #1415](https://github.com/genos-tech/genos-api/pull/1415): the operator is told about held, reported and hidden skills |
 
 ### 5.1 An API key (`gnos_…`)
 
@@ -211,15 +228,18 @@ app's own endpoints (MIP-718).
 - **Its owner:** Settings, **API keys**, or `DELETE /api/v2/api-keys/<id>/`
   with a session JWT.
 - **A team owner, for any team key:** `DELETE /api/v2/team/api-keys/<id>/?team_id=<uuid>`.
-- **Operator, one key, with an audit row** (genos-api #464, MIP-865; usable
-  once it is deployed):
+- **Operator, one key, with an audit row** (genos-api #464, MIP-865; *run
+  2026-11-29*, a revoked key got 401 on its next call):
   `python manage.py operator_cutoff api-key <key_id_or_prefix> --reason "<why>"`
   (add `--dry-run` first to see what it would do). It takes the key id or the
   display prefix (`gnos_ab12cd`); a full key pasted by mistake is not looked
   up or echoed. It writes one `SecurityEvent` (source `operator`) with your
   reason, and a second run says "already revoked" without a second event.
-- **Operator, one key, shell fallback** (before #464 is deployed; writes no
-  audit row, so note the time; verbatim from [`ALERTS.md`](ALERTS.md)):
+- **Look first, without changing anything** (after #1414; *run 2026-11-29*):
+  the same command with `--show` prints the owner id, team, scope, last use and
+  the addresses in the security log. The look is audited.
+- **Operator, one key, shell fallback** (when the command cannot be used;
+  writes no audit row, so note the time; verbatim from [`ALERTS.md`](ALERTS.md)):
   `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`
 - **All of one person's keys:** deactivate the person (§5.2). The
   authenticator refuses every key of an inactive or deleted user. This does
@@ -237,6 +257,32 @@ app's own endpoints (MIP-718).
 - A key made before MIP-718 may have no expiry; Settings, **Developer**
   labels those "Never expires — replace it".
 
+### 5.1a A connected AI app (OAuth)
+
+A connected app is not a `gnos_` key: revoking keys does nothing to it. Ending
+the **connection** makes its next call 401 and deletes its tokens, refresh
+token and pending codes. The person can approve the app again later, so also
+tell them not to, if the app itself is the problem
+([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md) §5 for ending one client
+everywhere).
+
+- **Its owner:** Settings, **Developer**, **Connected apps**, disconnect. Works
+  from a phone. *Untested here.*
+- **Operator, one connection** (after #1414; *run 2026-11-29*):
+  `python manage.py operator_cutoff mcp-connection <connection_id> --reason "<why>"`
+  (`--dry-run` first; `--show` to look without changing anything). The id is
+  the `target_id` of `mcp.connected` / `mcp.used` rows in the security log, and
+  the alert gives `oauth:<id>`.
+- **Operator, every app that can use a team** (after #1414; *run 2026-11-29*
+  on a team with none left; the ending itself is covered by tests only):
+  `python manage.py operator_cutoff team-connections <team_id> --reason "<why>"`.
+  A connection that also grants other teams is ended **whole**, and the output
+  says how many.
+- **All of one person's:** deactivate the person (§5.2).
+- **Every connected app at once:** `MCP_DISABLED=true` (§5.4) stops MCP for
+  everybody, keys included. `MCP_OAUTH_ENABLED` off pauses OAuth only; tokens
+  that are still valid work again when it is back on.
+
 ### 5.2 A user
 
 Mechanism: `CustomUser.is_active = False`. It is re-checked on every
@@ -246,7 +292,7 @@ sign-in is refused (`origin/views/common/oauth_views.py`). Existing refresh
 tokens stop working too ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)
 §2.3).
 
-**With an audit row** (genos-api #464, MIP-865; usable once it is deployed):
+**With an audit row** (genos-api #464, MIP-865):
 
 ```
 python manage.py operator_cutoff user <user_id> --reason "<why>" [--dry-run]
@@ -328,10 +374,21 @@ the steps one at a time and check each):
 2. **Team API keys:** revoke every live key bound to the team (§5.1; the team
    owner's endpoint lists them). `revoke_team_api_keys(team_id, user_id)` in
    `origin/services/team_membership.py` revokes one member's keys for one
-   team.
-3. **Outbound webhooks:** set `WebhookEndpoint.is_active = False` for the
-   team's endpoints (`origin/models/common/webhook_models.py`), so
-   `webhook-deliver` stops sending its content out.
+   team. Connected AI apps are separate (after #1414):
+   `operator_cutoff team-connections <team_id>` (§5.1a).
+3. **Outbound webhooks:** there is no command and no switch, only a shell
+   (*run 2026-11-29*, on a local database), so `webhook-deliver` stops sending
+   the team's content out:
+
+   ```
+   railway ssh --service backend-django "python manage.py shell -c \"
+   from origin.models.common.webhook_models import WebhookEndpoint as W
+   print(W.objects.filter(team_id='<team_id>', is_active=True).update(is_active=False))
+   \""
+   ```
+
+   It prints how many it switched off. It writes no `SecurityEvent`, so note
+   the time. The team's owner can also delete a webhook in Settings.
 4. **Connected accounts and GitHub hooks:** the team's members' OAuth
    connections and registered GitHub webhooks stay until removed; see §4.2.
 5. **Invites:** pending invites to the team remain valid (`TBD`: no revoke
@@ -348,9 +405,105 @@ File a task for a real suspend switch (it would be one flag read by
 | `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 (use the Railway lines; the GCP ones are stale) |
 | Revoke the MCP/REST key | Cuts one outside agent | §5.1 |
 | Read-scope the keys | A read key cannot write | Mint a new read key; revoke the write key |
-| `PUBLIC_API_DISABLED=true` / `MCP_DISABLED=true` | Turns off all API-key access (REST v1 and MCP), or MCP only. Answers 503 **before** any key lookup, so good, bad and missing keys get the same answer. Default off. Any value other than empty, `0`, `false`, `no` or `off` turns it on, so a typo shuts the surface rather than leaving it open (genos-api #464, MIP-865) | Set on backend-django and **restart or redeploy**: the environment is read at process start. Not usable until #464 is deployed |
-| An MCP-wide switch **before #464** | None. `mcp_enabled` is a per-tier plan flag that fails open on a lookup error. The only env route is `TIER_QUOTAS_JSON`, which **fully replaces** the quota table (a key left out uncaps that tier, `apis/settings.py`), so do not use it under pressure | Revoke the keys (§5.1) or take backend-django offline (§6) |
+| `PUBLIC_API_DISABLED=true` / `MCP_DISABLED=true` | Turns off all API-key access (REST v1 and MCP), or MCP only, connected apps included. Answers 503 **before** any key lookup, so good, bad and missing keys get the same answer. Default off. Any value other than empty, `0`, `false`, `no` or `off` turns it on, so a typo shuts the surface rather than leaving it open (genos-api #464, MIP-865) | Set on backend-django and **restart or redeploy**: the environment is read at process start. *Run 2026-11-29* for `MCP_DISABLED` (503) on a local server |
 | `search_web` only | Stops the Tavily exfiltration path | `AGENT_DISABLED_TOOLS=search_web`, or revoke `TAVILY_API_KEY` |
+
+---
+
+### 5.5 A harmful skill
+
+A skill is text an agent follows. Genos cannot see or stop what a member's own
+AI app does with it, so act on the skill and tell the people who ran it.
+
+- **The queue** (*run 2026-11-29*): `python manage.py skills_moderate` lists
+  held, hidden and taken-down skills. After #1415 it also lists any skill
+  with an open report and prints how many staff accounts can decide, and a
+  report, hold or auto-hide mails an alert.
+- **Look** (*run 2026-11-29*): `skills_moderate --show <skill_id>` prints the
+  text readers get, the scan result and the reports.
+- **Take it down** (*run 2026-11-29*, dry run then apply):
+  `skills_moderate --takedown <skill_id> --harmful --reason "<sentence the author sees>" --operator <staff username>`,
+  then the same with `--apply`. Without `--apply` nothing is written.
+  `--harmful` also makes copies taken earlier ask their owner to confirm
+  before they run; without it copies are untouched.
+- **A decision needs an active staff account.** Whether production has one is
+  **not checked**; check it before you need it (the queue prints the count
+  after #1415).
+- **Hide every public skill at once:** `GENOS_SKILLS_PUBLIC=false` on
+  backend-django, then redeploy. It does **not** hide team skills or copies.
+  *Untested here.*
+- **A skill from a compromised teammate:** cut the account off first (§5.2).
+- **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
+  *Untested here.*
+- **Who ran it:** installs have rows; runs in a member's own AI app are not
+  recorded per skill ([MIP-2644](https://app.genosai.dev/workspace/tasks/project/1/task/3748)).
+
+### 5.6 From a phone, or only from the laptop
+
+| Phone is enough | Needs the laptop with the `railway` CLI |
+| --- | --- |
+| The Railway dashboard, backend-django variables: `MCP_DISABLED`, `PUBLIC_API_DISABLED`, `AI_AGENT_KILL_SWITCH`, `GENOS_SKILLS_PUBLIC` (each takes effect on redeploy). *Untested from a phone* | `operator_cutoff`, `operator_access_report`, `skills_moderate`, any shell |
+| The owner's own Settings: revoke an API key, disconnect a connected app, delete a webhook | Switching a team's webhooks off without the owner (§5.3) |
+| Reading the alert email | Reading the security log or the agent call log |
+
+If the laptop is out of reach, the only cut for somebody else's key or app is
+the switch for everybody (`MCP_DISABLED` or `PUBLIC_API_DISABLED`), or asking
+its owner.
+
+### 5.7 Playbook: a stolen key or app reading over MCP
+
+Scenario A of [`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md). Times are
+targets, not measurements.
+
+1. **Notice.** The mail `[Genos alert] Unusual read volume …` names
+   `key:<id>` or `oauth:<id>` (after #1416 it also fires below the plan
+   limits and at the daily limit; before it, reading at the limit raises
+   nothing). A member may write first. The daily plan limit resets at 00:00
+   UTC (09:00 in Japan), so an unstopped key reads again every day.
+2. **Look** (after #1414): `operator_cutoff api-key <id> --reason "<why>" --show`
+   or `… mcp-connection <id> … --show`: owner, teams, last use, addresses.
+3. **Cut** (§5.1 or §5.1a), `--dry-run` first. If in doubt whether the whole
+   account is taken, §5.2 instead.
+4. **Check** the cut: the security log shows `api_key.rejected` or
+   `mcp.rejected` if it is tried again.
+5. **Preserve and scope** (after #1418; *run 2026-11-29*):
+
+   ```
+   python manage.py operator_access_report api-key <id> --reason "<why>" --since 2026-11-28T15:00
+   python manage.py operator_access_report mcp-connection <id> --reason "<why>" --since …
+   ```
+
+   Times are UTC; the default window is the last 7 days. It prints counts by
+   hour, tool and outcome, the item ids recorded, the security-log rows and the
+   addresses, and ends with what it cannot tell. Save the output with the
+   incident record. Before that pull request: `api_key.used` rows give
+   addresses and hours; the person's `AgentCall` rows give tools and some ids.
+
+   **What stays unknown, always:** REST v1 reads leave no per-request record;
+   a list or search call records no ids of what it returned; a call records at
+   most 10 ids; search text and results are never stored. So unless the rows
+   show otherwise, **assume everything the key's owner could see was read.**
+6. **Look wider:** other keys and apps of the same person (a password reset
+   ends all of them), and `alert.forbidden_burst` / `alert.write_volume` rows.
+   Writes can be undone from task and note history.
+7. **Decide and tell** (§7).
+
+### 5.8 Playbook: a harmful skill
+
+Scenario B of the drill.
+
+1. **Notice.** After #1415 a hold, report or auto-hide mails an alert.
+   Before it, only a member writing to support, or running the queue by hand.
+2. **Read it** (`skills_moderate --show <id>`). Treat its text as data: do not
+   paste it into an AI agent that has tools.
+3. **Stop it** (§5.5): take it down with `--harmful`. If you do not yet know
+   which skill, or several are bad, `GENOS_SKILLS_PUBLIC=false`.
+4. **The author:** if the account looks compromised or hostile, §5.2.
+5. **The destination it names:** if it is a Genos webhook, §5.3 step 3.
+   Anything a member's own AI app sent from their machine is outside Genos's
+   sight.
+6. **Scope:** who installed it; copies made before the takedown. Tell those
+   people what the text asked for (§7).
 
 ---
 
@@ -531,6 +684,7 @@ number is given.
 | A maintenance page, status page and in-app banner | No |
 | A tenant suspend switch | MIP-865 part 2, **deliberately not built**: team access is checked in about 130 places, and a flag read by only some of them would give false confidence. Needs a sweep test over every route first |
 | A single MCP off switch | MIP-865 (genos-api #464: `PUBLIC_API_DISABLED`, `MCP_DISABLED`) |
+| A command to switch off a team's webhooks | No |
 | A bulk "revoke every API key" command | MIP-865 (#464 has `team-keys` per team; there is still no install-wide command) |
 | A broadcast email path with a vetted template | No |
 | Audit rows for operator actions | Done: `ops.command` and `ops.shell_*` rows for every production command, shell and inline script (MIP-2260). What was typed inside a shell is still not recorded |
