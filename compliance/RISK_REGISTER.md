@@ -1,8 +1,8 @@
 # Genos risk register
 
-> **DRAFT. Not approved.** Written 2026-11-24 for MIP-2275 (milestone MIP-2200).
+> **DRAFT. Not approved.** Written 2026-11-24, **re-scored 2026-11-29**, for [MIP-2275] (milestone [MIP-2200]).
 > Internal document. Ken approves the scoring and the accepted risks; the
-> approval is a dated comment on MIP-2275, and only then does the status line
+> approval is a dated comment on [MIP-2275], and only then does the status line
 > below change. Nothing here is published to customers; anything a customer,
 > auditor or buyer will read is a draft for Ken and counsel.
 
@@ -10,10 +10,10 @@
 | --- | --- |
 | Status | Draft |
 | Owner of every risk | Ken (sole operator; no second person exists) |
-| Written | 2026-11-24 |
-| Next review | 2027-02-24 (quarterly while the open items below are being closed), then yearly |
-| Seeded from | the findings note "Findings: security and data posture, 2026-11-24" on MIP-2200 (§2 threat table, §4 ranked gaps), [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md), [`../operations/DATA_MAP.md`](../operations/DATA_MAP.md) (MIP-2256, genos-docs PR 456), the policy set in this folder (MIP-2274, genos-docs PR 454) |
-| Not read | Production values, Railway and vendor console settings. Where a rating depends on one it says `TBD (operator)`. |
+| Written | 2026-11-24; updated 2026-11-29 |
+| Next review | 2027-02-28 (quarterly while the open items below are being closed), then yearly |
+| Seeded from | the findings note "Findings: security and data posture, 2026-11-24" on [MIP-2200] (§2 threat table, §4 ranked gaps), [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md), [`../operations/DATA_MAP.md`](../operations/DATA_MAP.md), the policies in this folder, and the incident tabletop of 2026-11-29 (`operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529))) |
+| Not read | Production values and console settings. Where a line says a switch is on, it relies on a dated task comment; where it says `TBD (operator)` nobody has recorded it |
 
 This register is the *risk assessment and treatment plan* that ISO/IEC 27001
 clause 6.1.2 and 6.1.3 ask for, and the risk assessment a SOC 2 auditor reads
@@ -45,7 +45,7 @@ that treat it, and each control gap there names the same task.
 
 **Score** = likelihood × impact. **Rating:** 1 to 5 Low, 6 to 11 Medium, 12 to
 19 High, 20 to 25 Critical. The scores are Ken's one-person judgement made on
-the evidence in the findings note; an external review (MIP-2267, MIP-2278)
+the evidence in the findings note; an external review ([MIP-2267], [MIP-2278])
 should move them.
 
 **Treatment** (ISO 27001 clause 6.1.3): *Mitigate* (a task changes the
@@ -64,68 +64,74 @@ Sorted by current score. Ids are stable: never reuse one.
 
 | Id | Risk | L | I | Score | Rating | Treatment | Task | Target | Controls |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | **Unrotated secrets** after the Railway disclosure of 2026-10-21. `JWT_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS` and vendor keys are Unknown or Never rotated (`SECRETS_INVENTORY.md`); only `DATABASE_URL` was rotated (2026-11-21). A holder of `JWT_SECRET_KEY` forges a session for any user. | 3 | 5 | 15 | High | Mitigate | MIP-791, MIP-733 | 3 | A.8.24, A.5.17, A.5.14; CC6.1, CC6.7 |
-| R-02 | **Account takeover without a second factor.** Phished, stuffed or breached passwords give full access; there is no TOTP or WebAuthn. | 4 | 4 | 16 | High | Mitigate | MIP-2239 | 8 | A.5.17, A.8.5; CC6.1, CC6.2 |
-| R-03 | **Credential stuffing and spraying** on sign-in. The throttle counts per IP only; no per-account limit, no alert, no bot challenge. | 4 | 3 | 12 | High | Mitigate | MIP-2237, MIP-2235 | 6 | A.8.5, A.8.16; CC6.1, CC7.2 |
-| R-04 | **Footholds survive a takeover or a reset.** A stolen session can create a 365-day API key or a webhook that outlives the victim's password reset; the owner is not emailed. | 3 | 4 | 12 | High | Mitigate | MIP-2240 | 6 | A.5.18, A.8.2; CC6.2, CC6.3 |
-| R-05 | **Operator and vendor consoles taken over** (Railway, GitHub, Stripe, email, DNS): MFA status unrecorded, shell content not recorded. One console login is every secret. | 3 | 5 | 15 | High | Mitigate | MIP-2280, MIP-2260, MIP-771 | 5 | A.5.15, A.8.2, A.8.15; CC6.1, CC6.3, CC7.2 |
-| R-06 | **Retention is "forever" in practice.** The purge commands exist but `retention-purge`, `housekeeping-prune` and `purge-deleted-tasks` are not in the Railway IaC; personal data outlives its stated period (a privacy-law and trust risk). | 5 | 3 | 15 | High | Mitigate | MIP-2251, MIP-2252 | 4 | A.8.10, A.5.33, A.5.34; C1.2, P4.2, P4.3 |
-| R-07 | **No evidence of security, no certification.** No external pen test, no certificate; buyers (Japan: ISMS; US: SOC 2) ask for proof and a lost deal is the realised impact. | 4 | 3 | 12 | High | Mitigate | MIP-2275, MIP-2276, MIP-2277, MIP-2267, MIP-2278 | 6 | A.5.35, A.5.36; CC4.1, CC2.3 |
-| R-08 | **PII keyring and OAuth secrets in the wrong build or service.** The frontend build holds the PII keyring; OAuth secrets sit on sockets. A malicious npm package could read the keys that decrypt every email. | 2 | 5 | 10 | Medium | Mitigate | MIP-2231 | 4 | A.8.4, A.8.25, A.5.21, A.8.24; CC6.1, CC8.1 |
-| R-09 | **Supply chain**: npm, pip, Docker (Nixpacks base images are not pinned), GitHub Actions, and the docs-to-plugin pipeline that publishes skills to customers' agents with a personal access token and no review step. | 3 | 4 | 12 | High | Mitigate | MIP-2269, MIP-2270, MIP-2231 | 6 | A.5.21, A.8.8, A.8.30, A.8.32; CC7.1, CC8.1, CC9.2 |
-| R-10 | **Backup loss or unusable restore.** The Railway restore was never tested; no copy outside Railway; backup encryption attested only by a forum answer; no second operator holds recovery codes. | 2 | 5 | 10 | Medium | Mitigate | MIP-2248, MIP-773, MIP-2245 | 4 | A.8.13, A.5.30; A1.2, A1.3, CC9.1 |
-| R-11 | **Erasures return after a restore.** A restored backup resurrects data a member asked to delete. | 3 | 3 | 9 | Medium | Mitigate | MIP-2249 | 3 | A.8.10, A.5.34; P4.3, P5.2 |
-| R-12 | **One missed ownership guard harvested at machine speed.** Sequential integer ids; one route without a `scope_guards` check can be walked at about 1,500 requests/min before a human reads the burst-alert email. Detection only emails; nothing suspends a key. | 3 | 4 | 12 | High | Mitigate | MIP-2259, MIP-2267 | 6 | A.8.3, A.8.16, A.5.15; CC6.1, CC7.2 |
-| R-13 | **Prompt injection through stored content** (task, note, chat, PR, calendar, skill text) steering the Genos agent. Fences and approval cards exist; the injection evals have never run against the model. | 3 | 3 | 9 | Medium | Mitigate | MIP-2264 | 6 | A.8.28, A.8.29, A.8.11; CC6.1, CC7.1 |
-| R-14 | **Injected or bulk writes over MCP.** Write-scoped keys can run about 50 write tools without a person in the loop (bulk updates, whole-note replace). | 3 | 3 | 9 | Medium | Mitigate | MIP-2265 | 4 | A.8.3, A.8.28; CC6.1, CC6.6 |
-| R-15 | **Bulk exfiltration** through MCP, REST v1 or export: plan limits off by default, no key or connection caps, no daily cap, the REST limit fails open. | 3 | 4 | 12 | High | Mitigate | MIP-2266, MIP-2259 | 6 | A.8.12, A.8.16, A.5.14; C1.1, CC6.7, CC7.2 |
-| R-16 | **Customer content is plaintext** in Postgres and OpenSearch (messages, tasks, notes, AI history, Yjs documents). A database dump or a backup exposure reads it; disk encryption is attested only by a forum answer. | 2 | 5 | 10 | Medium | Accept (with MIP-2245 to attest the disk and decide) | MIP-2245 | 5 | A.8.24, A.5.12, A.8.13; C1.1, CC6.1 |
-| R-17 | **Personal data copied to vendors.** Embeddings (OpenAI), LLM calls (Google Vertex AI), Stripe, Resend, PostHog receive personal data; retention, training terms and DPAs are `TBD (operator)`. | 3 | 3 | 9 | Medium | Mitigate | MIP-2246, MIP-2253, MIP-2255 | 6 | A.5.19 to A.5.23, A.5.34; CC9.2, P6.4, P6.5 |
-| R-18 | **A Stripe subscription keeps billing after account deletion**, and `stripe_customer_id` is kept (decision 2026-11-02, MIP-874). To reproduce. | 3 | 2 | 6 | Medium | Mitigate | MIP-2254 | 2 | A.8.10, A.5.34; P4.3 |
-| R-19 | **Short-lived tokens that are not short.** The access token lives 24 hours and survives logout; refresh-token reuse does not revoke the family; open sockets survive a reset or a cutoff; one shared HMAC lets collab (or any holder) mint a session. | 2 | 4 | 8 | Medium | Mitigate | MIP-2241, MIP-2242, MIP-2243 | 4 | A.8.5, A.5.17; CC6.1, CC6.2 |
-| R-20 | **Weak passwords at signup and enumeration.** Signup skips the password validators and says the email exists; reset timing differs. | 4 | 2 | 8 | Medium | Mitigate | MIP-2238, MIP-2232 | 4 | A.5.17, A.8.5; CC6.1 |
-| R-21 | **Flood or abuse of real-time services.** No server-side event limits, connection caps or document size cap on sockets and collab; no bot challenge on signup (denial of wallet). | 3 | 2 | 6 | Medium | Mitigate | MIP-2233, MIP-2235 | 3 | A.8.6, A.8.20; A1.1, CC6.6 |
-| R-22 | **Location and metadata in files.** EXIF GPS is kept in uploads; avatars are public; the team owner sees members' IP and user agent. | 3 | 2 | 6 | Medium | Mitigate | MIP-2234, MIP-2252 | 2 | A.5.34, A.8.10; P4.1, P4.2 |
-| R-23 | **AI coding and operations agents act beyond their brief** (a bad PR, a destructive command, a leaked secret in a log) and there is no second human to catch it. Compensating controls: owner-only merge, required CI, branch rules, briefs, permission modes. | 3 | 4 | 12 | High | Mitigate | MIP-2272, MIP-2260 | 6 | A.5.3, A.8.30, A.8.32; CC5.2, CC8.1 |
-| R-24 | **One person is a single point of failure.** Owner unavailable (illness, device loss, lost recovery codes): no one can operate, rotate or restore; no procedure exists. | 2 | 5 | 10 | Medium | Mitigate | MIP-2248, MIP-773 | 6 | A.5.2, A.5.30, A.6.1 to A.6.5; A1.2, CC9.1 |
-| R-25 | **Incident handling untested.** No exercise run, no legal advisor named, no published security contact or vulnerability-report route, no broadcast path to customers. | 3 | 3 | 9 | Medium | Mitigate | MIP-2262, MIP-775, MIP-729 | 4 | A.5.24 to A.5.27, A.6.8; CC7.3, CC7.4, CC7.5 |
-| R-26 | **Automated reconnaissance of public source.** genos-api and genos-frontend are public; an attacker's agent diffs every merge for new bugs within minutes. Nothing relies on obscurity (CodeQL, route-access CI guard). | 4 | 2 | 8 | Medium | Accept (the repos stay public; MIP-2278 probes it) | MIP-2278, MIP-2267 | 6 | A.8.8, A.8.29; CC7.1 |
-| R-27 | **Leaked API key** (`gnos_` keys are hashed, scoped, 90-day default) is not registered for GitHub secret scanning; not checkable from code. | 3 | 2 | 6 | Medium | Mitigate | MIP-2271 | 3 | A.5.17, A.8.12; CC6.1 |
-| R-28 | **SSRF through webhooks, link titles, CIMD, GitHub or Google fetches.** Every outbound fetch goes through `outbound_url.fetch_public` (no redirects, private ranges refused); no unguarded fetch was found. | 1 | 4 | 4 | Low | Accept (re-check on every new fetch; the CI route guard and review cover it) | none | 4 | A.8.20, A.8.26; CC6.6 |
-| R-29 | **Physical loss or theft of Ken's devices** (laptop, the Ubuntu desktop). Device security evidence is not recorded. | 2 | 4 | 8 | Medium | Mitigate (record disk encryption, screen lock, key storage) | none yet: file one under MIP-2200 when Ken confirms the facts | 4 | A.8.1, A.7.9, A.7.14; CC6.7 |
-| R-30 | **Railway (the only host) fails or leaves.** No failover host; recovery time unmeasured. | 2 | 4 | 8 | Medium | Accept (cost of a second host outweighs it today); review at the first enterprise contract | MIP-2248, MIP-773 | 6 | A.5.29, A.5.30, A.8.14; A1.1, A1.2 |
+| R-01 | **Unrotated secrets** after the Railway disclosure of 2026-10-21. Containment is done (Ken, 2026-11-24) and `DATABASE_URL` was rotated; `JWT_SECRET_KEY`, the field and blind-index keyrings and vendor keys are `Unknown` or `Never` (`SECRETS_INVENTORY.md`). A holder of `JWT_SECRET_KEY` forges a session for any user. | 3 | 5 | 15 | High | Mitigate | [MIP-791], [MIP-733] | 3 | A.8.24, A.5.17; CC6.1, CC6.7 |
+| R-05 | **Operator and vendor consoles taken over** (Railway, GitHub, Stripe, email, DNS, vendors). Ken turned on 2FA for Railway and Stripe; on 2026-11-24 he recorded that **Resend** (which sends the alert and account mail) and Tavily had none, not re-asked since. The GitHub organisation does not require it (read 2026-11-29). | 3 | 5 | 15 | High | Mitigate | [MIP-2645], [MIP-2272], [MIP-2280] | 5 | A.5.15, A.8.2, A.8.15; CC6.1, CC6.3, CC7.2 |
+| R-07 | **No proof of security to a buyer.** Policies, this register and a local red-team exist; no external test, no certificate (Ken decided on 2026-11-24 not to buy one now). A lost deal is the realised impact. | 4 | 3 | 12 | High | Mitigate | [MIP-2276], [MIP-2278], [MIP-2284], [MIP-2277] | 6 | A.5.35, A.5.36; CC4.1, CC2.3 |
+| R-15 | **Bulk exfiltration** with a leaked key or hijacked app. Plan limits slow it (enforced since 2026-11-24, per task comment): the daily cap resets every UTC day, Enterprise has none and REST v1 has none. And reading within them raises **no alert**, and what was read cannot be reconstructed. | 3 | 4 | 12 | High | Mitigate | [MIP-2636], [MIP-2640], [MIP-2637], [MIP-2259] | 6 | A.8.12, A.8.16; C1.1, CC6.7, CC7.2 |
+| R-23 | **AI coding and operations agents act beyond their brief**, with no second human. Compensating: owner-decided merges, required CI on two repos, briefs, operator-command audit. The Admin role can bypass the rule and no approval is required. | 3 | 4 | 12 | High | Mitigate | [MIP-2272] | 6 | A.5.3, A.8.30, A.8.32; CC5.2, CC8.1 |
+| R-31 | **A poisoned public skill** makes members' agents send data out. The publish scan misses non-English and scheme-less text, the operator is not told about holds or reports, and in a member's own AI app Genos cannot stop it. A member's own **copy** of it runs as their skill: no confirmation card and no outside-author limits, and the public switch does not hide it. | 3 | 4 | 12 | High | Mitigate | [MIP-2642], [MIP-2643], [MIP-2644], [MIP-2646] | 6 | A.8.28, A.8.16, A.5.26; CC7.2, CC7.4 |
+| R-10 | **Backup loss or unusable restore.** No restore drilled from a Railway backup; no copy or keys outside Railway; the uploads schedule is unconfirmed. | 2 | 5 | 10 | Medium | Mitigate | [MIP-2248], [MIP-773], [MIP-2634] | 4 | A.8.13, A.5.30; A1.2, A1.3, CC9.1 |
+| R-16 | **Customer content is not encrypted by the application** (messages, tasks, notes, AI history, collaborative documents). Protection rests on Railway's disk and backup encryption, stated in its documentation; its audit report has not been read. | 2 | 5 | 10 | Medium | Accept | [MIP-2284] | 5 | A.8.24, A.5.12; C1.1, CC6.1 |
+| R-24 | **One person is a single point of failure.** No second operator (Ken accepted that on 2026-11-24, recorded on [MIP-2280]), no break-glass copy of recovery codes or procedure. | 2 | 5 | 10 | Medium | Accept | [MIP-2280], [MIP-773] | 6 | A.5.2, A.5.30; A1.2, CC9.1 |
+| R-13 | **Prompt injection through stored content** steering the Genos agent or a connected app. Fences, approval cards; one eval run followed none of 17 planted instructions (one repetition); MCP surface and web cases not measured. | 3 | 3 | 9 | Medium | Mitigate | [MIP-2295], [MIP-2303] | 6 | A.8.28, A.8.29; CC6.1, CC7.1 |
+| R-17 | **Personal data copied to vendors** (model calls, embeddings, email, billing, search, GIFs). A register exists; DPA acceptance and some terms are open. | 3 | 3 | 9 | Medium | Mitigate | [MIP-2246] | 6 | A.5.19 to A.5.23, A.5.34; CC9.2 |
+| R-25 | **Slow or fumbled incident response.** One paper tabletop (2026-11-29) found missing levers and a runbook without the AI-agent cases; no owner walk-through; email-only alerts. | 3 | 3 | 9 | Medium | Mitigate | [MIP-2262], [MIP-2637], [MIP-2638], [MIP-2639] | 4 | A.5.24 to A.5.27; CC7.3, CC7.4, CC7.5 |
+| R-02 | **Account takeover without a second factor.** Two-step verification shipped as opt-in (Ken's decision D1, 2026-11-24), also for team owners; Google and GitHub sign-ins rely on the provider. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2292] | 4 | A.5.17, A.8.5; CC6.1, CC6.2 |
+| R-09 | **Supply chain**: npm, pip, Actions, images, and the pack of skills published to customers' agents. Digest-pinned API image, SBOMs, install scripts off, manual publish; three services build from unpinned Nixpacks images; private repos have no rulesets. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2635], [MIP-2270], [MIP-2272] | 6 | A.5.21, A.8.8, A.8.30, A.8.32; CC7.1, CC8.1, CC9.2 |
+| R-12 | **One missed ownership check harvested at machine speed.** Sequential ids. The local red-team found tenant isolation held; a refused burst emails and, in shadow, only logs what it would pause. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2259], [MIP-2278] | 4 | A.8.3, A.8.16; CC6.1, CC7.2 |
+| R-19 | **A stolen or forged token.** Access tokens live 30 minutes, reuse ends the family, sockets drop; one shared signing secret still lets a service that holds it mint a session. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2243] | 4 | A.8.5, A.5.17; CC6.1, CC6.2 |
+| R-26 | **Automated reconnaissance of public source.** genos-api and genos-frontend are public. | 4 | 2 | 8 | Medium | Accept | [MIP-2278] | 6 | A.8.8, A.8.29; CC7.1 |
+| R-29 | **Loss or theft of Ken's devices.** Device protection is not recorded. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2645] | 4 | A.8.1, A.7.9, A.7.14; CC6.7 |
+| R-30 | **Railway, the only host, fails or leaves.** No failover; recovery time unmeasured. | 2 | 4 | 8 | Medium | Accept | [MIP-2248], [MIP-773] | 6 | A.5.29, A.5.30, A.8.14; A1.1, A1.2 |
+| R-32 | **Affected customers cannot be told properly** after a breach: no named advisor, no decided duties, no approved text or sender. | 2 | 4 | 8 | Medium | Mitigate | [MIP-2641] | 4 | A.5.24, A.5.26, A.5.31; CC2.3, CC7.4 |
+| R-03 | **Credential stuffing and spraying.** Per-account backoff, a spray alert, per-IP throttle and a breached-password check are in place; no human check on the forms. | 2 | 3 | 6 | Medium | Mitigate | [MIP-2294], [MIP-2235] | 4 | A.8.5, A.8.16; CC6.1, CC7.2 |
+| R-04 | **Footholds survive a takeover.** New keys, webhooks and app connections ask for the password again and email the owner; a reset ends keys and connections and shows recent webhooks, which the member must remove. | 2 | 3 | 6 | Medium | Mitigate | [MIP-2638] | 4 | A.5.18, A.8.2; CC6.2, CC6.3 |
+| R-14 | **Injected or bulk writes over MCP** run with no person in the loop. Write-volume alert, restore for task bodies and notes, delete needs an opt-in. | 2 | 3 | 6 | Medium | Mitigate | [MIP-2266] | 4 | A.8.3, A.8.28; CC6.1, CC6.6 |
+| R-27 | **Leaked API key** not reported to us by GitHub secret scanning (keys are hashed, scoped, 90-day default). | 3 | 2 | 6 | Medium | Mitigate | [MIP-2271] | 3 | A.5.17, A.8.12; CC6.1 |
+| R-08 | **A build or service holds secrets it does not need.** The PII keyring was removed from the frontend and the OAuth secrets from sockets (`genos-platform` `railway.ts`, read 2026-11-29); an allowlist check fails a new one. The old frontend could read the keyring, so it still needs rotating (R-01). | 1 | 5 | 5 | Low | Mitigate | [MIP-2231] | 3 | A.8.4, A.8.25, A.5.21; CC6.1, CC8.1 |
+| R-06 | **Data kept longer than stated.** The retention jobs run daily since 2026-11-28. Deleted tasks and orphaned files are purged only by hand, and the privacy page's retention sentence is not updated. | 2 | 2 | 4 | Low | Mitigate | [MIP-2281], [MIP-2289] | 2 | A.8.10, A.5.33, A.5.34; C1.2 |
+| R-20 | **Weak passwords and account enumeration.** Validators and breach check at signup; enumeration closed. | 2 | 2 | 4 | Low | Mitigate | [MIP-2294] | 2 | A.5.17, A.8.5; CC6.1 |
+| R-21 | **Flood or abuse** of real-time services or signup. Server-side limits shipped; no edge protection or human check. | 2 | 2 | 4 | Low | Mitigate | [MIP-2235], [MIP-2294] | 2 | A.8.6, A.8.20; A1.1, CC6.6 |
+| R-28 | **SSRF** through webhooks, link titles or provider fetches; every outbound fetch goes through one guarded helper. | 1 | 4 | 4 | Low | Accept | none | 4 | A.8.20, A.8.26; CC6.6 |
+| R-11 | **Erasures return after a restore.** An ids-only erasure log and a replay command exist; never exercised on a real restore. | 1 | 3 | 3 | Low | Mitigate | [MIP-2248] | 2 | A.8.10, A.5.34 |
+| R-18 | **Billing continues or billing data outlives deletion.** Deletion and team closure cancel the subscription; the Stripe customer is kept (decision 2026-11-02, [MIP-874]) and the dialog does not yet say the subscription is cancelled. | 1 | 2 | 2 | Low | Mitigate | [MIP-2287] | 2 | A.8.10, A.5.34 |
+| R-22 | **Location and metadata about members.** Images are re-encoded on upload and event IP/user agent are blanked after 90 days. Whether files uploaded earlier were rewritten is not recorded here; the team owner still sees recent IPs. | 1 | 2 | 2 | Low | Accept | none | 2 | A.5.34, A.8.10 |
 
 ## 3. Accepted risks (need Ken's signature)
 
-Each accepted risk is reviewed on the date below and re-opened if its
-assumption changes. Ken records the acceptance as a dated comment on MIP-2275.
+Only R-24's backup-person part has been recorded by Ken; the rest are not signed. Ken records each acceptance as a dated comment on
+[MIP-2275]; each is re-opened if its assumption changes.
 
 | Id | Why it is acceptable now | Reviewed again |
 | --- | --- | --- |
-| R-16 | Application-level encryption of content would break search, the agent and Yjs; the control is disk encryption plus access control. MIP-2245 must first get written attestation from Railway, then Ken decides again. | 2027-02-24 |
-| R-26 | The source stays public by decision; security does not depend on secrecy. | 2027-02-24 |
-| R-28 | No unguarded fetch exists; a regression is caught by review and the route guard. | at every new outbound fetch |
-| R-30 | A second host is out of proportion for one customer base; BACKUP_RESTORE and policy 10 cover data loss, not host outage. | at the first enterprise contract |
+| R-24 | Ken recorded on 2026-11-24 that there is no trusted backup person today; revisit when someone joins | 2027-02-28 |
+| R-16 | Encrypting content in the application would break search, the agent and collaborative editing. The control is the host's encryption plus access control; read Railway's report first ([MIP-2284]) | 2027-02-28 |
+| R-22 | What remains is old files and the owner's view of recent addresses | 2027-02-28 |
+| R-26 | The source stays public by decision; security does not depend on secrecy | 2027-02-28 |
+| R-28 | No unguarded fetch was found; review and the route guard catch a regression | at every new outbound fetch |
+| R-30 | A second host is out of proportion for one customer base; backups cover data loss, not a host outage | at the first enterprise contract |
+
+Also accepted in [`CONTROLS.md`](CONTROLS.md) with no task, for Ken to confirm:
+no upload malware scanning (A.8.7) and no automated licence check (A.5.32).
 
 ## 4. Reading the register against the certifications
 
 - **ISO 27001** wants every risk treated or accepted by the risk owner, and a
-  plan: this table is both. The treatment plan is the *Task* column; its
-  status lives on each task (the register does not copy it, so it cannot go
-  stale).
+  plan: this table is both. The treatment plan is the *Task* column; status
+  lives on each task, so it is not copied here.
 - **SOC 2** looks for CC3.2 (risks identified, including vendors and fraud),
-  CC3.3 (fraud and incentives, here: one person with every privilege, R-23,
-  R-05) and CC3.4 (changes that affect risk, re-reviewed on every new vendor
-  or service, as the policy review cycle requires).
-- **Residual high risks at 2026-11-24:** R-01, R-02, R-05, R-06, R-03, R-04,
-  R-07, R-09, R-12, R-15, R-23. These are the order to work in; the first
-  three tasks to move the needle are MIP-791 (rotate), MIP-2239 (2FA) and
-  MIP-2280 (record console MFA).
+  CC3.3 (fraud: one person with every privilege, R-05, R-23) and CC3.4
+  (changes re-reviewed on every new vendor or service).
+- **Residual High risks on 2026-11-29:** R-01, R-05, R-07, R-15, R-23, R-31.
+  Closed or much reduced since 2026-11-24: second factor, sign-in throttling,
+  footholds, retention, build secrets, refresh tokens, passwords, floods and
+  image metadata. The next to move: rotate the secrets ([MIP-791]), alert on
+  reading within limits ([MIP-2636]) and watch the public skills ([MIP-2643]).
 
 ## 5. How this file stays current
 
-- **Review dates** are in the header; a review is a dated comment on MIP-2275
-  and moves the date. MIP-2276 (evidence job) should report an overdue review.
+- **Review dates** are in the header; a review is a dated comment on [MIP-2275]
+  and moves the date. [MIP-2276] (evidence job) should report an overdue review.
 - **A new risk** gets the next free id, a score, a treatment and a linked task
   in the same PR as the change that created it (a new vendor, a new endpoint
   class, a new data category). A *finding* from the pen test, a security
@@ -133,3 +139,47 @@ assumption changes. Ken records the acceptance as a dated comment on MIP-2275.
 - **When a task closes**, re-score the risk (the Target column is the
   expectation, not a fact) and note the evidence in `CONTROLS.md`.
 - **Never put** values, secrets, customer names or personal data in this file.
+
+[MIP-733]: https://app.genosai.dev/workspace/tasks/project/1/task/1602
+[MIP-773]: https://app.genosai.dev/workspace/tasks/project/1/task/1642
+[MIP-791]: https://app.genosai.dev/workspace/tasks/project/1/task/1697
+[MIP-874]: https://app.genosai.dev/workspace/tasks/project/1/task/1841
+[MIP-2200]: https://app.genosai.dev/workspace/tasks/project/1/task/3292
+[MIP-2231]: https://app.genosai.dev/workspace/tasks/project/1/task/3323
+[MIP-2235]: https://app.genosai.dev/workspace/tasks/project/1/task/3327
+[MIP-2243]: https://app.genosai.dev/workspace/tasks/project/1/task/3335
+[MIP-2246]: https://app.genosai.dev/workspace/tasks/project/1/task/3338
+[MIP-2248]: https://app.genosai.dev/workspace/tasks/project/1/task/3340
+[MIP-2259]: https://app.genosai.dev/workspace/tasks/project/1/task/3351
+[MIP-2262]: https://app.genosai.dev/workspace/tasks/project/1/task/3354
+[MIP-2266]: https://app.genosai.dev/workspace/tasks/project/1/task/3358
+[MIP-2267]: https://app.genosai.dev/workspace/tasks/project/1/task/3359
+[MIP-2270]: https://app.genosai.dev/workspace/tasks/project/1/task/3362
+[MIP-2271]: https://app.genosai.dev/workspace/tasks/project/1/task/3363
+[MIP-2272]: https://app.genosai.dev/workspace/tasks/project/1/task/3364
+[MIP-2275]: https://app.genosai.dev/workspace/tasks/project/1/task/3367
+[MIP-2276]: https://app.genosai.dev/workspace/tasks/project/1/task/3368
+[MIP-2277]: https://app.genosai.dev/workspace/tasks/project/1/task/3369
+[MIP-2278]: https://app.genosai.dev/workspace/tasks/project/1/task/3370
+[MIP-2280]: https://app.genosai.dev/workspace/tasks/project/1/task/3372
+[MIP-2281]: https://app.genosai.dev/workspace/tasks/project/1/task/3373
+[MIP-2284]: https://app.genosai.dev/workspace/tasks/project/1/task/3376
+[MIP-2287]: https://app.genosai.dev/workspace/tasks/project/1/task/3379
+[MIP-2289]: https://app.genosai.dev/workspace/tasks/project/1/task/3381
+[MIP-2294]: https://app.genosai.dev/workspace/tasks/project/1/task/3386
+[MIP-2295]: https://app.genosai.dev/workspace/tasks/project/1/task/3387
+[MIP-2303]: https://app.genosai.dev/workspace/tasks/project/1/task/3395
+[MIP-2634]: https://app.genosai.dev/workspace/tasks/project/1/task/3738
+[MIP-2635]: https://app.genosai.dev/workspace/tasks/project/1/task/3739
+[MIP-2636]: https://app.genosai.dev/workspace/tasks/project/1/task/3740
+[MIP-2637]: https://app.genosai.dev/workspace/tasks/project/1/task/3741
+[MIP-2638]: https://app.genosai.dev/workspace/tasks/project/1/task/3742
+[MIP-2639]: https://app.genosai.dev/workspace/tasks/project/1/task/3743
+[MIP-2640]: https://app.genosai.dev/workspace/tasks/project/1/task/3744
+[MIP-2641]: https://app.genosai.dev/workspace/tasks/project/1/task/3745
+[MIP-2642]: https://app.genosai.dev/workspace/tasks/project/1/task/3746
+[MIP-2643]: https://app.genosai.dev/workspace/tasks/project/1/task/3747
+[MIP-2644]: https://app.genosai.dev/workspace/tasks/project/1/task/3748
+[MIP-2645]: https://app.genosai.dev/workspace/tasks/project/1/task/3749
+[MIP-2646]: https://app.genosai.dev/workspace/tasks/project/1/task/3750
+[MIP-2292]: https://app.genosai.dev/workspace/tasks/project/1/task/3384
