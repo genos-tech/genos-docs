@@ -362,6 +362,14 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [x] Delete empty/draft task (`deleteEmptyTask`)
 - [x] Delete task attachment (`deleteTaskAttachment`)
 
+### 8-12a. Project statuses (MIP-2492 API, MIP-2493 UI)
+- [ ] A project with no statuses looks as before: same chips, pickers and board. Reading `/api/v2/projects/<id>/statuses/` writes nothing
+- [ ] "Statuses and automation" in the project menu (desktop and phone): owners and editors only, not on an archived project
+- [ ] "Set up statuses" writes the built-ins (with In Review); the task and table pickers become grouped by category
+- [ ] Add, rename (a taken name is refused and stays in the field), recolour, reorder (menu and Alt+Up/Down), make default, turn off
+- [ ] Delete a status in use: a replacement of the same category is asked for
+- [ ] The name and colour show on the table, preview header, board card (only when not the column's default), activity feed and the project chat card
+
 ### 8-13. Task Search
 - [x] Search tasks (`loadTaskSearchList`) — type keyword → results appear
 
