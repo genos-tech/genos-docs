@@ -72,7 +72,7 @@ and automation" dialog edits them on its **Quick actions** tab.
   refusals are the picker's. Nothing is offered in an archived project or to a View only share
   (`canAct` on the list endpoint).
 - **Seeding.** The defaults are written with the built-in statuses (`ensure_project_statuses`),
-  and migration `0309` wrote them for projects that already had statuses. A project that never
+  and migration `0310` wrote them for projects that already had statuses. A project that never
   set up statuses has no rows: the api computes its defaults (no Ready), and the editor shows
   them read-only with "Set up statuses".
 - **Not for agents.** AI and MCP set statuses directly; no tool knows about quick actions.
