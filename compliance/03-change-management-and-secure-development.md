@@ -1,6 +1,6 @@
 # 03. Change management and secure development
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: CI workflows in each repo's
 > `.github/workflows/`, [`../operations/ROLLBACK.md`](../operations/ROLLBACK.md),
 > [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4,
@@ -33,21 +33,24 @@ reviewed by Ken and merged by Ken. Nothing is committed to `main` directly.
 
 ## 3. Required checks (what blocks a merge)
 
-Recorded from the GitHub API on 2026-11-15 in
-[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4:
+Read from the GitHub API on 2026-11-29 (earlier record:
+[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4):
 
 | Repo | Required |
 | --- | --- |
 | genos-api | backend-django tests, `pip-audit`, `gitleaks`, `migration-leaf` |
 | genos-frontend | frontend-test, `npm audit`, `gitleaks`, frontend-build |
 
-Also run, not blocking: CodeQL, frontend-quality, the agent-evals gate. Every
-third-party GitHub Action is pinned to a commit SHA; there is no
-`pull_request_target`; cloud access uses workload identity, not long-lived keys.
-Both public repos' branch rules forbid force-push and branch deletion and
-require a pull request. **Gaps:** private repos have no ruleset (MIP-2272);
-approvals required is 0 and an Admin can bypass (compensating controls in
-policy 01 §5).
+Also run, not blocking: CodeQL, frontend-quality, the agent-evals gate (billed,
+cancelled unless the change can move retrieval or agent quality). Every repo
+runs the `gitleaks` scan; the four services publish an SBOM per build and pin
+their Docker base images by digest. Every third-party GitHub Action is pinned to
+a commit SHA; there is no `pull_request_target`; cloud access uses workload
+identity, not long-lived keys. Both public repos' rules forbid force-push and
+branch deletion and require a pull request. **Gaps:** the four private repos
+(sockets, collab, platform, docs) can have no ruleset on the free GitHub plan,
+so their checks block nothing (MIP-2272); approvals required is 0 and an Admin
+can bypass (compensating controls in policy 01 §5).
 
 ## 4. AI coding agents
 
@@ -105,8 +108,8 @@ back through a PR the same day.
 ## 8. Known gaps
 
 - Private repos without rulesets (MIP-2272).
-- Frontend build holds the PII keyring and runs install scripts (MIP-2231).
-- Floating base images; docs-to-plugin pipeline publishes skills to customers'
-  agents with a PAT and no review step (MIP-2270, MIP-2269).
-- Whether the GitHub org requires 2FA and secret-scanning push protection is
-  not recorded (MIP-2280).
+- Image pinning and dependency-update follow-ups still open (MIP-2269).
+- Publishing skills to the public plugin repo is a manual run by the owner;
+  an approval environment needs a paid GitHub plan (MIP-2270).
+- GitHub secret-scanning registration for Genos API keys waits for the partner
+  form (MIP-2271).

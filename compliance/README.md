@@ -7,6 +7,10 @@
 > buyer will read (anything quoted in a questionnaire, a trust page or the
 > privacy policy) also needs counsel's review first.
 
+**Updated 2026-11-29** (MIP-2274): the policies were brought up to date with what
+shipped after the first draft (two-step verification, 30-minute tokens, purge
+jobs, red-team, vendor register). Still Draft.
+
 These are the rules Genos runs by, written to match what is true **today**.
 Each policy is short, names its owner and review date, links the evidence
 (the runbook, the code, the CI check) and lists the **known gaps** with the
@@ -30,7 +34,7 @@ In scope: the Genos product (genos-api, genos-sockets, genos-collab,
 genos-frontend), its production environment on **Railway** (the only host),
 the six repos under the GitHub org `genos-tech`, the accounts listed in
 [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md), and the
-processors in [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md).
+processors in [`../operations/SUBPROCESSORS.md`](../operations/SUBPROCESSORS.md).
 Out of scope: the paused GCP project (not used for the app; only Vertex AI
 calls and some Cloud Storage buckets) and the customers' own systems.
 
@@ -116,7 +120,11 @@ be re-checked when they change: [`../operations/THREAT_MODEL.md`](../operations/
 [`../operations/INCIDENT_RESPONSE.md`](../operations/INCIDENT_RESPONSE.md),
 [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md),
 [`../operations/AUTH_SECURITY_PLAN.md`](../operations/AUTH_SECURITY_PLAN.md),
-and the findings note on MIP-2200 (2026-11-24). **Production values and
+the findings note on MIP-2200 (2026-11-24), and on 2026-11-29 the code and
+`.railway/railway.ts` on `main`, the GitHub API (rulesets, organisation settings)
+and the comments on the MIP-2200 tasks. [`CONTROLS.md`](CONTROLS.md) and
+[`RISK_REGISTER.md`](RISK_REGISTER.md) were **not** updated and still describe
+2026-11-24. **Production values and
 console settings were not read** for this set: Railway variables, members,
 log retention, GitHub org settings and vendor console settings are marked
 `TBD (operator)` wherever a policy depends on them.

@@ -1,6 +1,6 @@
 # 13. Acceptable use
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > This is the **internal** rule for people and AI agents who work on Genos.
 > The rules customers accept (what they may do in the product) are in the terms
 > of service ([`../legal/TERMS_OF_SERVICE_DRAFT.md`](../legal/TERMS_OF_SERVICE_DRAFT.md)),

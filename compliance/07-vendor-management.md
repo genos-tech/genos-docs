@@ -1,6 +1,6 @@
 # 07. Vendor management
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md),
 > [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5,
 > [`../legal/DATA_PROCESSING_ADDENDUM_DRAFT.md`](../legal/DATA_PROCESSING_ADDENDUM_DRAFT.md).
@@ -14,15 +14,17 @@ vendor.
 
 ## 2. Register
 
-[`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md) is
-the vendor register: per vendor, what Genos sends (checked in code), whether it
-is still needed, and the security or DPA page. The login each vendor needs is in
-[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5.
-Current vendors with data: Railway (hosting, everything), Google (Gemini
-and Vertex, Calendar, sign-in), OpenAI (embeddings), Anthropic and Cohere
-(optional), Tavily (web search), Stripe, Resend, PostHog (consent-gated),
-GIPHY, GitHub, Cloudflare (DNS only), browser push services; customers' own
-webhook URLs are the customer's choice, not a vendor.
+[`../operations/SUBPROCESSORS.md`](../operations/SUBPROCESSORS.md) is the vendor
+register: per vendor, what Genos sends, region, retention, training terms, DPA
+status and owner. [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md)
+holds the code-level data flows, and
+[`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5 the
+logins. Vendors that receive data: Railway (hosting, everything), Google (Vertex
+AI, sign-in, Calendar, cost-report storage), Anthropic and OpenAI (only a
+member's own model choice), Tavily, Stripe, Resend, PostHog (consent-gated),
+GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS only),
+browser push services. A customer's webhook URL or connected AI app is the
+customer's choice, not a vendor.
 
 ## 3. Before adding or keeping a vendor
 
@@ -57,12 +59,9 @@ Railway members can read variables, so the member list is controlled
 
 ## 6. Known gaps
 
-- Vendor retention and training terms are `TBD (operator)` for every vendor;
-  whether any DPA has been accepted is `TBD (operator)` (MIP-2246).
-- Console MFA and spend caps unrecorded (MIP-2280).
-- Dead or unneeded vendors: Cohere (unused unless selected), WarpStream (close
-  the account after the leaked keys are revoked, MIP-733), the paused GCP project.
-- OpenAI embeddings receive every indexed chunk and are not named on the
-  privacy page yet (flagged in THIRD_PARTY_REVIEW §1).
-- Docs-to-plugin publication uses a personal access token with unrecorded
-  scope and expiry (MIP-2270).
+- Whether each vendor's DPA is accepted, and on what date, is not recorded
+  (MIP-2246, question Q-DPA).
+- Console MFA and spend caps unrecorded (MIP-771).
+- Tavily and GIPHY: no DPA found.
+- Unneeded accounts: WarpStream (close after the leaked keys are revoked,
+  MIP-733), the paused GCP resources.

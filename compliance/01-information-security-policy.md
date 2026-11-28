@@ -1,6 +1,6 @@
 # 01. Information security policy
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index and control map: [`README.md`](README.md).
 
 ## 1. Purpose and scope
@@ -37,8 +37,8 @@ and the accounts and processors in the inventories.
 
 ## 4. Risk management
 
-Risks are recorded in the risk register and control map (MIP-2275, not yet
-written), seeded from [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md)
+Risks are recorded in the risk register ([`RISK_REGISTER.md`](RISK_REGISTER.md),
+MIP-2275, Draft) and the control map ([`CONTROLS.md`](CONTROLS.md)), seeded from [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md)
 and the findings note of 2026-11-24 on MIP-2200. The owner re-ranks open risks
 at least quarterly and when an incident or a vendor disclosure changes them.
 The ranked gap list is the working backlog: the milestone MIP-2200.
@@ -81,12 +81,12 @@ task of the affected policy.
 
 | Gap | Task |
 | --- | --- |
-| Risk register, control map and Statement of Applicability | MIP-2275 |
-| Evidence collected on a schedule | MIP-2276 |
-| No second operator; recovery codes not escrowed | MIP-2248, MIP-773 |
-| MFA status of every console not recorded | MIP-2280, MIP-771 |
-| Branch rulesets missing on private repos | MIP-2272 |
-| Certification path decision (money) | MIP-2277 |
+| Risk register, control map and these policies are not approved | MIP-2275, MIP-2274 |
+| Evidence is not collected on a schedule | MIP-2276 |
+| No second operator; recovery codes not escrowed | MIP-2280, MIP-773 |
+| MFA status of every console not recorded | MIP-771 (closed without a per-account record) |
+| The GitHub organisation does not require 2FA (read 2026-11-29) and is on the free plan, so private repos have no branch rules | MIP-2272 |
+| Certification: Ken decided on 2026-11-24 not to buy one now; what is said instead is in [`public-statement/`](public-statement/README.md) | MIP-2277, MIP-2284 |
 
 ## 9. Evidence
 
