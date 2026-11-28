@@ -22,7 +22,7 @@ still needs it. Written for MIP-729.
   filter to names, and never paste the output.
 - "Needed?" is a recommendation for the operator to confirm, not a decision.
 
-**Vendor terms, retention, training and the live providers are in [`SUBPROCESSORS.md`](SUBPROCESSORS.md) (2026-11-24). This page keeps the code-level data flows.**
+**Vendor terms, retention, training and the live providers are in [`SUBPROCESSORS.md`](SUBPROCESSORS.md) (refreshed 2026-11-29). This page keeps the code-level data flows.**
 
 Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §5,
@@ -36,7 +36,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | --- | --- | --- | --- |
 | Railway | Everything (hosts it) | Yes | Disclosure 2026-10-21; any member reads all variables |
 | LLM: Google Gemini (default) | Questions, retrieved workspace text, tool results | Yes | Vertex vs AI Studio changes which terms apply (`TBD`) |
-| Embeddings: OpenAI (default) | **Every indexed chunk** of tenant content, and search queries | Yes, or move to Vertex | Largest content flow. Not named on the privacy page |
+| Embeddings: Google Vertex in production (code default is OpenAI) | **Every indexed chunk** of tenant content, and search queries | Yes, or move to Vertex | Largest content flow. Production recorded as `vertex` on 2026-11-21 ([`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 2) |
 | LLM: Anthropic | Same as Gemini, if selected | Optional | `TBD` if used |
 | Cohere | Query + snippets, only if selected | **Probably not** | Dead secret if `RAG_RERANKER_PROVIDER` is not `cohere` |
 | Tavily | The agent's web-search query | Yes, while the web tool ships | Exfiltration path, guarded by a tripwire |
