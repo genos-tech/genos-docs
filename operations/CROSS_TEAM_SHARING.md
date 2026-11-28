@@ -68,16 +68,15 @@ Three bounds are what make one-time consent sound rather than sloppy:
    membership on every add, so a grant cannot be re-shared onward to a third
    organization.
 2. **`role_ceiling` clamps** (`viewer` or `editor`). The guest team chooses
-   within what the host allowed. It defaults to **`editor`**: a share exists so
-   two organizations can work on one thing, and while the default was `viewer`
-   with no UI able to change it, every share ever made arrived read-only — a
-   project the guest team could not add a task to, a folder they could not write
-   a note in. `viewer` is now an explicit choice on the offer.
+   within what the host allowed. A new object share defaults to **`viewer`**
+   (MIP-2340); creating an external chat still defaults to `editor`. Existing
+   shares keep what they stored. A `viewer` ceiling also stops their writes:
+   see "View only is enforced on every write" below.
    **Raising** a ceiling promotes the people already admitted (otherwise the
    control appears to do nothing, and the guest team's only route to the new
    role is for their manager to eject each colleague and re-add them).
-   **Lowering** does not retroactively demote — taking write access away
-   mid-edit is the worse surprise, and the host's blunt instrument is revoke.
+   **Lowering** to `viewer` takes writing away at once (MIP-2571): every write
+   asks the grant's current ceiling. The participation rows are not rewritten.
    `set_role_ceiling` rewrites `participant_ids(grant)` only, never every row on
    the object: the host's own people hold rows there too, and restamping one of
    those would mark a colleague as an external guest of their own project.
@@ -436,8 +435,9 @@ two organizations, with each guest team administering only its own side.
 A grant with `object_type=project` writes `ProjectMembers` rows with
 `member_role="guest"` — **always guest, whatever the ceiling says**, because
 `editor` on a project confers member management and an outsider who could add
-people to the host's project would defeat the grant. Read and write on the tasks
-comes from `can_access_task`, which asks only about membership.
+people to the host's project would defeat the grant. Reading the tasks comes
+from `can_access_task`, which asks only about membership; writing also asks the
+share's ceiling (below).
 
 **Team-wide task lists have to reach a shared project.** `member_project_ids`
 answers only for projects filed under the team being viewed, which is right
@@ -741,6 +741,30 @@ the same objects. The primary way is the guest's own lists (**Finding it
 afterwards**), so no flow may depend on somebody discovering the team switcher.
 The team-profile header of a host team reached this way is chipped **Owner** —
 naming what the team is, rather than the reader's standing in it.
+
+## View only is enforced on every write
+
+The rows that carry access cannot say "read only" for a project (the guest role)
+or a chat (`member` is the ordinary posting role), so writes ask
+`origin/services/share_roles.py` (MIP-2571). Note folders need none of it: their
+rows carry a viewer role the note ACL reads.
+
+A person is View only on a project or chat when a team of theirs holds an active
+`viewer` grant on it, no team of theirs holds an `editor` grant on it, and they
+are neither of the owning team nor the object's owner. A project chat follows the
+project's grant. Someone the host also invited directly is View only too: the
+rows cannot be told apart.
+
+- The archived read-only guards (`services/archive.py`) call it, so a path that
+  refuses an archived project or chat refuses View only (403,
+  `code: view_only_share`), including the MCP gate, the agent tools and the
+  collab access check (the editor opens read-only).
+- Paths without an archive guard call `view_only_*_response` themselves.
+- Reads, the person's own state (read markers, chat-list pins, flags, reminders,
+  favorites), leaving, erasing their own content and a guest manager's own roster
+  stay open.
+- A new write handler fails `tests/test_view_only_share_inventory.py` until
+  someone decides what View only means for it.
 
 ## Invariants — do not trade these away
 
