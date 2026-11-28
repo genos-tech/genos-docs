@@ -69,11 +69,11 @@
 | A.5.21 Managing the ICT supply chain | Yes | Partly | Lockfiles, Dependabot, pip-audit, npm audit, Actions pinned to SHAs, gitleaks, digest-pinned base image for the API, SBOM per build, install scripts off, manual plugin publish | `.github/workflows/{ci,secret-scan,sbom}.yml` per repo, `compliance/03` | Three services built from unpinned Nixpacks images ([MIP-2635]); plugin publish not yet run as designed ([MIP-2270]) |
 | A.5.22 Monitoring and review of supplier services | Yes | Planned | Yearly vendor review and at every new vendor | `compliance/07` | No completed review recorded; the register was refreshed 2026-11-29 ([MIP-2276]) |
 | A.5.23 Information security for cloud services | Yes | Partly | Railway is the only host; Google only for model calls and cost-report storage | `compliance/07`, `operations/RAILWAY_ATTESTATION_REQUEST.md` | Railway's SOC 2 report not requested or read ([MIP-2284]) |
-| A.5.24 Incident management planning | Yes | Partly | Runbook with roles, steps and contacts; one paper tabletop 2026-11-29 | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)), `compliance/12` | Owner walk-through not done ([MIP-2262]); playbook gaps ([MIP-2639]) |
-| A.5.25 Assessment and decision on events | Yes | Partly | Severity table; `SecurityEvent` log and alert emails | `compliance/12` §3, `operations/ALERTS.md` | A key reading within its plan limit raises no alert ([MIP-2636]); alerts are email only ([MIP-2637]) |
-| A.5.26 Response to incidents | Yes | Partly | Runbook steps; `operator_cutoff` for a user or API keys, audited | `api:origin/management/commands/operator_cutoff.py` | No cut-off for a connected app ([MIP-2638]); no notice sender ([MIP-2641]) |
+| A.5.24 Incident management planning | Yes | Partly | Runbook with roles, steps and contacts; one paper tabletop 2026-11-29 | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)), `compliance/12` | Owner walk-through not done ([MIP-2262]) |
+| A.5.25 Assessment and decision on events | Yes | Partly | Severity table; `SecurityEvent` log and alert emails | `compliance/12` §3, `operations/ALERTS.md` | Alerts on reading under the plan limits are operator-only and not yet tuned ([MIP-2652]); alerts are email only ([MIP-2637]) |
+| A.5.26 Response to incidents | Yes | Partly | Runbook steps and two playbooks; `operator_cutoff` for a user, API keys or connected apps, audited | `api:origin/management/commands/operator_cutoff.py` | No notice sender for a breach ([MIP-2641]) |
 | A.5.27 Learning from incidents | Yes | Planned | A post-incident record and a policy review after each incident | `compliance/12` §5, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | No incident or completed exercise to learn from yet ([MIP-2262]) |
-| A.5.28 Collection of evidence | Yes | Partly | Append-only `SecurityEvent`; redacted logs; runbook says to export before changing | `operations/INCIDENT_RESPONSE.md` | No second copy of logs ([MIP-2296], [MIP-2297]); no export of what a credential read ([MIP-2640]) |
+| A.5.28 Collection of evidence | Yes | Partly | Append-only `SecurityEvent`; redacted logs; runbook says to export before changing; `operator_access_report` gives ids and counts of what a credential did | `operations/INCIDENT_RESPONSE.md` | No second copy of logs ([MIP-2296], [MIP-2297]); REST v1 reads and list or search results are not recorded (no task: widening the log needs Ken and counsel) |
 | A.5.29 Information security during disruption | Yes | Partly | Daily and weekly Railway backups; restore runbook | `operations/BACKUP_RESTORE.md`, `compliance/10`, `compliance/11` | No restore drilled from a Railway backup ([MIP-2248]); no failover host (R-30) |
 | A.5.30 ICT readiness for business continuity | Yes | Planned | Continuity policy and rollback runbook | `compliance/11`, `operations/ROLLBACK.md` | Recovery time unmeasured ([MIP-2248]); no copy outside Railway ([MIP-773]); no procedure for an unavailable owner ([MIP-2280]) |
 | A.5.31 Legal, statutory, regulatory and contractual requirements | Yes | Partly | Counsel reviews legal drafts; privacy and terms pages | `legal/`, `compliance/09` | Breach duties not decided ([MIP-2641]); privacy page retention sentence ([MIP-2289]) |
@@ -140,11 +140,11 @@ applied to those devices only.
 | A.8.9 Configuration management | Yes | Partly | Infrastructure as code for Railway; production boot refuses unsafe settings | `api:.railway/railway.ts`, `plat:.railway/railway.ts`, `api:apis/settings.py` | Nixpacks images unpinned ([MIP-2635]); deploys do not wait for CI (`checkSuites: false`; no task: see [MIP-2272]) |
 | A.8.10 Information deletion | Yes | Partly | Account deletion (Stripe cancelled first), closed-team purge, daily retention jobs | `api:origin/services/account_deletion.py`, `compliance/09` | Hand-run purges for deleted tasks and files ([MIP-2281]) |
 | A.8.11 Data masking | Yes | Met | Logs redacted in all three backends; AST scan found no content in logger calls; no Sentry; gunicorn writes no access log | `compliance/05`, `api:apis/log_redaction.py`, findings note §3 | None |
-| A.8.12 Data leakage prevention | Yes | Partly | Export throttled with an alert; MCP plan limits and result caps; egress check on the agent's web search | `operations/ALERTS.md`, `operations/MCP_SERVER.md` §6, [MIP-2266] | Reading within the limits raises no alert ([MIP-2636]); automatic suspension in shadow ([MIP-2259]) |
+| A.8.12 Data leakage prevention | Yes | Partly | Export throttled with an alert; MCP plan limits and result caps; egress check on the agent's web search | `operations/ALERTS.md`, `operations/MCP_SERVER.md` §6, [MIP-2266] | Alerts on reading under the limits are in shadow for members ([MIP-2652]); automatic suspension in shadow ([MIP-2259]) |
 | A.8.13 Information backup | Yes | Partly | Daily and weekly Postgres backups (Railway); uploads schedule unconfirmed; dump restore rehearsed 2026-10-19 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway restore never tested ([MIP-2248]); no off-Railway copy ([MIP-773]); uploads schedule ([MIP-2634]) |
 | A.8.14 Redundancy of information processing facilities | Partly | Planned | One host, one region; database redundancy is Railway's | `compliance/11` | No failover; accepted risk awaiting signature (R-30, [MIP-2275]) |
 | A.8.15 Logging | Yes | Partly | `SecurityEvent` rows (365 days), operator actions recorded, redacted application logs | `compliance/05`, `operations/ALERTS.md` | Railway log retention unrecorded ([MIP-2645]); external copy not switched on ([MIP-2296]) |
-| A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Read thresholds above the plan limits ([MIP-2636]); no night channel ([MIP-2637]); suspension in shadow ([MIP-2259]) |
+| A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Under-limit read thresholds not yet tuned ([MIP-2652]); no night channel ([MIP-2637]); suspension in shadow ([MIP-2259]) |
 | A.8.17 Clock synchronization | Yes | Met | Provider-managed hosts | `compliance/05` §5 | None |
 | A.8.18 Use of privileged utility programs | Partly | Partly | `railway ssh` by the owner only; production read-only unless Ken says so; shells recorded | `compliance/02`, `compliance/03` | What is typed in a shell, and direct database access, are not recorded; no open task: accepted (Ken to confirm, [MIP-2275]) |
 | A.8.19 Installation of software on operational systems | Yes | Partly | Software reaches production only through Railway builds of `main`; no manual install | `compliance/03`, `compliance/06` | Builds do not wait for CI; unpinned Nixpacks images ([MIP-2635]) |
@@ -193,16 +193,16 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 | CC5.3 | Controls deployed through policies | Planned | Policy set | `compliance/README.md` | Not approved ([MIP-2276]) |
 | CC6.1 | Logical access security | Partly | Deny by default, access declarations, encryption of PII and credentials, optional 2FA | `api:apis/settings.py`, `compliance/02`, `compliance/04` | [MIP-791], [MIP-2243], [MIP-2645] |
 | CC6.2 | Registration and credential issuance | Partly | Email verification, password rules, re-entry for new credentials, credentials ended on reset and deletion | `compliance/02` | Two-step verification optional; human check ([MIP-2294]) |
-| CC6.3 | Access authorised, modified, removed | Partly | Member removal rule; operator cut-off | `operations/MEMBER_MANAGEMENT.md` | No access review recorded ([MIP-2276]); connected-app cut-off ([MIP-2638]) |
+| CC6.3 | Access authorised, modified, removed | Partly | Member removal rule; operator cut-off | `operations/MEMBER_MANAGEMENT.md` | No access review recorded ([MIP-2276]) |
 | CC6.4 | Physical access | n/a | Carved out to Railway; Ken's devices under A.7 | `compliance/00` §5 | Railway's report not read ([MIP-2284]) |
 | CC6.5 | Disposal of data and equipment | Partly | Account deletion, retention jobs, device wipe rule | `compliance/09`, `compliance/13` | [MIP-2281], [MIP-2645] |
 | CC6.6 | Protection against external threats | Partly | Throttles, CSP, outbound-fetch guard, flood limits, kill switches | `api:origin/services/outbound_url.py` | [MIP-2235] |
-| CC6.7 | Transmission, movement and removal of information | Partly | TLS; export limits; MCP plan limits | `operations/EDGE_TLS_POLICY.md`, `operations/ALERTS.md` | [MIP-2636], [MIP-2259] |
+| CC6.7 | Transmission, movement and removal of information | Partly | TLS; export limits; MCP plan limits | `operations/EDGE_TLS_POLICY.md`, `operations/ALERTS.md` | [MIP-2652], [MIP-2259] |
 | CC6.8 | Prevention of unauthorised software | Partly | Lockfiles, gitleaks, Railway builds `main`, install scripts off | `compliance/03` | [MIP-2635] |
 | CC7.1 | Detection of vulnerabilities and configuration changes | Partly | Dependabot, audits, CodeQL, migration guard | `compliance/06` | [MIP-2278], [MIP-2271] |
-| CC7.2 | Monitoring for anomalies | Partly | Security alerts and cron alerts | `operations/ALERTS.md` | [MIP-2636], [MIP-2637], [MIP-2259] |
+| CC7.2 | Monitoring for anomalies | Partly | Security alerts and cron alerts | `operations/ALERTS.md` | [MIP-2652], [MIP-2637], [MIP-2259] |
 | CC7.3 | Security events evaluated | Partly | Severity table | `compliance/12` §3 | No event record yet beyond alerts ([MIP-2276]) |
-| CC7.4 | Incident response | Partly | Runbook, cut-off, one paper tabletop | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | [MIP-2262], [MIP-2638], [MIP-2639], [MIP-2641] |
+| CC7.4 | Incident response | Partly | Runbook, cut-off, one paper tabletop | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | [MIP-2262], [MIP-2641] |
 | CC7.5 | Recovery from incidents | Partly | Backups, rollback runbook | `operations/BACKUP_RESTORE.md`, `operations/ROLLBACK.md` | [MIP-2248] |
 | CC8.1 | Change management | Partly | PR, CI, owner-decided merge, migration guard | `compliance/03` | Admin bypass and 0 approvals; private repos have no rules ([MIP-2272]) |
 | CC9.1 | Business disruption risk mitigation | Partly | Backups, continuity policy | `compliance/10`, `compliance/11` | [MIP-773], [MIP-2248], [MIP-2280] |
@@ -210,7 +210,7 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 | A1.1 | Capacity monitored and managed | Partly | Railway scaling, throttles, search capacity alerts | `operations/BACKEND_SCALING.md`, `operations/ALERTS.md` | [MIP-2235] |
 | A1.2 | Backups and recovery infrastructure | Partly | Railway backups; restore runbook | `operations/BACKUP_RESTORE.md` | [MIP-2248], [MIP-773] |
 | A1.3 | Recovery plan tested | Planned | Dump restore rehearsed 2026-10-19 on a dev copy; not from a Railway backup | `operations/BACKUP_RESTORE.md` | [MIP-2248] |
-| C1.1 | Confidential information identified and protected | Partly | Classification, access guards, encryption of PII; content relies on host encryption | `compliance/08`, `operations/DATA_MAP.md` | [MIP-2636], [MIP-2284] |
+| C1.1 | Confidential information identified and protected | Partly | Classification, access guards, encryption of PII; content relies on host encryption | `compliance/08`, `operations/DATA_MAP.md` | [MIP-2652], [MIP-2284] |
 | C1.2 | Confidential information disposed of | Partly | Retention jobs running since 2026-11-28; account deletion | `compliance/09` | [MIP-2281] |
 | PI1.1 to PI1.5 | Processing integrity | n/a | Not in the proposed scope | none | Re-open if a buyer asks ([MIP-2277]) |
 | P1.1 to P8.1 | Privacy | n/a | Not in the proposed scope (`compliance/00` §5). Privacy work is tracked under ISO A.5.34 | `operations/DATA_MAP.md`, `legal/` | [MIP-2287], [MIP-2289]; no documented privacy-request process ([MIP-2277]) |
@@ -225,7 +225,8 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 4. **[MIP-2248]** then **[MIP-773]**: restore drill and a copy outside Railway.
    A.5.30, A.8.13, A1.2, A1.3.
 5. **[MIP-2272]**: rulesets on the private repos. A.5.3, A.8.4, A.8.32, CC8.1.
-6. **[MIP-2636], [MIP-2638], [MIP-2643]**: the gaps the incident drill found.
+6. **[MIP-2652], [MIP-2647], [MIP-2637]**: what is left of the incident drill's
+   gaps (tune the new read alerts, rescan public skills, a night channel).
 7. **[MIP-2246]**: vendor terms and DPAs. A.5.19 to A.5.23, CC9.2.
 
 ## 5. Evidence plan
@@ -300,3 +301,5 @@ put secrets, personal data or customer names in this file.
 [MIP-2643]: https://app.genosai.dev/workspace/tasks/project/1/task/3747
 [MIP-2645]: https://app.genosai.dev/workspace/tasks/project/1/task/3749
 [MIP-2292]: https://app.genosai.dev/workspace/tasks/project/1/task/3384
+[MIP-2647]: https://app.genosai.dev/workspace/tasks/project/1/task/3751
+[MIP-2652]: https://app.genosai.dev/workspace/tasks/project/1/task/3756

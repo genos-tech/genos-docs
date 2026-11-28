@@ -42,8 +42,10 @@ not recognise is treated as a possible incident (policy 12) the same day.
 **Acting on a signal.** Pausing a key or AI-app connection on a burst is built
 and runs in **shadow** mode in production (2026-11-24): it logs what it would
 have paused and pauses nothing. Plan ceilings on MCP calls are **enforced**
-(MIP-2266 comment of 2026-11-24; not re-read since). Reading within them raises
-no alert (MIP-2636).
+(MIP-2266 comment of 2026-11-24; not re-read since). Reading under them
+alerts the owner; the member-facing part of those alerts is in `shadow`
+(`SECURITY_READ_PLAN_ALERTS`, MIP-2636) and the thresholds are not yet tuned
+(MIP-2652).
 
 ## 4. Review
 
@@ -67,9 +69,9 @@ every project member, so the member list is part of access control (policy 02).
 
 | Gap | Task |
 | --- | --- |
-| Automatic suspension is not enforcing yet; reading within the plan limits is not alerted | MIP-2259, MIP-2636 |
+| Automatic suspension is not enforcing yet; the alerts on reading under the plan limits are not tuned | MIP-2259, MIP-2652 |
 | No second, separately held copy of the logs until Better Stack is set up | MIP-2296, MIP-2297 |
 | No alert for a Railway or GitHub console login or a vendor-side key use | MIP-771, MIP-2280 |
-| Railway log retention and readers not recorded | MIP-771 |
+| Railway log retention and readers not recorded | MIP-2645 |
 | What an operator types in a shell or inline script is not recorded (only that it ran), and `psql` leaves no row | MIP-2260 |
 | The weekly review of §4 has no recorded evidence yet | MIP-2276 |
