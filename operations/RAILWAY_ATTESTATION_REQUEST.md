@@ -80,7 +80,7 @@ Do **not** include secrets, variable names, customer data or counts in the messa
 | Yes, but Railway holds the keys and it is a platform default only | Same as above, and record that a Railway insider or account takeover reads content. That is why account protection (MIP-2280, MIP-2239) and secret rotation (MIP-791) come first. |
 | No, or "volumes only, backups not" | Stop. Tell Ken the same day. Options: (a) encrypt dumps before they leave Railway and drop reliance on Railway backups for content (MIP-773, MIP-2248); (b) move Postgres to a managed database with encryption at rest and customer-managed keys. Record the decision in a Decision note and update R-16 to High. |
 | No reply in 14 days | Send once more; then cite the public docs page as the evidence, label it "vendor statement, not audited" and keep the task Pending with the date. |
-| Region or retention differs from our assumptions | Update `SUBPROCESSORS.md` (Q-REGION), `INCIDENT_RESPONSE.md` §7 and the privacy policy inputs, and tell counsel. |
+| Region or retention differs from our assumptions | Update `SUBPROCESSORS.md` (Q-REGION-DB), `INCIDENT_RESPONSE.md` §7 and the privacy policy inputs, and tell counsel. |
 
 ## 6. Evidence checklist for the task
 
