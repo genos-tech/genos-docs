@@ -345,16 +345,37 @@ sequenceDiagram
   entrypoint decodes `GEMINI_SA_BASE64` into the file `GEMINI_SERVICE_ACCOUNT_FILE` names (a Railway
   variable cannot hold a file) and then `exec`s `manage.py schedule_tick`. It runs no migrations and no
   OpenSearch setup. The heartbeat is registered in `CRON_SCHEDULES` at 20 minutes.
-- **Variables declared in `railway.ts` (all `preserve()`, so they must exist on the service first):**
-  `ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`, `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`,
-  `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`, `LOG_FORMAT`; the calendar's `GOOGLE_OAUTH_CLIENT_ID` and
-  `GOOGLE_OAUTH_CLIENT_SECRET`; the AI part's `REPORT_AI_SENTENCES`, `AI_COST_METER`, `GEMINI_USE_VERTEX`,
-  `GEMINI_PROJECT`, `GEMINI_LOCATION`, `GEMINI_MODEL`, `GEMINI_SA_BASE64`, `GEMINI_SERVICE_ACCOUNT_FILE`;
-  and the web push keys `WEBPUSH_MEDIA_BASE_URL`, `WEBPUSH_VAPID_ADMIN_EMAIL`, `WEBPUSH_VAPID_PRIVATE_KEY`,
-  `WEBPUSH_VAPID_PUBLIC_KEY`.
-- **For dashboards** ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267)):
-  `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`, so a saved page refreshes an open editor
-  (`push_note_body_now`), and `REPORT_AI_DASHBOARDS`.
+- **Variables declared in `railway.ts` (all `preserve()`):** every variable a member's job reads
+  (MIP-2460), since a skill run or a skill dashboard on this service uses the web service's agent loop and
+  search. Each value is a reference to `backend-django`'s (`${{backend-django.NAME}}`). By what breaks
+  without it:
+
+  | Variables | Without them on this service |
+  | --- | --- |
+  | `ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`, `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`, `LOG_FORMAT` | the tick does not run, or cannot read a member's data |
+  | `GENOS_SKILLS`, `GENOS_SKILLS_PUBLIC` | skill schedules and skill dashboards fail; one on another author's public skill is refused |
+  | `REPORT_AI_SENTENCES`, `REPORT_AI_DASHBOARDS`, `HTML_NOTES` | the AI sentences and the dashboard summary are off (`HTML_NOTES` is kept the same as the web's) |
+  | `LLM_PROVIDER`, `GEMINI_*`, `CLAUDE_*`, `OPENAI_API_KEY` | no model (`ai_skipped`); `CLAUDE_*` and `OPENAI_API_KEY` only matter when `LLM_PROVIDER` says so |
+  | `AI_COST_METER`, `AI_CREDITS_SHADOW`, `AI_CREDITS_AUTHORITATIVE` | scheduled spend is not recorded or charged, and not stopped at zero credits |
+  | `AI_AGENT_KILL_SWITCH`, `AI_MONTHLY_BUDGET_JPY`, `AI_TEAM_MONTHLY_CEILING_USD` | the emergency stop and the monthly limits do not apply to scheduled runs |
+  | `AGENT_EFFORT_LEVELS`, `AGENT_TWO_TIER_LOOP`, `MCP_RESULT_LIMITS`, `LLM_LOG_USAGE_METADATA` | a skill run behaves differently from Spotlight (steps, models, result sizes, usage logs) |
+  | `OPENSEARCH_*`, `EMBEDDING_PROVIDER`, `VERTEX_EMBEDDING_*`, `OPENAI_EMBEDDING_*` | a skill run's search fails |
+  | `REDIS_URL` | no presence check for web push, demo users' AI is refused, shared limits are off |
+  | `SOCKETS_INTERNAL_URL`, `SOCKETS_INTERNAL_SECRET` | no live update of the Inbox or a chat report (both or neither, or the service does not boot) |
+  | `COLLAB_INTERNAL_URL`, `COLLAB_INTERNAL_SECRET` | an open dashboard note does not refresh ([genos-api #1267](https://github.com/genos-tech/genos-api/pull/1267)) |
+  | `FRONTEND_BASE_URL` | links in a chat report point at `localhost` |
+  | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | no calendar section |
+  | `WEBPUSH_*` (four) | no web push |
+
+  **The GitHub App variables (`GITHUB_APP_*`) are left out on purpose** (MIP-2460, 2026-11-27), so the
+  App's private key is not copied to this service and the App stays off here. A scheduled skill run's
+  pull request tools therefore use only the owner's GitHub OAuth connection: an owner who connected
+  GitHub through the App alone has no pull request access in a scheduled run.
+
+  `origin/tests/test_railway_schedule_tick_env.py` (genos-api) fails when the code reads a variable that is
+  neither declared here nor listed there with the reason no job needs it. A tuning variable that **no**
+  service sets today is not declared: when you set one on `backend-django` that changes what a job does,
+  set and declare it on `schedule-tick` too.
 - **The AI part is off in a scheduled run unless the variables are really set**: the tick then files a plain
   report with `ai_skipped` `operator_off`, `cost_meter_off` or `model_unavailable`. Turning it on is a
   decision to spend, so it is made by the operator: see "Turning on AI sentences for scheduled runs".
@@ -1256,13 +1277,8 @@ section needs the Google OAuth client to refresh the member's token, MIP-1333) a
   `NEVER`. Merging the code does not create or change the service: after the change is on `main`, from
   the genos-api checkout run `railway config plan`, review it, then `railway config apply` (see
   `.railway/README.md`, "Adding a cron").
-- **Variables it has:** the eight every Django cron needs (`ALLOWED_HOSTS`, `BLIND_INDEX_KEYS`,
-  `DATABASE_URL`, `DJANGO_DEBUG`, `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `JWT_SECRET_KEY`,
-  `LOG_FORMAT`; without the two encryption key sets a member's data cannot be read) plus
-  `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (the calendar), the AI and model variables
-  (`REPORT_AI_SENTENCES`, `AI_COST_METER`, `GEMINI_*`) and the four `WEBPUSH_*` keys. The full list is in
-  "Architecture at a glance", "The `schedule-tick` cron and its variables". The dashboard save also needs
-  `COLLAB_INTERNAL_URL` and `COLLAB_INTERNAL_SECRET`.
+- **Variables it has:** every variable a job reads. The list, and what breaks without each, is in
+  "Architecture at a glance", "The `schedule-tick` cron and its variables".
 - **How to add a variable to a cron (the rules that are easy to get wrong):**
   1. **Set it on the service as a reference** to the API service's value, so no secret is copied:
      `railway variables --service schedule-tick --set 'NAME=${{backend-django.NAME}}' --skip-deploys`.
