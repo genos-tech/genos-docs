@@ -46,11 +46,13 @@ a possible incident tells Ken at once and does not try to hide or tidy it.
 ## 5. Exercises and learning
 
 A yearly incident exercise (a tabletop or a live drill of one scenario),
-which also tests the backup and the alert pipeline; the first is still to be
-run (MIP-2262, MIP-775). After every incident or exercise, a short written
+which also tests the backup and the alert pipeline. The first paper run, two
+AI-agent scenarios, was recorded on 2026-11-29
+([`../operations/IR_DRILL_2026-11-29.md`](../operations/IR_DRILL_2026-11-29.md));
+the owner's walk-through is still to do (MIP-2262, MIP-775). After every incident or exercise, a short written
 review (what happened, timeline, cause, what worked, what changes) is
 attached to a task, each change becomes a task, and the policies and runbooks
-are updated. Nothing in the runbook has yet been run as a real exercise.
+are updated. Nothing in the runbook has yet been run as a live exercise.
 
 ## 6. Notification and communication
 
@@ -69,6 +71,7 @@ MIP-2634.)
 ## 7. Known gaps
 
 No legal advisor named in the runbook; breach-notification duties and deadlines
-not decided; no exercise run yet (MIP-2262); no second operator; no tenant
+not decided; no owner walk-through yet (MIP-2262); the gaps the paper run found (MIP-2636
+to MIP-2644, MIP-2646); no second operator; no tenant
 suspend switch (deliberately not built, runbook §9); no status page or broadcast
 path yet (MIP-2296); what is typed in an operator shell is not recorded (MIP-2260).
