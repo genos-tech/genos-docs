@@ -307,14 +307,16 @@ Use a tunnel that terminates TLS on a public hostname.
 | `task.created`         | a task is created                             | project   |
 | `task.updated`         | a task's fields change                        | project   |
 | `task.completed`       | a task's status becomes `Closed` or `Deleted` | project   |
+| `task.rejected`        | a task's status becomes `Rejected`            | project   |
 | `task.comment_created` | someone comments on a task                    | project   |
 | `message.created`      | a chat message is posted                      | channel   |
 
 **One event per task per user action**, not one per changed field and
 not one per database write. Creating a task writes the row up to three
 times internally (`root_task_id`, the milestone bridge); those are
-collapsed, with `created > completed > updated` precedence, so a create
-never also announces an update.
+collapsed, with `created > completed = rejected > updated` precedence, so a
+create never also announces an update. An endpoint gets `task.rejected` only
+if it subscribes to it.
 
 Placeholder rows from the empty create form (`is_init_task`) never emit —
 an integrator must not see a task that does not exist yet.
