@@ -9,6 +9,7 @@ alert go dead.
 | Alert says | Section |
 | --- | --- |
 | `Account data exported`, `Burst of refused requests` | [Security alerts](#security-alerts) |
+| `Skill held for review`, `Skill reported`, `Skill hidden after reports` | [Security alerts](#security-alerts), then [Skill moderation](#skill-moderation) |
 | `Cron … failed`, `Cron … hasn't succeeded for …`, `Cron … has never succeeded`, `The outside uptime probe hasn't checked in` | [Cron failed or missed](#cron-failed-or-missed) |
 | `10+ server errors in 60 s` | [Server errors](#server-errors) |
 | `OpenSearch … certificate expires in …`, `… no longer verifies` | [Certificate expiring](#certificate-expiring) |
@@ -93,7 +94,8 @@ records new alerts, but stamps nothing as sent.
 
 ## Security alerts
 
-Raised by an `alert.*` security event (MIP-725). Two exist:
+Raised by an `alert.*` security event (MIP-725), and by a Genos Skill that waits
+for you ([Skill moderation](#skill-moderation)). The two most common events:
 
 - **`Account data exported (user:<id>)`**: someone used Settings → **Export
   your data** → **Download my data**. That's the one action that hands a
@@ -142,6 +144,52 @@ The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
      `is_active=True`.
    - A leaked credential behind either one: [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md),
      *When a secret leaks*.
+
+---
+
+## Skill moderation
+
+A Genos Skill waits for an operator (MIP-2643):
+
+- **`Skill held for review`**: the publish-time check flagged a public version.
+  Nobody but its author can read or run it until you decide.
+- **`Skill reported`**: a member reported it. It is **still running**: it hides
+  itself only when three accounts report it within 7 days.
+- **`Skill hidden after reports`**: that happened.
+
+One incident per skill (`skill:<id>`): what follows while it is open adds to its
+count and is not mailed again. It resolves after an hour of quiet once sent, or
+when you decide, so the next report mails again. The mail has the skill's id,
+name, visibility and the report's reason code, never the reporter, the note
+they wrote or the skill's text.
+
+**A decision needs a staff account** (`is_staff`, active). The queue prints how
+many exist; if it is 0, make one before an incident.
+
+1. **Read the queue** (reads only; run bare, it raises no alert):
+
+   ```bash
+   railway ssh --service backend-django "python manage.py skills_moderate"
+   ```
+
+   It lists every held, hidden and taken-down skill and every skill with an
+   open report.
+2. **Read the skill.** `skills_moderate --show <skill-id>` prints its text, the
+   scan's findings and the open reports. This one raises
+   [an unlisted-command alert](#operator-ran-a-command-outside-the-allowlist);
+   expected when it is you.
+3. **Decide**, without `--apply` first (a dry run), then with it:
+
+   ```bash
+   railway ssh --service backend-django "python manage.py skills_moderate --takedown <skill-id> --reason 'Why, shown to the author' --operator <staff username> [--harmful] --apply"
+   railway ssh --service backend-django "python manage.py skills_moderate --restore <skill-id> --operator <staff username> --apply"
+   ```
+
+   `--harmful` also stops earlier copies until their owners confirm. A restore
+   dismisses the open reports. The decision raises an unlisted-command alert
+   too. Taking one down stops installs, team runs and the picker at once.
+4. **Many at once, or you cannot decide yet:** `GENOS_SKILLS_PUBLIC=false` hides
+   every public skill (not copies) until you set it back.
 
 ---
 
