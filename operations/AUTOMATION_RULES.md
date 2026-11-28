@@ -9,8 +9,11 @@ set a status, assign it or add a tag. Task:
 
 **Status (2026-11-28):** the rules run and have a REST API; their screen is the
 rule builder of [genos-frontend #1453](https://github.com/genos-tech/genos-frontend/pull/1453)
-([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks only;
-milestones are [MIP-2521](https://app.genosai.dev/workspace/tasks/project/1/task/3624).
+([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). The api also takes rules
+for milestones ([genos-api #1347](https://github.com/genos-tech/genos-api/pull/1347)); the screen
+writes task rules only
+([MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)), and what this page says
+about them is [MIP-2540](https://app.genosai.dev/workspace/tasks/project/1/task/3643).
 
 ## The screen
 
