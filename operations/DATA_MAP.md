@@ -35,7 +35,7 @@ Names only, never values: no secret or personal data appears in this file.
 | Identity | `CustomUser.email` (+ `email_hash` blind index), `username`, `role` (job title), `custom_status` | pii | email: Fernet; the rest plaintext | Stripe (email, name); Resend; the AI model via `get_current_user`; OpenSearch `author_name`; browser IndexedDB roster | Anonymised at account deletion | Self; team roster; the agent and MCP; Stripe | Contract (account and sign-in) |
 | Profile | `CustomUser.current_location`, `about_me`, `timezone`, `location_shared`, `language`, `last_seen`, `ui_settings` | pii | location and about_me: Fernet | Team roster API; browser IndexedDB | Nulled at account deletion | Team members (location can be opted out) | Contract (profile the user chose to share) |
 | Removed field | `CustomUser.phone_number` | gone | n/a | Only backups taken before the values were deleted | Not collected since MIP-2464. Stored values deleted by genos-api migration 0297 (approved by Ken 2026-11-27); the empty column is dropped by migration 0309 (MIP-2471) | n/a | n/a |
-| Removed field | `CustomUser.base_country` | gone | n/a | n/a | Removed from the model and blanked in migration 0281 (MIP-2256): nothing read or edited it, it was only copied through payloads; the empty column is dropped in a follow-up migration one release later | n/a | n/a |
+| Removed field | `CustomUser.base_country` | gone | n/a | n/a | Removed from the model and blanked in genos-api migration 0287 (MIP-2256): nothing read or edited it, it was only copied through payloads; the empty column is dropped by migration 0310 (MIP-2630) | n/a | n/a |
 | Avatar and images | `CustomUser.profile_image_*`, `Channel` / `ProjectMaster` / `TeamMaster` images, uploaded files | pii (user avatar), content (others) | No (media volume) | Media volume; weekly Railway volume backup | Avatar deleted at account deletion | Avatars are public; other files per-file ACL | Contract |
 | Credentials | OAuth tokens, push keys, webhook secrets, password / reset / verify hashes, API keys (SHA-256), DOT tokens (hashed) | none (secret) | Fernet or hashed | The provider | Deleted on disconnect or deletion; revoked at the provider | Server only | Contract, security |
 | Network | `SecurityEvent.ip`, `user_agent`, `actor_label`, `target_label`; `PushSubscription.user_agent` | pii | No | None (not in logs) | 365 days; blanked at account deletion | The team owner sees members' IP and user agent; self | Legitimate interest (security) |
@@ -63,7 +63,9 @@ tool output) and card numbers (Stripe holds them).
   migration 0297); the empty column is dropped by migration 0309 (MIP-2471).
 - `base_country` is removed: no screen showed or edited it and no logic read
   it. The API, the exports and the roster no longer carry it, and the column
-  is blanked and removed from the model (genos-api migration 0281); the empty column is dropped one release later, because the previous release still selects it during a deploy.
+  is blanked and removed from the model (genos-api migration 0287). The empty
+  column stayed for one release, because the previous release still selected it
+  during a deploy; migration 0310 drops it (MIP-2630).
 
 ## Open items
 
