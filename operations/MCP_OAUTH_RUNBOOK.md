@@ -173,21 +173,18 @@ For a total stop of the MCP endpoint, whatever the caller used, turn the `MCP_DI
   on the app's next call and also deletes its tokens, refresh token and pending
   codes. This works even while OAuth is switched off. If they approve the same app
   again later, the old tokens are deleted first, so nothing comes back.
-- **An operator** (there is no `operator_cutoff` subcommand for connections yet;
-  this writes the `mcp.disconnected` event but not an operator-sourced one, so note
-  the time and the reason):
+- **An operator** (after [genos-api #1414](https://github.com/genos-tech/genos-api/pull/1414);
+  writes an operator-sourced security event):
 
   ```
-  railway ssh --service backend-django "python manage.py shell -c \"
-  from origin.models.common.mcp_connection_models import McpConnection
-  from origin.services.mcp_connections import revoke_connection
-  for c in McpConnection.objects.filter(user_id='<user id>', revoked_at__isnull=True): print(c.id, c.application); revoke_connection(c)
-  \""
+  railway ssh --service backend-django "python manage.py operator_cutoff mcp-connection <connection id> --reason '<why>'"
   ```
 
-  Find the connection id first from the security log (`target_id` of `mcp.connected`
-  / `mcp.used`), or list a person's: `McpConnection.objects.filter(user_id='<id>')`.
-  `revoke_connection` is the same function the Settings button uses.
+  `--dry-run` first; `--show` prints owner, teams, scope, last use and addresses
+  without changing anything. Find the id in the security log (`target_id` of
+  `mcp.connected` / `mcp.used`). `team-connections <team id>` ends every app that
+  can use a team. It uses the same function as the Settings button. See
+  [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.1a.
 - **All of one person's connections:** deactivate the person
   ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.2): the authenticator refuses
   every token of an inactive or deleted person (`account_inactive`). That does not
