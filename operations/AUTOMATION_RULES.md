@@ -7,9 +7,18 @@ set a status, assign it or add a tag. Task:
 [genos-api #1343](https://github.com/genos-tech/genos-api/pull/1343) and
 [genos-frontend #1448](https://github.com/genos-tech/genos-frontend/pull/1448).
 
-**Status (2026-11-28):** the rules run and have a REST API. The app has no screen
-for writing them yet (MIP-2499). Rules act on tasks only; milestones are
-MIP-2521.
+**Status (2026-11-28):** the rules run and have a REST API. The rule builder
+([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)) is in review and not on
+`main` yet. Rules act on tasks only; milestones are
+[MIP-2521](https://app.genosai.dev/workspace/tasks/project/1/task/3624).
+
+## The screen
+
+The project's "…" menu → **Statuses and automation** → **Automation** tab (owner and editors).
+A rule is written as one sentence (When / If / Then). **Every save and every turn-on goes through
+the dry run**, which is asked with the unsaved definition, so it is judged for the person looking:
+they are who the rule will run as. Turning a rule off needs no preview and no plan. A rule whose
+destination the viewer is not on is not named and can only be turned off or deleted.
 
 Code: `origin/services/automation_rules.py` (what a rule may say, the guards),
 `automation_engine.py` (running them), `automation_notice.py` (what people are
