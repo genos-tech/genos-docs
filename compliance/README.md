@@ -7,6 +7,10 @@
 > buyer will read (anything quoted in a questionnaire, a trust page or the
 > privacy policy) also needs counsel's review first.
 
+**Updated 2026-11-29** (MIP-2274): the policies were brought up to date with what
+shipped after the first draft (two-step verification, 30-minute tokens, purge
+jobs, red-team, vendor register). Still Draft.
+
 These are the rules Genos runs by, written to match what is true **today**.
 Each policy is short, names its owner and review date, links the evidence
 (the runbook, the code, the CI check) and lists the **known gaps** with the
@@ -23,14 +27,15 @@ session gives them (see
 [`03-change-management-and-secure-development.md`](03-change-management-and-secure-development.md)).
 There is no second human today. Where a standard expects separation of duties,
 the policies name the **compensating controls** instead (required CI checks,
-agent PRs reviewed and merged by the owner only, append-only audit events,
+agent work merged only on the owner's decision, append-only audit events,
 alert emails).
 
 In scope: the Genos product (genos-api, genos-sockets, genos-collab,
 genos-frontend), its production environment on **Railway** (the only host),
-the six repos under the GitHub org `genos-tech`, the accounts listed in
+the seven repos under `genos-tech` (the six code and docs repos and the public
+`genos-claude-plugin`) under the GitHub org `genos-tech`, the accounts listed in
 [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md), and the
-processors in [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md).
+processors in [`../operations/SUBPROCESSORS.md`](../operations/SUBPROCESSORS.md).
 Out of scope: the paused GCP project (not used for the app; only Vertex AI
 calls and some Cloud Storage buckets) and the customers' own systems.
 
@@ -38,6 +43,7 @@ calls and some Cloud Storage buckets) and the customers' own systems.
 
 | # | Policy | Owner | Status | Next review |
 | --- | --- | --- | --- | --- |
+| 00 | [ISMS framework (clauses 4 to 10, SOC 2 scope)](00-isms-framework.md) | Ken | Draft, proposed | 2027-11-24 |
 | 01 | [Information security policy](01-information-security-policy.md) | Ken | Draft | 2027-11-24 |
 | 02 | [Access control](02-access-control.md) | Ken | Draft | 2027-11-24 |
 | 03 | [Change management and secure development (incl. AI coding agents)](03-change-management-and-secure-development.md) | Ken | Draft | 2027-11-24 |
@@ -68,11 +74,11 @@ that is still open (the gap list in the policy).
 
 | Policy | ISO 27001:2022 Annex A | SOC 2 criteria |
 | --- | --- | --- |
-| 01 Information security | A.5.1 policies, A.5.2 roles, A.5.4 management responsibilities, A.5.8 security in projects, A.5.36 compliance with policies, A.6.3 awareness (mostly) | CC1.1, CC1.2, CC1.3, CC1.4, CC2.1, CC2.2, CC3.1 to CC3.4, CC5.3 |
+| 01 Information security | A.5.1 policies, A.5.2 roles, A.5.4 management responsibilities, A.5.8 security in projects, A.5.36 compliance with policies, A.6.3 awareness (mostly) | CC1.1, CC1.4, CC2.1, CC2.2, CC3.1 to CC3.4, CC5.3 (CC1.2, CC1.3: no board; see 00) |
 | 02 Access control | A.5.15 access control, A.5.16 identity management, A.5.17 authentication information, A.5.18 access rights, A.8.2 privileged access, A.8.3 information access restriction, A.8.5 secure authentication | CC6.1, CC6.2, CC6.3, CC6.6 |
 | 03 Change and secure development | A.5.8, A.8.4 source code access, A.8.25 to A.8.29 secure development and testing, A.8.31 environment separation, A.8.32 change management, A.8.33 test information | CC8.1, CC7.1, CC3.4, CC5.2 |
 | 04 Cryptography | A.8.24 use of cryptography, A.5.17, A.8.5 | CC6.1, CC6.7 |
-| 05 Logging and monitoring | A.8.15 logging, A.8.16 monitoring activities, A.8.17 clock synchronization (platform-provided), A.8.11 data masking (log redaction) | CC7.1, CC7.2, CC4.1, CC4.2 |
+| 05 Logging and monitoring | A.8.15 logging, A.8.16 monitoring activities, A.8.17 clock synchronization (platform-provided), A.8.11 data masking (log redaction) | CC7.1, CC7.2 |
 | 06 Vulnerability management | A.8.8 technical vulnerabilities, A.8.7 malware (mostly: endpoint is Ken's machines), A.8.9 configuration management, A.8.19 software installation, A.5.7 threat intelligence (mostly), A.8.34 audit-test protection | CC7.1, CC7.2, CC3.2, CC4.1 |
 | 07 Vendor management | A.5.19 supplier relationships, A.5.20 supplier agreements, A.5.21 ICT supply chain, A.5.22 monitoring suppliers, A.5.23 cloud services | CC9.2, CC3.2, C1.1, P6.4 (mostly) |
 | 08 Data classification | A.5.9 inventory of assets, A.5.10 acceptable use of assets, A.5.12 classification, A.5.13 labelling, A.5.14 information transfer, A.8.10 information deletion (with 09) | C1.1, C1.2, CC6.1, P1.1 |
@@ -81,6 +87,9 @@ that is still open (the gap list in the policy).
 | 11 Business continuity | A.5.29, A.5.30 ICT readiness for continuity, A.8.14 | A1.1, A1.2, A1.3, CC9.1 |
 | 12 Incident response | A.5.24 planning, A.5.25 assessment, A.5.26 response, A.5.27 learning, A.5.28 evidence, A.6.8 event reporting | CC7.3, CC7.4, CC7.5, P6.3 (mostly) |
 | 13 Acceptable use | A.5.10, A.6.2 terms of employment (mostly), A.6.7 remote working, A.6.4 disciplinary (not applicable: one person), A.7.7 clear desk and screen, A.8.1 user endpoint devices | CC1.1, CC1.4, CC5.3, CC6.7 |
+
+The privacy criteria (P) listed above are for reference only: Privacy is not in
+the proposed SOC 2 scope (00).
 
 The full Statement of Applicability (all 93 Annex A controls, applicable or
 not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
@@ -95,15 +104,17 @@ policy), the mapping of what Genos does to the IPA guideline, OWASP ASVS 5.0 and
 NIST CSF 2.0, and the proposed lines for the `/security` page and the
 questionnaire pack. Genos itself is not certified; the folder says how to say so.
 
-**Annex A controls with no policy here, settled in the Statement of
+**Annex A controls with no policy of their own, settled in the Statement of
 Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
-controls, see policy 01 §5), A.5.5 and A.5.6 (contact with authorities and
-groups), A.5.11 (return of assets: no staff), A.5.30 (see 11), A.6.1 to A.6.6
-and A.6.8 (people controls: one person, so mostly not applicable and to be
-justified), A.7.x physical controls (hosting is Railway's; the office is Ken's
-home or workplace: to be justified), A.8.6 (capacity management), A.8.12 (data
-leakage prevention), A.8.20 to A.8.23 (network, web filtering: provider-side),
-A.8.30 (outsourced development: AI agents, see policy 03).
+controls, policy 01 §5), A.5.5 and A.5.6 (contact with authorities and groups),
+A.5.11, A.5.32 (intellectual property), A.5.35 (independent review: none yet),
+A.5.37 (documented procedures: the runbooks), A.6.1, A.6.5, A.6.6 (people
+controls for one person), A.7.x physical (hosting is Railway's), A.8.6, A.8.12,
+A.8.18, A.8.20 to A.8.23, A.8.30. `CONTROLS.md` describes **2026-11-24**; where
+it differs from a policy, the policy is newer (MIP-2634).
+
+The management-system clauses (ISO 27001 clauses 4 to 10) and the SOC 2 scope are
+in [`00-isms-framework.md`](00-isms-framework.md).
 
 ## Where the facts come from
 
@@ -116,7 +127,11 @@ be re-checked when they change: [`../operations/THREAT_MODEL.md`](../operations/
 [`../operations/INCIDENT_RESPONSE.md`](../operations/INCIDENT_RESPONSE.md),
 [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md),
 [`../operations/AUTH_SECURITY_PLAN.md`](../operations/AUTH_SECURITY_PLAN.md),
-and the findings note on MIP-2200 (2026-11-24). **Production values and
+the findings note on MIP-2200 (2026-11-24), and on 2026-11-29 the code and
+`.railway/railway.ts` on `main`, the GitHub API (rulesets, organisation settings)
+and the comments on the MIP-2200 tasks. [`CONTROLS.md`](CONTROLS.md) and
+[`RISK_REGISTER.md`](RISK_REGISTER.md) were **not** updated and still describe
+2026-11-24. **Production values and
 console settings were not read** for this set: Railway variables, members,
 log retention, GitHub org settings and vendor console settings are marked
 `TBD (operator)` wherever a policy depends on them.

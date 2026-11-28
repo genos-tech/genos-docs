@@ -1,6 +1,6 @@
 # 02. Access control
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: [`../operations/AUTH_SECURITY_PLAN.md`](../operations/AUTH_SECURITY_PLAN.md),
 > [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md),
 > [`../operations/ACL_AUDIT.md`](../operations/ACL_AUDIT.md).
@@ -8,18 +8,23 @@
 ## 1. Rule
 
 Access is granted by need, to a named identity, with the least privilege that
-does the job, and removed when the need ends. Shared accounts are not used.
+does the job, and removed when the need ends. Shared accounts are not used
+between people; AI agents use Ken's own logins (gap, policy 01 §5).
 
 ## 2. Customers' access to Genos data
 
 - Identity: email and password, Google or GitHub sign-in. Sessions are JWTs
   bound to the password hash: a password change or reset ends every session,
   API key and connection of that user.
-- Access token life 24 hours; refresh token 7 days, rotated and blacklisted;
-  sign-out revokes the token family.
-- Authorization: every route is protected by `scope_guards` (team, project,
-  chat, note, task scope). A CI guard fails any route without one. The ACL
-  audit of 208 endpoints is closed.
+- Access token life 30 minutes by default (`ACCESS_TOKEN_LIFETIME_MINUTES`),
+  renewed by the browser before it expires; refresh token 7 days, rotated and
+  blacklisted; reusing a rotated one outside a 30-second grace window revokes
+  the whole family; sign-out revokes it too. Open real-time connections are
+  dropped when a login ends.
+- Authorization: team, project, chat, note and task scope checks
+  (`scope_guards` and named helpers). CI fails a routed API view that declares no
+  access check. It cannot prove the check is applied to the right id; per-endpoint
+  cross-tenant tests and the 2026-11-24 local red-team cover that.
 - API keys (`gnos_…`): created by the user, stored as SHA-256 hashes, default
   life 90 days, valid only on the public API and MCP, scoped to the owner's
   access in one team. The owner or the team owner revokes them.
@@ -54,13 +59,21 @@ does the job, and removed when the need ends. Shared accounts are not used.
 
 ## 4. Authentication rules
 
-- Passwords: Django's validators apply on reset. **Gap:** signup does not run
-  them yet and applies only `min_length=8` (MIP-2238).
+- Passwords: Django's validators apply at signup and reset, and a password
+  found in a known breach is refused (Have I Been Pwned, on in production since
+  2026-11-24; the check fails open if the service is down).
 - Sign-in is throttled per IP (20/min, 300/h), failing closed if Redis is
-  unreachable. **Gap:** no per-account limit or spray alert (MIP-2237).
-- **Gap:** no user 2FA in Genos itself (MIP-2239).
-- **Gap:** an API key or webhook created from a stolen session survives the
-  victim's reset in some cases and needs no password re-entry (MIP-2240).
+  unreachable, and per account (backoff after 5 failures in an hour, the same
+  answer for an unknown address). Many failing accounts at once raise
+  `alert.signin_spray`.
+- Two-step verification (authenticator app, with recovery codes) is **optional**
+  for members, for password sign-in only; Google and GitHub sign-ins rely on
+  the provider. A lost-device reset follows
+  [`../operations/MFA_LOST_DEVICE_RUNBOOK.md`](../operations/MFA_LOST_DEVICE_RUNBOOK.md).
+- Creating an API key, webhook or AI-app connection asks for the password again
+  and emails the owner.
+- **Gap:** nothing requires two-step verification of team owners or admins.
+- **Gap:** no human check (CAPTCHA) on the sign-in forms (MIP-2294).
 
 ## 5. Production data access
 
@@ -74,7 +87,9 @@ is closed the task comment is the record.
 
 ## 6. Known gaps
 
-MIP-2239 (user 2FA), MIP-2237 (throttle), MIP-2238 (signup passwords),
-MIP-2240 (footholds), MIP-2241 (open sockets), MIP-2242 (24 h token),
-MIP-2243 (one shared HMAC), MIP-2280 (console MFA), MIP-2260 (operator audit),
-MIP-2231 (PII keyring present in the frontend build environment).
+| Gap | Task |
+| --- | --- |
+| One shared HMAC signs sessions, so a service that holds it can mint one. RS256 support is merged; the key switch is not done | MIP-2243 |
+| Console MFA and member lists not recorded per account | MIP-771, MIP-2280 |
+| GitHub organisation does not require 2FA | MIP-2272 |
+| A hand-typed operator command leaves no audit row | MIP-2260 |

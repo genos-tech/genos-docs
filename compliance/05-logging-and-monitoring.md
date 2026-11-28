@@ -1,6 +1,6 @@
 # 05. Logging and monitoring
 
-> **DRAFT, not approved** (MIP-2274). Owner: Ken. Next review: 2027-11-24.
+> **DRAFT, not approved** (MIP-2274, updated 2026-11-29). Owner: Ken. Next review: 2027-11-24.
 > Index: [`README.md`](README.md). Evidence: [`../operations/ALERTS.md`](../operations/ALERTS.md),
 > `SecurityEvent` model (`origin/models/common/security_event_models.py`),
 > `apis/log_redaction`, [`../operations/THREAT_MODEL.md`](../operations/THREAT_MODEL.md) §7.
@@ -17,7 +17,7 @@ somebody must look.
 | Record | What | Retention | Who reads |
 | --- | --- | --- | --- |
 | `SecurityEvent` (database) | Sign-ins, resets, key and connection changes, exports, refused-request bursts, operator cut-offs. Append-only (updates and deletes are refused by the model). Holds IP and user agent | 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`, never below 90). IP and user agent blanked at account deletion | The owner; a team owner sees their own team's events in Settings → Security log |
-| Application logs (Railway) | Request errors, `security.event` and `security.alert` lines. Secrets and emails are redacted by `apis/log_redaction` in all three backends; an AST scan found no content in logger calls. Gunicorn writes no access log. There is no Sentry | Railway's log retention is `TBD (operator)` | Any Railway project member |
+| Application logs (Railway; a second copy at Better Stack is built and **not switched on**, [runbook](../operations/LOG_ARCHIVE_AND_STATUS_PAGE.md)) | Request errors, `security.event` and `security.alert` lines. Secrets and emails are redacted by `apis/log_redaction` in all three backends; an AST scan found no content in logger calls. Gunicorn writes no access log. There is no Sentry | Railway's log retention is `TBD (operator)` | Any Railway project member |
 | Cron heartbeats | Each cron records a heartbeat; a missed or failed run raises an alert | with the alert state | the alert tick |
 | AI cost and usage ledgers | Per-request cost and credit entries, not content | per the AI metering design | the owner |
 | GitHub audit log and Actions logs | Source changes and CI runs. The `uptime` workflow's Actions logs of the public frontend repo are public: nothing secret is printed | GitHub's | the owner |
@@ -26,16 +26,22 @@ somebody must look.
 
 `ops-alert-tick` runs every 5 minutes and emails the owner (`OPS_ALERT_EMAIL`,
 through Resend) for: an account-data export; a burst of refused (403)
-requests by one key or user; a failed or missed cron; 5xx bursts; OpenSearch
+requests by one key or user; sign-in spraying; an unusual read volume or write
+volume over the API and MCP; a failed or missed cron; 5xx bursts; OpenSearch
 certificate, host-health and TLS expiry; domain registration; and a silent
 probe. An uptime workflow in GitHub Actions (every 10 minutes, outside
 Railway) emails the owner when Genos does not answer. How to read and answer
 each one is in [`../operations/ALERTS.md`](../operations/ALERTS.md), with the
-way to trigger each once. Alert drills 3 to 6 ran on 2026-11-01.
+way to trigger each once. Drill 6 is recorded
+(`MIP-617_CLOSEOUT.md`, 2026-11-01); the others are not.
 
 **Response time (target, one person):** read an alert email within 24 hours
 on any day; a burst-of-refusals or export alert on an account the owner does
 not recognise is treated as a possible incident (policy 12) the same day.
+
+**Acting on a signal.** Pausing a key or AI-app connection on a burst is built
+and runs in **shadow** mode in production (2026-11-24): it logs what it would
+have paused and pauses nothing. Plan ceilings on MCP reads are in shadow mode too.
 
 ## 4. Review
 
@@ -59,8 +65,9 @@ every project member, so the member list is part of access control (policy 02).
 
 | Gap | Task |
 | --- | --- |
-| Detection only emails; nothing suspends a key or user on its own | MIP-2259 |
-| No alert for a new-place sign-in, a Railway or GitHub login, a vendor-side key use, or an operator shell command | MIP-2260, MIP-2280 |
-| No per-account sign-in throttle or spray alert | MIP-2237 |
-| Railway log retention and readers not recorded | MIP-2280 |
-| Operator shell actions leave no audit row | MIP-2260 |
+| Automatic suspension and read ceilings are not enforcing yet | MIP-2259, MIP-2266 |
+| No second, separately held copy of the logs until Better Stack is set up | MIP-2296, MIP-2297 |
+| No alert for a Railway or GitHub console login or a vendor-side key use | MIP-771, MIP-2280 |
+| Railway log retention and readers not recorded | MIP-771 |
+| Operator shell actions leave no audit row (being built) | MIP-2260 |
+| The weekly review of §4 has no recorded evidence yet | MIP-2276 |
