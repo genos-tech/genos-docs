@@ -42,6 +42,44 @@ category or project changes, so writers that only know `status` stay correct. A 
 - Code: genos-api `origin/services/project_statuses.py`, `ProjectStatus` in
   `origin/models/project/prj_models.py`.
 
+## Quick actions (the preview header buttons)
+
+[MIP-2603](https://app.genosai.dev/workspace/tasks/project/1/task/3706). A project's
+`ProjectStatusAction` rows say "on an item that reads as **before**, offer a button that moves it
+to **after**, titled **title**". The task and milestone preview headers show the first enabled
+action of the item's current status as a button and the others in a menu beside it. The "Statuses
+and automation" dialog edits them on its **Quick actions** tab.
+
+| Before | After | Default title (task / milestone) |
+| --- | --- | --- |
+| Open, Ready | WIP | Start Task / Start Milestone |
+| Open | Ready | Mark Ready |
+| WIP | Closed | Complete Task / Complete Milestone |
+| Blocked, Pending | WIP | Resume Task / Resume Milestone |
+| Closed, Rejected | Open | Reopen |
+
+- **By status, not by category.** An action belongs to one `ProjectStatus` row. A task in the
+  team's own "QA" (which counts as WIP) offers only QA's actions: it has no "Complete Task" until
+  the team adds one.
+- **Titles.** A null `title` is the default one, translated for each viewer; only the pairs above
+  have one (`DEFAULT_KEYS` in the api, mirrored in `utils/quickActions.ts`). A typed title shows
+  as typed to everyone; "Reset to default title" writes null. Any other pair needs a title.
+- **Limits.** One action per (project, before, after); before differs from after; titles up to 24
+  characters; up to 30 actions.
+- **Hidden, not removed**, while the before or after status is turned off. Deleting a status
+  deletes its actions (the delete dialog says how many).
+- **Same write as the status picker.** A button picks a status; rules, history, notifications and
+  refusals are the picker's. Nothing is offered in an archived project or to a View only share
+  (`canAct` on the list endpoint).
+- **Seeding.** The defaults are written with the built-in statuses (`ensure_project_statuses`),
+  and migration `0309` wrote them for projects that already had statuses. A project that never
+  set up statuses has no rows: the api computes its defaults (no Ready), and the editor shows
+  them read-only with "Set up statuses".
+- **Not for agents.** AI and MCP set statuses directly; no tool knows about quick actions.
+- Code: genos-api `origin/services/project_status_actions.py`; genos-frontend
+  `components/statuses/QuickStatusButtons.tsx`, `QuickActionsPane.tsx`, `utils/quickActions.ts`,
+  `hooks/tasks/useProjectStatusActions.tsx`.
+
 ## Milestones
 
 `MilestoneMaster.custom_status` works like a task's. `sync_backing_task` mirrors it onto the
@@ -57,6 +95,10 @@ The app shows the name on milestone rows, cards, pickers and starred milestones.
 | `PUT` (same URL) | reorder; an empty `order` writes the built-ins ("set up") |
 | `PATCH` (same URL) | `{"board_columns_per_status": bool}` (turning it on writes the built-ins) |
 | `PATCH` / `DELETE` `.../statuses/<status_id>/` | rename, recolour, default, turn off, delete with a replacement |
+
+| `GET /api/v2/projects/<id>/status-actions/` | `actions`, `canManage`, `canAct` |
+| `POST` / `PUT` (same URL) | add one (`before_status_id`, `after_status_id`, `title`, `enabled`) / reorder (`order`) |
+| `PATCH` / `DELETE` `.../status-actions/<action_id>/` | change or delete one (`title: null` resets it) |
 
 Task and milestone writes take `custom_status` (an id); picking one also sets its category.
 Agents and MCP use status **names** (see `MCP_SERVER.md`).

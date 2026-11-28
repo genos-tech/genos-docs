@@ -373,6 +373,16 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [ ] "One board column per status" (MIP-2495): off by default; on, the board has a column per status; dragging to a column (same category too) saves that status, for tasks and milestones; a turned-off status keeps a column while it holds cards; off again, the board is as before
 - [ ] Task table status filter: statuses under their categories; ticking one narrows to it; it survives a reload and a saved filter; a project without statuses has the flat menu
 
+### 8-12b. Quick status actions (MIP-2603)
+- [ ] Task and milestone preview: Open shows "Start Task/Milestone" (with a menu holding "Mark Ready" once statuses are set up), WIP "Complete", Blocked and Pending "Resume", Closed and Rejected "Reopen"; pressing one changes the status as the picker does (history entry, rules, notifications)
+- [ ] No button in an archived project or in a project shared with your team as View only
+- [ ] "Statuses and automation" → Quick actions: a project without statuses shows the defaults read-only with "Set up statuses"
+- [ ] Add a QA → Closed "Ship it" action: it appears on a task in QA and not on a plain WIP task
+- [ ] A duplicate pair and before = after are refused with a message; a pair with no default title asks for one
+- [ ] Edit a default title (shown as typed to everyone, marked "Custom title"), then reset it (translated again)
+- [ ] Reorder by drag, menu and Alt+Up/Down: the first action of a status is the button; turn one off; delete one
+- [ ] Turn off a status: its actions are marked "Not shown"; delete a status: the dialog says how many quick actions go with it
+
 ### 8-13. Task Search
 - [x] Search tasks (`loadTaskSearchList`) — type keyword → results appear
 
