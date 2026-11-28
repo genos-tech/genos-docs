@@ -15,7 +15,7 @@ backup nobody has restored is a hope.
 | Store | Backup | Notes |
 | --- | --- | --- |
 | Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Backups stay inside Railway and restore only into the same project and environment. Wiping a volume deletes its backups |
-| Uploads volume (files, avatars) | Railway weekly backup (set 2026-11-22; see §7) | Worst-case loss up to 7 days of uploads |
+| Uploads volume (files, avatars) | Weekly schedule reported 2026-11-22; **unconfirmed** (the runbook also says none exists, §7) | Up to 7 days of uploads if the schedule exists; otherwise everything since the last manual copy |
 | OpenSearch | Not backed up: rebuilt from Postgres by the reindexer | Recovery means a reindex |
 | Redis | Not backed up: cache and rate-limit state only | |
 | Source and docs | Git remotes (GitHub) and local clones | |
@@ -38,7 +38,7 @@ the erasures (BACKUP_RESTORE, `replay_erasures`).
 
 | Measure | Target today | Basis |
 | --- | --- | --- |
-| Recovery point (data loss) | 24 hours for Postgres, 7 days for uploads | daily and weekly schedules |
+| Recovery point (data loss) | 24 hours for Postgres; 7 days for uploads, unconfirmed | daily and weekly schedules |
 | Recovery time | Not measured. Proposed: 4 hours for the database | The 2026-10-19 rehearsal ran on a dev copy; no timed restore from a Railway backup yet (MIP-2248) |
 
 ## 5. Testing

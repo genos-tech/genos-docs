@@ -39,7 +39,8 @@ and `BLIND_INDEX_KEYS`, with a duplicate key, or with development keys.
   `COLLAB_INTERNAL_SECRET` and `SOCKETS_INTERNAL_SECRET` differ.
 - Stored only as Railway variables (or in the vendor console). Never in a repo,
   a ticket, a log, a PR body or an agent transcript. Documents name them, never
-  print them. The `gitleaks` scan blocks a commit that contains one.
+  print them. The `gitleaks` scan fails a pull request that contains one (blocking only in
+  genos-api and genos-frontend).
 - The **secrets inventory** lists every one: name, services, owner, last
   rotation, and what a rotation breaks. An "Unknown" rotation date counts as
   never rotated.

@@ -54,13 +54,17 @@ are updated. Nothing in the runbook has yet been run as a real exercise.
 
 ## 6. Notification and communication
 
-Whether personal data was involved is decided in runbook §7.1. **Breach
-notification duties and deadlines have not been verified with counsel**
-(runbook §7: "not decided"); naming and instructing a legal advisor before an
-incident is an open item. Customers, regulators and vendors are contacted only
+Whether personal data was involved is decided in runbook §7.1. Authorities
+that may need notice include Japan's Personal Information Protection
+Commission (APPI) and, where an affected customer is established in the EU or
+UK, that supervisory authority; counsel confirms duties and deadlines.
+**Breach notification duties and deadlines have not been verified with
+counsel** (runbook §7: "not decided"); naming and instructing a legal advisor
+before an incident is an open item. Customers, regulators and vendors are contacted only
 after Ken decides, with counsel for wording. The contact for outside reporters is the support mailbox,
 published in `security.txt` and on the `/security` page; there is no separate
-security address.
+security address. (INCIDENT_RESPONSE §1 and §9 still say none is published:
+MIP-2634.)
 
 ## 7. Known gaps
 

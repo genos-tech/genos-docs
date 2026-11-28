@@ -9,8 +9,16 @@
 ## 1. Rule
 
 Every change to production code, infrastructure definitions or documentation
-is a pull request from a branch off `main`, passes the required checks, is
-reviewed by Ken and merged by Ken. Nothing is committed to `main` directly.
+is a pull request from a branch off `main` that passes the checks, and is merged
+on Ken's decision. Nothing is committed to `main` directly, except the release
+sync to the public `genos-claude-plugin` repo, which publishes content already
+merged in genos-docs (MIP-2270).
+
+**Delegated merges.** On dated occasions Ken has delegated merging of green
+pull requests to the master agent session (for example the decision note of
+2026-11-24 on MIP-2200). Each delegation should be a decision note naming its
+scope and end. Because agents use Ken's account, GitHub does not record who
+pressed merge.
 
 ## 2. How a change moves
 
@@ -23,7 +31,7 @@ reviewed by Ken and merged by Ken. Nothing is committed to `main` directly.
    what was not verified, and merge advice.
 5. Before it is marked ready, `main` is merged into the branch and CI runs on
    that result.
-6. Ken merges. Production deploys from `main` on Railway. A migration is
+6. Ken merges (or a delegated agent, §1). Production deploys from `main` on Railway. A migration is
    numbered after checking `origin/main` and the other open PRs, and a CI
    check (`migration-leaf`, `migration-guard`) refuses a second leaf.
 7. Rollback: redeploy the previous Railway deployment, or revert the PR
@@ -43,10 +51,11 @@ Read from the GitHub API on 2026-11-29 (earlier record:
 
 Also run, not blocking: CodeQL, frontend-quality, the agent-evals gate (billed,
 cancelled unless the change can move retrieval or agent quality). Every repo
-runs the `gitleaks` scan; the four services publish an SBOM per build and pin
-their Docker base images by digest. Every third-party GitHub Action is pinned to
+runs the `gitleaks` scan; the four services' CI publishes a dependency SBOM and
+their Dockerfiles pin base images by digest (production uses the Dockerfile for
+the API only, §8). Every third-party GitHub Action is pinned to
 a commit SHA; there is no `pull_request_target`; cloud access uses workload
-identity, not long-lived keys. Both public repos' rules forbid force-push and
+identity, not long-lived keys. The rules on genos-api and genos-frontend forbid force-push and
 branch deletion and require a pull request. **Gaps:** the four private repos
 (sockets, collab, platform, docs) can have no ruleset on the free GitHub plan,
 so their checks block nothing (MIP-2272); approvals required is 0 and an Admin
@@ -61,13 +70,14 @@ Agents write most of the code, so their rules are part of the change policy:
   The brief is the unit of authorization: an agent does what the brief says.
 - **Isolation.** Own worktree, own test database; no edits in the shared
   checkouts; no shared git state (no `git stash`).
-- **Never merge.** An agent opens a PR and stops. It never merges, never
-  pushes to `main`, never force-pushes, and never rewrites a PR's branch name.
+- **No merge without delegation.** An agent opens a PR and stops, unless Ken has
+  delegated merging for that occasion (§1). It never pushes to `main`, never force-pushes, and never rewrites a PR's branch name.
 - **No production writes** (Railway variables, dashboards, GitHub settings,
   data) without Ken's explicit go. Production reads are counts only.
 - **No secrets.** An agent never prints, logs, commits or posts a secret; it
   lists variable names only and never runs a bare `railway variables`.
-- **Review.** Ken reviews every agent PR. A separate review pass (an agent, a
+- **Review.** Ken reviews agent work; the record is the PR body and the task
+  comment, not a GitHub approval. A separate review pass (an agent, a
   different model where useful) looks at the diff for correctness and for
   security (`security-review`) before the PR is marked ready. Billed review
   tiers and evaluations run only when Ken asks.
@@ -87,14 +97,18 @@ review before any PR that touches an endpoint, auth, sessions, uploads,
 webhooks, OAuth, secrets or user input. In particular: a new route gets a
 `scope_guard`; user-supplied URLs go through `outbound_url.fetch_public`;
 secrets are read from the environment and logged never; stored text rendered
-to the AI model is fenced; no `dangerouslySetInnerHTML`; the CSP has no
+to the AI model is fenced; `dangerouslySetInnerHTML` only for a sanitising renderer's output (diagrams,
+math) or a constant; the CSP has no
 `unsafe-inline` or `unsafe-eval` for scripts. Dependencies are added only
 with a lockfile change reviewed in the PR.
 
 ## 6. Environments and test data
 
 Local development and CI use a throwaway database and synthetic data. Real
-customer data is never copied to a laptop, a CI run or an agent prompt.
+customer data never goes into a CI run or an agent prompt. It leaves Railway
+only as a database dump or media copy for a named task (migration, password
+rotation, restore drill; policy 10), taken by the owner, encrypted, deleted when
+the task ends, with both dates in the task comment.
 Production is Railway only ([`../operations/ENVIRONMENTS.md`](../operations/ENVIRONMENTS.md)).
 A restore drill runs in a scratch copy, never over production (policy 10).
 
@@ -107,6 +121,12 @@ back through a PR the same day.
 
 ## 8. Known gaps
 
+- The public `genos-claude-plugin` repo, which customers install from, has no
+  branch protection or ruleset (read 2026-11-29).
+- Railway deploys `main` without waiting for CI (`checkSuites: false`).
+- Only the API's production image is built from its pinned Dockerfile; sockets,
+  collab and frontend are built by Railway's Nixpacks, whose base is not pinned
+  (MIP-2269).
 - Private repos without rulesets (MIP-2272).
 - Image pinning and dependency-update follow-ups still open (MIP-2269).
 - Publishing skills to the public plugin repo is a manual run by the owner;

@@ -33,7 +33,10 @@ by a job that runs, not by hand.
 ## 3. Retention schedule
 
 Ken approved the numbers on 2026-11-24 (decision D5 on MIP-2200). The purge
-crons were created and first ran successfully on **2026-11-28** (MIP-2251).
+crons were created and first ran successfully on **2026-11-28** (MIP-2251, where
+the period variables set on `retention-purge` are recorded; not re-read since).
+An unset period means "keep forever" and the job still succeeds, so the evidence
+job should check the values, not only the heartbeat (MIP-2276).
 
 | Data | Period | Mechanism | Running |
 | --- | --- | --- | --- |
@@ -59,7 +62,8 @@ crons were created and first ran successfully on **2026-11-28** (MIP-2251).
 1. Every new table or log with Restricted data ships with a retention rule
    and a job in the same change (policy 08).
 2. A purge job is a cron service with a heartbeat, so a missed run alerts
-   (policy 05). It is dry-run first, and a production run is counts only.
+   (policy 05). It was dry-run before its first real run. The scheduled jobs delete (`--apply`);
+   a run by hand is a dry run that reports counts, unless Ken says to apply.
 3. Legal hold: if counsel or an authority requires data to be kept, Ken records
    the hold on a task and the affected job skips it.
 4. Retention figures that customers will read are approved by Ken and counsel

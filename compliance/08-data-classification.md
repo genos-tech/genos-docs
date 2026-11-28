@@ -18,7 +18,7 @@ When unsure, treat it as the higher class.
 | Class | What | Examples | Handling |
 | --- | --- | --- | --- |
 | **Secret** | Anything that gives access | `JWT_SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, vendor keys, OAuth and API-key plaintext, password hashes, recovery codes | Railway variables or the vendor console only. Never in a repo, log, ticket, PR, chat or agent output (names only). Encrypted or hashed at rest. Policy 04 |
-| **Restricted** | Customers' content and personal data | Messages, tasks, notes, files, AI history (queries, answers, tool results), email, location, about me, names, IP and user agent, calendar details, invited emails, `stripe_customer_id` | Readable only by the people the ACL allows. Sent to a processor only when the feature needs it and the vendor is in the register (policy 07). Never copied to a laptop, CI or an agent prompt; production is read as counts only. PII columns encrypted in the app (policy 04); content relies on the host's encryption at rest (policy 04 §2). Retention per policy 09 |
+| **Restricted** | Customers' content and personal data | Messages, tasks, notes, files, AI history (queries, answers, tool results), email, location, about me, names, IP and user agent, calendar details, invited emails, `stripe_customer_id` | Readable only by the people the ACL allows. Sent to a processor only when the feature needs it and the vendor is in the register (policy 07). Never copied to CI or an agent prompt, and to the owner's device only as an encrypted dump for a named task (policy 03 §6); production is read as counts only. Email, location, about-me, invited and team emails, push keys and two-step secrets are encrypted in the app (policy 04); names, IP and user agent are not; content relies on the host's encryption at rest (policy 04 §2). Retention per policy 09 |
 | **Internal** | Operational information about Genos | Runbooks, the threat model, asset and secret inventories (names only), CI settings, cost reports (totals only), the findings notes | In the private docs repo and Genos; not published. The two public repos contain no secrets and no internal-only text |
 | **Public** | Meant for anyone | Marketing pages, the public API reference, the privacy policy and terms once approved, open-source code in the public repos | No restriction; published only after review |
 
@@ -42,9 +42,10 @@ When unsure, treat it as the higher class.
    API, webhook by the customer's choice), the processors in the register, or
    Railway backups. A person's own export is by the member themselves and
    raises an alert (policy 05).
-6. **Disposal.** Deleted text is blanked and swept from the index; accounts
-   are anonymised on deletion; media files are deleted; nothing is "soft
-   deleted forever" (policy 09).
+6. **Disposal.** Deleted message text is blanked and swept from the index;
+   accounts are anonymised on deletion and their media removed. Deleted tasks
+   and orphaned files are kept until a manual purge (MIP-2281), and some
+   collaborative documents until the sweep is confirmed to delete (policy 09).
 
 ## 4. Where Restricted data lives
 

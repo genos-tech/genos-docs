@@ -20,8 +20,10 @@ status and owner. [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PA
 holds the code-level data flows, and
 [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5 the
 logins. Vendors that receive data: Railway (hosting, everything), Google (Vertex
-AI, sign-in, Calendar, cost-report storage), Anthropic and OpenAI (only a
-member's own model choice), Tavily, Stripe, Resend, PostHog (consent-gated),
+AI, sign-in, Calendar, cost-report storage), Anthropic (a member's own
+model choice), OpenAI (a member's own model choice; and the search embeddings if
+`EMBEDDING_PROVIDER` is `openai`, the code default; production was recorded as
+`vertex` on 2026-11-21, not re-read), Tavily, Stripe, Resend, PostHog (consent-gated),
 GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS only),
 browser push services. A customer's webhook URL or connected AI app is the
 customer's choice, not a vendor.

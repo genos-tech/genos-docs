@@ -8,7 +8,8 @@
 ## 1. Rule
 
 Access is granted by need, to a named identity, with the least privilege that
-does the job, and removed when the need ends. Shared accounts are not used.
+does the job, and removed when the need ends. Shared accounts are not used
+between people; AI agents use Ken's own logins (gap, policy 01 §5).
 
 ## 2. Customers' access to Genos data
 
@@ -20,9 +21,10 @@ does the job, and removed when the need ends. Shared accounts are not used.
   blacklisted; reusing a rotated one outside a 30-second grace window revokes
   the whole family; sign-out revokes it too. Open real-time connections are
   dropped when a login ends.
-- Authorization: every route is protected by `scope_guards` (team, project,
-  chat, note, task scope). A CI guard fails any route without one. The ACL
-  audit of 208 endpoints is closed.
+- Authorization: team, project, chat, note and task scope checks
+  (`scope_guards` and named helpers). CI fails a routed API view that declares no
+  access check. It cannot prove the check is applied to the right id; per-endpoint
+  cross-tenant tests and the 2026-11-24 local red-team cover that.
 - API keys (`gnos_…`): created by the user, stored as SHA-256 hashes, default
   life 90 days, valid only on the public API and MCP, scoped to the owner's
   access in one team. The owner or the team owner revokes them.

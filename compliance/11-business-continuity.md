@@ -17,7 +17,7 @@ restore first are made now, not during the outage.
 
 One Railway project: backend-django (API), backend-flask (sockets),
 backend-collab, frontend, Postgres, Redis, OpenSearch and the cron services;
-DNS at Cloudflare; email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice)
+DNS at Cloudflare; email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice; policy 07)
 (asset inventory §1 to §5). All production is on Railway: a Railway outage is
 a Genos outage, and there is no second host.
 

@@ -36,7 +36,7 @@ the owner is responsible for what it does.
 The same policy as policy 03 §4, in one list. An agent must:
 
 - work only inside the worktree, repo and task its brief names;
-- never merge, push to `main`, or force-push;
+- never merge unless delegated for that occasion (policy 03 §1), never push to `main` or force-push;
 - never write to production, flip a switch, change a console or GitHub setting
   without Ken's explicit go; read production as counts only;
 - never print, log, commit or post a secret, an email address or customer

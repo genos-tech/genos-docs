@@ -32,7 +32,8 @@ certificate, host-health and TLS expiry; domain registration; and a silent
 probe. An uptime workflow in GitHub Actions (every 10 minutes, outside
 Railway) emails the owner when Genos does not answer. How to read and answer
 each one is in [`../operations/ALERTS.md`](../operations/ALERTS.md), with the
-way to trigger each once. Alert drills 3 to 6 ran on 2026-11-01.
+way to trigger each once. Drill 6 is recorded
+(`MIP-617_CLOSEOUT.md`, 2026-11-01); the others are not.
 
 **Response time (target, one person):** read an alert email within 24 hours
 on any day; a burst-of-refusals or export alert on an account the owner does

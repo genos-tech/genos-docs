@@ -8,15 +8,16 @@
 Protect the confidentiality, integrity and availability of customers' content
 (messages, tasks, notes, files, AI history), their personal data, and the
 credentials and systems that hold them. Scope is in the [`README`](README.md):
-the four services, their Railway production environment, six GitHub repos,
+the four services, their Railway production environment, seven repos
+(including the public `genos-claude-plugin`),
 and the accounts and processors in the inventories.
 
 ## 2. Roles
 
 | Role | Who | Does |
 | --- | --- | --- |
-| Owner, incident lead, engineer, approver | Ken | Holds every console login. Sets and approves policy. Reviews and merges every change. Decides whether to tell customers. Decides money, legal and publishing questions |
-| AI agents (coding, review, operations) | Run on Ken's machines | Draft code, docs and reviews inside a git worktree and open pull requests. They never merge, never write to production without Ken's explicit go, never print secrets. See policy 03 §4 |
+| Owner, incident lead, engineer, approver | Ken | Holds every console login. Sets and approves policy. Decides every merge (policy 03 §1). Decides whether to tell customers. Decides money, legal and publishing questions |
+| AI agents (coding, review, operations) | Run on Ken's machines | Draft code, docs and reviews inside a git worktree and open pull requests. They merge only when Ken delegates it, never write to production without Ken's explicit go, never print secrets. See policy 03 §4 |
 | Legal / privacy advisor | `TBD (operator)` | Counsel reviews customer-facing wording and breach questions (policy 12 §6) |
 | Backup operator | **None** | Open gap: nobody else can rotate a secret, restore the database or take Genos offline (MIP-2248, MIP-773) |
 
@@ -27,8 +28,11 @@ and the accounts and processors in the inventories.
    development keys, a wildcard CORS entry or a wildcard `ALLOWED_HOSTS`.
 2. **Least data.** Do not collect, send to a processor or keep personal data
    that is not needed (policy 08, 09). Every AI call is a data transfer and a cost.
-3. **Tenant isolation is a control, not a feature.** Every route is guarded by
-   `scope_guards`, and CI fails any unguarded route.
+3. **Tenant isolation is a control, not a feature.** Every routed API view must
+   declare its access check (public, signed-in, self-only or a named membership
+   check); CI fails an undeclared one. Whether the check is applied to the right
+   id is covered by cross-tenant tests and the 2026-11-24 red-team, not by that
+   guard.
 4. **Secrets live in Railway variables, never in a repo, a log, a ticket or an
    agent transcript.** Names only in documents (policy 04).
 5. **Changes go through a reviewed pull request with required checks** (policy 03).
@@ -52,21 +56,25 @@ person exists, these stand in, and an auditor can verify each:
   (tests, `pip-audit` or `npm audit`, `gitleaks`, build, `migration-leaf`),
   with force-push and branch deletion forbidden
   ([`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4).
-- AI-agent pull requests are authored by the agent and merged only by Ken.
+- A merge is Ken's decision. Agents do not merge unless Ken delegates it for a
+  stated occasion (policy 03 §1).
 - `SecurityEvent` rows are append-only; alert emails go to the owner
   ([`../operations/ALERTS.md`](../operations/ALERTS.md)).
 - Production changes through an agent need Ken's explicit go each time.
 
-Known weakness: the repository Admin role can bypass the pull-request rule,
-the rule needs 0 approvals, and the private repos (`genos-sockets`,
-`genos-collab`, `genos-platform`, `genos-docs`) have no ruleset on the current
-GitHub plan (MIP-2272).
+Known weaknesses, stated plainly: agents act through Ken's own GitHub and
+Railway accounts, so those systems cannot tell an agent's action from Ken's;
+the rules need 0 approvals and an Admin can bypass the pull-request rule; a
+merged pull request carries no recorded GitHub review; and the private repos
+(`genos-sockets`, `genos-collab`, `genos-platform`, `genos-docs`) have no
+ruleset on the free plan (MIP-2272). A separate agent identity (a bot account or
+GitHub App) would close the first.
 
 ## 6. Awareness
 
 Ken reads the runbooks above when they change and runs the yearly incident
 exercise (policy 12 §5). Every agent brief carries the standing security rules
-(no secrets in output, no production writes, never merge). Customers and
+(no secrets in output, no production writes, no merge without delegation). Customers and
 members are told about their own controls in the product (Security log,
 API-key notices) and in the privacy policy, which counsel approves.
 
