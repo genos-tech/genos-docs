@@ -116,7 +116,7 @@ Holds everything durable, including every collaborative document
 | Sniff or downgrade the connection | The api forces `sslmode=require`; the server has `ssl=on`, TLS 1.2 minimum (checked 2026-11-01); collab defaults to `PG_SSLMODE=require` ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §3.1) | None known |
 | Read a dump or a stolen volume | PII columns are Fernet-encrypted: user email, location, bio, and the connected-account, team, invite and suppressed-address emails (MIP-619). OAuth tokens, webhook signing secrets and push keys too (MIP-618). Email lookup goes through an HMAC blind index. Audit-log labels are masked (MIP-765). API keys are SHA-256 hashes | **Message, task, note and comment content is plaintext in Postgres.** It has to be, because search and the agent read it. A dump leaks all of it. Encryption at rest for Railway's volumes and backups is unconfirmed (MIP-756, Pending). Per-tenant keys and BYOK are research only (MIP-623) |
 | Decrypt the PII after getting a dump | Keys live in Railway variables only | The keys are in the layer §1 says is suspect. The keys are not yet escrowed offline (MIP-773, Blocked), so losing them also loses every user |
-| Lose or destroy the data | Railway volume backups, daily and weekly (MIP-1976); restore procedure rehearsed 2026-10-19 on a copy of the dev database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)) | **No backup outside Railway** (MIP-773). No timed restore of a Railway backup (MIP-2248). The uploads volume's schedule is unconfirmed (MIP-2634) |
+| Lose or destroy the data | Railway volume backups, daily and weekly (MIP-1976); restore procedure rehearsed 2026-10-19 on a copy of the dev database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)) | **No backup outside Railway** (MIP-773). No timed restore of a Railway backup (MIP-2248). The uploads volume's schedule is unconfirmed (MIP-756) |
 | Keep data forever | Approved retention periods and purge crons running since 2026-11-28 (MIP-2251, MIP-2252); account deletion cancels billing, then anonymises (`origin/services/account_deletion.py`); an erasure log is replayed after a restore (MIP-2249) | An unset `RETENTION_*_DAYS` still means keep forever (values not re-read since 2026-11-28). Deleted tasks and orphaned files are purged by hand (MIP-2281). Yjs documents are not purged (MIP-812) |
 | Tamper with the audit trail | `SecurityEvent` is append-only (`AppendOnlyError`); kept 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`) | Changes an operator makes in a Django shell (`update(is_active=False)`, `revoke()`) go through `.update()` or model methods that write no `SecurityEvent` row. Since MIP-2260 production records that a command, shell or inline script ran (§7), not what it changed. `operator_cutoff` (MIP-865) still writes the richer rows. Whoever has the shell can also switch the audit off (unset `RAILWAY_ENVIRONMENT` for one process) or edit the table with `psql` |
 
@@ -148,7 +148,7 @@ User uploads on `backend-django-volume` at `DJANGO_MEDIA_ROOT`.
 | --- | --- | --- |
 | Fetch a file by guessing its path | `/media/` resolves each path to its owning object and checks that object's ACL (task, chat, note); an unmapped prefix is denied and logged. Only the avatar and emoji prefixes are public (`origin/views/common/media_views.py`) | Avatars are public by design: they are the Web Push icons |
 | Upload active content | MIP-726 allowlist and sniffing; SVG emoji are safe only because they are served as attachments | Files are not encrypted by the app. Volume encryption at rest: `TBD` (MIP-756) |
-| Lose the files | Copy procedure in [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §3 | A weekly volume schedule is reported and **unconfirmed** (MIP-2634). No copy outside Railway (MIP-773) |
+| Lose the files | Copy procedure in [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §3 | A weekly volume schedule is reported and **unconfirmed** (MIP-756). No copy outside Railway (MIP-773) |
 
 ### 4.5 Smaller stores
 
@@ -262,7 +262,7 @@ tasks.
 | --- | --- | --- | --- |
 | 1 | Railway disclosure: most secrets not recorded as rotated | MIP-791, MIP-733 | Operator |
 | 2 | MFA on every console not recorded; off on some on 2026-11-24 | MIP-2645, MIP-2280 | Operator |
-| 3 | No backup outside Railway; no timed restore; uploads backup schedule unconfirmed; keys not escrowed | MIP-773, MIP-2248, MIP-2634 | Operator |
+| 3 | No backup outside Railway; no timed restore; uploads backup schedule unconfirmed; keys not escrowed | MIP-773, MIP-2248, MIP-756 | Operator |
 | 4 | External pen test and outside self-test not done (a local red-team ran 2026-11-24) | MIP-2278, MIP-774 | Operator (book) |
 | 5 | MCP write tools run without approval (off switches exist) | none | Product decision |
 | 6 | Content is plaintext in Postgres and OpenSearch; one OpenSearch login spans tenants | MIP-623 (research) | Accepted by scope |

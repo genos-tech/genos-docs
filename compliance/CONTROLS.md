@@ -141,7 +141,7 @@ applied to those devices only.
 | A.8.10 Information deletion | Yes | Partly | Account deletion (Stripe cancelled first), closed-team purge, daily retention jobs | `api:origin/services/account_deletion.py`, `compliance/09` | Hand-run purges for deleted tasks and files ([MIP-2281]) |
 | A.8.11 Data masking | Yes | Met | Logs redacted in all three backends; AST scan found no content in logger calls; no Sentry; gunicorn writes no access log | `compliance/05`, `api:apis/log_redaction.py`, findings note §3 | None |
 | A.8.12 Data leakage prevention | Yes | Partly | Export throttled with an alert; MCP plan limits and result caps; egress check on the agent's web search | `operations/ALERTS.md`, `operations/MCP_SERVER.md` §6, [MIP-2266] | Alerts on reading under the limits are in shadow for members ([MIP-2652]); automatic suspension in shadow ([MIP-2259]) |
-| A.8.13 Information backup | Yes | Partly | Daily and weekly Postgres backups (Railway); uploads schedule unconfirmed; dump restore rehearsed 2026-10-19 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway restore never tested ([MIP-2248]); no off-Railway copy ([MIP-773]); uploads schedule ([MIP-2634]) |
+| A.8.13 Information backup | Yes | Partly | Daily and weekly Postgres backups (Railway); uploads schedule unconfirmed; dump restore rehearsed 2026-10-19 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway restore never tested ([MIP-2248]); no off-Railway copy ([MIP-773]); uploads schedule ([MIP-756]) |
 | A.8.14 Redundancy of information processing facilities | Partly | Planned | One host, one region; database redundancy is Railway's | `compliance/11` | No failover; accepted risk awaiting signature (R-30, [MIP-2275]) |
 | A.8.15 Logging | Yes | Partly | `SecurityEvent` rows (365 days), operator actions recorded, redacted application logs | `compliance/05`, `operations/ALERTS.md` | Railway log retention unrecorded ([MIP-2645]); external copy not switched on ([MIP-2296]) |
 | A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Under-limit read thresholds not yet tuned ([MIP-2652]); no night channel ([MIP-2637]); suspension in shadow ([MIP-2259]) |
@@ -303,3 +303,4 @@ put secrets, personal data or customer names in this file.
 [MIP-2292]: https://app.genosai.dev/workspace/tasks/project/1/task/3384
 [MIP-2647]: https://app.genosai.dev/workspace/tasks/project/1/task/3751
 [MIP-2652]: https://app.genosai.dev/workspace/tasks/project/1/task/3756
+[MIP-756]: https://app.genosai.dev/workspace/tasks/project/1/task/1625

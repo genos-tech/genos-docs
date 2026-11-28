@@ -14,7 +14,7 @@ change. A test restore of a Railway backup by the workspace owner is still open 
 **Uploads volume backups: unconfirmed.** A check earlier on 2026-11-22 found no schedule on
 `backend-django-volume`; later that day it was recorded on MIP-1976 that Ken had turned on weekly
 backups. Nobody has read the dashboard since, and `.railway/railway.ts` does not declare volume
-backups. Until Ken confirms it (backend-django → Backups, MIP-2634), plan as if the only copy of
+backups. Until Ken confirms it (backend-django → Backups, MIP-756), plan as if the only copy of
 the uploads is one you take yourself (§3.1).
 
 **Tested:** the Postgres and media restores below were rehearsed on
