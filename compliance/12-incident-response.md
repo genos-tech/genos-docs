@@ -67,4 +67,4 @@ reporters is today the support mailbox; a published security address and
 No legal advisor named (runbook §1); no published security contact
 (MIP-729 half); no exercise run yet (MIP-2262, MIP-775); no second operator;
 no tenant suspend switch (deliberately not built, runbook §9); no broadcast
-email path; no audit row for hand-typed operator commands (MIP-2260).
+email path; what is typed in an operator shell is not recorded (MIP-2260).

@@ -69,12 +69,13 @@ Reading production is read-only and counts only: a query inside
 chunker run in the production web container (an earlier dry run
 out-of-memory-killed the backend for about a minute). Writes, `--apply`
 repairs and switch flips need Ken's explicit go and are recorded in the
-task. A hand-typed shell line writes no audit row (gap, MIP-2260); until that
-is closed the task comment is the record.
+task. Production records each command, shell and inline script as a security
+event (MIP-2260), not what was typed inside it, so the task comment stays the
+record of what was changed.
 
 ## 6. Known gaps
 
 MIP-2239 (user 2FA), MIP-2237 (throttle), MIP-2238 (signup passwords),
 MIP-2240 (footholds), MIP-2241 (open sockets), MIP-2242 (24 h token),
-MIP-2243 (one shared HMAC), MIP-2280 (console MFA), MIP-2260 (operator audit),
+MIP-2243 (one shared HMAC), MIP-2280 (console MFA), MIP-2260 (shell content is not recorded),
 MIP-2231 (PII keyring present in the frontend build environment).

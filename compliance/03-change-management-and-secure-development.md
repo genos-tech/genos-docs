@@ -105,8 +105,8 @@ back through a PR the same day.
 ## 8. Known gaps
 
 - Private repos without rulesets (MIP-2272).
-- Frontend build holds the PII keyring and runs install scripts (MIP-2231).
-- Floating base images; docs-to-plugin pipeline publishes skills to customers'
-  agents with a PAT and no review step (MIP-2270, MIP-2269).
+- Frontend build holds the PII keyring (MIP-2231).
+- Docs-to-plugin pipeline publishes skills to customers' agents with a PAT and
+  no review step (MIP-2270).
 - Whether the GitHub org requires 2FA and secret-scanning push protection is
   not recorded (MIP-2280).

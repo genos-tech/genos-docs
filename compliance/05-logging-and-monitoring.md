@@ -16,7 +16,7 @@ somebody must look.
 
 | Record | What | Retention | Who reads |
 | --- | --- | --- | --- |
-| `SecurityEvent` (database) | Sign-ins, resets, key and connection changes, exports, refused-request bursts, operator cut-offs. Append-only (updates and deletes are refused by the model). Holds IP and user agent | 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`, never below 90). IP and user agent blanked at account deletion | The owner; a team owner sees their own team's events in Settings → Security log |
+| `SecurityEvent` (database) | Sign-ins, resets, key and connection changes, exports, refused-request bursts, operator cut-offs, production commands, shells and inline scripts. Append-only (updates and deletes are refused by the model). Holds IP and user agent | 365 days by default (`SECURITY_EVENT_RETENTION_DAYS`, never below 90). IP and user agent blanked at account deletion | The owner; a team owner sees their own team's events in Settings → Security log |
 | Application logs (Railway) | Request errors, `security.event` and `security.alert` lines. Secrets and emails are redacted by `apis/log_redaction` in all three backends; an AST scan found no content in logger calls. Gunicorn writes no access log. There is no Sentry | Railway's log retention is `TBD (operator)` | Any Railway project member |
 | Cron heartbeats | Each cron records a heartbeat; a missed or failed run raises an alert | with the alert state | the alert tick |
 | AI cost and usage ledgers | Per-request cost and credit entries, not content | per the AI metering design | the owner |
@@ -60,7 +60,7 @@ every project member, so the member list is part of access control (policy 02).
 | Gap | Task |
 | --- | --- |
 | Detection only emails; nothing suspends a key or user on its own | MIP-2259 |
-| No alert for a new-place sign-in, a Railway or GitHub login, a vendor-side key use, or an operator shell command | MIP-2260, MIP-2280 |
+| No alert for a new-place sign-in, a Railway or GitHub login, or a vendor-side key use | MIP-2280 |
 | No per-account sign-in throttle or spray alert | MIP-2237 |
 | Railway log retention and readers not recorded | MIP-2280 |
-| Operator shell actions leave no audit row | MIP-2260 |
+| What an operator types in a shell or inline script is not recorded (only that it ran), and `psql` leaves no row | MIP-2260 |
