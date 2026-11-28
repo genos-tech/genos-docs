@@ -409,7 +409,7 @@ none was verified.
 
 ### 7.1 Decide whether personal data was involved
 
-Personal data in Genos: users' email, phone, country, location and bio
+Personal data in Genos: users' email, location and bio
 (encrypted columns), names, and everything people write in chats, tasks,
 notes and files (plaintext). Billing identity sits with Stripe. If the actor
 could read any of it, assume yes until the scope work in §3 says otherwise.

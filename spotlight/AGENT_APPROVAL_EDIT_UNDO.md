@@ -103,8 +103,9 @@ arguments and not "send the new arguments".
 | --- | --- |
 | 400 | `run_id` or `approval_token` missing, or any of `run_id` / `approval_token` / `decision` / `reason` not text; `decision` not `approve` / `reject`; `edited_args` on a **reject**; `edited_args` not an object; a `reason` on an **approve**; a `reason` over 500 characters after trimming (§2.5). None of these spends anything. |
 | 403 | The caller did not start the run; the token does not match |
-| 404 | No such run, or a `run_id` that is not a UUID (the same answer; it was a 500 until MIP-986) |
+| 404 | No such run, or a `run_id` that is not a UUID (the same answer; it was a 500 until MIP-986). Also "Team not found." when the caller is no longer in the run's team (MIP-2613) |
 | 409 | The run is not awaiting approval; there is no pending step to edit; or another request spent the token first |
+| 410 | `code: approval_expired`: the card is more than 7 days old, counted from the pause (MIP-2613). Approve and reject alike; nothing is spent and the run stays awaiting approval |
 | **422** | `{error, field_errors}`: some edits cannot be applied. `field_errors` maps each offending path to a sentence for a person. **The token is not consumed and the run stays awaiting approval**: fix and approve again |
 | 503 | The pending step could not be checked, or the consume failed. Nothing ran; the same click can be retried |
 | 200 | The NDJSON stream of the resumed run |
