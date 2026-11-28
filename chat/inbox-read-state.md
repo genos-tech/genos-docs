@@ -22,6 +22,21 @@ working, never whether anything breaks.
 - A new item, or a read flag flipped on another device, appears **live** without Sync, refocus or
   reload.
 
+## The "Unread" filter (MIP-2597)
+
+The Inbox header carries the chat list's **Unread** chip (`UnreadFilterChip`, one component for
+both). It filters whichever tab is open.
+
+- **Off by default.** The choice lasts for the tab session (`sessionStorage`), like the chat
+  list's filter, which is not remembered across reloads at all.
+- **Unread means the badge's rule**, `isRead === false`: an unread activity, or a request still
+  waiting (answering it marks it read).
+- **Nothing vanishes under the reader.** An item that was unread at any point since the list was
+  opened stays until the list is opened again: switching tab, leaving the Inbox, the filter off and
+  on, or a reload. The Sync button does not clear it. The card the route points at is shown too.
+- A new unread item appears as usual, under the same scroll rule as the unfiltered list.
+- Nothing to show: "No unread items", with **Show all**.
+
 ## The rules, in one place
 
 | Thing | Rule | Where |
