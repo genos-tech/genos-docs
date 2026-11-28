@@ -27,8 +27,15 @@ category or project changes, so writers that only know `status` stay correct. A 
 
 ## Rows and who changes them
 
-- Built-in rows (including **In Review**, under Open) are written the first time a project's list
+- Built-in rows (including **Ready**, under Open) are written the first time a project's list
   is changed, not when it is read. A project nobody set up has none and behaves as before.
+- **Ready** was called **In Review** until
+  [MIP-2602](https://app.genosai.dev/workspace/tasks/project/1/task/3705): the name changed (Japanese
+  着手可: checked and OK to start; it still counts as Open). Its `builtin_key` is still
+  `In Review`, the identifier code matches on; `builtin_name` (api) and `builtinName` (frontend)
+  give the name. Migration `0308` renamed only rows that still had the old name, and skipped a
+  project that already had a status called "Ready" (that project keeps "In Review"). History
+  entries keep the name they recorded. Agents may still say "In Review" for the built-in.
 - Any member reads; the owner or an editor writes; an archived project is read only.
 - Turning off is archiving: Open, Closed and Blocked cannot be turned off (automations write them).
   Tasks keep a turned-off status; pickers do not offer it.
