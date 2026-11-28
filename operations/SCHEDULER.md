@@ -262,8 +262,11 @@ flowchart LR
   `skill_dashboard.parse_dashboard` cleans every field and the server draws the page. Only the owner may
   read such a page (more than one reader is refused at save and before the model is called). A bad or empty
   answer, or credits running out, keeps the previous page. Every run is an AI run: no summary cache.
+- **Only your own or an installed skill** (MIP-2589): a schedule that runs a skill (`run_skill`, or a page made
+  by one) is saved and run only for the owner's own skill or one they installed. If it was uninstalled, the
+  run fails with a sentence saying where to install it, and runs again at its next time once installed.
 - **A starter skill** (MIP-2409): the official skill `dashboard-page`, tagged `template` and `dashboard`, so a
-  member has one to pick or copy. Its runbook is `skills/genos/dashboard-page/` here; its in-app text is
+  member has one to install from the Genos Hub (or copy; it is not a default install, MIP-2589). Its runbook is `skills/genos/dashboard-page/` here; its in-app text is
   genos-api `scripts/official_inapp/dashboard-page.md`. It appears after the catalog is rebuilt from the plugin
   release and `manage.py sync_official_skills --apply` has run.
 - **Layout** (MIP-2420). A page is a list of typed **blocks** the server draws in HTML and CSS (no text
