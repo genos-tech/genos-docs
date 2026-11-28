@@ -93,7 +93,8 @@ records new alerts, but stamps nothing as sent.
 
 ## Security alerts
 
-Raised by an `alert.*` security event (MIP-725). Two exist:
+Raised by an `alert.*` security event (MIP-725). The two oldest are below;
+read volume has its own part, [Unusual read volume](#unusual-read-volume).
 
 - **`Account data exported (user:<id>)`**: someone used Settings → **Export
   your data** → **Download my data**. That's the one action that hands a
@@ -107,6 +108,42 @@ Raised by an `alert.*` security event (MIP-725). Two exist:
   401s, so a public-API key sent to an app endpoint doesn't count.
 
 The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
+
+### Unusual read volume
+
+**`Unusual read volume (<caller>)`**: one API key, connected app
+(`oauth:<id>`) or person read much more than usual through the public API or
+MCP. Only successful reads are counted. What to do:
+[`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.7.
+
+Thresholds (after [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416),
+[MIP-2636](https://app.genosai.dev/workspace/tasks/project/1/task/3740); all are
+variables on backend-django, read at process start, and **none has to be set**):
+
+| Window | Alerts when | Core (60/min, 3,000/day) | Pro (120, 10,000) | Max (240, 30,000) |
+| --- | --- | --- | --- | --- |
+| Minute, absolute | `SECURITY_READ_CALLS_PER_MINUTE` 300 or `SECURITY_READ_CHARS_PER_MINUTE` 3,000,000 | same for all | | |
+| Minute, under the plan | `SECURITY_READ_PLAN_PERCENT_MINUTE` 75% of the per-minute limit | 45 calls | 90 | 180 |
+| Hour | the smaller of `SECURITY_READ_CALLS_PER_HOUR` 5,000 and `SECURITY_READ_PLAN_PERCENT_HOUR` 25% of the daily limit; or `SECURITY_READ_CHARS_PER_HOUR` 20,000,000 | 750 | 2,500 | 5,000 |
+| Day (sliding, so midnight UTC does not reset it) | the smaller of `SECURITY_READ_CALLS_PER_DAY` 20,000 and `SECURITY_READ_PLAN_PERCENT_DAY` 60%; or `SECURITY_READ_CHARS_PER_DAY` 60,000,000 | 1,800 | 6,000 | 18,000 |
+| Daily plan limit hit | a 429 for the day (at once, once a day) | | | |
+| Refused again and again | `SECURITY_READ_REFUSALS_PER_HOUR` 30 answers of 429 in an hour | | | |
+
+- A plan with no limit is judged by a comparable one (Free like Core,
+  Enterprise like Max). A person's own total uses
+  `SECURITY_READ_USER_MULTIPLIER` (2) times the absolute numbers; the share of
+  the daily limit is already per person.
+- 0 turns one call or character threshold off.
+- **Only the absolute minute numbers can pause a key**, and only with
+  `CREDENTIAL_AUTOSUSPEND_MODE=enforce`. Everything under the plan alerts only.
+  Keep the mode at `shadow` until these have run a week
+  ([MIP-2259](https://app.genosai.dev/workspace/tasks/project/1/task/3351)).
+- One mail per caller and incident: further windows count into the open
+  incident. Each also writes a security-log row the person can see.
+- **New address, shadow only:** a use from an address not seen for that key in
+  30 days writes the log line `security.shadow new_address key:<id>` (no
+  address, no alert). Count the lines for a week before deciding whether it
+  should alert. `SECURITY_NEW_ADDRESS_SHADOW=false` turns it off.
 
 1. **Read the event.** The email gives the `SecurityEvent id`. From
    backend-django:
