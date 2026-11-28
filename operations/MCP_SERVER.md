@@ -2426,7 +2426,7 @@ it (no `agent-evals`).
 - **`kind`** is a closed set generated from the table an event came from, never from text:
   `created status assignee change comment message reply notice note_edit pr_linked pr_merged
   reaction marker`. A status change is a `status` only when both words are in the known
-  vocabulary (Open, WIP, Blocked, Pending, Closed, Deleted); any other word is told as a fenced
+  vocabulary (Open, WIP, Blocked, Pending, Closed, Rejected, Deleted); any other word is told as a fenced
   `change`. A `notice` is a message with **no sender** and a word of a short allowlist in
   `metadata.systemNotice`; it is told as a fixed sentence, never the message's text, and a person
   cannot forge one because a person's message has a sender.
@@ -3298,6 +3298,22 @@ covered: milestones created with `manage_milestone` (the app holds them to the s
 milestone is covered), the project move of `update_task`, and filling a project's defaults.
 
 ---
+
+## Task statuses: `Rejected` and a project's own names (MIP-2494)
+
+`status` is a system value: Open, WIP, Blocked, Pending, Closed, **Rejected**, Deleted. Rejected
+means the task will not be done: it is finished, but it is not progress and not a close in
+throughput. A task under a Rejected parent or milestone reads Rejected in `effective_status`
+(its own Closed or Rejected is kept).
+
+A project can name its statuses. With `AGENT_CUSTOM_STATUS` on (default **off**):
+
+- `get_task`, `list_tasks` and the milestone reads add `custom_status` (the name) when one is set.
+- `create_task`, `create_task_plan`, `update_task`, `update_tasks_bulk` and `manage_milestone`
+  take an optional `custom_status` name, which also sets `status`.
+- A name that does not fit is not refused: the rest of the call applies and `suggestions` lists the
+  names that would fit.
+- `list_project_tags` lists `statuses` (name and category).
 
 ## 8. Adding a tool to the MCP surface
 
