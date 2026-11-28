@@ -11,8 +11,9 @@ set a status, assign it or add a tag. Task:
 rule builder of [genos-frontend #1453](https://github.com/genos-tech/genos-frontend/pull/1453)
 ([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks or,
 with `applies_to: milestone`, on milestones
-([genos-api #1347](https://github.com/genos-tech/genos-api/pull/1347)). The screen writes task rules
-only ([MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)). Rules can
+([genos-api #1347](https://github.com/genos-tech/genos-api/pull/1347)). The screen writes both
+([genos-frontend #1482](https://github.com/genos-tech/genos-frontend/pull/1482),
+[MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)). Rules can
 trigger on and set **Rejected**, also through a custom status of that category
 ([MIP-2525](https://app.genosai.dev/workspace/tasks/project/1/task/3628)).
 
