@@ -106,13 +106,12 @@ NIST CSF 2.0, and the proposed lines for the `/security` page and the
 questionnaire pack. Genos itself is not certified; the folder says how to say so.
 
 **Annex A controls with no policy of their own, settled in the Statement of
-A.8.18, A.8.20 to A.8.23, A.8.30. A.5.3 (segregation of duties: compensating
+Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
 controls, policy 01 §5), A.5.5 and A.5.6 (contact with authorities and groups),
 A.5.11, A.5.32 (intellectual property), A.5.35 (independent review: none yet),
 A.5.37 (documented procedures: the runbooks), A.6.1, A.6.5, A.6.6 (people
 controls for one person), A.7.x physical (hosting is Railway's), A.8.6, A.8.12,
-A.8.18, A.8.20 to A.8.23, A.8.30. `CONTROLS.md` describes **2026-11-24**; where
-it differs from a policy, the policy is newer (MIP-2634).
+A.8.18, A.8.20 to A.8.23, A.8.30.
 
 The management-system clauses (ISO 27001 clauses 4 to 10) and the SOC 2 scope are
 in [`00-isms-framework.md`](00-isms-framework.md).
