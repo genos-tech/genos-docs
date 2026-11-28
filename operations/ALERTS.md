@@ -140,8 +140,29 @@ variables on backend-django, read at process start, and **none has to be set**):
   `CREDENTIAL_AUTOSUSPEND_MODE=enforce`. Everything under the plan alerts only.
   Keep the mode at `shadow` until these have run a week
   ([MIP-2259](https://app.genosai.dev/workspace/tasks/project/1/task/3351)).
-- One mail per caller and incident: further windows count into the open
-  incident. Each also writes a security-log row the person can see.
+- **Everything under the plan is operator-only for now (shadow).**
+  `SECURITY_READ_PLAN_ALERTS` (backend-django) is `shadow` by default: you get
+  the mail, and **nothing is written to the member's security log**, so there
+  is no `SecurityEvent` to read for it (step 1 below does not apply; the caller
+  is in the mail). `member` also writes the "Alert: unusual read volume" row
+  the person can see. Any other value is `shadow`. The absolute minute alert
+  (300 calls or 3 MB) writes that row in both.
+- One mail per caller and incident, for the under-the-plan alerts: further
+  windows count into the open incident. The absolute minute alert is an
+  incident of its own, so a caller can produce two mails.
+- **Read a week of counts** before moving to `member` or changing a number
+  (counts only; no caller is printed; the command raises no operator-command
+  alert):
+
+  ```bash
+  railway ssh --service backend-django "python manage.py read_alert_counts --days 7"
+  ```
+
+  It prints alerts and distinct callers per check (`minute`, `hour`, `day`,
+  `daily_limit`, `minute_limit`) and plan, and a line per UTC day. One count is
+  one alert, so it is what members would have seen in their security logs. A
+  check says nothing again for the same caller for an hour (a day for `day`
+  and `daily_limit`).
 - **New address, shadow only:** a use from an address not seen for that key in
   30 days writes the log line `security.shadow new_address key:<id>` (no
   address, no alert). Count the lines for a week before deciding whether it
