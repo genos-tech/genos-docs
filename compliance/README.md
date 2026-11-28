@@ -94,7 +94,8 @@ the proposed SOC 2 scope (00).
 The full Statement of Applicability (all 93 Annex A controls, applicable or
 not with a reason, how it is met, evidence, gaps) and the SOC 2 matrix are in
 [`CONTROLS.md`](CONTROLS.md); the risk assessment and treatment plan is
-[`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft).
+[`RISK_REGISTER.md`](RISK_REGISTER.md) (MIP-2275, both Draft, updated
+2026-11-29).
 
 **Public statement without a paid certification (MIP-2284; wording approved by Ken and counsel on 2026-11-24).** Ken
 decided on 2026-11-24 not to buy a certification now. The folder
@@ -105,7 +106,7 @@ NIST CSF 2.0, and the proposed lines for the `/security` page and the
 questionnaire pack. Genos itself is not certified; the folder says how to say so.
 
 **Annex A controls with no policy of their own, settled in the Statement of
-Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
+A.8.18, A.8.20 to A.8.23, A.8.30. A.5.3 (segregation of duties: compensating
 controls, policy 01 §5), A.5.5 and A.5.6 (contact with authorities and groups),
 A.5.11, A.5.32 (intellectual property), A.5.35 (independent review: none yet),
 A.5.37 (documented procedures: the runbooks), A.6.1, A.6.5, A.6.6 (people
@@ -130,8 +131,8 @@ be re-checked when they change: [`../operations/THREAT_MODEL.md`](../operations/
 the findings note on MIP-2200 (2026-11-24), and on 2026-11-29 the code and
 `.railway/railway.ts` on `main`, the GitHub API (rulesets, organisation settings)
 and the comments on the MIP-2200 tasks. [`CONTROLS.md`](CONTROLS.md) and
-[`RISK_REGISTER.md`](RISK_REGISTER.md) were **not** updated and still describe
-2026-11-24. **Production values and
+[`RISK_REGISTER.md`](RISK_REGISTER.md) were brought up to date on 2026-11-29
+(MIP-2275). **Production values and
 console settings were not read** for this set: Railway variables, members,
 log retention, GitHub org settings and vendor console settings are marked
 `TBD (operator)` wherever a policy depends on them.
