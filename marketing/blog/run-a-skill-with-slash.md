@@ -1,0 +1,15 @@
+# Type / to repeat what works
+
+## Article body
+
+![The Genos ask box after typing a slash, listing three skills](/lp/guide/en/skills.webp)
+
+A skill is a note of written steps with a name: your weekly update, your meeting follow-up.
+
+```flow
+Write the steps once
+Type / and pick it
+Approve any change (Core+)
+```
+
+Write and share skills in **Settings → Genos → Skills**. Running one uses AI.
