@@ -213,7 +213,8 @@ A Genos Skill waits for an operator (MIP-2643):
   Nobody but its author can read or run it until you decide.
 - **`Skill held for review` … `first public version review`** (MIP-2665,
   decided 2026-11-29): nothing was flagged. It is the first time this skill is
-  public, and each one waits for you while authors are few. See
+  public, and each one waits for you while authors are few. A team that had it
+  keeps using it; only the Hub listing waits. See
   [First public versions](#first-public-versions).
 - **`Skill reported`**: a member reported it. It is **still running**: it hides
   itself only when three accounts report it within 7 days.
@@ -268,8 +269,20 @@ hold, whether or not it is the first.
 - `--show` prints `Held for: first public version review`. Read the text, then
   `--restore` to list it or `--takedown` with a reason, as above. A version you
   restored is not held again. `--rescan` does not list these holds.
-- While held, **nobody but the owner** reads or runs it, including teammates who
-  used it as a team skill before. Decide soon.
+- While held, **only the Genos Hub listing waits** (MIP-2676, decided
+  2026-11-29). The teammates or chosen people who had it as a team or shared
+  skill keep reading, installing and running it, schedules included, and see it
+  as that team skill. They cannot copy it, and nobody outside the team gets it.
+  `--show` says so on a second line. A skill that was **private** before is
+  readable by nobody but its owner (and co-editors). A `--takedown` stops
+  everybody.
+- A **scan hold** (flagged text) stops everybody, the team included, even for a
+  first public version.
+- The restore of a first-review hold tells the author "Your skill /name is now
+  listed in Genos Hub". If they made it private while it waited, and for every
+  other restore, the notice says it is back.
+- Holds made before this shipped (migration 0315) have no record of who had the
+  skill, so they stay closed to the team until you decide.
 - The rule is the api variable `GENOS_SKILLS_PUBLIC_REVIEW` on
   `backend-django`: `first_public_version` (default, also when unset or
   unknown), `author_first_skill` (hold only while the author has no public skill

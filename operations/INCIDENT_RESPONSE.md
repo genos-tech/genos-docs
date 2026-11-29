@@ -435,7 +435,9 @@ AI app does with it, so act on the skill and tell the people who ran it.
 - **A new public skill waits first** (MIP-2665): each one's first public
   version from a non-official author is held for you even with a clean scan
   ([ALERTS.md, First public versions](ALERTS.md#first-public-versions)). It
-  does not cover later versions.
+  does not cover later versions. This wait holds the Hub listing only: a team
+  that had the skill keeps running it (MIP-2676), so to stop one at once, take
+  it down.
 - **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
   *Untested here.*
 - **Who ran it:** installs have rows; runs in a member's own AI app are not
