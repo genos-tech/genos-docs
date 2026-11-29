@@ -200,9 +200,10 @@ Railway's page:
    project canvas. A new volume named after the backup's date stamp is
    mounted at the original's path. The old volume stays, unmounted, under
    its own name.
-3. Verify before deploying (§2.4 against what you can, §9 checklist). To
-   inspect without touching production, do the drill in a copy of the
-   environment, not on production.
+3. The staged data cannot be queried before you deploy, so check the backup's
+   date stamp and size here, and verify the data right after (§2.4). There is
+   no documented way to open a backup of production's volume in a separate
+   instance: for a drill, use [`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md).
 4. **Deploy** applies it and redeploys the service. The old volume is kept
    (and keeps the newer backups), so the swap can be undone by remounting it.
    Delete it only when the restore is proven and the retention need is gone.
@@ -374,6 +375,13 @@ confirms each one and fills in the answer and the date.
 | Who can open the dashboard (every member can read every variable) | Project → Members | Open | |
 | Leftover GCS bucket `<project>-media` from the destroyed GCP stack | §8 | Should be deleted | |
 
+**Restore drill results** (RTO and RPO, MIP-2248). How each figure is
+measured: [`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md) §5.
+
+| Date | Database / dump / uploads size | RTO (restore to verified) | RPO Postgres / uploads (newest Railway backup's age) | Copy taken / deleted | Result |
+| --- | --- | --- | --- | --- | --- |
+| Not run yet | | | | | |
+
 The encryption row needs an answer from Railway itself. If Railway can't
 state that volumes and backups are encrypted at rest, record that here.
 Application-level encryption of the sensitive columns is tracked separately
@@ -532,21 +540,25 @@ Then record the outcome in §6.
 
 Backups nobody has restored are a hope, not a backup. Once a quarter (next:
 2027-02-22; the first drill is still open after the 2026-11-22 setup), the
-workspace owner:
+workspace owner follows
+**[`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md)**. In short:
 
-1. Creates a throwaway copy of the environment (or a scratch project) and
-   restores the newest Postgres backup **there** (§2.5 steps 1-3), never over
-   production. Note: Railway restores only into the same project and
-   environment, so the drill is done in a duplicated environment that holds
-   its own copy of the volume. If that is not possible, restore in
-   production's environment but **stop before Deploy** and only check the
-   staged Details (this proves the backup exists and is listed, not that the
-   data is sound), then discard the staged change.
-2. Verifies the copy: the §2.4 counts query against the source (expect small
-   differences on busy tables: up to a week old), the `yjs_documents` hash,
-   the api boots against it and a task, a note and a chat open.
-3. Records in §6: date, backup date stamp, size, restore time, result.
-4. Deletes the scratch environment and its volume.
-5. Checks the schedule is still on and the newest backup is under 8 days old.
+1. Checks in the dashboard that the backups exist, and how old the newest is.
+   **Does not click Restore**: Railway restores a volume backup only into the
+   same project and environment, over the live volume's path
+   ([Railway: Volume backups](https://docs.railway.com/volumes/backups), read
+   2026-11-29).
+2. Restores a fresh dump and a copy of the uploads into throwaway containers,
+   never over production.
+3. Verifies: row counts, sequences and the `yjs_documents` hash, sign-in by
+   email, a known task, note and file, `media_check`, and the erasure replay
+   dry run.
+4. Records RTO and RPO in §6.
+5. Deletes the copies.
+
+This proves the data and the keys can be restored. It does **not** prove that
+Railway's own backups can: that stays open (§6, "Test restore of a Railway
+backup") until point-in-time recovery is decided (checklist §8) or Railway
+offers a restore into a separate instance.
 
 If any step fails, file a task and take a dump (§2.2) the same day.
