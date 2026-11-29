@@ -260,7 +260,10 @@ for s in backend-django opensearch-reindexer demo-user-cleanup \
 done
 ```
 
-**Rotating either ring** follows the same three steps:
+**Rotating either ring:** use `rotate run FIELD_ENCRYPTION_KEYS BLIND_INDEX_KEYS`
+([`SECRET_ROTATION.md`](SECRET_ROTATION.md)). It adds a round before step 1 below (the new key *second*
+everywhere), because a service still on the old list cannot read what a redeployed one already wrote
+with the new key. By hand:
 
 1. Put the new key **first**, keep the old one second, and set that list on
    every service above. Redeploy them.
