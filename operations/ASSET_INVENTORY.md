@@ -129,7 +129,9 @@ is Cloudflare. Confirm whether that is one login or two.
 | `genos-docs` | Private | This documentation | Ken |
 
 Per-repo hardening state (secret scanning, push protection, Dependabot,
-CodeQL) is console settings; the open steps are MIP-733 and MIP-753. GitHub
+CodeQL) is console settings; the open steps are MIP-733 and MIP-753.
+Dependabot alerts and security updates were read as on for all six repos on
+2026-11-29 ([`DEPENDENCY_UPDATES.md`](DEPENDENCY_UPDATES.md)). GitHub
 org `genos-tech` MFA requirement: `TBD (operator)`.
 
 **Branch rulesets (read from the GitHub API on 2026-11-15).** The two public
