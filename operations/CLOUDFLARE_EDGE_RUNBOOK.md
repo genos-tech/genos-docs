@@ -134,7 +134,8 @@ fingerprinted).
 * Sockets and collab. They stay unproxied. Turning them on later: Cloudflare proxies WebSockets
   on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and sockets
   needs the same real-IP handling before its per-address limits mean anything.
-* A login challenge (Turnstile) and per-account throttling. Follow-ups.
+* A login challenge (Turnstile, §9: built, switched off) and per-account throttling (MIP-2237,
+  shipped).
 
 ## 7. Rollback (one minute, no deploy)
 
@@ -160,3 +161,43 @@ fingerprinted).
   done: proxied hosts, date, `cf-ray` seen.
 * Cloudflare account: turn on MFA (a hijacked account redirects every host) and record it in
   `ASSET_INVENTORY.md`.
+
+## 9. Turnstile on the password forms (MIP-2294)
+
+A Cloudflare Turnstile check sits just above the button on sign-up, sign-in and "Forgot password?".
+The web app shows it, and the API verifies it (`origin/services/turnstile.py`) before any password is
+checked. **It is switched off.** It does not need the proxy above, and the proxy does not need it.
+Google and GitHub sign-in, the demo, the code step of two-factor and the reset link's "new password"
+form have no check.
+
+| Variable | Service | What it does |
+| --- | --- | --- |
+| `VITE_TURNSTILE_SITE_KEY` | `frontend` | Public site key, built into the bundle. Set: the widget shows, its token is sent, and the CSP allows `challenges.cloudflare.com`. Unset: none of that |
+| `TURNSTILE_SECRET_KEY` | `backend-django` | The secret half. Never in a repo or a chat |
+| `TURNSTILE_ENFORCE` | `backend-django` | `1` makes the API require a valid token. Needs the secret too |
+
+All three are listed as `preserve()` in genos-platform `.railway/railway.ts`.
+
+**Before switching on (Ken):** the privacy page and [`SUBPROCESSORS.md`](SUBPROCESSORS.md) must
+name Cloudflare Turnstile: the visitor's browser talks to Cloudflare, which sees their address and
+browser signals. The API sends Cloudflare only the one-use token, not the address.
+
+**Switch on, in this order** (the other order locks every password sign-in out):
+
+1. Cloudflare dashboard → Turnstile → Add widget: hostname `genosai.dev`, mode **Managed**. Note
+   the site key and the secret key.
+2. Set `VITE_TURNSTILE_SITE_KEY` on `frontend` and let it **rebuild** (a restart is not enough).
+   Check on `genosai.dev/signin` that the widget shows and sign-in still works.
+3. Set `TURNSTILE_SECRET_KEY`, then `TURNSTILE_ENFORCE=1`, on `backend-django`.
+4. Check: sign in once; then `curl -s -X POST https://api.genosai.dev/api/v2/user/password-reset/request/
+   -H 'Content-Type: application/json' -d '{"email":"nobody@example.com"}'` answers 400
+   `human_check_failed`. Scripts that sign in with a password stop working from here.
+
+**Switch off:** unset `TURNSTILE_ENFORCE` (the API stops asking at once). Remove the site key and
+rebuild the frontend only if the widget itself is the problem.
+
+**If Cloudflare is down.** The API lets the request through and logs `turnstile.unreachable` when it
+cannot get an answer (and `turnstile.misconfigured` when the secret is wrong). A browser that cannot
+load the widget at all sends no token and **is refused**: switch `TURNSTILE_ENFORCE` off. Neither log
+line carries the token or an address.
+
