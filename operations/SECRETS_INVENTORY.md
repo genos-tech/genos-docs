@@ -51,6 +51,7 @@ fails auth between services, not at boot.
 | `GIPHY_API_KEY` | GIF picker | Ken | Unknown | As above |
 | `RESEND_API_KEY` | Outbound email, including the alerts `ops-alert-tick` sends Ken (MIP-772). Set it there too | Ken | Unknown | As above. While `ops-alert-tick` has a revoked key, alerts wait unsent and the `uptime` workflow fails with `unsent for over 15 minutes` |
 | `ANYMAIL_RESEND_SIGNING_SECRET` | Verifies Resend's bounce/complaint webhooks | Ken | Unknown | Webhooks until the Resend endpoint and the variable match again |
+| `TURNSTILE_SECRET_KEY` | The human check on the password forms (MIP-2294). **Not set today** (the check is off, CLOUDFLARE_EDGE_RUNBOOK §9) | Ken | Never | Nothing if rotated in the Cloudflare dashboard with its grace period. A wrong value lets every request through and logs `turnstile.misconfigured` |
 | `STRIPE_SECRET_KEY` | Billing API | Ken | Unknown | Nothing, if rolled in the Stripe dashboard with an overlap |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe webhooks | Ken | Unknown | Webhooks until the endpoint's secret and the variable match again |
 | `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | "Connect GitHub" | Ken | Unknown | In-flight connects. Stored tokens keep working. |
@@ -101,6 +102,7 @@ name.
 | Name | Notes |
 | --- | --- |
 | `VITE_POSTHOG_KEY` | PostHog project key. Public by design: it can only send events. |
+| `VITE_TURNSTILE_SITE_KEY` | Turnstile site key. Public by design. Not set today (MIP-2294) |
 | `VITE_VAPID_PUBLIC_KEY` | Public half of the VAPID pair above |
 
 ## Outside Railway
