@@ -1,6 +1,6 @@
 ---
 name: record-decision
-description: Save a decision in Genos as a note titled "Decision: ...": searches for an existing one first, then writes or updates it and links it from the task. Each choice gets its own line, also what is dropped or put off. Use when the person chooses something, accepts your recommendation, drops something ("drop that", "not now"), or says "record this decision", "we decided", "write down why", "log this choice", "decision note", or types /genos:record-decision. Uses search_workspace, get_note, create_note, update_note, add_comment. Writes one decision note and one comment on the task.
+description: Save a decision in Genos as a note titled "Decision: ...": searches for an existing one first, then writes or updates it and links it from the task. Each choice gets its own line, also what is dropped or put off. Use when the person chooses something (also a name, a label or a wording from your options), accepts your recommendation, drops something ("drop that", "not now"), or says "record this decision", "we decided", "write down why", "log this choice", "decision note", or types /genos:record-decision. Uses search_workspace, get_note, create_note, update_note, add_comment. Writes one decision note and one comment on the task.
 ---
 
 # Record a decision

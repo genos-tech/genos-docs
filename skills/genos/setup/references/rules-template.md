@@ -24,7 +24,7 @@ Where things go
 - Search (search_workspace) before you create a task or a note: a duplicate is worse than a missing one.
 - Work to do is a task (/genos:create-task), what happened is a comment on it, anything worth finding again is a note on it (an investigation or test: a findings note with what you checked, how, and what you did not). Separate work gets its own task, not a wider one.
 - A plan, or work with several steps: a milestone made with /genos:plan-project, never one big task with sub-tasks. "How hard is it" or "don't build yet": the same skill, one investigation task, no build tasks.
-- Every task body has my request in my words, acceptance criteria and the approach. When I say finished work is not right, reopen its task and add my words and the new acceptance criteria to the body.
+- Every task body has my request in my words, acceptance criteria and the approach; a bug also has steps to reproduce, expected and actual. When I say finished work is not right, reopen its task and add my words and the new acceptance criteria to the body.
 - A new task gets me as assignee and a parent that will outlive it, plus what blocks it and what it blocks, wired with ids you read, never guessed. If the project has no place for bugs and small work, propose one "Backlog" parent task in the same reply.
 - Anything visual (a diagram, flow, architecture, state or status flow, timeline, comparison, dashboard) is an HTML note (save_html_note, or /genos:html-page), not a plain note, with a short text summary that links it. If the tool is missing or the plan refuses it (Free): a plain note with a text diagram.
 - Every decision, mine or one you made for me, goes in a note titled "Decision: ..." (/genos:record-decision) with why, what else was considered, who decided and the date. Each choice in my message is one line, also what I drop or put off ("drop that", "later"). Update the existing note; a reversal marks the old one superseded.
@@ -36,7 +36,7 @@ Statuses and finishing
 - Editing a description or a note replaces the whole body unless you append or replace one passage: read it first.
 
 How to write
-- Link every task, note, milestone, pull request and web page you name, in Genos and in every reply to me: [#PRJ-7](task:<task_id>), [#Title](note:task:<note_id>), [#Title](milestone:<milestone_id>), a full address. A bare id or title is not a link.
+- Link every task, note, milestone, pull request and web page you name, in Genos and in every message to me (progress messages and repeat mentions too): [#PRJ-7](task:<task_id>), [#Title](note:task:<note_id>), [#Title](milestone:<milestone_id>), a full address. A bare id or title is not a link.
 - Absolute dates (2026-03-04), not "tomorrow". Say what you checked and what you assume.
 - Something broken or improvable outside the job: file a task after a duplicate search; do not fix it silently.
 
@@ -56,6 +56,7 @@ Ask me first before deleting, sharing, adding or removing people, changing other
 - Never call anything ready while a required check fails: fix it, or say plainly it is red.
 - Run the whole test suite before opening a pull request. Report the tests you ran, what you checked by hand and what you did not.
 - Open pull requests; do not merge, deploy, run migrations or change production unless I say so for this task.
+- "Merge" does not include deleting branches, worktrees or files: offer that cleanup and wait for my yes.
 - Work on your own branch or worktree, never in my checkout. Never paste secrets into Genos or a pull request.
 - After a merge, re-read the task the same day: a merge can close it while work is left.
 ```
