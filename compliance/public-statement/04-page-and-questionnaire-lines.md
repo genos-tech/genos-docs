@@ -56,8 +56,10 @@ Use after Ken has received the 自己宣言ID, and not before.
 2. The Railway SOC 2 report was opened: period, scope, date (README step 4).
 3. Railway's two statements were re-read on the day (the docs may change).
 4. Counsel has reviewed P1 to P4 and the questionnaire lines.
-5. Two open decisions: P3 in or out; and whether any buyer reply mentions the
-   Railway 2026-10-21 disclosure (Q-DISCLOSE). **The page line P1 sits next to
+5. Decided by Ken on 2026-11-29 ([decision note](https://genosai.dev/workspace/notes/task/project/1/task/3292/note/464)): say plainly that
+   Genos holds no certification (P3 stays, Q-NOTCERT), and a buyer reply may
+   mention the Railway 2026-10-21 disclosure, with counsel's wording first
+   (Q-DISCLOSE). **The page line P1 sits next to
    a fact Ken should weigh:** after that disclosure only the database
    password was rotated and the other keys are unrotated (MIP-791, MIP-733). P1
    is true as written, but a buyer who reads "SOC 2 Type II" will ask about it.
