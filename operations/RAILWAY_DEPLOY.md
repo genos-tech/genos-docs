@@ -903,6 +903,29 @@ railway ssh --service backend-django "python manage.py throttle_denials"        
 railway ssh --service backend-django "python manage.py throttle_denials --hours 48"   # as far back as kept
 ```
 
+#### 4.6.8 Internal and test accounts (MIP-2653)
+
+Accounts the team made for itself (testing, demos of the real product, the fresh-user test) are
+marked so they do not count as customers. The mark changes nothing the account can do. It is not
+`is_demo`, which does.
+
+```bash
+railway ssh --service backend-django "python manage.py mark_internal_account <user_id> --reason '<why>'"          # dry run
+railway ssh --service backend-django "python manage.py mark_internal_account <user_id> --reason '<why>' --apply"
+# --unmark (with --apply) takes it off. The reason must not contain an email address.
+```
+
+| Where | A marked account |
+| --- | --- |
+| `agent_run_metrics` | left out; its LLM calls and estimated cost on one line |
+| `ai_credit_report` | left out; its real cost and credits on one line |
+| `ai_cost_report`, `ai_cost_dashboard` | **kept in every total** (the money is on the invoices and the budget alarm counts it); its share on its own line |
+| `first_month_trial status` | not counted; its trials on one line |
+| Web analytics (PostHog) | nothing sent, from the account's next sign-in or page load |
+
+The run writes a `SecurityEvent` (`operator.internal_mark_changed`) and raises no
+unlisted-command alert. The account sees that row in its own security log.
+
 ### 4.7 opensearch-reindexer (cron service)
 
 The `backend-django` web service writes to Postgres only — it does not push to OpenSearch synchronously. A separate cron service handles incremental indexing every 10 minutes.
