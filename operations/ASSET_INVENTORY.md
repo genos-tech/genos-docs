@@ -179,7 +179,7 @@ names are in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
 | Cohere | Optional reranker (used only if `RAG_RERANKER_PROVIDER=cohere`) | Ken | Query and snippets if selected | `COHERE_API_KEY` | TBD (operator) |
 | Tavily | Agent web search | Ken | Search queries | `TAVILY_API_KEY` | TBD (operator) |
 | GIPHY | GIF picker | Ken | Search terms typed in the picker | `GIPHY_API_KEY` | TBD (operator) |
-| PostHog (US cloud per the docs' example) | Product analytics | Ken | Event stream with user id, team id, team name, role | `VITE_POSTHOG_KEY` (public by design) | TBD (operator) |
+| PostHog (US cloud, production host read 2026-11-29) | Product analytics | Ken | Event stream with user id, team id, team name, role | `VITE_POSTHOG_KEY` (public by design) | TBD (operator) |
 | WarpStream | 2025 experiments only | Ken | Nothing in use; keys leaked in git history | `aks_…` keys | TBD (operator); **close the account after MIP-733 revokes the keys** |
 | Browser push services (Apple, Google, Mozilla) | Delivery of Web Push | none (no account) | Push payloads and endpoint URLs | `WEBPUSH_VAPID_*` (ours) | n/a |
 | Svix (through Resend) | Signs Resend's webhooks | none (no account) | Bounce and complaint events | `ANYMAIL_RESEND_SIGNING_SECRET` | n/a |

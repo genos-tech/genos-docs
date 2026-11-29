@@ -19,13 +19,15 @@ register: per vendor, what Genos sends, region, retention, training terms, DPA
 status and owner. [`../operations/THIRD_PARTY_REVIEW.md`](../operations/THIRD_PARTY_REVIEW.md)
 holds the code-level data flows, and
 [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5 the
-logins. Vendors that receive data: Railway (hosting, everything), Google (Vertex
-AI, sign-in, Calendar, cost-report storage), Anthropic (a member's own
-model choice), OpenAI (a member's own model choice; and the search embeddings if
-`EMBEDDING_PROVIDER` is `openai`, the code default; production was recorded as
-`vertex` on 2026-11-21, not re-read), Tavily, Stripe, Resend, PostHog (consent-gated),
-GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS only),
-browser push services. A customer's webhook URL or connected AI app is the
+logins. Vendors that receive data: Railway (hosting, everything, in
+Singapore), Google (Vertex AI on its global endpoint, with no data residency,
+for the LLM and the search embeddings, as read on 2026-11-29; sign-in,
+Calendar, cost-report storage), Tavily, Stripe, Resend, PostHog (consent-gated,
+US cloud), GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS only),
+browser push services. Anthropic and OpenAI keys are set but get no customer
+content once the API refuses a member's Claude or GPT choice (register
+section 2); `EMBEDDING_PROVIDER` and `LLM_PROVIDER` decide that, and the code
+default of the first is `openai`. A customer's webhook URL or connected AI app is the
 customer's choice, not a vendor.
 
 ## 3. Before adding or keeping a vendor
@@ -62,7 +64,9 @@ Railway members can read variables, so the member list is controlled
 ## 6. Known gaps
 
 - Whether each vendor's DPA is accepted, and on what date, is not recorded
-  (MIP-2246, question Q-DPA).
+  (MIP-2246, question Q-DPA; Ken to confirm).
+- Whether the coding-agent accounts are set to no training (Q-DEVAI): Ken to
+  confirm.
 - Console MFA and spend caps unrecorded (MIP-771).
 - Tavily and GIPHY: no DPA found.
 - Unneeded accounts: WarpStream (close after the leaked keys are revoked,
