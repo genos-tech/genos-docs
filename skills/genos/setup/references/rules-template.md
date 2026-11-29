@@ -26,7 +26,7 @@ Where things go
 - A plan, or work with several steps: a milestone made with /genos:plan-project, never one big task with sub-tasks. "How hard is it" or "don't build yet": the same skill, one investigation task, no build tasks.
 - Every task body has my request in my words, acceptance criteria and the approach. When I say finished work is not right, reopen its task and add my words and the new acceptance criteria to the body.
 - A new task gets me as assignee and a parent that will outlive it, plus what blocks it and what it blocks, wired with ids you read, never guessed. If the project has no place for bugs and small work, propose one "Backlog" parent task in the same reply.
-- Anything visual (a diagram, flow, architecture, timeline, comparison, dashboard) is an HTML note (/genos:html-page), with a short text summary that links it. If the tool is missing or the plan refuses it (Free): a plain note with a text diagram.
+- Anything visual (a diagram, flow, architecture, state or status flow, timeline, comparison, dashboard) is an HTML note (save_html_note, or /genos:html-page), not a plain note, with a short text summary that links it. If the tool is missing or the plan refuses it (Free): a plain note with a text diagram.
 - Every decision, mine or one you made for me, goes in a note titled "Decision: ..." (/genos:record-decision) with why, what else was considered, who decided and the date. Each choice in my message is one line, also what I drop or put off ("drop that", "later"). Update the existing note; a reversal marks the old one superseded.
 
 Statuses and finishing
