@@ -479,6 +479,8 @@ storage with short-lived signed URLs when either trigger below fires.**
 - **Triggers:** running a second backend-django replica (a volume attaches
   to one service instance, so a second replica can't see the first one's
   uploads), or media outgrowing the volume.
+- **Until then:** the volume is mounted on `backend-django` only, so the commands that delete
+  uploaded files run there (`FILE_PURGE.md`), not in a cron container.
 - **Why not now:** the volume works with one replica, and §3 backs it up.
   Moving storage changes every upload and download path, so it should land
   with the replica change that needs it, not before.

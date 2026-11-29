@@ -60,6 +60,8 @@ on 2026-11-29; only the frontend uses Nixpacks, on a base pinned in its
 
 > **`collab-orphan-sweep`** (MIP-1823) runs genos-collab's orphan sweep daily, dry run until `COLLAB_SWEEP_DELETE=1`. Apply, variables, reading the counts and rollback: [`COLLAB_ORPHAN_SWEEP.md`](COLLAB_ORPHAN_SWEEP.md).
 
+> **`file-purge`** (MIP-2281) asks `backend-django` to run the three file-deleting purges daily; off until `FILE_PURGE_MODE` is set on `backend-django`. The service is not created yet. Switch-on and rollback: [`FILE_PURGE.md`](FILE_PURGE.md).
+
 > ⚠️ **Cron floor: five minutes, and asking for less gets you nothing.**
 > Sixteen of the services above are crons. Railway will not schedule a job
 > more often than every five minutes — *"the shortest time between
