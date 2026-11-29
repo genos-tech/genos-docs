@@ -72,5 +72,5 @@ job should check the values, not only the heartbeat (MIP-2276).
 ## 5. Known gaps
 
 Deleted tasks and orphaned files are not purged on a schedule (MIP-2281); the
-collaborative-document sweep's live mode is unconfirmed; the privacy page's
-retention sentence is not yet updated (MIP-2289).
+collaborative-document sweep's live mode is unconfirmed; the privacy page does
+not state every period the code has ([MIP-2689](https://app.genosai.dev/workspace/tasks/project/1/task/3899)).
