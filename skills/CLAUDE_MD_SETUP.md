@@ -10,6 +10,8 @@ minutes. Nothing here needs a name, an id or a team setting.
 | claude.ai, Claude Desktop | 1. Add Genos as a custom connector. 2. Sign in to Genos and press Allow. |
 | ChatGPT | [Add a custom MCP server](#1-connect-once) (on a ChatGPT plan that allows it; not tested end to end). |
 
+The same steps with pictures: [Quick start: Genos with Claude](https://genosai.dev/docs/quick-start).
+
 Everything else is [optional](#3-optional-extras). The connector needs a Genos plan that includes it (**Core** or
 higher): check Settings > Plan & Usage first. On Free the approval page says it is not on your plan.
 
