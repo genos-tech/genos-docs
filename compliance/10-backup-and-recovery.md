@@ -43,11 +43,12 @@ the erasures (BACKUP_RESTORE, `replay_erasures`).
 
 ## 5. Testing
 
-A restore drill every quarter in a scratch copy of the environment, never
-over production (BACKUP_RESTORE §9): restore, verify, record date, backup
-stamp, size, restore time and result, delete the scratch copy, and check
-that the newest backup is under 8 days old. Next drill due **2027-02-22**; the
-first one on Railway's backups is still open (MIP-2248). A dump restore was
+A restore drill every quarter into a scratch copy, never over production
+(BACKUP_RESTORE §9 and RESTORE_DRILL_CHECKLIST): restore a fresh dump and an
+uploads copy, verify, record sizes, RTO, RPO and result, and delete the copy.
+Next drill due **2027-02-22**; the first is still open (MIP-2248). Railway
+restores its own backups only into the same project and environment, so the
+drill checks that they exist but does not restore them. A dump restore was
 rehearsed on 2026-10-19.
 
 ## 6. Protection of backups

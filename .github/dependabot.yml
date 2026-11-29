@@ -1,15 +1,26 @@
-# Dependabot (MIP-727).
+# Dependency updates (MIP-727, MIP-2269, MIP-2662). Monthly review: genos-docs
+# operations/DEPENDENCY_UPDATES.md.
 #
-# github-actions: every action in .github/workflows is pinned to a commit
-# SHA with its release as a comment (`@<sha> # v4.4.0`). Dependabot reads
-# that comment and opens a PR that moves both, so pins don't go stale.
+# Version updates: one grouped PR per ecosystem for patch and minor releases.
+# Majors are not proposed (GitHub Actions excepted, below). `ignore` rules that
+# name `update-types` limit version updates only.
+#
+# Security updates come from the repo setting "Dependabot security updates".
+# They arrive at once, one PR each, whatever the schedule and ignore rules here say.
+#
+# Private repo: CI minutes are metered (MIP-2655), so monthly.
 
 version: 2
 updates:
+  # Majors stay in this group: a SHA-pinned action gets no security alert, so
+  # ignoring majors would leave it behind for good.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 2
+    labels:
+      - dependencies
     groups:
       actions:
         patterns: ["*"]
