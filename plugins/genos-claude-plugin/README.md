@@ -49,20 +49,24 @@ to that repo on each change to `skills/` or this plugin.
 
 The steps below are the same for every install.
 
-### Three steps after install
+### Connect once and you are done
 
-1. **Add the plugin.** In claude.ai open **Customize → Plugins**, choose **Add** and upload the plugin
-   (the `genos-claude-plugin` folder zipped). In Claude Code, load the folder with
-   `claude --plugin-dir ./genos-claude-plugin`.
-2. **Connect Genos.** Open the plugin's **Connectors** tab (claude.ai) or run `/mcp` (Claude Code), choose
-   **Genos** and sign in. Genos shows its own consent page, which names the app asking for access and the
-   permissions it requests. Allow access only if you recognize the app. The core address is shown in Genos
-   under **Settings → Developer → Connect your AI**, for any other client. Sign-in uses your Genos account
-   and needs no API key.
-3. **Run `/genos:setup`** (Claude Code; on claude.ai it still checks the connection and suggests a one-line
-   preference). It writes the Genos rules to the memory file you choose, after your yes, and gives a first
-   catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task in project PRJ for the
-   login bug, after checking that no duplicate exists."
+**Claude Code**, after the two install commands above (choose **Install for you** when asked where):
+
+1. **Sign in.** Run `/mcp`, choose **Genos** and sign in. Genos shows its own consent page, which names the app
+   asking for access and the permissions it requests. Allow access only if you recognize the app. Sign-in uses
+   your Genos account and needs no API key. On a machine without a browser, open the address `/mcp` shows on
+   another computer and paste the redirect address back within a minute of pressing Allow.
+2. **Run `/genos:setup`**, then start a new session. It writes the Genos rules to the memory file you choose, after
+   your yes, and gives a first catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task
+   in project PRJ for the login bug, after checking that no duplicate exists."
+
+**claude.ai and Claude Desktop:** the connection alone is enough (Customize, Connectors, Add custom connector, with
+the address under Genos **Settings → Developer → Connect your AI**). With the zip uploaded, open the plugin's
+**Connectors** tab, choose **Genos** and sign in; "set up Genos" then checks the connection and suggests a
+one-line preference.
+
+To try a local copy of the plugin in Claude Code, load the folder with `claude --plugin-dir ./genos-claude-plugin`.
 
 Optional extras: a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`, or
 `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
@@ -73,9 +77,9 @@ refuses to list its tools, and upgrading makes the same connection start working
 
 ## What you will see on first connect
 
-- After step 1, the plugin lists its fifteen skills. Claude loads a skill automatically when a request matches
+- After install, the plugin lists its fifteen skills. Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
-- After step 2, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
+- When you connect, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.
 - Claude's tool list then includes Genos tools such as searching the workspace, reading and updating tasks,
   adding comments and creating notes. Over this connector Genos does not pause a write for a confirmation
