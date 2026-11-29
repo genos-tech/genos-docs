@@ -2880,6 +2880,23 @@ declaration and a prompt are unchanged.
   the in-app agent's own searches are not limited). No tool declaration changed: the limits are in the
   refusal text, not in the schemas (adding `maxLength` would be a model-visible change).
 
+**Paste-ready links (MIP-2673; OFF by default).** With env var `MCP_RESULT_LINKS` on the api service
+(`1`, `true`, `yes` or `on`; read on every call), every task, note and milestone row in a tool result
+carries `link_md`, in the chip form the comment and body tools take: `[#MIP-123](task:<task id>)`,
+`[#Title](note:task:<id>)` or `note:personal:<id>`, `[#Name](milestone:<id>)`. A parent or a blocker named by
+a `<name>_task_id` + `<name>_display_id` pair gets `<name>_link_md`. The server instructions gain one
+sentence asking the app to paste it. Off, every answer and the instructions are what they were.
+
+- Built in one place, after the tool ran (`origin/views/public/mcp/result_links.py`), so the in-app agent
+  sees none of it, no tool declaration changes and the billed `agent-evals` run is not triggered. It reads
+  nothing: the link repeats an id and a name the row already shows.
+- A title in a link has brackets, backslashes, line breaks and invisible characters removed and is cut at
+  60 characters. A task's label is its display id.
+- No `link_md`: chat notes (they have no chip form), rows that give a display id with no task id (the
+  briefing's `waiting_for` entries), rows with no title or display id, and the results of delete tools.
+- A `task:` / `note:` / `milestone:` target opens inside Genos text. It is not a web address, so a
+  terminal or a chat app outside Genos shows it as a link that does not open.
+
 **Result limits (MIP-1367, phase 2; OFF by default; genos-api #908, #910, #911).** One cap on what a tool answer weighs, per-item
 caps, and paging for the answers that had none. All of it lives in `origin/views/public/mcp/` (wrappers
 around the shared tool functions), so the in-app agent's results are byte-identical and the billed
