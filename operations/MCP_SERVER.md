@@ -2890,10 +2890,12 @@ sentence asking the app to paste it. Off, every answer and the instructions are 
 - Built in one place, after the tool ran (`origin/views/public/mcp/result_links.py`), so the in-app agent
   sees none of it, no tool declaration changes and the billed `agent-evals` run is not triggered. It reads
   nothing: the link repeats an id and a name the row already shows.
-- A title in a link has brackets, backslashes, line breaks and invisible characters removed and is cut at
+- A title in a link has brackets, backslashes, backticks, line breaks and invisible characters removed and is cut at
   60 characters. A task's label is its display id.
-- No `link_md`: chat notes (they have no chip form), rows that give a display id with no task id (the
-  briefing's `waiting_for` entries), rows with no title or display id, and the results of delete tools.
+- No `link_md`: chat notes and project-level task notes (they have no chip form), results that give an id
+  with no title or display id (`add_comment`, `assign_task`), rows that give a display id with no task id (the
+  briefing's `waiting_for` entries), and the results of delete tools and of
+  `update_task` with `status="Deleted"`.
 - A `task:` / `note:` / `milestone:` target opens inside Genos text. It is not a web address, so a
   terminal or a chat app outside Genos shows it as a link that does not open.
 
