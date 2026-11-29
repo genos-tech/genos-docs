@@ -23,6 +23,13 @@ Actions minutes (MIP-2655).
   ecosystem. Major versions of pip, npm and Docker images are not proposed.
   GitHub Actions majors are: our actions are pinned to a SHA, and Dependabot
   raises no alert for a SHA-pinned action.
+- **Outside the group** (seen in the first run, 2026-11-29): a change to a
+  `>=` range (`requirements-dev.txt`) and a Docker digest move arrive as their
+  own PR, so a month can hold more PRs than the table counts. The group has a
+  limit of its own per ecosystem (`open-pull-requests-limit: 2`).
+- **A `0.x` minor can break** (`katex`, `anthropic`,
+  `eslint-plugin-react-refresh`) and is in the group like any minor. Read the
+  list before merging.
 - **Security updates** are a repo setting, not part of the file. Each arrives
   as its own PR as soon as GitHub publishes the advisory, on every repo, and
   may be a major.
@@ -44,9 +51,12 @@ Actions minutes (MIP-2655).
    other release.
 5. A red group: find the package at fault, comment `@dependabot ignore
    <package> minor version` (or `patch version`) on the PR, and file a task.
-6. A pip PR in genos-api carries the `skip-evals` label, because `Pipfile` is
+6. The `.railway/` SDK is in genos-api and genos-platform: move both to the
+   same version.
+7. A pip PR in genos-api carries the `skip-evals` label, because `Pipfile` is
    on the billed `agent-evals` path. Add `run-evals` only when Ken asks (it
    also needs a push by a person: a Dependabot run gets no Actions secrets).
+   Cancel any `agent-evals` run still queued on a Dependabot branch.
 
 ## Monthly review
 
