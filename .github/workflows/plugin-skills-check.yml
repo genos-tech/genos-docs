@@ -11,6 +11,9 @@ name: plugin-skills-check
 
 on:
   pull_request:
+    # A draft PR starts no job (private repo, included Actions minutes, MIP-2655);
+    # marking it ready runs this.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - skills/**
       - plugins/**
@@ -59,6 +62,7 @@ concurrency:
 jobs:
   plugin-skills:
     name: plugin skills vs skills/ (warn-only)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
