@@ -165,6 +165,10 @@ Re-check the table if either repo changes before you run this.
 
 ## 4. Rotate (MIP-791, MIP-733)
 
+> **Since 2026-11-29 use the `rotate` CLI and [`SECRET_ROTATION.md`](SECRET_ROTATION.md)** (its "first
+> production run" table is this section's order). What follows is the manual procedure it replaces,
+> kept for the reasons it gives.
+
 Railway's disclosure covers **all** environment variables, so Tier C is in
 scope. The rules that apply to every tier:
 

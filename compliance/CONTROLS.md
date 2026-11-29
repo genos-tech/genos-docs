@@ -76,10 +76,10 @@
 | A.5.28 Collection of evidence | Yes | Partly | Append-only `SecurityEvent`; redacted logs; runbook says to export before changing; `operator_access_report` gives ids and counts of what a credential did | `operations/INCIDENT_RESPONSE.md` | No second copy of logs ([MIP-2296], [MIP-2297]); REST v1 reads and list or search results are not recorded (no task: widening the log needs Ken and counsel) |
 | A.5.29 Information security during disruption | Yes | Partly | Daily and weekly Railway backups; restore runbook | `operations/BACKUP_RESTORE.md`, `compliance/10`, `compliance/11` | No restore drilled from a Railway backup ([MIP-2248]); no failover host (R-30) |
 | A.5.30 ICT readiness for business continuity | Yes | Planned | Continuity policy and rollback runbook | `compliance/11`, `operations/ROLLBACK.md` | Recovery time unmeasured ([MIP-2248]); no copy outside Railway ([MIP-773]); no procedure for an unavailable owner ([MIP-2280]) |
-| A.5.31 Legal, statutory, regulatory and contractual requirements | Yes | Partly | Counsel reviews legal drafts; privacy and terms pages | `legal/`, `compliance/09` | Breach duties not decided ([MIP-2641]); privacy page retention sentence ([MIP-2289]) |
+| A.5.31 Legal, statutory, regulatory and contractual requirements | Yes | Partly | Counsel reviews legal drafts; privacy and terms pages | `legal/`, `compliance/09` | Breach duties not decided ([MIP-2641])                                               |
 | A.5.32 Intellectual property rights | Yes | Partly | Dependency licences visible in lockfiles; AI-generated code reviewed by the owner | `compliance/03` | No automated licence check and no task: accepted until a buyer asks (Ken to confirm, [MIP-2275]) |
 | A.5.33 Protection of records | Yes | Partly | Retention periods run daily in production since 2026-11-28 | `compliance/09` §3, cron heartbeats, [MIP-2251] | Deleted tasks and orphaned files are purged by hand ([MIP-2281]) |
-| A.5.34 Privacy and protection of PII | Yes | Partly | Data map; PII columns encrypted with blind indexes; consent-gated analytics; deletion, export, erasure replay after restore | `operations/DATA_MAP.md`, `legal/`, `api:origin/services/account_deletion.py` | Hand-run purges ([MIP-2281]); privacy wording ([MIP-2287], [MIP-2289]) |
+| A.5.34 Privacy and protection of PII | Yes | Partly | Data map; PII columns encrypted with blind indexes; consent-gated analytics; deletion, export, erasure replay after restore | `operations/DATA_MAP.md`, `legal/`, `api:origin/services/account_deletion.py` | Hand-run purges ([MIP-2281])                                           |
 | A.5.35 Independent review of information security | Yes | Planned | A review by someone other than Ken: pen test and internal audit | none | No pen test ([MIP-2278]); no internal audit decided ([MIP-2645]) |
 | A.5.36 Compliance with policies, rules and standards | Yes | Planned | Yearly review recorded on each policy's task; the evidence job reports an overdue review | `compliance/README.md` | No dated review yet; evidence job not built ([MIP-2276]) |
 | A.5.37 Documented operating procedures | Yes | Partly | Runbooks for deploy, rollback, backup, incident, secrets, MCP OAuth, scheduler | `operations/` (RAILWAY_DEPLOY, ROLLBACK, BACKUP_RESTORE, INCIDENT_RESPONSE, ALERTS, SECRETS_INVENTORY, MCP_OAUTH_RUNBOOK, MFA_LOST_DEVICE_RUNBOOK, SCHEDULER) | Some runbook lines are stale ([MIP-2634]) |
@@ -213,7 +213,7 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 | C1.1 | Confidential information identified and protected | Partly | Classification, access guards, encryption of PII; content relies on host encryption | `compliance/08`, `operations/DATA_MAP.md` | [MIP-2652], [MIP-2284] |
 | C1.2 | Confidential information disposed of | Partly | Retention jobs running since 2026-11-28; account deletion | `compliance/09` | [MIP-2281] |
 | PI1.1 to PI1.5 | Processing integrity | n/a | Not in the proposed scope | none | Re-open if a buyer asks ([MIP-2277]) |
-| P1.1 to P8.1 | Privacy | n/a | Not in the proposed scope (`compliance/00` §5). Privacy work is tracked under ISO A.5.34 | `operations/DATA_MAP.md`, `legal/` | [MIP-2287], [MIP-2289]; no documented privacy-request process ([MIP-2277]) |
+| P1.1 to P8.1 | Privacy | n/a | Not in the proposed scope (`compliance/00` §5). Privacy work is tracked under ISO A.5.34 | `operations/DATA_MAP.md`, `legal/` | no documented privacy-request process ([MIP-2277])                         |
 
 ## 4. What unlocks the most controls
 
@@ -283,8 +283,6 @@ put secrets, personal data or customer names in this file.
 [MIP-2280]: https://app.genosai.dev/workspace/tasks/project/1/task/3372
 [MIP-2281]: https://app.genosai.dev/workspace/tasks/project/1/task/3373
 [MIP-2284]: https://app.genosai.dev/workspace/tasks/project/1/task/3376
-[MIP-2287]: https://app.genosai.dev/workspace/tasks/project/1/task/3379
-[MIP-2289]: https://app.genosai.dev/workspace/tasks/project/1/task/3381
 [MIP-2294]: https://app.genosai.dev/workspace/tasks/project/1/task/3386
 [MIP-2295]: https://app.genosai.dev/workspace/tasks/project/1/task/3387
 [MIP-2296]: https://app.genosai.dev/workspace/tasks/project/1/task/3388

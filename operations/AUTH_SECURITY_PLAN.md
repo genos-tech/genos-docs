@@ -294,7 +294,13 @@ HS256 with the shared secret while `JWT_ACCEPT_HS256` is on, RS256 with
 `JWT_PUBLIC_KEY`. `none`, HS512 and a public key used as an HMAC secret are
 refused. Signing stays HS256 until `JWT_SIGNING_ALGORITHM=RS256`.
 
-Rollout (every step is reversible until step 6; steps 1-3 sign nobody out):
+**Do it with `rotate run JWT`** ([`SECRET_ROTATION.md`](SECRET_ROTATION.md), MIP-2687), which differs from
+the steps below in two ways (2026-11-29): the 7-day window (step 5) is **skipped**, because a leaked
+`JWT_SECRET_KEY` forges sessions while HS256 is accepted, so everyone signs in again once; and
+`JWT_PRIVATE_KEY` goes on **backend-django only**, because no cron mints a token. Later key rotations
+sign nobody out: `JWT_EXTRA_PUBLIC_KEYS` (api and collab) holds more public keys that only verify.
+
+The rollout as first planned (every step is reversible until step 6; steps 1-3 sign nobody out):
 
 1. Merge and deploy the api and collab PRs with no new variables. Nothing changes.
 2. Generate the key pair off-box (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072`,
