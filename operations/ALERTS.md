@@ -271,9 +271,9 @@ alert.
 to, so the rescan also lists, as `<skill-id> version <n>`, each older public
 version with at least one install that today's patterns flag. Nothing holds
 these, with `--apply` too, and they are listed again on the next rescan until no
-install is pinned to them. `--show` prints the published text only; the older
-text is `GET /api/v2/skills/<skill-id>/versions/<n>/`, signed in, while the skill
-is active. To stop it you take down or restrict the whole skill, newest version
+install is pinned to them. Read one with
+`--show <skill-id> --version-no <n>` (MIP-2664; reads only, with today's scan);
+`--show` alone prints the published text. To stop it you take down or restrict the whole skill, newest version
 included. A retried answer can also reuse an older version that nobody is pinned
 to; the rescan does not look at those.
 
