@@ -56,10 +56,11 @@ IPA states: 「SECURITY ACTION」は情報セキュリティ対策状況等を�
 2. **Approve the policy set** (MIP-2274) if you want items 21, 24 and 25 to read
    "implemented". The public basic policy is built from it.
 3. **Counsel reviews** the public basic policy, the page lines and the
-   questionnaire lines (they are listed in `04-…`). Two lines need a separate
-   decision: whether the page says "not audited or certified" at all, and
-   whether a reply to a buyer mentions the Railway 2026-10-21 disclosure
-   (Q-DISCLOSE in the questionnaire pack).
+   questionnaire lines (they are listed in `04-…`). Ken decided on 2026-11-29:
+   say plainly that Genos holds no certification, and a reply to a buyer may
+   mention the Railway 2026-10-21 disclosure with counsel's wording first
+   (Q-NOTCERT and Q-DISCLOSE in the questionnaire pack). He will declare
+   SECURITY ACTION ★★, but not now (Q-DECLARE).
 4. **Open Railway's SOC 2 report** through the Trust Center (request access;
    the SOC 3 summary is public). Check the report **period**, the **scope**
    (does it cover the infrastructure Genos runs on?) and the date. The docs do
