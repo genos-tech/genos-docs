@@ -201,9 +201,9 @@ after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace ne
   The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
   copies are generated from this folder.
 - **claude.ai or Claude Desktop:** upload a plugin zip from the public repo's latest release under
-  Customize, Plugins, then connect Genos. Each release carries three zips, one per plugin:
-  `genos-claude-plugin.zip` (the `genos` plugin: start here), `genos-engineering-plugin.zip` and
-  `genos-product-plugin.zip` (the role packs, optional, upload next to `genos`). The release tag follows the `genos`
+  Customize, Plugins, then connect Genos. Each release carries one zip per plugin:
+  `genos-claude-plugin.zip` for the `genos` plugin (start here), and `<plugin name>-plugin.zip` for each role pack,
+  for example `genos-engineering-plugin.zip` (optional, upload next to `genos`). The release tag follows the `genos`
   plugin's version; a role pack carries its own version inside its zip. There is no memory file there: the connector
   already sends the core rules, and `/genos:setup` suggests a one-line personal preference instead.
 - **By hand:** the standalone zip (above) holds one folder per skill, each named `genos-<name>`, so they cannot

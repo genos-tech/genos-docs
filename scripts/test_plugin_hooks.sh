@@ -93,6 +93,19 @@ out=$(run stop.sh "$(stop_in c2 "$T/commit.jsonl" false)"); case "$out" in *'"de
 expect_out "stop: same work again is silent (once per piece of work)" "" stop.sh "$(stop_in c1 "$T/commit.jsonl" false)"
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh pr create --title t"}}]}}' >> "$T/commit.jsonl"
 expect_out "stop: new work -> reminder again" '"systemMessage"' stop.sh "$(stop_in c1 "$T/commit.jsonl" false)"
+# MIP-2632: only a command that runs a commit or opens a PR counts, not a mention of one.
+bash_call() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"%s","description":"%s"}}]}}\n' "$1" "$2"; }
+{ bash_call 'grep -rn \"git commit\" .' 'find mentions'
+  bash_call 'echo \"then gh pr create\"' 'print'
+  bash_call 'git log --oneline' 'check before git commit and gh pr create'
+  bash_call 'git commit-tree abc' 'plumbing'
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","content":"\"name\":\"Bash\",\"command\":\"git commit -m x\""}]}}'
+} > "$T/mention.jsonl"
+expect_out "stop: mentions of git commit / gh pr create are silent" "" stop.sh "$(stop_in n1 "$T/mention.jsonl" false)"
+bash_call 'cd /x\ngit -C /x commit -am y' 'commit' > "$T/chain.jsonl"
+expect_out "stop: commit on a second line -> reminder" '"systemMessage"' stop.sh "$(stop_in n2 "$T/chain.jsonl" false)"
+bash_call 'url=$(gh pr create --fill)' 'open the PR' > "$T/sub.jsonl"
+expect_out "stop: gh pr create in a substitution -> reminder" '"systemMessage"' stop.sh "$(stop_in n3 "$T/sub.jsonl" false)"
 expect_out "stop: Genos tool use -> reminder" '"systemMessage"' stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
 expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
 expect_out "stop_hook_active true is silent (no loop)" "" stop.sh "$(stop_in c9 "$T/commit.jsonl" true)"

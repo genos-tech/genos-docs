@@ -60,8 +60,8 @@ user's own, so the tiers differ by MCP reach and volume, team and admin features
 in-app agent and AI credits stay in the tiers as today, and credit packs are the top-up. Prices are
 unchanged (¥1,200 / ¥2,500 / ¥4,900; revisit after the trial month ends 2026-12-21 and the 2026-11-28
 shadow review). The MCP numbers are live in `TIER_QUOTAS` (MIP-1614, Ken 2026-11-22) and bind when
-`MCP_TIER_LIMITS_MODE=enforce` is set on `backend-django` (production ran `shadow`, which only logs what it
-would have limited; the switch is a production write that needs Ken's go).
+`MCP_TIER_LIMITS_MODE=enforce` is set on `backend-django` (production was found on `enforce` on 2026-11-24,
+recorded on MIP-2266 and not re-read since; changing the switch is a production write that needs Ken's go).
 
 | | Free ¥0 | Core ¥1,200 | Pro ¥2,500 | Max ¥4,900 | Enterprise |
 |---|---|---|---|---|---|

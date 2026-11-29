@@ -35,13 +35,11 @@ When Ken is unreachable, nothing here happens. Until a backup operator
 exists, the realistic mitigations are the automatic ones: fail-closed boot,
 throttles, key expiry, and the alert emails ([`ALERTS.md`](ALERTS.md)).
 
-**Security contact.** There is no `SECURITY.md` and no
-`/.well-known/security.txt`, and no address is published *as a security
-contact*. A general support mailbox, `genos.support@genosai.dev`, is already
-published on the privacy page and on /legal; whether to reuse it for security
-reports, or publish a separate `security@` address, is the operator's decision
-(open item in MIP-729). Either way, confirm the mailbox is monitored. Until a
-security route is published, outside reporters have only the support mailbox.
+**Security contact.** Outside reporters write to the support mailbox,
+`genos.support@genosai.dev`. It is published as the security contact in
+`/.well-known/security.txt` (genos-frontend) and on the `/security` page, and on
+the privacy page and /legal as general support. There is no separate `security@`
+address and no `SECURITY.md`. Confirm the mailbox is monitored.
 
 ---
 
@@ -52,7 +50,7 @@ security route is published, outside reporters have only the support mailbox.
 | Email `[Genos alert] …` | `ops-alert-tick` through Resend, every 5 min, to `OPS_ALERT_EMAIL` | [`ALERTS.md`](ALERTS.md) |
 | A failed `uptime` run emailed by GitHub | genos-frontend's `uptime` workflow, every 10 min, from outside Railway | [`ALERTS.md`](ALERTS.md), *Uptime* |
 | A vendor's mail (Railway, Stripe, a model vendor revoking a key) | The vendor | Read it the same day |
-| A user, customer or researcher writes in | The support mailbox (`genos.support@genosai.dev`); no security-specific inbox | §7 |
+| A user, customer or researcher writes in | The support mailbox (`genos.support@genosai.dev`), named in `security.txt`; no security-only inbox | §7 |
 | You notice it | Logs, a bill, a strange `SecurityEvent` | §3 |
 
 The alert pipeline covers security alerts (`Account data exported`, `Burst of
@@ -207,7 +205,8 @@ inside the container, from the laptop with the `railway` CLI:
 database against genos-api `main` plus the pull requests named, not on
 production. *Untested* means read in the code or the docs only. *After PR n*
 means the command exists only once that pull request is merged and deployed
-(#1414 was merged on 2026-11-29; whether it is deployed was not checked):
+(all four below were merged by 2026-11-29; whether they are deployed was not
+checked):
 
 | Mark | Pull request |
 | --- | --- |
@@ -680,7 +679,7 @@ number is given.
 | Gap | Tracked |
 | --- | --- |
 | A second operator and a break-glass copy of recovery codes | No |
-| A published security contact, `SECURITY.md`, `security.txt`, `/security` page | MIP-729 (this task's open half) |
+| A separate security address and a `SECURITY.md` (`security.txt` and the `/security` page exist) | No |
 | A maintenance page, status page and in-app banner | No |
 | A tenant suspend switch | MIP-865 part 2, **deliberately not built**: team access is checked in about 130 places, and a flag read by only some of them would give false confidence. Needs a sweep test over every route first |
 | A single MCP off switch | MIP-865 (genos-api #464: `PUBLIC_API_DISABLED`, `MCP_DISABLED`) |
@@ -689,5 +688,5 @@ number is given.
 | A broadcast email path with a vetted template | No |
 | Audit rows for operator actions | Done: `ops.command` and `ops.shell_*` rows for every production command, shell and inline script (MIP-2260). What was typed inside a shell is still not recorded |
 | An off-Railway backup and escrowed keys | MIP-773 |
-| MFA recorded per console | MIP-771 |
-| An incident exercise | MIP-775 (yearly) |
+| MFA recorded per console | MIP-2645 (MIP-771 closed without a per-account record) |
+| An incident exercise | MIP-775 (yearly). First paper run 2026-11-29 ([`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md)); the owner's walk-through is still to do (MIP-2262) |
