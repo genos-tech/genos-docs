@@ -36,7 +36,7 @@ The call carries `FILE_PURGE_TRIGGER_TOKEN` as a bearer token, and `backend-djan
 
 ## Heartbeat and alerts
 
-`backend-django` writes the `file-purge` heartbeat: from the run, or, while the switch is off, from the call itself. So a success means the work ran. A failed step raises `cron:file-purge` at once; a run that stops (also one that was killed) raises it after 26 hours without a success. The alert tick watches this cron **only after its first report**, so nothing pages before the service exists. A call that is refused or does not arrive marks the Railway run red and, after a first report, is missed after 26 hours.
+`backend-django` writes the `file-purge` heartbeat: from the run, or, while the switch is off, from the call itself. So a success means the work ran. A failed step, including a file that could not be deleted, raises `cron:file-purge` at once; so does a run that was killed or died, while the web worker that started it is still alive. A run that ends any other way raises it after 26 hours without a success. A run also ends itself after 16 minutes. The alert tick watches this cron **only after its first report**, so nothing pages before the service exists. A call that is refused or does not arrive marks the Railway run red and, after a first report, is missed after 26 hours.
 
 ## Switch-on (production; Ken's go for each step)
 
