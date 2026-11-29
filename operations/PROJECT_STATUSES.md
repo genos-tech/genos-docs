@@ -80,6 +80,41 @@ and automation" dialog edits them on its **Quick actions** tab.
   `components/statuses/QuickStatusButtons.tsx`, `QuickActionsPane.tsx`, `utils/quickActions.ts`,
   `hooks/tasks/useProjectStatusActions.tsx`.
 
+## The Flow tab (the status flow diagram)
+
+[MIP-2623](https://app.genosai.dev/workspace/tasks/project/1/task/3727). The fourth tab of
+"Statuses and automation": a read-only picture of the project's statuses and **only** the moves
+its quick actions (solid arrows) and its automation rules (dashed, with the rule's name) make. It
+does not draw every possible status change, and nothing is saved from it. Frontend only: it reads
+what the dialog already loads for the other three tabs.
+
+- **Boxes** sit in columns by category: Not started, In progress (Blocked and Pending under
+  "Waiting"), Finished; a rule that moves a task to another project ends on a dashed box for it
+  ("Another project" when the reader is not on it). "New task" and "Any status" are start points
+  of rules with those triggers. A status no arrow touches is faded. A turned-off status shows only
+  while an enabled rule or action points at it. A project with no statuses set up draws the
+  built-ins and the computed default actions.
+- **Where a rule starts.** A "status becomes <category>" trigger starts at that category's default
+  status. A tag or assignee trigger starts at "Any status", or at the status a
+  "custom status is" condition names.
+- **Not drawn:** Genos's own moves (open blocker to Blocked, unblocked to Open, merged pull
+  request to Closed), rules of **other** projects that move tasks into this one, and rules that
+  change no status and move nothing (counted in a line with a link to Automation). A rule that
+  sets the status it starts from is listed in that status's card. Restricting moves is a later,
+  separate design.
+- **Warnings** (never blocking), mirrored from the engine: "never runs" (an earlier enabled rule
+  covers the same trigger and has no conditions) and "does not run right after" another rule (a
+  rule's own change starts no rule). Both mark only what is certain.
+- **Turned off** rules and actions are hidden behind "Show turned off"; a rule the engine turned
+  off is always drawn, as "needs fix".
+- **Desktop and phone.** Left to right on a desktop (the dialog is wider on this tab), top to
+  bottom below 900px with icon-only arrow labels. "Diagram | List" gives the same content as
+  text, for the keyboard and screen readers. The canvas (`@xyflow/react`) loads when the tab is
+  first opened.
+- Code: genos-frontend `features/tasks/flow/`: `buildStatusFlow.ts` (the model; keep its trigger
+  matching in step with genos-api `automation_rules.trigger_matches`), `layoutStatusFlow.ts`,
+  `StatusFlowPane.tsx`, `StatusFlowCanvas.tsx`, `FlowCard.tsx`, `FlowList.tsx`.
+
 ## Milestones
 
 `MilestoneMaster.custom_status` works like a task's. `sync_backing_task` mirrors it onto the
