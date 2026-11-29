@@ -73,6 +73,16 @@ removal also leaves the team's own room, never the person's own user room) and s
 are working in is the one they lost it forgets the saved team and reloads. See
 `genos-sockets/README.md` and `WEBSOCKET_EVENTS.md`.
 
+**Cross-team shares (MIP-2684).** The same push is sent when a person from another team loses a
+shared chat or project: stop sharing, removing one participant, ending the team connection, and
+their own team removing them or them leaving it (`origin/services/external_grants.py`,
+`cut_off_sockets`). It names the **host** team's objects (a project with its project chat) and never
+uses scope `team`. When they then have nothing left in the host team, the push also carries
+`leaveTeamRoom: true`, so a person who had switched into that team's workspace stops hearing its
+members' presence. A shared note folder has no socket room: genos-collab re-checks access every
+60 s. Not covered: a person who **leaves** a chat or project on their own gets no push, so a socket
+they keep open stays in the room until it reconnects (MIP-2706).
+
 ## 4. Integrations: what the team can see and end
 
 | Integration                                                                       | Seen by                                      | Ended by                                                                                                                                |
