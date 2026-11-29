@@ -39,7 +39,7 @@ Nothing in a picture is invented.
   address even when the run was redacted.
 - `render.mjs` draws both with xterm.js (88 columns, and 46 for a phone).
 - **Genos screens:** a local stack with an empty team and one project. Connect a client named
-  `Claude Code (plugin:genos:genos)` through the local OAuth, send the run's own `create_task`, `create_note`,
+  `Claude Code (plugin:genos:genos)` through the local OAuth, asking for every scope the server lists (as Claude Code does), send the run's own `create_task`, `create_note`,
   `add_comment` and `update_task` calls to the local MCP address, and photograph the approval page, the password
   question, the task, the note, the comments and the task list (1440 px, and 390 px for the list), in English and
   Japanese, light and dark.
