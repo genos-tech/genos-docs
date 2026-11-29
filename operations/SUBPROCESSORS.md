@@ -104,7 +104,7 @@ Non-secret values read from production by the master session on 2026-11-29
 | --- | --- | --- | --- |
 | Agent, summaries, reranker, query rewrite, judge sampling | **Google Gemini on Vertex AI** | `LLM_PROVIDER=gemini`, `GEMINI_USE_VERTEX=true`, `GEMINI_MODEL=gemini-4-hydrogen` | **Global endpoint** (`GEMINI_LOCATION=global`) |
 | Search index and query embeddings | **Google Vertex AI** | `EMBEDDING_PROVIDER=vertex`, `gemini-embedding-001` | **Global endpoint** (same variable) |
-| A member's own model choice | **None offered besides Gemini.** | The settings picker greys Claude and GPT out ("Available soon"). The API refuses saving either, and answers a choice saved earlier with the default provider (Q-LLM2, [genos-api](https://github.com/genos-tech/genos-api/blob/main/origin/search_engine/llm/choice.py) `HELD_BACK_PROVIDERS`). **Until that change is merged and deployed, the API still accepts them** | n/a |
+| A member's own model choice | **None offered besides Gemini.** | The settings picker greys Claude and GPT out ("Available soon"). The API refuses saving either, and answers a choice saved earlier with the default provider (Q-LLM2, [genos-api #1442](https://github.com/genos-tech/genos-api/pull/1442), `HELD_BACK_PROVIDERS`). **Until that change is merged and deployed, the API still accepts them** | n/a |
 | Web search | **Tavily** | `TAVILY_API_KEY` set | not stated by the vendor |
 | Re-ranking by Cohere | **Not used** | no `COHERE_API_KEY`, no `RAG_RERANKER_PROVIDER` | n/a |
 
