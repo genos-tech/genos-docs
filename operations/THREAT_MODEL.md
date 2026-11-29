@@ -267,7 +267,7 @@ tasks.
 | 5 | MCP write tools run without approval (off switches exist) | none | Product decision |
 | 6 | Content is plaintext in Postgres and OpenSearch; one OpenSearch login spans tenants | MIP-623 (research) | Accepted by scope |
 | 7 | CSP `img-src` allows any `https:` | MIP-734 | Operator go-ahead (read-only query) |
-| 8 | Deleted tasks and orphaned files are purged by hand; Yjs documents are not purged; privacy page sentence not updated | MIP-2281, MIP-812, MIP-2289 | Code, wording |
+| 8 | Deleted tasks and orphaned files are purged by hand; Yjs documents are not purged | MIP-2281, MIP-812 | Code |
 | 9 | Unfenced agent fields (`displayName`, `old_value`, `new_value`) | (none filed) | Code |
 | 10 | The operator audit records that something ran, not what: shell content, `psql` and a deliberately disabled audit leave no row | MIP-2260 (done); an off-box log of the shell itself is not planned | Residual |
 | 11 | No maintenance page, tenant suspend, status page (designed, not created) or broadcast; alerts are email only; no breach notice path. Tenant suspend is deliberately not built: team access is checked in about 130 places | MIP-2296, MIP-2637, MIP-2641, MIP-865 part 2 (deferred) | Operator, product |

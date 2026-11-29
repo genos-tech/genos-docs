@@ -257,6 +257,8 @@ That last point is the reason the caps moved out of `settings.py`. **A model mis
 
 **Existing users' saved preferences.** A user whose saved model you removed keeps their **provider** — they resolve to that provider's server default, not to the global one. Without that, every catalog refresh would silently move all Claude and GPT users onto Gemini while the picker still displayed their old choice. Pinned by `test_stale_model_KEEPS_a_non_default_provider`.
 
+**Held-back providers.** Genos offers Gemini only for now (MIP-2246, Ken 2026-11-29). `HELD_BACK_PROVIDERS` in `origin/search_engine/llm/choice.py` (`claude`, `openai`) makes `PATCH /api/v2/user/preferences/llm-model/` refuse them, and a preference saved earlier resolves to the default provider at ask time (the stored value is kept). Their catalog entries stay, so the settings picker keeps showing them greyed out (`HELD_BACK_PROVIDERS` in genos-frontend's `SettingsModal.tsx`). To offer one again: remove it from both sets, confirm the API key, and update the [subprocessor register](./SUBPROCESSORS.md) first.
+
 **Extended-thinking models and `temperature`.** Some model families reject `temperature` with a hard 400 (Claude 5.x); Gemini 3.x on Vertex accepts it and ignores it. Declare `supports_temperature: false` on those entries — `claude_client.py` and `gemini_client.py` both read it from the catalog and omit the parameter. It used to be a `startswith("claude-opus-4-7")` string test in the adapter, which stopped covering the family the moment a new thinking model was added, i.e. on the next swap. Models that think by default also need an explicit `effort:` (Claude) so the request does not depend on whatever each model's default happens to be.
 
 **Checklist:**
