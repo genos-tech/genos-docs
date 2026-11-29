@@ -42,7 +42,7 @@ or a GitHub App's private key (not every page of their documentation was read).
    ask the running api which value it loaded (`rotation_check`: fingerprints, never values).
 3. **Retire.** Revoke the old value. Only now.
 
-A failed round puts its variables back and deploys the same services again. Earlier rounds are always
+A wrong paste asks again. A failed round puts its variables back and deploys the same services again. Earlier rounds are always
 a state production can stay in. Several names in one command share their deploys: **use one command
 for many vendor keys**. Each deploy of backend-django is about a minute of API downtime (its volume).
 
@@ -64,7 +64,7 @@ before the rotation exists: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md).
   deletes collab's `JWT_SECRET`. **Everyone signs in again once.** There is no 7-day HS256 overlap: a
   leaked `JWT_SECRET_KEY` forges sessions for as long as HS256 is accepted.
 - **Later runs: nobody is signed out.** The new public key is accepted beside the old one
-  (`JWT_EXTRA_PUBLIC_KEYS`), then the api signs with it. After 7 days: `rotate finish JWT`. With
+  (`JWT_EXTRA_PUBLIC_KEYS`), then the api signs with it. After 7 days: `rotate finish JWT -e production --apply`. With
   `--leaked` there is no overlap and everyone signs in again.
 - `JWT_PRIVATE_KEY` is on **backend-django only**. Only the web api mints tokens (checked 2026-11-29),
   so the crons get a fresh `JWT_SECRET_KEY` for their boot check and no private key.
@@ -94,7 +94,8 @@ Every step: run the dry run (without `--apply`), read it, then run it with `--ap
 | # | Command (`rotate run …`) | What you notice | Ken |
 | --- | --- | --- | --- |
 | 1 | `SOCKETS_INTERNAL_SECRET COLLAB_INTERNAL_SECRET FLASK_SECRET_KEY OPS_HEALTH_TOKEN EXTERNAL_CRON_HEARTBEAT_TOKEN` | About a minute of API downtime. A safe first run of the tool | 5 |
-| 2 | `STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET CLAUDE_API_KEY TAVILY_API_KEY GIPHY_API_KEY GEMINI_API_KEY` | Nothing. One deploy for all six | 16 |
+| 2a | `CLAUDE_API_KEY TAVILY_API_KEY GIPHY_API_KEY GEMINI_API_KEY` | Nothing. One deploy for all four | 10 |
+| 2b | `STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET` | Nothing. On its own, because rolling starts the old key's end: keep the overlap at 24 hours, put the new key in the password manager too, and end the overlap when the run is done | 6 |
 | 3 | `GEMINI_SA_BASE64 OPENAI_API_KEY RESEND_API_KEY ANYMAIL_RESEND_SIGNING_SECRET GITHUB_APP_WEBHOOK_SECRET` | Nothing. The tool also names stray Google keys (MIP-733): delete them | 13 |
 | 4 | `GITHUB_APP_PRIVATE_KEY GITHUB_APP_CLIENT_SECRET GITHUB_OAUTH_CLIENT_SECRET GOOGLE_OAUTH_CLIENT_SECRET` | Connects in flight | 10 |
 | 5 | `FIELD_ENCRYPTION_KEYS BLIND_INDEX_KEYS --escrow-command pbcopy` | Three short API gaps. Then sign in with an existing account | 25, mostly waiting |
@@ -105,7 +106,7 @@ Every step: run the dry run (without `--apply`), read it, then run it with `--ap
 | 10 | `RAILWAY_CLI_LOGIN` | Last: it can sign this machine out of Railway (then its row in the app's audit log is missing, and the tool says so) | 5 |
 
 About **2 hours** of Ken in all (the old plan was 2½ to 3), of which **about an hour is tier C**:
-30 minutes of pasting (steps 2, 4 and the plugin token) and 25 of steps without a value. Estimates, not measured.
+30 minutes of pasting (steps 2a, 2b, 4 and the plugin token) and 25 of steps without a value. Estimates, not measured.
 
 Afterwards: revoke the temporary OpenAI admin key and the Resend full-access key; commit the
 inventory; tick MIP-791, MIP-733 and MIP-2243; **remove `JWT_SECRET` from backend-collab in
@@ -119,7 +120,11 @@ broken by a key shows there).
 | `failed_rolled_back` | The variables are what they were | Read the line after `FAILED`, fix it, run again |
 | `stopped_after_round_N` | Earlier rounds stand, and are safe to leave for days | Fix it, run the same command again: a keyring resumes with the same new key |
 | `done_revoke_pending` | The new value is live, the old one still works | Revoke it, then `rotate finish NAME -e production --apply` |
-| `done_overlap_open` | By design (`JWT`) | `rotate finish JWT` after 7 days |
+| `done_overlap_open` | By design (`JWT`) | `rotate finish JWT -e production --apply` after 7 days |
+| `THE OLD VALUE ENDS …` (Stripe) | The run failed and production is back on a key whose overlap is running out | Fix it and run it again **before the overlap ends**, pasting the key you kept |
+| `An earlier run … ended without a result` | The machine died mid-run | Look at the issuer for the ids it prints, and revoke those keys by hand after this run |
+| `NOT CHECKED: …` | `rotation_check` is not deployed | The old value is not revoked unless you say yes; better: deploy genos-api |
+| `has nothing to finish on this machine` | The overlap was opened on another machine | Run it there, or `--leaked` to end it now (people on old tokens sign in again) |
 | `failed_rollback_incomplete` | The round failed and its undo too: some services may hold the new value | **Revoke nothing.** Both values must keep working. `railway status`, look at the services it names, deploy them (`railway redeploy --service X --yes`), then run again |
 | `… is not the same on every service` | A stale pasted copy | Make it a reference: `railway variables --service X --set 'NAME=${{backend-django.NAME}}' --skip-deploys`, deploy X |
 | `already holds 2 keys … no record` | A half-done keyring, started on another machine | Find the new key in the password manager; `--ring-new first` or `second` (its place in the live ring) |
@@ -132,7 +137,7 @@ hand on backend-django: `JWT_SIGNING_ALGORITHM=HS256` **and** `JWT_ACCEPT_HS256=
 
 ## Records
 
-- `~/.local/state/genos-rotate/production/audit.jsonl` on the operator's machine: one line per rotation
+- `~/.local/state/genos-rotate/<project id>/production/audit.jsonl` on the operator's machine: one line per rotation
   (who, when, secret, outcome). Not a secret, worth keeping.
 - The app's own audit trail: an `ops.command record_rotation <NAME> <outcome>` row per rotation, and a
   row for each `rotation_check` and `rotate_field_keys` ([`ALERTS.md`](ALERTS.md), MIP-2260).
