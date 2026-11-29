@@ -11,18 +11,26 @@ These skills are written for **any Genos user**. They must stay general: no name
 particular workspace, no internal system details, no assumptions about one company's process. Use `PRJ-123`-style
 placeholders in examples.
 
-## Start here (three steps)
+## Start here: connect once and you are done
 
-1. **Connect Genos once** (Claude Code: install the plugin, then `/mcp` and sign in; claude.ai or Claude Desktop:
-   add the connector, or upload the plugin zip). Genos shows its own consent page. No API key.
-2. **Run `/genos:setup`.** It checks the connection and your plan, shows the Genos working rules and writes them
-   to the memory file you choose (only after your yes), suggests the skill pack for your work, and gives a first
-   catch-up. Safe to run again: it updates its own block.
-3. **Optional extras:** a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`,
-   or `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
-   `genos-student`, `genos-founder`), and the pull request tools for engineers (the `github` address, one more connected app).
+The connector needs a Genos plan that includes it (Core or higher).
 
-The full walk-through, with the rules block and a three-step check, is in
+**Claude Code** (two steps):
+
+1. `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos` (choose **Install
+   for you**). Run `/mcp`, sign in to Genos and choose the team and what Claude may do. No API key.
+2. Run `/genos:setup`, then start a new session. It checks the connection and your plan and, only after your yes,
+   writes the Genos working rules to the memory file you choose.
+
+**claude.ai and Claude Desktop** (two steps): Customize, Connectors, **Add custom connector** with the address
+from Genos (Settings > Developer > Connect your AI), then sign in to Genos and press Allow.
+
+**Optional extras:** a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`,
+or `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
+`genos-student`, `genos-founder`), the plugin zip on claude.ai, and the pull request tools for engineers (the
+`github` address, one more connected app).
+
+The full walk-through, with sign-in on a machine without a browser, the rules block and a three-step check, is in
 [`CLAUDE_MD_SETUP.md`](CLAUDE_MD_SETUP.md). The plugin's own README is
 [`../plugins/genos-claude-plugin/README.md`](../plugins/genos-claude-plugin/README.md).
 
@@ -196,9 +204,8 @@ after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace ne
 
 ## Using the skills
 
-- **Claude Code (easiest):** `/plugin marketplace add genos-tech/genos-claude-plugin`, then
-  `/plugin install genos@genos` (and a role pack if you want it), then `/mcp` to sign in, then `/genos:setup`.
-  The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
+- **Claude Code (easiest):** the two steps under [Start here](#start-here-connect-once-and-you-are-done), plus a
+  role pack if you want one. The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
   copies are generated from this folder.
 - **claude.ai or Claude Desktop:** upload a plugin zip from the public repo's latest release under
   Customize, Plugins, then connect Genos. Each release carries one zip per plugin:
