@@ -209,6 +209,14 @@ flowchart LR
   Core: 512 KB per page, 200 MB of HTML storage, 30 saves an hour; Pro and up: 1 MB, 1 GB, 60
   (`html_note_limits.HTML_NOTE_LIMITS`, the one table). The number of HTML notes is not limited. Replacing
   never converts an ordinary note.
+- **The readable text** (an HTML note's body: what `get_note` returns and search indexes) leaves out text
+  the page's own markup hides (MIP-2694, `services/html_hidden.py`): inline `display:none`,
+  `content-visibility:hidden`, `visibility:hidden`, `font-size:0`, `opacity:0`, the `hidden` attribute, and
+  the same SVG attributes. So a tab or panel hidden that way is not found by search. NOT covered: rules in a
+  `<style>` block or set by a script, off-screen or clipped boxes, text in the background's colour, tiny
+  non-zero sizes, closed `<details>`, `hidden="until-found"`, `aria-label` and SVG `<desc>`. It is not a
+  security boundary. The page is stored and shown unchanged, and a note saved before this keeps its body
+  until it is saved again.
 - **HTML storage** (MIP-2453) is the `size` of every kept `NoteHtmlRevision` (20 per note) of the HTML notes
   a member **owns**: personal, task and chat, in every team (`html_note_limits.storage_used`, one query).
   A save is refused when it would take the usage past the quota; nothing is stored. A replace frees the
