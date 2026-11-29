@@ -13,8 +13,12 @@ public=${1:?usage: plugin_publish_stage.sh <public-dir>}
 mp="$public/.claude-plugin/marketplace.json"
 python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; do
     mkdir -p "$public/plugins/$name"
-    rsync -a --delete --exclude README.md --exclude '.DS_Store' \
+    # --checksum: the default quick check (size + mtime) skips a same-size edit, such as a version bump,
+    # when both checkouts carry the same timestamp (MIP-2669).
+    rsync -a --checksum --delete --exclude README.md --exclude '.DS_Store' \
         "plugins/$dir/" "$public/plugins/$name/"
+    bash scripts/plugin_publish_gate.sh staged "plugins/$dir/.claude-plugin/plugin.json" \
+        "$public/plugins/$name/.claude-plugin/plugin.json"
     # Keep the marketplace entry in step with plugin.json (single source of truth for the version).
     if [ -f "$mp" ]; then
         bash scripts/plugin_publish_gate.sh marketplace "$mp" "$name" "plugins/$dir/.claude-plugin/plugin.json"
