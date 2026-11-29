@@ -61,7 +61,7 @@ revoked**, and the seat count follows. On top of that, `member_removal`:
 the person out of the project's chat and mark the project for a search ACL refresh. They stay in the
 team and keep their other projects.
 
-## 3. What the removed person's open browser does
+## 3. What the person's open browser does
 
 Deleting a row does not end a socket that has already joined a room, so before MIP-1371 the person
 kept receiving a project's task events and a chat's messages until they reconnected. After the
@@ -73,6 +73,14 @@ removal also leaves the team's own room, never the person's own user room) and s
 are working in is the one they lost it forgets the saved team and reloads. See
 `genos-sockets/README.md` and `WEBSOCKET_EVENTS.md`.
 
+**Leaving on their own (MIP-2706).** The three self-leave paths send the same push, so a second
+tab or device stops receiving too: a chat (member `DELETE` of oneself), a project
+(`/api/v2/project/leave/`, with its project chat) and a team (`/api/v2/team/leave/`, every project and
+chat of the team). The team leave uses scope `channel`, never `team`: the leaving tab navigates to
+`/jointeam` itself, and a `team` notice would load `/workspace` over it. `leaveTeamRoom: true` takes
+the sockets out of the team's room instead, so the person's other open tabs re-read their chat list
+but do not reload.
+
 **Cross-team shares (MIP-2684).** The same push is sent when a person from another team loses a
 shared chat or project: stop sharing, removing one participant, ending the team connection, and
 their own team removing them or them leaving it (`origin/services/external_grants.py`,
@@ -80,8 +88,7 @@ their own team removing them or them leaving it (`origin/services/external_grant
 uses scope `team`. When they then have nothing left in the host team, the push also carries
 `leaveTeamRoom: true`, so a person who had switched into that team's workspace stops hearing its
 members' presence. A shared note folder has no socket room: genos-collab re-checks access every
-60 s. Not covered: a person who **leaves** a chat or project on their own gets no push, so a socket
-they keep open stays in the room until it reconnects (MIP-2706).
+60 s.
 
 ## 4. Integrations: what the team can see and end
 
