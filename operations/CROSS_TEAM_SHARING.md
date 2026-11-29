@@ -94,6 +94,28 @@ The host keeps a **veto, not a pen**: it may remove one individual participant
 other organization's people. That asymmetry is `add_external_participants` being
 guest-managers-only while `remove_external_participants` accepts either side.
 
+### A person in both teams (MIP-2707)
+
+A share gives nothing to, and takes nothing from, a member of the **host** team. The participation
+rows do not record who wrote them (only a note folder row does), so the two cases are kept apart at
+the door:
+
+- **Admission skips them.** Accepting, adding a person and raising the ceiling write nothing for a
+  host-team member. The call succeeds and they are left out of `admitted`. The host adds them to
+  the object the usual way (on an external chat too).
+- **Ending access leaves their own rows.** Revoking a share or a connection, leaving the guest team
+  and the guest team's remove button do not touch a host-team member's membership.
+- **A guest who later joins the host team** still loses what the share gave them, when it is still
+  recognisably the share's: a project row with the `guest` role, a folder row marked
+  `external_grant`, or a chat row older than their membership of the host team. A project role or
+  folder access the host sets afterwards makes the row the host's.
+
+Limits: a row written before this change by admitting someone who was **already** in both teams
+cannot be told from one the host gave (chats), so it now stays when the share ends. A chat row the
+share wrote stays the share's even if the host later changes its chat role. A person who left the
+host team and rejoins it keeps their first join date, so a chat row a share wrote in between counts
+as the host's.
+
 ## Nothing re-checks a grant at read time
 
 This is the sharpest thing to know before touching the code, and the most likely
