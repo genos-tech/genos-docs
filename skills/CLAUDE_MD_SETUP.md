@@ -59,7 +59,7 @@ In Claude Code, with the plugin installed, type `/genos:setup` (or say "set up G
    is set up, what is left for you, how to change it. The rules apply from your next session.
 
 The rules text is [`genos/setup/references/rules-template.md`](genos/setup/references/rules-template.md). The core
-block is about 25 lines; each add-on (software, planning and reporting, research, work about people) has up to 10 rules.
+block is about 30 lines; each add-on (software, planning and reporting, research, work about people) has up to 10 rules.
 Nothing in it is a secret, a name or an id.
 
 **Without files** (claude.ai, Claude Desktop, ChatGPT) there is no memory file to write. The connector already sends
