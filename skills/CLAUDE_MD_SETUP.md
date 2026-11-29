@@ -59,7 +59,7 @@ In Claude Code, with the plugin installed, type `/genos:setup` (or say "set up G
    is set up, what is left for you, how to change it. The rules apply from your next session.
 
 The rules text is [`genos/setup/references/rules-template.md`](genos/setup/references/rules-template.md). The core
-block is about 25 lines; each add-on (software, planning and reporting, research, work about people) is up to 10.
+block is about 25 lines; each add-on (software, planning and reporting, research, work about people) has up to 10 rules.
 Nothing in it is a secret, a name or an id.
 
 **Without files** (claude.ai, Claude Desktop, ChatGPT) there is no memory file to write. The connector already sends
@@ -107,7 +107,7 @@ Use a throwaway note for step 3 and delete it afterwards. Start a new session fi
 
 - **Change:** run `/genos:setup` again; it shows only what changes. Or edit the file: the text outside the markers
   is yours, and text inside them is replaced the next time setup runs.
-- **Remove:** delete the file (`~/.claude/rules/genos.md`) or the block between the markers. The session-start hook of
-  the plugin's session-start hook then asks Claude to suggest `/genos:setup` at each session start; set `GENOS_HOOKS=off` to silence it.
+- **Remove:** delete the file (`~/.claude/rules/genos.md`) or the block between the markers. The plugin's session-start
+  hook then asks Claude to suggest `/genos:setup` at each session start; set `GENOS_HOOKS=off` to silence it.
 - **Old skills:** if you copied `genos-workflow`, `genos-product-team` or `genos-setup` into `~/.claude/skills/`, delete
   them. They are retired; the runbooks and the rules file replace them ([changelog](CHANGELOG.md)).

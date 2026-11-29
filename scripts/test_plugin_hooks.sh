@@ -46,12 +46,18 @@ n=$(printf '%s' "$out" | sed 's/\\n/\n/g' | wc -l | tr -d ' ')
 [ "$n" -le 4 ] && ok "session-start is at most 4 lines" || bad "session-start is at most 4 lines" "$n"
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences session-start" "" session-start.sh '{}'
 expect_out "session-start suggests /genos:setup when no rules block" "run /genos:setup" session-start.sh '{}'
-# Rules block installed in any of the five places: silent. Other text in the same file does not count.
+# Rules block installed in any of the five places: only the one line. Other text in the same file does not count.
 printf '%s\n' '# notes' 'genos is nice' > "$HOME/.claude/CLAUDE.md"
 expect_out "session-start: file without marker still suggests setup" "run /genos:setup" session-start.sh '{}'
-rules_at() { # file: put the block there, check silence, remove it
+rules_at() { # file: put the block there, check the short line replaces the setup note, remove it
     mkdir -p "$(dirname "$2")"; printf '%s\n' '<!-- genos-rules:begin v2 -->' 'x' '<!-- genos-rules:end -->' > "$2"
-    expect_out "session-start silent: $1" "" session-start.sh '{}'
+    expect_out "session-start one line: $1" '"additionalContext":"Genos tools may be listed only by name (deferred)' session-start.sh '{}'
+    out=$(run session-start.sh '{}')
+    case "$out" in
+        *'/genos:setup'* | *'\n'* | *'\\'*) bad "session-start after setup is one short line: $1" "$out" ;;
+        *) ok "session-start after setup is one short line: $1" ;;
+    esac
+    GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences session-start after setup: $1" "" session-start.sh '{}'
     rm -f "$2"
 }
 rules_at "~/.claude/rules/genos.md" "$HOME/.claude/rules/genos.md"

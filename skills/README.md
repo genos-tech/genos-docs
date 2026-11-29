@@ -150,7 +150,7 @@ the `analytics` address; those skills say so and carry on without them.
 | --- | --- | --- |
 | The rules block `/genos:setup` writes (`~/.claude/rules/genos.md` by default) | Claude Code users who ran setup | The full core rules, an add-on for their kind of work, "About me". |
 | The connector's server instructions (`core_rules.py` in genos-api) | Every client, including ChatGPT and clients with no files | Safety first, then the shared paragraph in [`rules/genos.md`](rules/genos.md). |
-| The session-start hook of the `genos` plugin | Claude Code users with the plugin | Silent once the rules block is installed; otherwise a short note and "run /genos:setup once". |
+| The session-start hook of the `genos` plugin | Claude Code users with the plugin | Once the rules block is installed, one line (deferred Genos tools still count; start from the work's task); otherwise a short note and "run /genos:setup once". |
 
 The skills no longer carry these rules. A skill carries only what is specific to its job, plus the four
 guardrails in its `## Never` section.
