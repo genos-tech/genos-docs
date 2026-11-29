@@ -166,7 +166,7 @@ fingerprinted).
 
 A Cloudflare Turnstile check sits just above the button on sign-up, sign-in and "Forgot password?".
 The web app shows it, and the API verifies it (`origin/services/turnstile.py`) before any password is
-checked. **It is switched off.** It does not need the proxy above, and the proxy does not need it.
+checked. **Ken switched it on on 2026-11-29.** It does not need the proxy above, and the proxy does not need it.
 Google and GitHub sign-in, the demo, the code step of two-factor and the reset link's "new password"
 form have no check.
 
@@ -178,9 +178,10 @@ form have no check.
 
 All three are listed as `preserve()` in genos-platform `.railway/railway.ts`.
 
-**Before switching on (Ken):** the privacy page and [`SUBPROCESSORS.md`](SUBPROCESSORS.md) must
-name Cloudflare Turnstile: the visitor's browser talks to Cloudflare, which sees their address and
-browser signals. The API sends Cloudflare only the one-use token, not the address.
+**Privacy:** the visitor's browser talks to Cloudflare, which sees their address and browser
+signals; the API sends Cloudflare only the one-use token, not the address. The privacy and
+subprocessor pages carry the sentence Ken approved on 2026-11-29 (MIP-2698), and the register row
+is in [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 **Switch on, in this order** (the other order locks every password sign-in out):
 
