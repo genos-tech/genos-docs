@@ -47,7 +47,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | GitHub | OAuth identity; with "connect": `repo` scope | Yes (feature) | Broad scope, read-only by app logic only |
 | Google OAuth and Calendar | Identity; calendar events | Yes (feature) | Read/write scope |
 | Web Push services | Encrypted push payloads | Yes (feature) | Payload carries a message excerpt |
-| Cloudflare | DNS and registration only | Yes | Not proxying traffic |
+| Cloudflare | DNS and registration; Turnstile on the password forms (browser signals, including the IP address) | Yes | Not proxying traffic. Turnstile switched on 2026-11-29 |
 | Google Cloud Storage | AI cost dashboards | Probably not | GCP paused; see §3.12 |
 | WarpStream | Nothing now | **No** | Close the account after the keys are revoked |
 | Customers' webhook URLs | Chat and task payloads, by their choice | By design | Not a vendor |
@@ -78,8 +78,11 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 
 ### 2.2 Cloudflare
 
-- **Receives:** DNS records for `genosai.dev`; registrar data. **No traffic**:
-  none of the hosts is proxied (checked 2026-11-01).
+- **Receives:** DNS records for `genosai.dev`; registrar data. No host is
+  proxied (checked 2026-11-01). Since 2026-11-29, **Turnstile** on the sign-up,
+  sign-in and password-reset forms: the visitor's browser sends Cloudflare
+  technical signals, including the IP address; the API sends only the one-use
+  token (`origin/services/turnstile.py`).
 - **Needed:** yes. **DPA / security page:** `TBD`.
 
 ---
