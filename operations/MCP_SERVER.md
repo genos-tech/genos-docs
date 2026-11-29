@@ -2661,6 +2661,16 @@ uninstalled (`origin/services/skills/defaults.py`). A run of a skill that is not
 (`/workspace?settings=spotlight&skills=team|hub`). Installs that Genos makes itself do not move the Hub's
 install count.
 
+**Listing a team skill changes nothing for the teammates who had it (MIP-2679).** An install made while
+the skill was shared with the member in its team (installed before it went public, or while its first
+review lasted) keeps the version it is on, older than the first public one included, and the author stays
+a teammate: no confirmation card and no outside-author limits, for later updates too. It lasts while the
+member and the author are both on that team and the skill is not made private (`SkillInstall.from_team`),
+and only when it is run or copied in that team: in another team it is a public skill like any other.
+A new install made after the listing, by a teammate too, gets the public rules. Holds, reports,
+takedowns and `GENOS_SKILLS_PUBLIC=false` stop these installs like any other. Installs of a skill already
+listed before this shipped are not marked.
+
 **Access is the app's.** Every rule comes from the functions the REST API and the `/name` run use
 (`origin/services/skills/mcp.py` calls `service.get_readable`, `run.runnable` and `run.resolve`): a
 private, unpublished, taken-down or other-team skill is the same "not found" as a missing one, a
@@ -2884,20 +2894,29 @@ declaration and a prompt are unchanged.
 (`1`, `true`, `yes` or `on`; read on every call), every task, note and milestone row in a tool result
 carries `link_md`, in the chip form the comment and body tools take: `[#MIP-123](task:<task id>)`,
 `[#Title](note:task:<id>)` or `note:personal:<id>`, `[#Name](milestone:<id>)`. A parent or a blocker named by
-a `<name>_task_id` + `<name>_display_id` pair gets `<name>_link_md`. The server instructions gain one
-sentence asking the app to paste it. Off, every answer and the instructions are what they were.
+a `<name>_task_id` + `<name>_display_id` pair gets `<name>_link_md`. Next to it, `url_md` (`<name>_url_md`) is
+the web address form for a reply read outside Genos: `[MIP-123 Title](<FRONTEND_BASE_URL>/workspace/tasks/project/<project>/task/<id>)`,
+and the matching address of a note or a milestone. The server instructions gain one sentence: `link_md` to name an
+item in Genos text, `url_md` in replies outside it (Ken, 2026-11-29). Off, every answer and the instructions are what
+they were.
 
 - Built in one place, after the tool ran (`origin/views/public/mcp/result_links.py`), so the in-app agent
   sees none of it, no tool declaration changes and the billed `agent-evals` run is not triggered. It reads
-  nothing: the link repeats an id and a name the row already shows.
+  nothing extra: a link repeats an id and a name the row already shows. A web address also needs the project, taken
+  from the row, else from the tasks the tool had already loaded (a `post_init` / `post_save` signal on `TaskMaster`
+  that records only during the call).
 - A title in a link has brackets, backslashes, backticks, line breaks and invisible characters removed and is cut at
   60 characters. A task's label is its display id.
 - No `link_md`: chat notes and project-level task notes (they have no chip form), results that give an id
   with no title or display id (`add_comment`, `assign_task`), rows that give a display id with no task id (the
   briefing's `waiting_for` entries), and the results of delete tools and of
   `update_task` with `status="Deleted"`.
+- No `url_md` on a row with `link_md` when the project is not known that way. A Team Notes note read with `get_note`
+  or found by search gets the `/workspace/notes/my/<id>` address, which opens the page but does not show it in the
+  Team Notes sidebar. Chat notes get neither field.
+- Size: about 140 characters per row for `url_md` (about 40 for `link_md`), before the result limits below.
 - A `task:` / `note:` / `milestone:` target opens inside Genos text. It is not a web address, so a
-  terminal or a chat app outside Genos shows it as a link that does not open.
+  terminal or a chat app outside Genos shows it as a link that does not open: use `url_md` there.
 
 **Result limits (MIP-1367, phase 2; OFF by default; genos-api #908, #910, #911).** One cap on what a tool answer weighs, per-item
 caps, and paging for the answers that had none. All of it lives in `origin/views/public/mcp/` (wrappers
