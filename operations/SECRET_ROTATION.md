@@ -21,7 +21,7 @@ revocation. Enter means no. Afterwards commit the changed `SECRETS_INVENTORY.md`
 
 | Tier | Secrets | What you do |
 | --- | --- | --- |
-| **A** ours, automatic | `JWT`, `FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`, `DJANGO_SECRET_KEY`, `COLLAB_INTERNAL_SECRET`, `SOCKETS_INTERNAL_SECRET`, `FLASK_SECRET_KEY`, `OPS_HEALTH_TOKEN`, `EXTERNAL_CRON_HEARTBEAT_TOKEN`, `OPENSEARCH_APP_PASSWORD`, `OPENSEARCH_TLS`, `WEBPUSH_VAPID` | Say yes |
+| **A** ours, automatic | `JWT`, `FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`, `DJANGO_SECRET_KEY`, `COLLAB_INTERNAL_SECRET`, `SOCKETS_INTERNAL_SECRET`, `FLASK_SECRET_KEY`, `OPS_HEALTH_TOKEN`, `EXTERNAL_CRON_HEARTBEAT_TOKEN`, `FILE_PURGE_TRIGGER_TOKEN`, `OPENSEARCH_APP_PASSWORD`, `OPENSEARCH_TLS`, `WEBPUSH_VAPID` | Say yes |
 | **B** vendor API, your login | `GEMINI_SA_BASE64` (gcloud), `OPENAI_API_KEY` (OpenAI admin key), `RESEND_API_KEY` and `ANYMAIL_RESEND_SIGNING_SECRET` (a full-access Resend key), `GITHUB_APP_WEBHOOK_SECRET` (the App's own key) | Sign in, say yes. For OpenAI and Resend, Enter instead of the admin key means: make the key in the dashboard and paste it |
 | **C** guided | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CLAUDE_API_KEY`, `TAVILY_API_KEY`, `GIPHY_API_KEY`, `GEMINI_API_KEY`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CLIENT_SECRET`, `PLUGIN_REPO_TOKEN` | Make the new one on the page the tool names, paste it (hidden), revoke the old one |
 | **C** steps only (no value passes the tool) | `DATABASE_URL`, `REDIS_URL`, `GITHUB_WEBHOOK_SECRET` (retired), `RAILWAY_CLI_LOGIN`, `GENOS_API_KEYS`, `WARPSTREAM_KEYS` | Follow the steps; the tool records the date |
@@ -93,7 +93,7 @@ Every step: run the dry run (without `--apply`), read it, then run it with `--ap
 
 | # | Command (`rotate run …`) | What you notice | Ken |
 | --- | --- | --- | --- |
-| 1 | `SOCKETS_INTERNAL_SECRET COLLAB_INTERNAL_SECRET FLASK_SECRET_KEY OPS_HEALTH_TOKEN EXTERNAL_CRON_HEARTBEAT_TOKEN` | About a minute of API downtime. A safe first run of the tool | 5 |
+| 1 | `SOCKETS_INTERNAL_SECRET COLLAB_INTERNAL_SECRET FLASK_SECRET_KEY OPS_HEALTH_TOKEN EXTERNAL_CRON_HEARTBEAT_TOKEN` | About a minute of API downtime. A safe first run of the tool. Add `FILE_PURGE_TRIGGER_TOKEN` once it is set (MIP-2281) | 5 |
 | 2a | `CLAUDE_API_KEY TAVILY_API_KEY GIPHY_API_KEY GEMINI_API_KEY` | Nothing. One deploy for all four | 10 |
 | 2b | `STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET` | Nothing. On its own, because rolling starts the old key's end: keep the overlap at 24 hours, put the new key in the password manager too, and end the overlap when the run is done | 6 |
 | 3 | `GEMINI_SA_BASE64 OPENAI_API_KEY RESEND_API_KEY ANYMAIL_RESEND_SIGNING_SECRET GITHUB_APP_WEBHOOK_SECRET` | Nothing. The tool also names stray Google keys (MIP-733): delete them | 13 |
