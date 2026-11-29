@@ -22,7 +22,7 @@ The call carries `FILE_PURGE_TRIGGER_TOKEN` as a bearer token, and `backend-djan
 - The call carries no choices. Someone who holds the token can only start the same bounded run that `FILE_PURGE_MODE` allows, at most 10 calls a minute per address.
 - Make it with `openssl rand -hex 32`. Never paste it into a chat, a task or a log.
 
-**Rotate** (tier A, [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)): set a new value on `backend-django`, let it redeploy, and set the same value on `file-purge` (a reference variable does both). A mismatch only fails the daily call.
+**Rotate** (tier A, [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)): set a new value on `backend-django`, let it redeploy, then redeploy `file-purge` (a reference variable reaches a service at its next deploy, not at runtime). A mismatch only fails the daily call.
 
 ## The switch
 
