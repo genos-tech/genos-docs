@@ -1,6 +1,19 @@
 # Auth & login security — assessment and plan
 
-**Status:** proposal, awaiting decisions in §1.3. Written 2026-07-28.
+**Status (2026-11-29):** items 1 and 2 of §1.2 have shipped and item 3 is merged
+but not switched on. The text below §1 is the 2026-07-28 assessment, kept as the
+design record: read it as the state on that date.
+
+| Item | Now |
+| --- | --- |
+| Password change or reset ends other sessions; OAuth-only accounts refuse a reset | Shipped (genos-api #207); a reset also ends API keys and connected AI apps |
+| Two-step verification (§4) | Shipped as **opt-in** TOTP with recovery codes, for password sign-in only (MIP-2239). Team enforcement is not built (MIP-2292) |
+| Logout leaves a working access token (§3.2) | Narrowed: access token 30 minutes by default, refresh-token reuse revokes the family, open sockets are dropped (MIP-2241, MIP-2242). An issued access token still works until it expires |
+| Asymmetric signing (§3.3) | RS256 support merged (MIP-2243); production signs with HS256 by default and the switch is not recorded as done |
+| Sign-in hardening | Per-account backoff, spray alert, password validators at signup, breached-password check (MIP-2237, MIP-2238); account enumeration closed (MIP-2232) |
+| Enterprise SSO (§5) | Not built |
+
+**Written:** 2026-07-28.
 **Scope:** how users authenticate (genos-api) and how the other three services
 trust that authentication. Not: authorization/ACL, which is a separate surface.
 
