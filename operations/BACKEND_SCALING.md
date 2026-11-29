@@ -81,11 +81,11 @@ still high, the bottleneck is downstream (PG, OpenSearch) — go to 2.x.
 
 ### 1.2 Switch Flask from `python app.py` to gunicorn
 
-File: **`genos-sockets/railway.toml`**, not the Dockerfile. Railway builds
-this service with `builder = "NIXPACKS"` and pins `[deploy] startCommand =
-"python app.py"` (verified 2026-08-13) — Railway never invokes
-`genos-sockets/Dockerfile`'s `CMD`, so editing the Dockerfile alone is a
-no-op in production; change `startCommand` in `railway.toml` instead (and
+File: **the start command** (`genos-sockets/railway.toml`, and genos-platform
+`.railway/railway.ts`), not the Dockerfile's `CMD`. Railway builds this service
+from `genos-sockets/Dockerfile` (read 2026-11-29, MIP-2635) but the stored
+`startCommand = "python app.py"` overrides its `CMD`, so editing the `CMD`
+alone is a no-op in production; change the start command instead (and
 update the Dockerfile too, for anyone running it directly). Today the Flask
 service runs `python app.py` which calls `socketio.run()` — convenient for
 dev, less robust for prod (no graceful reload, no `--max-requests` worker

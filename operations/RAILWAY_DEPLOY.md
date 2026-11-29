@@ -22,16 +22,18 @@ End-to-end instructions for deploying every service in this repo to Railway.
 > `preserve()`d, so secrets are still set and rotated in Railway as described
 > here.
 
-One Railway project, 23 services:
+One Railway project, 23 services (builders as read from the deployment records
+on 2026-11-29; only the frontend uses Nixpacks, on a base pinned in its
+`nixpacks.toml`):
 
 | Service                     | Root Directory   | Config Path                                 | Builder           |
 | --------------------------- | ---------------- | ------------------------------------------- | ----------------- |
 | `frontend`                  | `genos-frontend` | _(auto-detected)_                           | Nixpacks (Node)   |
-| `backend-flask`             | `/`              | `backend/railway.toml`                      | Nixpacks (Pipenv) |
-| `backend-django`            | `/`              | `backend_django/railway.toml`               | Nixpacks (Pipenv) |
-| `backend-collab`            | `backend_collab` | _(auto-detected)_                           | Nixpacks (Node)   |
+| `backend-flask`             | `/`              | `backend/railway.toml`                      | Dockerfile       |
+| `backend-django`            | `/`              | `backend_django/railway.toml`               | Dockerfile       |
+| `backend-collab`            | `backend_collab` | _(auto-detected)_                           | Dockerfile       |
 | `opensearch`                | `/` (genos-platform) | `docker/opensearch/Dockerfile` (§4.4)   | Dockerfile        |
-| `opensearch-reindexer`      | `/`              | `backend_django/railway-reindexer.toml`     | Nixpacks (Pipenv) |
+| `opensearch-reindexer`      | `/`              | `backend_django/railway-reindexer.toml`     | Dockerfile       |
 | `demo-user-cleanup`         | `/`              | `backend_django/railway-demo-cleanup.toml`  | Dockerfile        |
 | `agent-judge-sampler`       | `/`              | `backend_django/railway-judge-sampler.toml` | Dockerfile        |
 | `opensearch-maintenance`    | `/`              | `railway-opensearch-maintenance.toml`       | Dockerfile        |
@@ -43,7 +45,7 @@ One Railway project, 23 services:
 | `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
 | `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
 | `security-event-prune`      | `/`              | `railway-security-event-prune.toml`         | Dockerfile        |
-| `collab-orphan-sweep`       | `/` (genos-collab) | _none: genos-api `.railway/railway.ts` only_ | Nixpacks (Node) |
+| `collab-orphan-sweep`       | `/` (genos-collab) | _none: genos-api `.railway/railway.ts` only_ | Dockerfile       |
 | `reconcile-pr-deliveries`   | `/`              | _none: `.railway/railway.ts` only (§4.22)_  | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
