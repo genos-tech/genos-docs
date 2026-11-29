@@ -432,6 +432,10 @@ AI app does with it, so act on the skill and tell the people who ran it.
   backend-django, then redeploy. It does **not** hide team skills or copies.
   *Untested here.*
 - **A skill from a compromised teammate:** cut the account off first (§5.2).
+- **A new public skill waits first** (MIP-2665): each one's first public
+  version from a non-official author is held for you even with a clean scan
+  ([ALERTS.md, First public versions](ALERTS.md#first-public-versions)). It
+  does not cover later versions.
 - **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
   *Untested here.*
 - **Who ran it:** installs have rows; runs in a member's own AI app are not

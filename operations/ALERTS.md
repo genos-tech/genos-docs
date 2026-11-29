@@ -211,6 +211,10 @@ A Genos Skill waits for an operator (MIP-2643):
 
 - **`Skill held for review`**: the publish-time check flagged a public version.
   Nobody but its author can read or run it until you decide.
+- **`Skill held for review` … `first public version review`** (MIP-2665,
+  decided 2026-11-29): nothing was flagged. It is the first time this skill is
+  public, and each one waits for you while authors are few. See
+  [First public versions](#first-public-versions).
 - **`Skill reported`**: a member reported it. It is **still running**: it hides
   itself only when three accounts report it within 7 days.
 - **`Skill hidden after reports`**: that happened.
@@ -250,6 +254,28 @@ many exist; if it is 0, make one before an incident.
    too. Taking one down stops installs, team runs and the picker at once.
 4. **Many at once, or you cannot decide yet:** `GENOS_SKILLS_PUBLIC=false` hides
    every public skill (not copies) until you set it back.
+
+### First public versions
+
+The first time a skill of a non-official author is made public, it is held even
+when the scan passes (MIP-2665). Official skills and private or team skills are
+not. Later versions are scanned only. A text the scan flags is held as a scan
+hold, whether or not it is the first.
+
+- The author is told: "Thanks! New public skills get a short review before
+  they're listed in Genos Hub. We'll list it once it's checked; nothing for you
+  to do."
+- `--show` prints `Held for: first public version review`. Read the text, then
+  `--restore` to list it or `--takedown` with a reason, as above. A version you
+  restored is not held again. `--rescan` does not list these holds.
+- While held, **nobody but the owner** reads or runs it, including teammates who
+  used it as a team skill before. Decide soon.
+- The rule is the api variable `GENOS_SKILLS_PUBLIC_REVIEW` on
+  `backend-django`: `first_public_version` (default, also when unset or
+  unknown), `author_first_skill` (hold only while the author has no public skill
+  that was let out) or `off`. To set it, also add it to `.railway/railway.ts`
+  as `preserve()`, or the next `config apply` drops it. Changing it does not
+  release or hold anything already decided.
 
 **After the scan patterns change** (MIP-2647). A version is scanned when it is
 published, so skills already listed keep their old result. Once the deploy is
