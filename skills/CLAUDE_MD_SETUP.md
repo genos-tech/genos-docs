@@ -19,7 +19,7 @@ standing rules; the rules file does. The list of skills is in [the skills README
 - **Claude Code:** install the plugin, which carries the connector (the core address, no API key):
   `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos`, then `/mcp`,
   choose **genos** and sign in on the Genos consent page. Without the plugin, run the `claude mcp add` command shown
-  in Genos under Settings > Developer > Connect an AI app, then `/mcp`.
+  in Genos under Settings > Developer > Connect your AI, then `/mcp`.
 - **claude.ai or Claude Desktop:** add Genos as a custom connector with the address from the same Settings page, or
   upload the plugin zip from the public repo's latest release under Customize > Plugins, then approve access.
 - **ChatGPT:** see [`../operations/MCP_OAUTH_CLIENTS.md`](../operations/MCP_OAUTH_CLIENTS.md) (verified by probe

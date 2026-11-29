@@ -57,7 +57,7 @@ The steps below are the same for every install.
 2. **Connect Genos.** Open the plugin's **Connectors** tab (claude.ai) or run `/mcp` (Claude Code), choose
    **Genos** and sign in. Genos shows its own consent page, which names the app asking for access and the
    permissions it requests. Allow access only if you recognize the app. The core address is shown in Genos
-   under **Settings → Developer → Connect an AI app**, for any other client. Sign-in uses your Genos account
+   under **Settings → Developer → Connect your AI**, for any other client. Sign-in uses your Genos account
    and needs no API key.
 3. **Run `/genos:setup`** (Claude Code; on claude.ai it still checks the connection and suggests a one-line
    preference). It writes the Genos rules to the memory file you choose, after your yes, and gives a first

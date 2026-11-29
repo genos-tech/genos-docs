@@ -9,7 +9,7 @@ You get: a milestone with a goal, an order of work and 3 to 10 tasks wired with 
 
 ## Input
 - The goal, in the person's words. If it is one line, ask one question for the result that would make it a success. Never ask for tasks: you write them.
-- The project: ask only if two match. Never create a project: if none fits, say so and ask.
+- The project: ask only if two match. Never create a project: if none fits, say so and ask. If there is no project at all, say to create the first one in the Genos app (Tasks > New Project) and then run `/genos:plan-project` again, and stop.
 - A due date only if they give one.
 
 ## Steps
