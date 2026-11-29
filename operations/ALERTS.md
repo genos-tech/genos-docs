@@ -264,9 +264,18 @@ It prints how many active public skills it scanned and the ids that would be
 held (no names or text). `--apply` holds them as a publish does: nobody but the
 author reads or runs them, the author is told and you get one alert per skill.
 Read each with `--show` and decide as above. A version you restored is never
-held again. Official skills are not held, and only the newest version is judged,
-not an older one an install is pinned to. Both lines raise an unlisted-command
+held again. Official skills are not held. Both lines raise an unlisted-command
 alert.
+
+**Older pinned versions** (MIP-2654). An install runs the version it is pinned
+to, so the rescan also lists, as `<skill-id> version <n>`, each older public
+version with at least one install that today's patterns flag. Nothing holds
+these, with `--apply` too, and they are listed again on the next rescan until no
+install is pinned to them. `--show` prints the published text only; the older
+text is `GET /api/v2/skills/<skill-id>/versions/<n>/`, signed in, while the skill
+is active. To stop it you take down or restrict the whole skill, newest version
+included. A retried answer can also reuse an older version that nobody is pinned
+to; the rescan does not look at those.
 
 ---
 
