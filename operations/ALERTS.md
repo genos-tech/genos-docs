@@ -251,6 +251,23 @@ many exist; if it is 0, make one before an incident.
 4. **Many at once, or you cannot decide yet:** `GENOS_SKILLS_PUBLIC=false` hides
    every public skill (not copies) until you set it back.
 
+**After the scan patterns change** (MIP-2647). A version is scanned when it is
+published, so skills already listed keep their old result. Once the deploy is
+live, scan them again, dry run first:
+
+```bash
+railway ssh --service backend-django "python manage.py skills_moderate --rescan"
+railway ssh --service backend-django "python manage.py skills_moderate --rescan --apply"
+```
+
+It prints how many active public skills it scanned and the ids that would be
+held (no names or text). `--apply` holds them as a publish does: nobody but the
+author reads or runs them, the author is told and you get one alert per skill.
+Read each with `--show` and decide as above. A version you restored is never
+held again. Official skills are not held, and only the newest version is judged,
+not an older one an install is pinned to. Both lines raise an unlisted-command
+alert.
+
 ---
 
 ## Operator ran a command outside the allowlist
