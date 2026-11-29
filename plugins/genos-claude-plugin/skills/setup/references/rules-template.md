@@ -12,7 +12,7 @@ students and hiring. Several can apply. Add-ons sit inside the same markers (see
 ## Core block (everyone)
 
 ```text
-<!-- genos-rules:begin v3 (written by /genos:setup; edit freely, setup shows changes before it replaces this block) -->
+<!-- genos-rules:begin v4 (written by /genos:setup; edit freely, setup shows changes before it replaces this block) -->
 ## Genos: where my work is tracked
 I track my work in Genos through its connector (the Genos tools). When no Genos tools are connected, ignore this section.
 
@@ -48,6 +48,7 @@ Ask me first before deleting, sharing, adding or removing people, changing other
 ```text
 ### Genos: software work
 - A task id in a branch name closes the task when the branch merges: put it only on the task's last pull request; earlier ones name the task in their title. Never rename the branch of an open pull request.
+- A linked pull request closes its task when it merges: write `Part of <task id>` (such as Part of PRJ-42) in the description of an earlier or partial one, so the task stays open.
 - Link each pull request to its task (add_task_delivery) and comment the link with how it was verified and what it does not cover.
 - Draft means do not merge yet; ready for review means safe to merge in the order given. When you report a pull request, say "merge now: yes" or "no", with its link and the reason.
 - Never call anything ready while a required check fails: fix it, or say plainly it is red.

@@ -143,9 +143,11 @@ Each repo's hook signs with **its own secret** (MIP-618), so a leaked secret for
 
 ### 4.1 Auto-close on PR merge — opt-in
 
-A task only auto-closes if **its assignee** has `auto_close_on_pr_merge=True` (toggle in Settings → Tasks). Default off. The reporter's preference is ignored — the assignee owns the "done" decision.
+A task only auto-closes if **its assignee** has `auto_close_on_pr_merge=True` (toggle in Settings → Tasks). On by default for new accounts (MIP-2340); older accounts keep their stored value. The reporter's preference is ignored — the assignee owns the "done" decision.
 
 A PR's branch can contain multiple display IDs (`feature/GEN-42-and-GEN-99`) — each matched task is evaluated independently against its own assignee's setting. Tasks already in `DONE_STATUSES` are skipped (no clobber on webhook replays or post-merge hotfix re-merges).
+
+**A linked PR closes the task unless it says "Part of" (MIP-2055).** A PR linked to a task, by its branch name or by `add_task_delivery`, closes the task when it merges (subject to the rules in this section). `Part of PRJ-42` in the PR's title or description keeps that task open: use it on an earlier or partial PR, when more work remains. `Closes PRJ-42` closes a task like a branch id, and `Part of` wins when both name the same task. A `Part of` PR that is still open holds the close like any other open PR.
 
 **Every PR must merge (MIP-710).** A task delivered by several PRs (api + frontend + docs) closes when the **last** one merges, not the first. On each merge, `_other_open_prs` reads the task's `TaskDelivery` rows; any other PR still `open` (drafts included) holds the close, and the merge is logged and left at that. Only `open` holds it: a PR closed without merging was abandoned, a branch-only link has no PR to wait on, and an `unknown` row was never read — holding on any of them would pin the task open with nothing left to merge. The merging PR is excluded by URL, so it never holds itself even if its own row's state sync failed.
 
