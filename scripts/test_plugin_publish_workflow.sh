@@ -48,6 +48,26 @@ git -C "$T/public" -c user.email=t@t -c user.name=t commit -q -m staged
 bash scripts/plugin_publish_stage.sh "$T/public"
 bash scripts/plugin_publish_summary.sh "$T/public" > "$T/same.md" 2>&1
 check "summary says no change when the public repo matches" grep -q 'No change' "$T/same.md"
+# A same-size edit with the same timestamp must still be copied (MIP-2669). Work on a copy of the sources.
+mkdir -p "$T/src" "$T/public2"
+cp -r scripts skills plugins plugin-release "$T/src/"
+cd "$T/src"
+bash scripts/plugin_publish_stage.sh "$T/public2"
+src_manifest=plugins/genos-claude-plugin/.claude-plugin/plugin.json
+pub_manifest="$T/public2/plugins/genos/.claude-plugin/plugin.json"
+# Give the published copy another version of the same length, and both files one timestamp.
+sed -E 's/("version": *"[0-9.]*)([0-9])"/\1X"/' "$src_manifest" > "$pub_manifest"
+touch -t 202601010000 "$src_manifest" "$pub_manifest"
+check "fixture: same size, same mtime, different content" bash -c "[ \$(wc -c < '$src_manifest') -eq \$(wc -c < '$pub_manifest') ] && [ ! '$src_manifest' -nt '$pub_manifest' ] && [ ! '$pub_manifest' -nt '$src_manifest' ] && ! cmp -s '$src_manifest' '$pub_manifest'"
+cp "$pub_manifest" "$T/old.json"
+check "stage runs over the stale copy" bash scripts/plugin_publish_stage.sh "$T/public2"
+check "the same-size, same-mtime plugin.json was copied" cmp "$src_manifest" "$pub_manifest"
+# If the copy is ever skipped again, stage must fail: an rsync that copies nothing stands in for that.
+cp "$T/old.json" "$pub_manifest"
+mkdir -p "$T/shim"; printf '#!/bin/sh\nexit 0\n' > "$T/shim/rsync"; chmod +x "$T/shim/rsync"
+check "stage fails when a staged version differs from the source" bash -c "! PATH='$T/shim':\$PATH bash scripts/plugin_publish_stage.sh '$T/public2' > '$T/skip.log' 2>&1 && grep -q 'staged version differs' '$T/skip.log'"
+cd "$R"
+
 check "stage refuses a missing directory" bash -c "! bash scripts/plugin_publish_stage.sh '$T/nope'"
 
 echo "$pass passed, $failn failed"; [ $failn -eq 0 ]

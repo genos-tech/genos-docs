@@ -3,6 +3,7 @@
 #   plugin_publish_gate.sh ref <github.ref>
 #   plugin_publish_gate.sh stale <check-command...>      (runs the staleness check)
 #   plugin_publish_gate.sh version <src-plugin-dir> <public-plugin-dir>
+#   plugin_publish_gate.sh staged <src-plugin.json> <staged-plugin.json>   (same version after the copy)
 #   plugin_publish_gate.sh marketplace <marketplace.json> <name> <plugin.json>   (list the plugin, set its version)
 # Every error path exits non-zero; nothing here may print a token.
 set -euo pipefail
@@ -44,6 +45,14 @@ cmd_version() {
     echo "Version ${old:-none} -> ${new}: ok."
 }
 
+cmd_staged() {
+    local want got
+    want=$(jq -r '.version // empty' "$1") || fail "unreadable plugin.json" "jq could not read $1."
+    [ -n "$want" ] || fail "no plugin version" "$1 has no version."
+    got=$(jq -r '.version // empty' "$2") || fail "unreadable plugin.json" "jq could not read $2."
+    [ "$got" = "$want" ] || fail "staged version differs" "$2 has version '${got}' but $1 has '${want}'. The copy is incomplete."
+}
+
 cmd_marketplace() {
     local mp=$1 name=$2 manifest=$3 version desc
     [ -f "$mp" ] || fail "no marketplace" "$mp does not exist."
@@ -66,6 +75,7 @@ case "$sub" in
     ref) cmd_ref "$@" ;;
     stale) cmd_stale "$@" ;;
     version) cmd_version "$@" ;;
+    staged) cmd_staged "$@" ;;
     marketplace) cmd_marketplace "$@" ;;
-    *) echo "usage: $0 ref|stale|version|marketplace ..." >&2; exit 2 ;;
+    *) echo "usage: $0 ref|stale|version|staged|marketplace ..." >&2; exit 2 ;;
 esac
