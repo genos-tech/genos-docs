@@ -28,7 +28,10 @@ pressed merge.
    before the PR. Lint and format run on the changed files.
 4. The PR is **draft** until CI is green, then marked ready. Draft means "do
    not merge yet". The body says what was wrong, the fix, how it was verified,
-   what was not verified, and merge advice.
+   what was not verified, and merge advice. In the four private repos (sockets,
+   collab, platform, docs) a draft starts no CI job, to stay inside the
+   included Actions minutes: finish and test locally, mark ready to start CI,
+   and merge only when it is green; a red PR goes back to draft.
 5. Before it is marked ready, `main` is merged into the branch and CI runs on
    that result.
 6. Ken merges (or a delegated agent, §1). Production deploys from `main` on Railway. A migration is
