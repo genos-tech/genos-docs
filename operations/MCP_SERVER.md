@@ -2661,6 +2661,16 @@ uninstalled (`origin/services/skills/defaults.py`). A run of a skill that is not
 (`/workspace?settings=spotlight&skills=team|hub`). Installs that Genos makes itself do not move the Hub's
 install count.
 
+**Listing a team skill changes nothing for the teammates who had it (MIP-2679).** An install made while
+the skill was shared with the member in its team (installed before it went public, or while its first
+review lasted) keeps the version it is on, older than the first public one included, and the author stays
+a teammate: no confirmation card and no outside-author limits, for later updates too. It lasts while the
+member and the author are both on that team and the skill is not made private (`SkillInstall.from_team`),
+and only when it is run or copied in that team: in another team it is a public skill like any other.
+A new install made after the listing, by a teammate too, gets the public rules. Holds, reports,
+takedowns and `GENOS_SKILLS_PUBLIC=false` stop these installs like any other. Installs of a skill already
+listed before this shipped are not marked.
+
 **Access is the app's.** Every rule comes from the functions the REST API and the `/name` run use
 (`origin/services/skills/mcp.py` calls `service.get_readable`, `run.runnable` and `run.resolve`): a
 private, unpublished, taken-down or other-team skill is the same "not found" as a missing one, a
