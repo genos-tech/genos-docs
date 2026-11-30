@@ -51,7 +51,68 @@ On Docker Desktop (the Ubuntu desktop machine) a container cannot be reached on 
 container, so `run.sh` targets the API by its container name; `stack.sh` publishes `127.0.0.1:18890` for
 curl from the host.
 
-## Scenarios (`locustfile.py`)
+## Production size, realtime, and a realistic workspace (MIP-2736)
+
+The MIP-632 baseline below ran on an **uncapped** container on a 31-core machine, with one channel and no
+history. Its numbers are not what production would do. The stack now starts at production size by default:
+
+| Part | Setting | Where it comes from |
+| --- | --- | --- |
+| API container | `--cpus 0.5 --memory 1g` (`LOADTEST_API_CPUS`, `LOADTEST_API_MEM`; `0` = uncapped) | backend-django on Railway (`genos-platform/.railway/railway.ts`) |
+| gunicorn | 1 worker x 8 threads, `--max-requests 300` + jitter 100 (`GUNICORN_MAX_REQUESTS`) | `genos-api/Dockerfile` |
+| sockets, collab | `--cpus 0.5 --memory 500m` (`LOADTEST_RT_CPUS`, `LOADTEST_RT_MEM`), started with `LOADTEST_REALTIME=1` | the same file |
+| DB timeouts | the web process gets `statement_timeout` like production (genos-api #1457, once merged) | |
+
+`LOADTEST_REALTIME=1 ./stack.sh up` also starts `genos-sockets` and `genos-collab` next to the API (one network
+namespace, so they reach the API and Postgres on `127.0.0.1`), turns on the API's pushes to them, and lifts their
+per-user and per-IP connection limits (a load generator is one IP). Postgres and Locust are not capped: in
+production the database is a separate service. `./stack.sh stats` prints CPU and memory per container.
+
+Seed knobs (`./stack.sh seed`): `LOADTEST_USERS` (50), `LOADTEST_TASKS` (300), `LOADTEST_CHANNELS` (1; channel 0
+holds everyone, the others a random `LOADTEST_CHANNEL_MEMBERS` = 10), `LOADTEST_MESSAGES` (0 = no history). A
+production-like set is 100 / 3000 / 20 / 10 / 200. `seed.json` lists each user's channels. Documents for the collab
+test come from the seeded tasks (`task-body:<id>`), and the client writes the size you ask for, so no notes are seeded.
+
+## User classes (`LOADTEST_CLASSES`, default `Member SignIn`)
+
+| Class | What it does |
+| --- | --- |
+| `Member` | single endpoints (the table below) |
+| `PageOpen` | a person opening the app: the requests of a real page load, six at a time like a browser, plus one `JOURNEY open app (tasks\|chat)` row with the time until the last one returned. `LOADTEST_ROUTE=tasks\|chat`, `LOADTEST_OPEN_EVERY_S` per user |
+| `IdleTab` | a tab left open: heartbeat every 45 s, `/changes/` and runtime-config every 60 s |
+| `TokenRenewal` | what an open tab re-runs when its access token renews (30 min in life; `LOADTEST_RENEW_EVERY_S` here), see MIP-2719 |
+| `WebSocketUser` | both Socket.IO namespaces, the 60 s heartbeat, and with `LOADTEST_SOCKET_SEND_EVERY_S` a message sent over the socket. Rows: `WS connect /`, `WS connect /v3`, `WS message.send ack`, `WS message.created (send -> a listener)` (one row per listener, so 100 users in a channel is 100 listeners) |
+| `SignIn` | real sign-ins, paced under the throttle |
+
+Shapes: `LOADTEST_SHAPE=Spike` (`LOADTEST_BASE`, `_SPIKE_USERS`, `_SPIKE_AT`, `_SPIKE_RAMP`, `_SPIKE_HOLD`, `_SPIKE_AFTER`) or
+`Soak` (`LOADTEST_SOAK_USERS`, `_SOAK_RAMP`, with `-t 4h`); `-u`/`-r` are then ignored.
+
+Collab: `./collab.sh --docs 20 --editors 2 --size 10240 --edit-every 2000 --hold 60` opens documents with `@hocuspocus/provider`
+and prints connect+sync and editor-to-editor propagation times as JSON, with the collab container's memory before and after
+(memory per open document is the difference over the document count).
+
+### Browser journeys (what `journeys.py` replays)
+
+Measured 2026-11-30 with headless Chrome against the local stack (MIP-2715; the browser driven over the DevTools
+protocol, with auto-attach to the Web Workers, whose requests the page's own network log misses): a reload of `/workspace/tasks`
+sent 45 API requests, `/workspace/chat` 57-66 (10 channels warmed with messages, threads and members), `/workspace/notes` 44,
+an idle tab about 3 a minute. `journeys.py` holds those requests with their query strings. If the app's boot changes
+(MIP-2718, MIP-2720), update that file, or the test measures a page nobody loads any more.
+
+## Smoke runs of the new pieces (2026-11-30, NOT measurements)
+
+Each piece was run once, short, on a Mac that was busy with other work, only to show it works. Do not quote them. The
+real runs are MIP-633, MIP-634 and MIP-636.
+
+| Run | Result |
+| --- | --- |
+| `PageOpen` (tasks), 3 users, 45 s, API at 0.5 vCPU, 1000 tasks, 12 channels x 100 messages | 15 opens, 0 failed requests of 510; `JOURNEY open app` p50 960 ms, max 2.2 s |
+| `WebSocketUser`, 5 users, 40 s, a message every 5 s | 0 failures; connect `/` about 250 ms, `/v3` about 200 ms; send ack and receipt p50 about 72 ms |
+| `TokenRenewal` + `IdleTab`, 4 users, 75 s | 0 failures; `JOURNEY token renewal` p50 330 ms |
+| `Spike` shape, 2 -> 20 -> 2 users | the user count follows the shape |
+| `collab.sh`, 10 documents x 2 editors, 10 KB | connect+sync p50 175 ms, propagation p50 3 ms, collab memory 59 -> 67 MiB |
+
+## Scenarios (`locustfile.py`, class `Member`)
 
 | Scenario | Request | Weight | Notes |
 | --- | --- | --- | --- |
@@ -107,8 +168,8 @@ this is past saturation and latency is queueing: all p50 1200, p95 2900, p99 360
   above.
 - Search is the keyword lane over 300 documents written without vectors; with real chunks and vectors it
   is slower.
-- Not covered here: WebSockets (genos-sockets), collab, AI queues, soak and spike tests. Those are the
-  other tasks of MIP-631.
+- Not covered here: WebSockets (genos-sockets), collab, AI queues, soak and spike tests. The tooling for the first,
+  second, fourth and fifth now exists (see above); the runs are the other tasks of MIP-631.
 
 ### One unexplained stall
 
