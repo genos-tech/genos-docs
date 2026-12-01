@@ -112,6 +112,22 @@ real runs are MIP-633, MIP-634 and MIP-636.
 | `Spike` shape, 2 -> 20 -> 2 users | the user count follows the shape |
 | `collab.sh`, 10 documents x 2 editors, 10 KB | connect+sync p50 175 ms, propagation p50 3 ms, collab memory 59 -> 67 MiB |
 
+## First runs at production size, 2026-12-01 (MIP-633)
+
+Full numbers, caveats and the commands: the task note "Findings: API ceiling and app-open burst on the production-sized stack
+(MIP-633) 2026-12-01" on MIP-633. In short, on a Mac (so probably faster than Railway's 0.5 vCPU), one run each, `PageOpen` (tasks route):
+
+| Question | Answer |
+| --- | --- |
+| What limits the API? | CPU. The container sits at its 0.5 vCPU cap from about 30 users opening the app every 20 s (about 50 req/s). Sockets and collab stay at 0% CPU. |
+| Does it fail? | No: 0 failed requests in about 60,000. It gets slower: mean request 115 ms at 4 users, 300 ms at 12-16, 680 ms at 40. |
+| Do more workers help? | No. At 0.5 vCPU, 2x4 and 2x8 were slower than 1x8 (mean app open 5.7 s and 7.0 s against 3.7 s at 40 users; 2x8 p95 19 s with a 16 ms database round trip) and use more memory. |
+| What does a burst of app opens cost (1x8)? | 25 opens in 10 s: p50 0.9 s, p95 1.7 s (2.1 s and 6.1 s with 16 ms per query). 50 in 10 s: p50 9 s, p95 11 s (10 s and 15 s). |
+| Which endpoint is the problem? | None: all are slowed alike by the queue. The levers are fewer requests per page open and a lower fixed cost per request. |
+
+`stack.sh delay <ms>` adds a database round trip like production's (about 16 ms a query against 0.5 ms locally). The numbers
+need the production `cpu_ms` per route to be turned into a statement about Railway.
+
 ## Scenarios (`locustfile.py`, class `Member`)
 
 | Scenario | Request | Weight | Notes |
