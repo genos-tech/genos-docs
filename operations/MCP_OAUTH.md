@@ -164,6 +164,12 @@ enforces them exactly as for a key (per tool, see `MCP_SERVER.md` §5.2). Plan r
 is the key's: **Core and above** (Free is refused), refused at consent (403 `plan_required`) and again
 at the MCP endpoint on every call.
 
+`offline_access` (MIP-2786) is also listed in `scopes_supported` and accepted, because ChatGPT asks
+servers to advertise it. It is **not a permission**: it opens no tool, is not a line on the consent
+page, and the member cannot add or remove it. When a client asks for it, the token's `scope` carries it
+(so a refresh that repeats it works). A refresh token is issued whether or not it is asked for, and
+lifetime, rotation and revocation are the same.
+
 ## 5. Security properties, and why each exists
 
 ### 5.1 PKCE with S256 only, checked before the person is asked
@@ -353,10 +359,10 @@ implicit and password grants are off; a token never travels in a URL.
 - **Open follow-ups:** MIP-1104 (prune client rows nobody used, both registered and
   metadata-document, plus a global daily registration cap; today only the per-address
   `20/hour` limit bounds registration); scope names other than the three `mcp:*` ones are
-  refused (a client that adds `openid`, `email`, `profile` or `offline_access` on its
-  own would fail at authorize). MIP-1080 watched for it: neither claude.ai nor ChatGPT added one
-  in any probe run, and a real claude.ai connection (2026-11-07) worked
-  ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) §4); a test pins the refusal.
+  refused (a client that adds `openid`, `email` or `profile` on its own would fail at
+  authorize). `offline_access` is accepted since MIP-2786. MIP-1080 watched for it: neither claude.ai
+  nor ChatGPT added one in any probe run, and a real claude.ai connection (2026-11-07) worked
+  ([`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md) §4).
 - **A refresh after a bare revoke still issues a token**; the MCP endpoint refuses
   it (`connection_revoked`), so it is useless, not harmful.
 - **Not in the log:** an unknown token, junk and a session JWT presented to MCP.

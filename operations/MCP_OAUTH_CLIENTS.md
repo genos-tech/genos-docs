@@ -59,7 +59,7 @@ comment deleted through it, one `mcp.destructive` event with the tool and ids on
   `scopes_supported`. Genos sends no hint, so Claude asks for **all three** (`mcp:read`,
   `mcp:write`, `mcp:destructive`); the consent page shows what was asked and **deleting starts
   unticked**. It appended `offline_access` **only** in the runs where the metadata listed it,
-  and Genos does not list it.
+  and since MIP-2786 Genos lists it (not yet re-tried with a real client).
 - **PKCE** `S256`, `prompt=consent` on authorize. No `Origin` header on any request.
 - **First contact.** An unauthenticated `initialize` (protocol `2025-11-25`, user agent
   `python-httpx`), then the metadata, then the sign-in. After sign-in it speaks protocol
@@ -129,9 +129,9 @@ way for someone without a paid plan.
 
 - **Scope names.** Genos refuses a request naming a scope it does not know (`invalid_scope`).
   Neither client has added `openid` or `offline_access` on its own in any run; both ask for
-  whatever `scopes_supported` lists, which is what Genos advertises. This stays pinned in
-  `test_mcp_oauth_real_clients.py` and `test_offline_access_is_refused_today`: if a client ever
-  starts adding one, accept-and-drop it.
+  whatever `scopes_supported` lists, which is what Genos advertises. Since MIP-2786 that includes
+  `offline_access` (accepted, no permission; pinned in `test_mcp_oauth_real_clients.py`), so both
+  clients will start asking for it. Connect each once after the deploy to confirm.
 - **CIMD.** Not a switch to flip: both clients' documents fail Genos's registration policy.
   Enabling it would need code (accepting `jwt-bearer` or `private_key_jwt` clients), and a
   decision on fetching documents from addresses a stranger names.
