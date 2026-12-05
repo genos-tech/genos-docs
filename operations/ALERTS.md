@@ -37,6 +37,11 @@ everything below runs on what was already paid for.
    "Run failed" email. It covers whatever would stop Railway from telling
    anyone, including Railway itself being down.
 
+GitHub drops most of its own schedule: the workflow ran a few times a day,
+not 144. A Cloudflare Worker cron (`genos-platform/tools/uptime-dispatch`)
+starts it every 10 minutes through `workflow_dispatch`, **once deployed**
+(steps in its README). The workflow's own `schedule` stays as a fallback.
+
 The two watch each other. The probe asks genos-api's
 `/api/v2/health/alerting/` whether the tick is sending, and fails if it isn't.
 Each of those calls is also the probe's heartbeat, and the tick mails if the
@@ -386,6 +391,10 @@ Causes seen so far:
 called `/api/v2/health/alerting/` with the right token for two hours. In
 genos-frontend's **Actions** tab, open the `uptime` workflow:
 
+- **No `workflow_dispatch` runs in the last 10 minutes** (only if the Worker
+  is deployed): open the `genos-uptime-dispatch` Worker's logs in Cloudflare.
+  `GitHub answered 401` means its token expired or was revoked; make a new one
+  (the Worker's README, "New token"). Select **Run workflow** once meanwhile.
 - **"This scheduled workflow is disabled"**: GitHub turned it off after 60
   days without a commit to the repo. Select **Enable workflow**, then **Run
   workflow** once.
