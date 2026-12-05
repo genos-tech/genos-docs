@@ -88,7 +88,7 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 108 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 38 | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects |
+| `/api/public/v1/mcp/core` | 41 (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
@@ -2643,7 +2643,9 @@ their team. Three MCP-only reads let a connected app use them. With `GENOS_SKILL
 listed anywhere and a call is answered as for a name nobody published; the counts of §3 (104 and 106)
 are what a client is offered with the switch off, and the three are **3 more reads** (109) with it on
 (`McpTool.setting`, pinned in `test_mcp_tool_counts.py`). They are on the full URL and the new
-`/api/public/v1/mcp/skills` URL, not on `core`.
+`/api/public/v1/mcp/skills` URL, and on `core` (MIP-2789, reversing MIP-2049; before it they were
+not). While `GENOS_SKILLS` is on the server `instructions` end with one sentence telling the client to
+look up a `/name` or a Genos routine with `list_my_skills` and follow `run_skill`.
 
 | Tool | What it does |
 |---|---|

@@ -45,8 +45,8 @@ address shown under Settings > Developer > Connect your AI, exactly: the whole p
 string. Sign in to Genos when asked, choose the team and what Claude may do, and press **Allow**.
 
 **ChatGPT:** see [`../operations/MCP_OAUTH_CLIENTS.md`](../operations/MCP_OAUTH_CLIENTS.md) (verified by probe
-only so far). ChatGPT has no skills; it gets the core rules and the prompts `catch_me_up` and `plan_my_day` from
-the connector.
+only so far). These plugin skills are not installed in ChatGPT; it gets the core rules, the prompts `catch_me_up` and
+`plan_my_day`, and the member's saved Genos skills (`list_my_skills`, `run_skill`) from the connector.
 
 The core address has the tools for day-to-day work. Pull request tools are on `.../api/public/v1/mcp/github`, and
 the undo and unread tools on `/mcp/tasks`, `/mcp/notes` and `/mcp/me`. Each extra address is one more connected app

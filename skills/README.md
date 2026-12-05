@@ -217,7 +217,7 @@ after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace ne
   collide with your own skills. Copy folders into `~/.claude/skills/` (every project) or a project's
   `.claude/skills/`, or zip one folder (the folder itself at the top, containing `SKILL.md`) and add it under
   Settings, Skills.
-- **ChatGPT:** has no skills. The connector gives it the core rules and the prompts `catch_me_up` and `plan_my_day`.
+- **ChatGPT:** these plugin skills are not installed there. The connector gives it the core rules, the prompts `catch_me_up` and `plan_my_day`, and the skills saved in Genos through `list_my_skills` and `run_skill` (on `core`).
 - Connect the Genos connector first; a skill only helps when the tools are there.
 
 ## Adding a skill
