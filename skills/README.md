@@ -59,6 +59,8 @@ has it and is skipped.
 | `/genos:dashboard-page` | The starter for a dashboard made by a skill: reads your tasks (or a project or milestone) and answers with the data a dashboard schedule draws | Nothing |
 | `/genos:unread-summary` | Unread messages by chat and thread with a gist each, then what to read first, ranked by what it asks of you, all linked | Nothing |
 | `/genos:comments-waiting-on-me` | Task and milestone comments you have not answered, ranked by urgency, with what each needs from you and a link | Nothing |
+| `/genos:write-summary` | The recent part of the conversation as one note: discussed, decided, done, open, links | One note |
+| `/genos:write-html-summary` | The same summary as one visual HTML page | One HTML note |
 
 ### Plugin `genos-engineering`: software engineers
 

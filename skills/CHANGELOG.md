@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `write-summary` and `write-html-summary` (2026-12-05, MIP-2749; `genos` 0.8.8, not published yet)
+Changed: two new general skills. Each saves a summary of the recent part of the conversation: one as a note, one as an HTML page. Words after the command set the focus; without them it takes what is new since the last summary, or the latest topic. Core rules changed: no. Real situation: the owner often asks the assistant to write down what was just discussed. Not verified: no fresh-session run of either skill yet.
+
 ## Polish after fresh-user runs 4 and 5: named skills first, link forms, reopen, decisions, Backlog, casual bug reports (2026-11-29, MIP-2678; `genos` 0.8.7, not published yet)
 Changed: the rules block `/genos:setup` writes is now `v6`. A named skill is run first (said at the top; "or get_my_briefing first" is gone). Inside Genos text a link is the chip (`link_md`), in a reply outside Genos the web link (`url_md`) when the result has one, with a wrong/right example; repeat mentions, table cells and the closing question are linked too. Work sent back also gets the approach and a true title. Every decision line, the person's own too, has why and what was considered ("owner gave no reason"); a decision kept on a milestone is also linked from its task; unseen choices are listed and the note updated before Closed. Once a Backlog parent exists every parentless task moves into it. Core block 30 lines before and after (25 without blanks), 693 to 765 words (markers counted).
 Skills: the link guardrail of `catchup`, `record-decision`, `create-task`, `plan-project`, `handoff`, `wrapup` and `file-bug` names `url_md`; `plan-project` reads blockers back as links; `create-task` and `file-bug` trigger on casual bug reports; shared decision record, task body and task relations changed, so every plugin's version goes up by one.
