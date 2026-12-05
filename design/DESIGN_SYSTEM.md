@@ -171,6 +171,24 @@ Phone width and Arabic (right-to-left) were checked by screenshot:
 ![Phone, 390px](img/phone.jpg)
 ![Arabic, right-to-left](img/rtl.jpg)
 
+## Loading feedback
+
+A click or a wait never leaves the screen unchanged. Pick by what the person
+is looking at:
+
+| Moment | Feedback |
+| --- | --- |
+| A button or row was clicked | That control's own `loading` (or a small spinner in the row), disabled until the result is on screen. It answers at once. |
+| A list or card is filling | Its frame at once, with `SkeletonRows` or `SkeletonLines` |
+| A pane, dialog or page is loading | `Spinner` or the pulsing dots, with a caption |
+| A wait with no visible control (team switch, a lazy dialog's first download, a menu item that fetches) | The top progress bar: `trackPending()` |
+| A full-screen transition | `InitialLoad` / `LoadingIndicator` |
+
+Everything except the clicked control waits 150 ms before it shows, so a fast
+action never flashes. Reduced motion gets a slow fade instead of movement.
+Announce the wait (`role="status"`, `role="progressbar"` or `aria-busy`). A
+failure always ends the wait, with a toast or an inline error.
+
 ## Narrow screens and text size (MIP-1851)
 
 A phone at 200% text size gives a layout about 195 CSS px wide (a 390 px
