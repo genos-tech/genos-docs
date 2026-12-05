@@ -2,7 +2,7 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
-## `setup` no longer says ChatGPT has no skills (2026-12-05, MIP-2807; `genos` 0.8.8, not published yet)
+## `setup` no longer says ChatGPT has no skills (2026-12-05, MIP-2807; `genos` 0.8.9, not published yet: 0.8.8 was released the same day)
 Changed: for ChatGPT, `/genos:setup`'s no-files path now says the plugin's skills are not there and the skills saved in Genos run through `list_my_skills` and `run_skill`. Core rules changed: no. Real situation: those two tools and `get_skill` are now on the connector's core address, so the old sentence was false. Not verified: no run of this text in ChatGPT.
 
 ## Agents check what changed before they act, close or report (2026-12-05, MIP-2801; `genos` 0.8.8, not published yet; `genos-engineering` 0.1.7)
