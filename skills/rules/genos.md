@@ -13,7 +13,11 @@ rules that `/genos:setup` writes to a person's memory file are in `skills/genos/
 <!-- genos-core-rules:begin (keep in step with the Genos connector: see skills/README.md, "Improving a skill") -->
 Working rules. Search (`search_workspace`) before you create a task or a note: a duplicate is
 worse than a missing one. Work to do goes in a task, what happened in a comment, anything worth
-finding again in a note; separate work gets a new task, not a wider one. Every decision, the
+finding again in a note; separate work gets a new task, not a wider one. Before you work on a
+task or milestone, and again before you close or report it, check what changed since you last
+looked: the few latest entries of `get_task_history`, or `get_progress_history` with `since`.
+People and other AI apps change the same work. Read only what a new entry points to (the comment,
+the decision, the edited description). Every decision, the
 user's or yours, gets its own note titled "Decision: ..." with the reason, who decided and the
 date; update an existing one instead of writing a second. When you finish work, leave one
 comment: ready or not, what was done, what is left. Editing a description or a note replaces the
