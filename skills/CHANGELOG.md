@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `setup` no longer says ChatGPT has no skills (2026-12-05, MIP-2807; `genos` 0.8.8, not published yet)
+Changed: for ChatGPT, `/genos:setup`'s no-files path now says the plugin's skills are not there and the skills saved in Genos run through `list_my_skills` and `run_skill`. Core rules changed: no. Real situation: those two tools and `get_skill` are now on the connector's core address, so the old sentence was false. Not verified: no run of this text in ChatGPT.
+
 ## Agents check what changed before they act, close or report (2026-12-05, MIP-2801; `genos` 0.8.8, not published yet; `genos-engineering` 0.1.7)
 Changed: one rule, added to the core block (`rules/genos.md`) and to the block `/genos:setup` writes (now `v7`, under "Reading"): before work on a task or milestone, and again before closing or reporting it, check the few latest history entries and read only what a new one points to. `start-task`, `catchup`, `wrapup`, `handoff` and `ready-to-merge` have the step where they act on a task. Core rules changed: yes. Real situation: an agent read many tasks but never their history, so a change made by the person in the app, or by another AI app, could be missed. The rule names `get_progress_history`, which the `core` address starts to list with the genos-api change: deploy that before publishing the plugin. **Not verified:** no fresh-session run with this text. People who already ran `/genos:setup` get the line by running it again. In the app, `handoff` gets its step when the official catalog is rebuilt from the release; the hand-written in-app `wrapup` did not change.
 
