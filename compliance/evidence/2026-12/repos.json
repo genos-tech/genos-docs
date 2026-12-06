@@ -1,0 +1,570 @@
+{
+  "org": {
+    "members": {
+      "collected": true,
+      "value": {
+        "count": 1,
+        "owners": [
+          "kentarokamiyajp"
+        ]
+      }
+    },
+    "plan_and_two_factor": {
+      "collected": true,
+      "value": {
+        "plan": "free",
+        "two_factor_required": false
+      }
+    },
+    "two_factor_flag_note": null
+  },
+  "repos": [
+    {
+      "branch_protection": {
+        "collected": true,
+        "value": {
+          "protected": false
+        }
+      },
+      "codeql_default_setup": {
+        "collected": true,
+        "value": "not-configured"
+      },
+      "codeql_open_alerts": {
+        "collected": true,
+        "value": {
+          "error": 39,
+          "total_listed": 41,
+          "warning": 2
+        }
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-api",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": "enabled",
+          "push_protection": "enabled",
+          "secret_scanning": "enabled",
+          "visibility": "public"
+        }
+      },
+      "rulesets": {
+        "collected": true,
+        "value": [
+          {
+            "bypass_actor_count": 1,
+            "enforcement": "active",
+            "name": "genos-branch-rule",
+            "required_checks": [
+              "backend-django (required-first)",
+              "gitleaks (required)",
+              "migration-leaf",
+              "pip-audit (required)"
+            ],
+            "rules": [
+              "deletion",
+              "non_fast_forward",
+              "pull_request",
+              "required_status_checks"
+            ]
+          }
+        ]
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "CI": {
+            "audit_jobs": [
+              {
+                "conclusion": "success",
+                "name": "pip-audit (required)"
+              }
+            ],
+            "conclusion": "success",
+            "finished": "2026-12-06T13:21:13Z",
+            "url": "https://github.com/genos-tech/genos-api/actions/runs/47653954456"
+          },
+          "CodeQL": {
+            "conclusion": "success",
+            "finished": "2026-12-06T14:10:20Z",
+            "url": "https://github.com/genos-tech/genos-api/actions/runs/47658869698"
+          },
+          "SBOM": {
+            "conclusion": "success",
+            "finished": "2026-12-06T14:15:49Z",
+            "url": "https://github.com/genos-tech/genos-api/actions/runs/47659762462"
+          },
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T14:15:38Z",
+            "url": "https://github.com/genos-tech/genos-api/actions/runs/47659762459"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": true,
+        "value": {
+          "protected": false
+        }
+      },
+      "codeql_default_setup": {
+        "collected": true,
+        "value": "not-configured"
+      },
+      "codeql_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 4,
+          "warning": 4
+        }
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-frontend",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": "enabled",
+          "push_protection": "enabled",
+          "secret_scanning": "enabled",
+          "visibility": "public"
+        }
+      },
+      "rulesets": {
+        "collected": true,
+        "value": [
+          {
+            "bypass_actor_count": 1,
+            "enforcement": "active",
+            "name": "genos-branch-rule",
+            "required_checks": [
+              "frontend-build (required)",
+              "frontend-test (required-first)",
+              "gitleaks (required)",
+              "npm audit (required)"
+            ],
+            "rules": [
+              "deletion",
+              "non_fast_forward",
+              "pull_request",
+              "required_status_checks"
+            ]
+          }
+        ]
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "CI": {
+            "audit_jobs": [
+              {
+                "conclusion": "success",
+                "name": "npm audit (required)"
+              }
+            ],
+            "conclusion": "success",
+            "finished": "2026-12-06T14:02:24Z",
+            "url": "https://github.com/genos-tech/genos-frontend/actions/runs/47655909215"
+          },
+          "CodeQL": {
+            "conclusion": "success",
+            "finished": "2026-12-06T13:40:09Z",
+            "url": "https://github.com/genos-tech/genos-frontend/actions/runs/47655909202"
+          },
+          "SBOM": {
+            "conclusion": "success",
+            "finished": "2026-12-06T13:36:15Z",
+            "url": "https://github.com/genos-tech/genos-frontend/actions/runs/47655909172"
+          },
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T13:36:09Z",
+            "url": "https://github.com/genos-tech/genos-frontend/actions/runs/47655909176"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_default_setup": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_open_alerts": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-sockets",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": null,
+          "push_protection": null,
+          "secret_scanning": null,
+          "visibility": "private"
+        }
+      },
+      "rulesets": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "CI": {
+            "audit_jobs": [
+              {
+                "conclusion": "success",
+                "name": "pip-audit (required)"
+              }
+            ],
+            "conclusion": "success",
+            "finished": "2026-12-06T11:46:56Z",
+            "url": "https://github.com/genos-tech/genos-sockets/actions/runs/47645582242"
+          },
+          "SBOM": {
+            "conclusion": "success",
+            "finished": "2026-12-06T11:46:39Z",
+            "url": "https://github.com/genos-tech/genos-sockets/actions/runs/47645582244"
+          },
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T11:46:30Z",
+            "url": "https://github.com/genos-tech/genos-sockets/actions/runs/47645582256"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_default_setup": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_open_alerts": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-collab",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": null,
+          "push_protection": null,
+          "secret_scanning": null,
+          "visibility": "private"
+        }
+      },
+      "rulesets": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "CI": {
+            "audit_jobs": [
+              {
+                "conclusion": "success",
+                "name": "npm audit (report-only)"
+              }
+            ],
+            "conclusion": "success",
+            "finished": "2026-12-06T04:14:55Z",
+            "url": "https://github.com/genos-tech/genos-collab/actions/runs/47607148293"
+          },
+          "SBOM": {
+            "conclusion": "success",
+            "finished": "2026-12-06T04:14:02Z",
+            "url": "https://github.com/genos-tech/genos-collab/actions/runs/47607148228"
+          },
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T04:13:51Z",
+            "url": "https://github.com/genos-tech/genos-collab/actions/runs/47607148263"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_default_setup": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_open_alerts": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-platform",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": null,
+          "push_protection": null,
+          "secret_scanning": null,
+          "visibility": "private"
+        }
+      },
+      "rulesets": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T14:06:38Z",
+            "url": "https://github.com/genos-tech/genos-platform/actions/runs/47658853642"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_default_setup": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "codeql_open_alerts": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-docs",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": null,
+          "push_protection": null,
+          "secret_scanning": null,
+          "visibility": "private"
+        }
+      },
+      "rulesets": {
+        "collected": false,
+        "reason": "HTTP 403",
+        "status": "not collected"
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {
+          "secret-scan": {
+            "conclusion": "success",
+            "finished": "2026-12-06T14:06:30Z",
+            "url": "https://github.com/genos-tech/genos-docs/actions/runs/47658838063"
+          }
+        }
+      }
+    },
+    {
+      "branch_protection": {
+        "collected": true,
+        "value": {
+          "protected": false
+        }
+      },
+      "codeql_default_setup": {
+        "collected": true,
+        "value": "not-configured"
+      },
+      "codeql_open_alerts": {
+        "collected": false,
+        "reason": "HTTP 404",
+        "status": "not collected"
+      },
+      "collaborators": {
+        "collected": true,
+        "value": [
+          {
+            "login": "kentarokamiyajp",
+            "permission": "admin"
+          }
+        ]
+      },
+      "dependabot_alerts_enabled": {
+        "collected": true,
+        "value": true
+      },
+      "dependabot_open_alerts": {
+        "collected": true,
+        "value": {
+          "total_listed": 0
+        }
+      },
+      "repo": "genos-claude-plugin",
+      "repository": {
+        "collected": true,
+        "value": {
+          "archived": false,
+          "default_branch": "main",
+          "dependabot_security_updates": "disabled",
+          "push_protection": "disabled",
+          "secret_scanning": "disabled",
+          "visibility": "public"
+        }
+      },
+      "rulesets": {
+        "collected": true,
+        "value": []
+      },
+      "workflows_on_default_branch": {
+        "collected": true,
+        "value": {}
+      }
+    }
+  ]
+}

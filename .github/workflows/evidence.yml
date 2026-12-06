@@ -1,0 +1,60 @@
+name: evidence
+
+# Monthly compliance evidence snapshot (MIP-2276). Runs
+# compliance/evidence/collect_evidence.py and proposes the result as a PR that
+# adds compliance/evidence/YYYY-MM/. Counts and settings only: no secrets, no
+# file content, no personal data.
+#
+# No new token: the job uses the workflow's own GITHUB_TOKEN, which can read
+# only this repository, so most sections come out as "not collected" and say
+# so. A login that can read more (the owner's `gh`, see
+# compliance/evidence/README.md) gives the full snapshot. If the repository
+# secret EVIDENCE_GH_TOKEN is ever added (the owner's decision), it is used
+# instead; nothing else changes.
+
+on:
+  schedule:
+    - cron: "17 6 1 * *" # 06:17 UTC on the 1st of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: evidence
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: collect evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Collect
+        env:
+          GH_TOKEN: ${{ secrets.EVIDENCE_GH_TOKEN || github.token }}
+        run: python3 -I compliance/evidence/collect_evidence.py
+
+      - name: Propose the snapshot as a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          month="$(date -u +%Y-%m)"
+          branch="evidence/${month}"
+          git config user.name "genos-evidence-job"
+          git config user.email "evidence-job@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add "compliance/evidence/${month}"
+          if git diff --cached --quiet; then
+            echo "Nothing new to record."
+            exit 0
+          fi
+          git commit -m "Evidence snapshot ${month} (MIP-2276)"
+          git push --force origin "$branch"
+          if ! gh pr create --base main --head "$branch" \
+            --title "Evidence snapshot ${month}" \
+            --body "Monthly evidence job output (counts and settings only). Read compliance/evidence/${month}/SUMMARY.md: a line that says \"not collected\" is a gap, not a pass. Part of MIP-2276."; then
+            echo "::warning::The branch ${branch} is pushed but no PR was opened (allow Actions to create PRs, or open it by hand)."
+          fi
