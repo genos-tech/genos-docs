@@ -48,6 +48,11 @@ for many vendor keys**. Each deploy of backend-django is about a minute of API d
 
 **Crons run once when they deploy.** A keyring rotation deploys every genos-api cron three times.
 
+**A new cron service takes its key variables as references**, never as typed or placeholder text:
+`FIELD_ENCRYPTION_KEYS` and `BLIND_INDEX_KEYS` are `${{backend-django.NAME}}` (see the catalogue for the
+list). A placeholder boots anyway and only fails when the cron reads a user row. `rotate check -e production`
+reports a key variable that is neither a valid key nor a reference.
+
 ### The two keyrings: three rounds
 
 `[old, new]` everywhere (all can read the new key), then `[new, old]` and `rotate_field_keys`, then
