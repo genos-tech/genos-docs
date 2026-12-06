@@ -98,10 +98,22 @@ what the dialog already loads for the other three tabs.
   status. A tag or assignee trigger starts at "Any status", or at the status a
   "custom status is" condition names.
 - **Not drawn:** Genos's own moves (open blocker to Blocked, unblocked to Open, merged pull
-  request to Closed), rules of **other** projects that move tasks into this one, and rules that
-  change no status and move nothing (counted in a line with a link to Automation). A rule that
+  request to Closed), and rules that change no status and move nothing (counted in a line with a
+  link to Automation). A rule that
   sets the status it starts from is listed in that status's card. Restricting moves is a later,
   separate design.
+- **Rules of other projects** (MIP-2670). A rule elsewhere that moves tasks into this project is
+  drawn as a dashed box "Arrives from <project>" in a leftmost column (first on a phone), one box
+  per source project (the sixth source onward share one "N other projects" box), with a dashed rule
+  arrow to the status the task gets: the named custom status, else the default status of the
+  category; a rule that sets no status has no arrow and is named in a line under the diagram. The
+  frontend reads `GET /api/v2/projects/<id>/automation-rules/incoming/` once per open, only where
+  the dialog has the rules (owners and editors). The server lists a rule only when the reader also
+  owns or edits its source project, because that is who can read that project's rules in its own
+  dialog; other sources leave no trace, not even a count. Turned-off rules show only with "Show
+  turned off", these rules get no warnings (their order is the source project's), and the card has
+  no Edit button (the rule is changed in its own project). A failed read hides these boxes and
+  leaves one quiet line.
 - **Warnings** (never blocking), mirrored from the engine: "never runs" (an earlier enabled rule
   covers the same trigger and has no conditions) and "does not run right after" another rule (a
   rule's own change starts no rule). Both mark only what is certain.
