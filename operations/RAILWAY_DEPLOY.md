@@ -24,7 +24,8 @@ End-to-end instructions for deploying every service in this repo to Railway.
 > (see `.railway/README.md` in genos-api). The file is a *named partial*, so an
 > apply can't delete the databases or web services. Every variable is
 > `preserve()`d, so secrets are still set and rotated in Railway as described
-> here.
+> here. **A variable set by hand with `railway variables --set` must also be declared in
+> `railway.ts`, or the next apply deletes it** (MIP-2958).
 
 One Railway project, 23 services (builders as read from the deployment records
 on 2026-11-29; only the frontend uses Nixpacks, on a base pinned in its
