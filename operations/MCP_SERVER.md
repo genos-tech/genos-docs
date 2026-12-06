@@ -130,11 +130,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 110 are offered by default: 108 that no flag gates (84 of the 89 in the agent registry — 48 reads and 36 writes,
-**every write tool the registry has except one**, plus 48 of its 52 reads, a few
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 110 are offered by default: 108 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+**every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 24 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 9 reads and 15 writes, so 57 reads and 51 writes), and the two below. The cut from the
+`search_workspace`) — and 25 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 10 reads and 15 writes, so 57 reads and 51 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -185,7 +185,7 @@ this paragraph and the test's constants together.
 | `get_chat_thread` | The messages of one of your chats, or of one thread in it; pages back with `before` (§3.6) |
 | `list_my_mentions` | Chat messages that @mention you |
 | `list_channel_members` | Who is in one chat. Where a mention group is linked to the chat, a member who came in through it also has `via_groups` |
-| `list_mention_groups` | The team's mention groups (like @design): `group_id`, name, description and member count; `query` narrows by name. Where group links are on for the team (MIP-2941) it also shows your role in each, who may change its members, whether that is locked, and how many places it is linked to; a group's owners also see the places they can open (a place they cannot open is only counted) and who holds a role |
+| `list_mention_groups` | MCP only. The team's mention groups (like @design): `group_id`, name, description and member count; `query` narrows by name. Where group links are on for the team (MIP-2941) it also shows your role in each, who may change its members, whether that is locked, and how many places it is linked to; a group's owners also see the places they can open (a place they cannot open is only counted) and who holds a role |
 | `list_uncompleted_todos` | Your open to-dos, each with any pending reminder |
 | `list_today_todos` | Your to-dos for today, each with any pending reminder |
 | `list_calendars` | Your Google Calendars. **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** every connected Google account's calendars, each tagged with its `account_id`, and an `accounts` list (the address of each); `account` limits it to one |
@@ -498,8 +498,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `manage_sprint` | One tool, an `action`: `create` a sprint (`project_id`, `name`, `start_date`, `end_date`) or `update` one (`sprint_id` and any of `name`, `start_date`, `end_date`). Any project member may use it, viewers included (§3.2) |
 | `delete_sprint` | Delete a sprint; its milestones and their tasks are kept, outside any sprint — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
 | `manage_project` | One tool, an `action`: `create` a project (`name`, `is_private`, `member_ids`; you become the owner) or `update` one (`project_id` and `name` and/or `code`). Owner or editor only to update (§3.2) |
-| `manage_project_members` | One tool, an `action`: `add` a teammate to a project (any member may), `set_role` (`editor` or `viewer`; owner or editor) or `remove` someone else (the owner anyone but themselves, an editor only viewers and guests; `unassign_open_tasks: true` also unassigns their open work in the project; MIP-1371, see [`MEMBER_MANAGEMENT.md`](MEMBER_MANAGEMENT.md)). Needs the key's "can't be undone" opt-in because it changes who has access (§3.3). Where group links are on for the team (MIP-2941), two more actions take a mention group (`group_id` from `list_mention_groups`): `add_group` with `mode` `once` (adds the people the group has now, each as `add` would, and remembers nothing) or `sync` (links the group, so people who join or leave it later get or lose access; the owner or an editor only; `role` `editor` or `viewer`, default `viewer`), and `unlink_group` (`keep_people` true by default). `mode` is never guessed: a call without it changes nothing and says how many people each choice means. Elsewhere those actions answer "not available for this team yet" |
-| `manage_mention_group` | Where group links are on for the team (MIP-2941): an `action`, `set_role` (give a person `owner` or `manager` in a mention group, or `none` to clear it; the group's owners and team admins only; a group keeps an owner) or `set_policy` (`anyone` or `managers`: who may change the group's members; a group linked to a private place stays on `managers`). Needs the key's "can't be undone" opt-in because roles decide who can put people into a group (§3.3) |
+| `manage_project_members` | One tool, an `action`: `add` a teammate to a project (any member may), `set_role` (`editor` or `viewer`; owner or editor) or `remove` someone else (the owner anyone but themselves, an editor only viewers and guests; `unassign_open_tasks: true` also unassigns their open work in the project; MIP-1371, see [`MEMBER_MANAGEMENT.md`](MEMBER_MANAGEMENT.md)). Needs the key's "can't be undone" opt-in because it changes who has access (§3.3). Where group links are on for the team (MIP-2941), two more actions take a mention group (declared on MCP only: the in-app agent's tool declarations are unchanged) (`group_id` from `list_mention_groups`): `add_group` with `mode` `once` (adds the people the group has now, each as `add` would, and remembers nothing) or `sync` (links the group, so people who join or leave it later get or lose access; the owner or an editor only; `role` `editor` or `viewer`, default `viewer`), and `unlink_group` (`keep_people` true by default). `mode` is never guessed: a call without it changes nothing and says how many people each choice means. Elsewhere those actions answer "not available for this team yet" |
+| `manage_group_access` | MCP only (the in-app agent is not offered it). Where group links are on for the team (MIP-2941): an `action`, `set_role` (give a person `owner` or `manager` in a mention group, or `none` to clear it; the group's owners and team admins only; a group keeps an owner) or `set_policy` (`anyone` or `managers`: who may change the group's members; a group linked to a private place stays on `managers`). Needs the key's "can't be undone" opt-in because roles decide who can put people into a group (§3.3) |
 | `add_project_tag` | Add a tag to a project's tag list so its tasks can carry it: `project_id`, `tag_name` (up to 20 characters) and an optional hex `color` (grey if left out). Any member of the project may, as in the app. A name that differs from an existing tag only in case is refused. No rename or delete here (§3.2) |
 | `manage_project_labels` | One tool, an `action`: `create` a team label (`name` up to 30 characters, optional hex `color`), or `assign` / `unassign` labels (`label_ids`, from `list_project_tags`) on a project. Owner or editor of the project only; labels are team-wide, so a new one is visible to everyone (§3.2) |
 | `approve_join_request` | Approve someone's request to join a project: they are added and told. Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
@@ -1336,7 +1336,7 @@ Two consequences worth knowing before you mint a write key:
   that flag is on, `manage_milestone` when it converts a milestone to a task or moves one (MIP-1564), and
   `delete_my_schedule` (MIP-1151, MCP only: a schedule can be made again, but a delete still asks) and `forget_my_memory` (MIP-1088, MCP only: what Genos stored about the member from their activity, the same delete as the Settings page) have no undo, so write scope alone doesn't reach them, and neither does
   `manage_project_members`, `approve_join_request`, `manage_note_sharing` or
-  `manage_mention_group` (MIP-2941),
+  `manage_group_access` (MIP-2941),
   which undo nothing but change who has access** (MIP-723; `delete_milestone`
   came with MIP-879, `delete_todo_item` with MIP-884, `delete_comment` with
   MIP-880, `delete_sprint`, `manage_project_members` and `approve_join_request`
@@ -3207,7 +3207,7 @@ reaches SUCCESS, and read a failed one with
     `include_contents` for a folder that is not empty, and refuses a My Notes
     folder while a note in it is shared with other people.
   - `manage_project_members`, `approve_join_request`, `manage_note_sharing` and
-    `manage_mention_group` need
+    `manage_group_access` need
     the key's "can't be undone" opt-in (§3.3) although nothing is lost, because they
     change who has access. The checkbox text in §2.1 names them.
   - `decline_join_request` does not need it (it lets nobody in), and it is stricter
