@@ -87,7 +87,7 @@ descriptions, schemas and annotations are the same on every URL.
 
 | URL | Tools | Use it for |
 |---|---|---|
-| `/api/public/v1/mcp` | all 108 (what your key may see) | everything; the default, unchanged |
+| `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
 | `/api/public/v1/mcp/core` | 41 (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
@@ -130,11 +130,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 108 are offered by default: 106 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
-**every write tool the registry has except one**, plus 47 of its 51 reads, a few
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 110 are offered by default: 108 that no flag gates (84 of the 89 in the agent registry — 48 reads and 36 writes,
+**every write tool the registry has except one**, plus 48 of its 52 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 23 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 9 reads and 14 writes, so 56 reads and 50 writes), and the two below. The cut from the
+`search_workspace`) — and 24 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 9 reads and 15 writes, so 57 reads and 51 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -144,9 +144,9 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-108 offered (57 reads and 51 writes). A whole tool cannot be laid over another as a parameter, so
+110 offered (58 reads and 52 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
-a call is answered as for a name nobody published, and the count is the 106 (this said 99, which had drifted from
+a call is answered as for a name nobody published, and the count is the 108 (this said 99, which had drifted from
 the pinned 100). `test_mcp_tool_counts.py`
 pins both numbers.
 
