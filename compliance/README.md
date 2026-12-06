@@ -62,7 +62,8 @@ calls and some Cloud Storage buckets) and the customers' own systems.
 incident that exposed a gap, and whenever a service, vendor or repo is added or
 removed. The review is recorded as a dated comment on the policy's Genos task
 and the "Next review" date above moves. A policy not reviewed by its date is
-overdue, and the evidence job (MIP-2276) should report it.
+overdue, and the monthly evidence snapshot ([`evidence/`](evidence/README.md)) reports it.
+The recurring reviews and their checklists are in [`REVIEW_CALENDAR.md`](REVIEW_CALENDAR.md) (Draft).
 
 ## Control map: ISO/IEC 27001:2022 Annex A and SOC 2 (2017 Trust Services Criteria, 2022 points of focus)
 
