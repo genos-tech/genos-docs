@@ -243,7 +243,7 @@ anything is when the user is about to rely on it.
 - `origin/management/cron_command.py` — `CronCommand.drain_passes()` and the
   `--drain-seconds` / `--drain-interval` arguments every cron command inherits.
   Shared with the webhook dispatcher, which sits under the same cron floor.
-- `railway-reminder-tick.toml` + `railway-reminder-tick-entrypoint.sh` —
+- the `reminder-tick` service in `.railway/railway.ts` + `railway-reminder-tick-entrypoint.sh` —
   the Railway cron service: `*/5 * * * *` with `--drain-seconds 240`.
 - `origin/tests/test_message_reminders.py` — the endpoints, the window
   validation, the flag couplings, idempotent firing, moot retirement.

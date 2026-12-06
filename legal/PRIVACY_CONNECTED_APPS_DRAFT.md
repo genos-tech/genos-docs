@@ -630,7 +630,7 @@ task-file attachments (the row records no uploader, so they cannot be told from 
 
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
-(`origin/services/security_events.py`, `apis/settings.py`, `railway-security-event-prune.toml`).
+(`origin/services/security_events.py`, `apis/settings.py`, the `security-event-prune` service in `.railway/railway.ts`).
 The in-app security log screen said "a year" / "1 年"; it now says 365 days in both
 languages (genos-frontend #713, on Ken's decision of 2026-11-07). Whether production
 overrides the default was not checked (question 1). Account deletion does **not**

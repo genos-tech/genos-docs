@@ -65,14 +65,9 @@ reads tenant data. Their schedules are the `cronSchedule` in `railway.ts`.
 | `ai-cost-dashboard-daily` / `-weekly` / `-monthly` | 06:15 daily / 06:30 Mon / 06:45 on the 1st | Builds AI cost dashboards, uploads to a `gs://` bucket | Google Cloud Storage (`ENVIRONMENTS.md`) |
 | `demo-user-cleanup` | daily 03:00 | Deletes expired demo users | No |
 
-Declared in the repo but **not** in `railway.ts`: `railway-retention-purge.toml`
-(`retention_purge`, MIP-728). Whether a `retention-purge` service exists on
-Railway is `TBD (operator)`; the closeout (§8) treats it as not yet created.
-
-`RAILWAY_DEPLOY.md` still lists the crons under `railway-*.toml` Config Paths
-and says "22 services" over 22 rows (MIP-861 added `reconcile-pr-deliveries`,
-defined in `railway.ts` only). The Config Path column is stale since MIP-857; the
-`.railway/README.md` in genos-api is current.
+`retention-purge` is defined in `railway.ts` (MIP-2251). The `railway-*.toml`
+files are gone (MIP-2714): every cron is cut over off its config file and lives
+in `railway.ts`. The `.railway/README.md` in genos-api is current.
 
 ### 1.3 Volumes
 
