@@ -3511,3 +3511,29 @@ how urgent) to the model that asked.
 `project_id`, `offset` / `next_offset`, and over MCP each chat and task item's web `url`, a `url`
 per chat message, message text cut at 500 characters unless one chat or task is asked for, and
 only as many items per answer as fit the result cap.
+
+### 3.23 How an app's changes held up: `get_my_agent_track_record` (MIP-2834)
+
+**Status:** genos-api, behind `AGENT_TRACK_RECORD` (default off). An MCP-only read
+(`origin/views/public/mcp/agent_record/`, rules in `origin/services/agent_track_record.py`). With the
+switch off it is not listed and a call is answered as for a name nobody published, so the counts at
+the start of §3 do not change.
+
+Per app (`claude`, `chatgpt`, `api_key`, `other_app`, the labels of the Agent Activity tab), over the
+last 31 days (`days`: 7, 14 or 31), each measure as `{count, of}`:
+
+- `closes_reopened`: the app moved a task to Closed and the next status change on it is a person
+  moving it away from Closed;
+- `status_changed_back`, `due_date_changed_back`: the next change of that field is a person, within
+  2 days, setting the value the app replaced (closes are counted only in the line above);
+- `bodies_restored`: a person restored a description the app rewrote (the restore row names the row
+  it put back in `metadata.restoredFrom`, written from this release on);
+- `bodies_edited`: the next description change after the app's rewrite is a person's, within 2 days;
+- `calls_refused`: the app's calls in the call log that were refused;
+- `sessions_without_completion_comment`: the rule of the Agent Activity tab's sessions.
+
+`summary` adds up the distinct app changes a person changed after it. `items` (newest first, at most
+20) name the task and both history rows. A person is a write from the web app (`via.kind = app`);
+rows a merged PR, a dependency flip or a bulk move wrote are not an app's change. Only the caller's
+own apps are counted. The words are "changed by a person", never "wrong": a later change may be new
+information. A fixed number of queries, no AI calls.
