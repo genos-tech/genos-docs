@@ -8,12 +8,16 @@ End-to-end instructions for deploying every service in this repo to Railway.
 
 > ⚠️ **Config as Code is deprecated (MIP-857).** Railway no longer lets a
 > service created after 2026-08-28 use a `railway-<name>.toml`, and existing
-> files **stop being read on 2026-12-01**. The cron services' schedule, start
+> files **stop being read on 2027-01-01** (Railway moved the date from
+> 2026-12-01). The cron services' schedule, start
 > command and restart policy now live in genos-api's
 > [`.railway/railway.ts`](https://github.com/genos-tech/genos-api/blob/main/.railway/railway.ts)
 > (Railway's Infrastructure as Code), applied on 2026-11-01. The *Config Path*
-> column and the *Config-as-code Path* lines below describe the old mechanism:
-> they stay accurate only until that date. **Do not set a Config Path on a new
+> column and the *Config-as-code Path* lines below describe the old mechanism.
+> On 2026-12-06 all ten crons were cut over off their config files and the
+> `railway-*.toml` files were deleted from genos-api (MIP-2714), so for the crons
+> those lines are history; the four web services no longer have a root
+> `railway.toml` either. **Do not set a Config Path on a new
 > service**: it falls back to the root `railway.toml` (a web server with a
 > healthcheck), boots gunicorn and crash-loops. To add or change a cron, edit
 > `railway.ts`, run `railway config plan`, review it, then `railway config apply`
@@ -33,30 +37,27 @@ on 2026-11-29; only the frontend uses Nixpacks, on a base pinned in its
 | `backend-django`            | `/`              | `backend_django/railway.toml`               | Dockerfile       |
 | `backend-collab`            | `backend_collab` | _(auto-detected)_                           | Dockerfile       |
 | `opensearch`                | `/` (genos-platform) | `docker/opensearch/Dockerfile` (§4.4)   | Dockerfile        |
-| `opensearch-reindexer`      | `/`              | `backend_django/railway-reindexer.toml`     | Dockerfile       |
-| `demo-user-cleanup`         | `/`              | `backend_django/railway-demo-cleanup.toml`  | Dockerfile        |
-| `agent-judge-sampler`       | `/`              | `backend_django/railway-judge-sampler.toml` | Dockerfile        |
-| `opensearch-maintenance`    | `/`              | `railway-opensearch-maintenance.toml`       | Dockerfile        |
-| `ai-cost-dashboard-daily`   | `/`              | `railway-ai-cost-dashboard-daily.toml`      | Dockerfile        |
-| `ai-cost-dashboard-weekly`  | `/`              | `railway-ai-cost-dashboard-weekly.toml`     | Dockerfile        |
-| `ai-cost-dashboard-monthly` | `/`              | `railway-ai-cost-dashboard-monthly.toml`    | Dockerfile        |
-| `email-notify`              | `/`              | `railway-email-notify.toml`                 | Dockerfile        |
-| `webhook-deliver`           | `/`              | `railway-webhook-deliver.toml`              | Dockerfile        |
-| `reminder-tick`             | `/`              | `railway-reminder-tick.toml`                | Dockerfile        |
-| `ops-alert-tick`            | `/`              | `railway-ops-alert-tick.toml`               | Dockerfile        |
-| `security-event-prune`      | `/`              | `railway-security-event-prune.toml`         | Dockerfile        |
+| `opensearch-reindexer`      | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile       |
+| `demo-user-cleanup`         | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `agent-judge-sampler`       | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `opensearch-maintenance`    | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `ai-cost-dashboard-daily`   | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `ai-cost-dashboard-weekly`  | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `ai-cost-dashboard-monthly` | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `email-notify`              | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `webhook-deliver`           | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `reminder-tick`             | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `ops-alert-tick`            | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
+| `security-event-prune`      | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ | Dockerfile        |
 | `collab-orphan-sweep`       | `/` (genos-collab) | _none: genos-api `.railway/railway.ts` only_ | Dockerfile       |
 | `reconcile-pr-deliveries`   | `/`              | _none: `.railway/railway.ts` only (§4.22)_  | Dockerfile        |
 | `Postgres`                  | n/a              | n/a                                         | Railway plugin    |
 | `Redis`                     | n/a              | n/a                                         | Railway plugin    |
 
 > **Path note (repo split).** The `backend_django/…` config paths above are
-> monorepo-era values. A service whose GitHub source is the split
-> **`genos-api`** repo builds from that repo's root, where the toml files now
-> live — so its Config Path is just the filename (e.g.
-> `railway-opensearch-maintenance.toml`), with no `backend_django/` prefix.
-> Setting both a prefixed path and a split-repo source triggers the
-> path-doubling error in Troubleshooting.
+> monorepo-era values. A cron's Config Path is now empty (MIP-2714). Setting a
+> prefixed path together with a split-repo source triggers the path-doubling
+> error in Troubleshooting.
 
 > **`collab-orphan-sweep`** (MIP-1823) runs genos-collab's orphan sweep daily, dry run until `COLLAB_SWEEP_DELETE=1`. Apply, variables, reading the counts and rollback: [`COLLAB_ORPHAN_SWEEP.md`](COLLAB_ORPHAN_SWEEP.md).
 
@@ -2304,16 +2305,16 @@ task(s).` (`would add` / `would move` with `--dry-run`). A second real run print
 | `backend-collab`                           | `backend_collab` | _(leave blank — auto-detected)_                                                         |
 | `backend-flask`                            | `/`              | `backend/railway.toml`                                                                  |
 | `backend-django`                           | `/`              | `backend_django/railway.toml`                                                           |
-| `opensearch-reindexer`                     | `/`              | `backend_django/railway-reindexer.toml`                                                 |
-| `demo-user-cleanup`                        | `/`              | `backend_django/railway-demo-cleanup.toml`                                              |
-| `agent-judge-sampler`                      | `/`              | `backend_django/railway-judge-sampler.toml`                                             |
-| `opensearch-maintenance`                   | `/`              | `railway-opensearch-maintenance.toml` (split `genos-api` repo — see Topology path note) |
+| `opensearch-reindexer`                     | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `demo-user-cleanup`                        | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `agent-judge-sampler`                      | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `opensearch-maintenance`                   | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
 | `ai-cost-dashboard-{daily,weekly,monthly}` | `/`              | `railway-ai-cost-dashboard-<cadence>.toml` (split repo)                                 |
-| `email-notify`                             | `/`              | `railway-email-notify.toml` (split repo — see §4.16)                                    |
-| `webhook-deliver`                          | `/`              | `railway-webhook-deliver.toml` (split repo — see §4.18)                                 |
-| `reminder-tick`                            | `/`              | `railway-reminder-tick.toml` (split repo — see §4.19)                                   |
-| `ops-alert-tick`                           | `/`              | `railway-ops-alert-tick.toml` (split repo — see §4.20)                                  |
-| `security-event-prune`                     | `/`              | `railway-security-event-prune.toml` (split repo — see §4.21)                            |
+| `email-notify`                             | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `webhook-deliver`                          | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `reminder-tick`                            | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `ops-alert-tick`                           | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
+| `security-event-prune`                     | `/`              | _none: genos-api `.railway/railway.ts` (MIP-2714)_ |
 
 > Config-as-code Path is relative to Root Directory. If Root Directory already points at the folder containing `railway.toml`, leave Config Path **blank** — setting both causes Railway to look for a doubled path.
 

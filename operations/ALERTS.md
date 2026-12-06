@@ -651,7 +651,8 @@ raised?), then `railway logs --service ops-alert-tick`.
 ## Adding an alert
 
 - **A new cron:** extend `CronCommand` or `HeartbeatCommand`, put
-  `--heartbeat <service name>` in its `railway-*.toml` start command, and add
+  `--heartbeat <service name>` in its start command in genos-api
+  `.railway/railway.ts`, and add
   the name to `CRON_SCHEDULES` with its interval plus slack.
   `test_ops_alerts.TestEveryCronReports` fails until all three agree. The
   backup job (MIP-773) is the next one.
