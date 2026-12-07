@@ -1,6 +1,6 @@
 # File purge: the daily run on backend-django (runbook)
 
-**Task:** [#MIP-2281](https://app.genosai.dev/workspace/tasks/project/1/task/3373). **Code:** `genos-api` `origin/services/file_purge.py`, `run_file_purge`, `scripts/trigger_file_purge.py`.
+**Task:** [#MIP-2281](https://genosai.dev/workspace/tasks/project/1/task/3373). **Code:** `genos-api` `origin/services/file_purge.py`, `run_file_purge`, `scripts/trigger_file_purge.py`.
 
 ## What it does
 

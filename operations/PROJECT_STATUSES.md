@@ -1,8 +1,8 @@
 # Project statuses (custom statuses per project)
 
 A project can name, colour and add its own statuses. Tasks:
-[MIP-1467](https://app.genosai.dev/workspace/tasks/project/1/task/2467) (the milestone),
-[MIP-2495](https://app.genosai.dev/workspace/tasks/project/1/task/3598) (phase 3).
+[MIP-1467](https://genosai.dev/workspace/tasks/project/1/task/2467) (the milestone),
+[MIP-2495](https://genosai.dev/workspace/tasks/project/1/task/3598) (phase 3).
 Pull requests: phase 1 [genos-api #1329](https://github.com/genos-tech/genos-api/pull/1329),
 [genos-api #1333](https://github.com/genos-tech/genos-api/pull/1333) and
 [genos-frontend #1443](https://github.com/genos-tech/genos-frontend/pull/1443); phase 2 (Rejected,
@@ -30,7 +30,7 @@ category or project changes, so writers that only know `status` stay correct. A 
 - Built-in rows (including **Ready**, under Open) are written the first time a project's list
   is changed, not when it is read. A project nobody set up has none and behaves as before.
 - **Ready** was called **In Review** until
-  [MIP-2602](https://app.genosai.dev/workspace/tasks/project/1/task/3705): the name changed (Japanese
+  [MIP-2602](https://genosai.dev/workspace/tasks/project/1/task/3705): the name changed (Japanese
   着手可: checked and OK to start; it still counts as Open). Its `builtin_key` is still
   `In Review`, the identifier code matches on; `builtin_name` (api) and `builtinName` (frontend)
   give the name. Migration `0308` renamed only rows that still had the old name, and skipped a
@@ -44,7 +44,7 @@ category or project changes, so writers that only know `status` stay correct. A 
 
 ## Quick actions (the preview header buttons)
 
-[MIP-2603](https://app.genosai.dev/workspace/tasks/project/1/task/3706). A project's
+[MIP-2603](https://genosai.dev/workspace/tasks/project/1/task/3706). A project's
 `ProjectStatusAction` rows say "on an item that reads as **before**, offer a button that moves it
 to **after**, titled **title**". The task and milestone preview headers show the first enabled
 action of the item's current status as a button and the others in a menu beside it. The "Statuses
@@ -82,7 +82,7 @@ and automation" dialog edits them on its **Quick actions** tab.
 
 ## The Flow tab (the status flow diagram)
 
-[MIP-2623](https://app.genosai.dev/workspace/tasks/project/1/task/3727). The fourth tab of
+[MIP-2623](https://genosai.dev/workspace/tasks/project/1/task/3727). The fourth tab of
 "Statuses and automation": a read-only picture of the project's statuses and **only** the moves
 its quick actions (solid arrows) and its automation rules (dashed, with the rule's name) make. It
 does not draw every possible status change, and nothing is saved from it. Frontend only: it reads

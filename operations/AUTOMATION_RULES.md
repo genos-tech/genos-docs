@@ -2,20 +2,20 @@
 
 "If X happens to a task or milestone in this project, do Y": move it to another project,
 set a status, assign it or add a tag. Task:
-[MIP-2496](https://app.genosai.dev/workspace/tasks/project/1/task/3599). Engine and REST API:
+[MIP-2496](https://genosai.dev/workspace/tasks/project/1/task/3599). Engine and REST API:
 [genos-api #1335](https://github.com/genos-tech/genos-api/pull/1335); notices:
 [genos-api #1343](https://github.com/genos-tech/genos-api/pull/1343) and
 [genos-frontend #1448](https://github.com/genos-tech/genos-frontend/pull/1448).
 
 **Status (2026-11-28):** the rules run and have a REST API; their screen is the
 rule builder of [genos-frontend #1453](https://github.com/genos-tech/genos-frontend/pull/1453)
-([MIP-2499](https://app.genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks or,
+([MIP-2499](https://genosai.dev/workspace/tasks/project/1/task/3602)). Rules act on tasks or,
 with `applies_to: milestone`, on milestones
 ([genos-api #1347](https://github.com/genos-tech/genos-api/pull/1347)). The screen writes both
 ([genos-frontend #1482](https://github.com/genos-tech/genos-frontend/pull/1482),
-[MIP-2547](https://app.genosai.dev/workspace/tasks/project/1/task/3650)). Rules can
+[MIP-2547](https://genosai.dev/workspace/tasks/project/1/task/3650)). Rules can
 trigger on and set **Rejected**, also through a custom status of that category
-([MIP-2525](https://app.genosai.dev/workspace/tasks/project/1/task/3628)).
+([MIP-2525](https://genosai.dev/workspace/tasks/project/1/task/3628)).
 
 Code: `origin/services/automation_rules.py` (what a rule may say, the guards),
 `automation_engine.py` (running them), `automation_milestones.py` (what differs

@@ -143,7 +143,7 @@ MCP. Only successful reads are counted. What to do:
 [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.7.
 
 Thresholds (after [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416),
-[MIP-2636](https://app.genosai.dev/workspace/tasks/project/1/task/3740); all are
+[MIP-2636](https://genosai.dev/workspace/tasks/project/1/task/3740); all are
 variables on backend-django, read at process start, and **none has to be set**):
 
 | Window | Alerts when | Core (60/min, 3,000/day) | Pro (120, 10,000) | Max (240, 30,000) |
