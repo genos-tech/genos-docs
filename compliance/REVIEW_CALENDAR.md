@@ -18,6 +18,7 @@ the fix worked. The monthly evidence snapshot
 | Access review | Quarterly | 02 section 3 | 2026-12-31 | Comment listing what was removed |
 | Restore drill | Quarterly | 10, 11 | 2027-02-22 (set by policy 10; the first drill, MIP-2248, is still open) | Drill record from `operations/RESTORE_DRILL_CHECKLIST.md` |
 | Alert test | Quarterly | 05 section 4 | 2027-01-15 | Comment with the alert's time |
+| Break-glass check | Quarterly | `BUSINESS_CONTINUITY.md` section 4 | 2027-03-07 | Comment on the review task, no code or place in it |
 | Risk register review | Quarterly while items are open, then yearly | `RISK_REGISTER.md` | 2027-02-28 (set in its header) | Dated comment on the risk-register task |
 | Policy review | Yearly, and after an incident or a new vendor | `README.md` | 2027-11-24 (set in the table) | Comment per policy |
 | Incident-response drill | Yearly | 12 section 5 | 2027-11-29 | Written review attached to a task |
@@ -55,6 +56,10 @@ the fix worked. The monthly evidence snapshot
 1. Trigger one alert on purpose, as described in `operations/ALERTS.md`.
 2. Confirm it reaches the owner on the phone within the stated time.
 3. Comment with the times; file a task if it did not arrive.
+
+### Quarterly: break-glass check (policy 11)
+
+Follow [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) section 4.
 
 ### Quarterly, then yearly: risk register review
 

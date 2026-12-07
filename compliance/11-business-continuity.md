@@ -47,7 +47,7 @@ unavailable (the index is a derived copy).
 | Secret or console compromise | Policy 12 §4 and SECRETS_INVENTORY; take Genos offline if needed (INCIDENT_RESPONSE §6) |
 | Railway outage | Wait, post a notice; no failover exists. Decision pending whether to build a second environment (MIP-773 and MIP-2277 discussion) |
 | Model vendor outage | Switch provider by `LLM_PROVIDER` / `EMBEDDING_PROVIDER` variables, or disable the AI features (MODEL_SWITCHING) |
-| Owner unavailable | **Nothing happens** except the automatic controls (fail-closed boot, throttles, key expiry, alert emails). This is the largest continuity gap |
+| Owner unavailable | **Nothing happens** except the automatic controls (fail-closed boot, throttles, key expiry, alert emails). This is the largest continuity gap. What a successor would do: [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) |
 | Loss of the owner's machine | Revoke its sessions and tokens at Railway, GitHub, Stripe and the others from another device; rotate secrets it held |
 
 ## 6. Communication
@@ -61,10 +61,14 @@ customers read is approved by Ken and, for breach notices, counsel
 ## 7. Testing and review
 
 A restore drill each quarter (policy 10) and a yearly incident or outage
-exercise (policy 12 §5) are the tests. The plan is reviewed after each.
+exercise (policy 12 §5) are the tests. The plan is reviewed after each. A
+quarterly break-glass check is proposed
+([`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) §4).
 
 ## 8. Known gaps
 
-No second operator or break-glass copy of recovery codes (MIP-2280, MIP-773);
-no failover host; no status page yet (MIP-2296); recovery time not measured
-(MIP-2248); the owner-unavailable case has no procedure (MIP-2280).
+No second operator (accepted 2026-11-24, MIP-2280); the offline copy of
+recovery codes is not confirmed (MIP-2280, MIP-773); no failover host; no
+status page yet (MIP-2296); recovery time not measured (MIP-2248); the
+owner-unavailable procedure ([`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md))
+is not rehearsed and names no successor (MIP-2280).

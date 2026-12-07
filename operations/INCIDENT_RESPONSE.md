@@ -22,12 +22,15 @@ yearly exercise is part of MIP-775.
 engineer, the person who holds every console login, the person who decides
 whether to tell customers, and the person who talks to a lawyer. There is no
 second person who can rotate a secret, restore the database or take Genos
-offline, and no documented break-glass copy of the recovery codes.
+offline. The break-glass procedure for that case, including how recovery codes
+are to be kept offline, is
+[`../compliance/BUSINESS_CONTINUITY.md`](../compliance/BUSINESS_CONTINUITY.md)
+(not rehearsed; the offline copy is not confirmed yet).
 
 | Role | Who | Notes |
 | --- | --- | --- |
 | Incident lead, engineer, communicator | Ken | Everything below |
-| Backup operator | **None** | Open decision. Even a trusted person who holds sealed recovery codes and this page would do |
+| Backup operator | **None** | Accepted risk, decided 2026-11-24 (MIP-2280); looked at again when someone joins |
 | Legal / privacy advisor | `TBD (operator)` | Needed for §7. Name one before you need one |
 | AI coding agents | Draft fixes, read code and logs, write the incident record | They run on Ken's machine with whatever logins it holds (the `railway` and `gh` CLIs, a Genos MCP key), so they **can** reach production. Every production action still needs Ken's explicit go-ahead, and what an agent session touches ends up in a local transcript (see [`THREAT_MODEL.md`](THREAT_MODEL.md) §7) |
 
@@ -684,7 +687,7 @@ number is given.
 
 | Gap | Tracked |
 | --- | --- |
-| A second operator and a break-glass copy of recovery codes | No |
+| A second operator (accepted risk) and a confirmed offline copy of recovery codes | MIP-2280 |
 | A separate security address and a `SECURITY.md` (`security.txt` and the `/security` page exist) | No |
 | A maintenance page, status page and in-app banner | No |
 | A tenant suspend switch | MIP-865 part 2, **deliberately not built**: team access is checked in about 130 places, and a flag read by only some of them would give false confidence. Needs a sweep test over every route first |

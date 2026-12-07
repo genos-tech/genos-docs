@@ -58,6 +58,9 @@ calls and some Cloud Storage buckets) and the customers' own systems.
 | 12 | [Incident response](12-incident-response.md) | Ken | Draft | 2027-11-24 |
 | 13 | [Acceptable use](13-acceptable-use.md) | Ken | Draft | 2027-11-24 |
 
+Procedure under policy 11: [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md),
+the break-glass steps for when the operator is not available (Draft, MIP-2280).
+
 **Review cycle (all policies).** At least once a year, after every security
 incident that exposed a gap, and whenever a service, vendor or repo is added or
 removed. The review is recorded as a dated comment on the policy's Genos task
