@@ -342,7 +342,14 @@ Other levers on one user:
   bound to the password hash, `CHECK_REVOKE_TOKEN`). The user, or you through
   the reset flow, can do it. Since 2026-11-14 (api #823) the reset also ends every
   connected AI app and revokes every API key of that person; they reconnect or create
-  new ones afterwards.
+  new ones afterwards. Where passkeys are on (`PASSKEYS_ENABLED`), a reset does
+  **not** remove them (only those added in the previous 7 days are paused), and
+  an older one still signs in with no code. For a taken-over account, have the
+  owner remove every passkey they do not recognise in Settings → Security →
+  Passkeys ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §4.8). To contain it
+  before they can, cut the account off (a deactivated account is refused passkey
+  sign-in too). The operator removal (`operator_mfa_reset --passkeys`) also turns
+  two-step verification off.
 - **Delete the account:** `origin/services/account_deletion.py` (soft-delete
   and anonymise; `AccountDeletionView`). Irreversible; for erasure requests,
   **not** for containment. It does not reach PostHog: a person who used the
