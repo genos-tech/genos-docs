@@ -1393,7 +1393,7 @@ tool's own flags, so they can't drift into hopeful.
 
 ```
 PRJ-123                                          the display id
-https://app.genosai.dev/workspace/…/task/2923    a pasted URL
+https://genosai.dev/workspace/…/task/2923    a pasted URL
 2923                                             the raw id
 ```
 

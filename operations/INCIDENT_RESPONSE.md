@@ -444,7 +444,7 @@ AI app does with it, so act on the skill and tell the people who ran it.
 - **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
   *Untested here.*
 - **Who ran it:** installs have rows; runs in a member's own AI app are not
-  recorded per skill ([MIP-2644](https://app.genosai.dev/workspace/tasks/project/1/task/3748)).
+  recorded per skill ([MIP-2644](https://genosai.dev/workspace/tasks/project/1/task/3748)).
 
 ### 5.6 From a phone, or only from the laptop
 
