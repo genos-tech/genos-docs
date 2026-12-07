@@ -32,9 +32,10 @@ account off (§5.2 there).
 
 ## 1a. A lost device that held a passkey
 
-Only where passkeys are switched on (`PASSKEYS_ENABLED`; how they work:
-[`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §4.8). Using the passkey needs the
-device's own unlock, but remove it anyway.
+Passkeys are on in production since 2026-12-07 (switch `PASSKEYS_ENABLED`; how they
+work: [`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §4.8). If the switch is turned
+off, the Passkeys section is hidden. Using the passkey needs the device's own unlock,
+but remove it anyway.
 
 **The person can still get in** (another signed-in session, the password,
 Google/GitHub, or a synced passkey on a new device signed in to the same password

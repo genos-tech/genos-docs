@@ -459,11 +459,12 @@ who are also in other teams. Roughly double the work.
 **Never flip enforcement globally on a live app** — it locks out every user who
 hasn't enrolled, including the ones who can't reach support.
 
-### 4.8 Passkeys (built, behind a switch)
+### 4.8 Passkeys (on in production)
 
-State on 2026-12-07: built and merged in genos-api and genos-frontend, **off by
-default (`PASSKEYS_ENABLED`) and not yet switched on in production**. Turning it
-on is Ken's call (MIP-2985). Written from the code on `main`
+**On in production since 2026-12-07, 21:05 JST** (Ken's decision, MIP-2985). The
+switch is `PASSKEYS_ENABLED`, off by default in the code. Ken's real-device check
+passed the same evening (MIP-2984); a real-browser test with a virtual
+authenticator is in genos-frontend. Written from the code on `main`
 (`origin/services/passkeys.py`, `passkey_register.py`, `passkey_auth.py`,
 `passkey_alert.py`, `recent_auth.py`, the passkey views).
 
@@ -536,8 +537,8 @@ owner). No credential id, key or name in the metadata.
 `operator_mfa_reset --passkeys` ([`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md)).
 Removing a passkey does **not** end sessions already open.
 
-**The switch.** Set `PASSKEYS_ENABLED=true` on `backend-django`. **Undo: turn it
-off.** Off, every passkey route answers 404, the frontend hides all passkey UI,
+**The switch.** `PASSKEYS_ENABLED=true` is set on `backend-django`. **Undo: set
+`PASSKEYS_ENABLED=false`** (one redeploy). Off, every passkey route answers 404, the frontend hides all passkey UI,
 and nothing else changes. Saved passkeys stay in the database and work again if
 it is turned back on. While off, people who relied on a passkey use their
 password (plus code) or Google/GitHub.
