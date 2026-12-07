@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `setup` warns when Genos is already connected with an API key (2026-12-07, MIP-2978; `genos` 0.8.9, not published yet: 0.8.8 is the latest release)
+Changed: `/genos:setup` steps 1 and 3 now notice when the Genos tools come from a server other than the plugin's own sign-in connection (for example one added by hand with an API key). It says in plain words that the plugin would add a second connection (every tool twice), how to keep one (`claude mcp remove genos`, or turn off the plugin's server in `/mcp`), and asks before going on. Core rules changed: no. Real situation: following the old step 3 on top of a key connection gave two Genos connections. Not verified: no fresh-session run with a key connection. The version stays 0.8.9 because it is not released yet.
+
 ## `setup` no longer says ChatGPT has no skills (2026-12-05, MIP-2807; `genos` 0.8.9, not published yet: 0.8.8 was released the same day)
 Changed: for ChatGPT, `/genos:setup`'s no-files path now says the plugin's skills are not there and the skills saved in Genos run through `list_my_skills` and `run_skill`. Core rules changed: no. Real situation: those two tools and `get_skill` are now on the connector's core address, so the old sentence was false. Not verified: no run of this text in ChatGPT.
 
