@@ -46,13 +46,12 @@ Railway backs up **volumes**, and the Postgres plugin's data lives on
 [Railway: Volume backups](https://docs.railway.com/volumes/backups), read
 2026-11-22.
 
-- **Schedule on:** weekly (set by the workspace owner 2026-11-22). Railway
-  keeps a weekly backup for **27 days**. The other schedules are daily
-  (every 24 h, kept 6 days) and monthly (every 30 days, kept 89 days); more
-  than one can be selected per volume.
-- **Worst-case loss:** up to 7 days of writes, and the oldest restore point
-  is about 27 days back. If that is too coarse, add the daily schedule too,
-  or take a dump (§2.2) before a risky change.
+- **Schedules on:** daily and weekly, on `postgres-volume` and on
+  `backend-django-volume`. Railway keeps a daily backup (every 24 h) for 6 days
+  and a weekly one for **27 days**. There is also a monthly schedule (every 30
+  days, kept 89 days), not selected.
+- **Worst-case loss:** about a day of writes, and the oldest restore point
+  is about 27 days back. Take a dump (§2.2) before a risky change.
 - **Billing:** backups are incremental and copy-on-write, charged per GB per
   minute at the same rate as volumes, on the data exclusive to a backup only.
 - **Limits and caveats from Railway's page:** the feature is described as

@@ -15,7 +15,7 @@ backup nobody has restored is a hope.
 | Store | Backup | Notes |
 | --- | --- | --- |
 | Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Backups stay inside Railway and restore only into the same project and environment. Wiping a volume deletes its backups |
-| Uploads volume (files, avatars) | Railway volume backups: daily and weekly (confirmed in the dashboard 2026-12-06) | Worst-case loss is about one day |
+| Uploads volume (files, avatars) | Railway volume backups: daily and weekly (confirmed in the dashboard 2026-12-06) | Worst-case loss is about one day. Backups stay inside Railway; wiping a volume deletes its backups |
 | OpenSearch | Not backed up: rebuilt from Postgres by the reindexer | Recovery means a reindex |
 | Redis | Not backed up: cache and rate-limit state only | |
 | Source and docs | Git remotes (GitHub) and local clones | |

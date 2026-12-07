@@ -129,10 +129,11 @@ The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
 `CREDENTIAL_AUTOSUSPEND_MODE=enforce` on backend-django since 2026-12-06
 ([MIP-2259](https://genosai.dev/workspace/tasks/project/1/task/3351)). A burst
 of refused requests, or a read volume over the absolute minute numbers below,
-**pauses that API key or connected app** and writes `credential.suspended`. A
-signed-in browser session is never paused. The owner re-enables it in Settings
-with their password (`credential.resumed`); nothing is deleted or revoked. To
-go back to logging only, set the variable to `shadow`.
+**pauses that API key or connected app** and writes `credential.suspended`.
+The owner re-enables it in Settings with their password (`credential.resumed`;
+accounts without a password:
+[access control](../compliance/02-access-control.md)). Nothing is deleted or
+revoked. To go back to logging only, set the variable to `shadow`.
 
 ### Unusual read volume
 
