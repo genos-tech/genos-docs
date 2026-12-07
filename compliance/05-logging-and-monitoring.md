@@ -42,7 +42,7 @@ not recognise is treated as a possible incident (policy 12) the same day.
 **Acting on a signal.** A burst of refused requests, or a read volume over the
 fixed per-minute thresholds, **pauses** the API key or AI-app connection that
 caused it (in production since 2026-12-06, MIP-2259). Its owner re-enables it
-with the password (accounts without one: policy 02 §4). Plan ceilings on MCP calls are **enforced**
+with the password or a passkey (accounts without a password: policy 02 §4). Plan ceilings on MCP calls are **enforced**
 (MIP-2266 comment of 2026-11-24; not re-read since). Reading under them
 alerts the owner; the member-facing part of those alerts is in `shadow`
 (`SECURITY_READ_PLAN_ALERTS`, MIP-2636) and the thresholds are not yet tuned

@@ -278,7 +278,7 @@ tasks.
 
 ## 11. Not modelled
 
-SSO and passkeys (built behind `PASSKEYS_ENABLED`, see
+SSO, passkeys (on in production since 2026-12-07, see
 [`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §4.8), BYOK implementation, and
 client-side end-to-end encryption are not modelled. The GCP
 Terraform environment and the Cloud Run deploy path are not production.
