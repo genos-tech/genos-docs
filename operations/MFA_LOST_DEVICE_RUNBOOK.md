@@ -62,11 +62,17 @@ manager):
    with this runbook (§2).
 
 **Operator removal** (only after §2, and only when the person cannot remove them):
-add `--passkeys` to the command in §4. It removes **every** passkey **and**, if it
-is on, turns two-step verification off: there is no way to keep two-step
-verification while removing passkeys yet (MIP-3030). It
-sends no email, so tell the person (§5) that their passkeys are gone and must be
-added again.
+use the command in §4 with one of two flags. Both remove **every** passkey of the
+person.
+
+| The person | Flag |
+| --- | --- |
+| Still has the authenticator app or a recovery code, or never turned two-step verification on | `--passkeys-only`: two-step verification and the recovery codes stay as they are. |
+| Has lost those too | `--passkeys`: also turns two-step verification off, if it is on. |
+
+Use `--passkeys-only` unless they have lost their codes. The two flags cannot be
+combined. The command sends no email, so tell the person that their passkeys are
+gone and must be added again (with `--passkeys`, also the points in §5).
 
 ## 2. Prove identity first (rule A)
 
@@ -124,8 +130,9 @@ python manage.py operator_mfa_reset <user_id> --reason "<see below>" --dry-run
 Expected output: `[dry-run] user <id>: delete the secret and N recovery code(s).` Check
 that N looks right (10 if none used). With `--passkeys` (§1a) the line also says
 `and remove M passkey(s)`; with no two-step verification set up it names only the
-passkeys. Then run the same line without `--dry-run`. It
-prints `recorded as security event <id>`.
+passkeys. With `--passkeys-only` the line is
+`[dry-run] user <id>: remove M passkey(s); two-factor is left as it is.` Then run the
+same line without `--dry-run`. It prints `recorded as security event <id>`.
 
 **`--reason`** (required, 1000 characters at most, and it refuses an `@`): what and how,
 never the proof itself. Good: `lost phone and codes; proof: reply from address on file +
@@ -133,7 +140,9 @@ one account fact, checked 2026-11-24 by <your name>; member`. Bad: an address, a
 the fact the person gave. The operator recorded by the command is the container's OS user,
 often `root` on Railway, so **put your own name in `--reason`**.
 
-What the command does, and does not do:
+What the command does, and does not do (without `--passkeys-only`, which deletes only
+the passkeys, with the same transaction, audit row and no sign-out; its audit row says
+`passkeys_only`):
 
 - Deletes the secret and every recovery code in **one transaction with the audit row**
   (`SecurityEvent`, action `operator.mfa_reset`, source `operator`). If the audit row
