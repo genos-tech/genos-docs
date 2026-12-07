@@ -73,8 +73,8 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 
 | Volume | On | Holds | Backups |
 | --- | --- | --- | --- |
-| `backend-django-volume` | `backend-django`, at `DJANGO_MEDIA_ROOT` | Every user upload: avatars, attachments, inline images, custom emoji | `TBD (operator)` (MIP-756, `BACKUP_RESTORE.md` §6) |
-| `postgres-volume` | `Postgres` | The database files | `TBD (operator)` (MIP-756) |
+| `backend-django-volume` | `backend-django`, at `DJANGO_MEDIA_ROOT` | Every user upload: avatars, attachments, inline images, custom emoji | Daily and weekly (confirmed 2026-12-06, `BACKUP_RESTORE.md` §6) |
+| `postgres-volume` | `Postgres` | The database files | Daily and weekly (MIP-1976, `BACKUP_RESTORE.md` §6) |
 | (opensearch) | none attached | Nothing: the index is rebuildable (`opensearch_reindex`) | n/a |
 
 ---

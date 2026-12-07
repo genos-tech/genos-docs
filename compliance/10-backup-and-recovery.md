@@ -15,7 +15,7 @@ backup nobody has restored is a hope.
 | Store | Backup | Notes |
 | --- | --- | --- |
 | Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Backups stay inside Railway and restore only into the same project and environment. Wiping a volume deletes its backups |
-| Uploads volume (files, avatars) | Weekly schedule reported 2026-11-22 after an earlier check that day found none; **unconfirmed** | Up to 7 days of uploads if the schedule exists; otherwise everything since the last manual copy |
+| Uploads volume (files, avatars) | Railway volume backups: daily and weekly (confirmed in the dashboard 2026-12-06) | Worst-case loss is about one day. Backups stay inside Railway; wiping a volume deletes its backups |
 | OpenSearch | Not backed up: rebuilt from Postgres by the reindexer | Recovery means a reindex |
 | Redis | Not backed up: cache and rate-limit state only | |
 | Source and docs | Git remotes (GitHub) and local clones | |
@@ -38,7 +38,7 @@ the erasures (BACKUP_RESTORE, `replay_erasures`).
 
 | Measure | Target today | Basis |
 | --- | --- | --- |
-| Recovery point (data loss) | 24 hours for Postgres; 7 days for uploads, unconfirmed | daily and weekly schedules |
+| Recovery point (data loss) | 24 hours for Postgres and uploads | daily and weekly schedules |
 | Recovery time | Not measured. Proposed: 4 hours for the database | The 2026-10-19 rehearsal ran on a dev copy; no timed restore from a Railway backup yet (MIP-2248) |
 
 ## 5. Testing
@@ -63,5 +63,4 @@ purpose is stored encrypted, kept for the task only and deleted after it.
 
 No copy outside Railway and no key escrow (MIP-773, Blocked); no timed restore
 from a Railway backup (MIP-2248); Railway's SOC 2 report not read; no backup
-operator (MIP-2280). whether the uploads volume has a backup schedule is
-unconfirmed: Ken to confirm in the dashboard (MIP-756).
+operator (MIP-2280).
