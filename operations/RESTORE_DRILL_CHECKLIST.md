@@ -106,7 +106,7 @@ Dashboard only. **Look, do not click Restore.**
 | Look at | Write down |
 | --- | --- |
 | Postgres → **Backups** | schedules that are on; date and time of the newest backup; its size |
-| backend-django → **Backups** | the same for the uploads volume. This settles the "unconfirmed" note in `BACKUP_RESTORE.md`. If no schedule is on, turn on weekly and say so |
+| backend-django → **Backups** | the same for the uploads volume (daily and weekly, confirmed 2026-12-06). If a schedule is missing, turn it on and say so |
 
 The **age of the newest backup** is today's real data loss if production were
 lost now (RPO). With a daily schedule the worst case is about 24 hours.

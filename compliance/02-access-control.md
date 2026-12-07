@@ -71,8 +71,11 @@ between people; AI agents use Ken's own logins (gap, policy 01 §5).
   the provider. A lost-device reset follows
   [`../operations/MFA_LOST_DEVICE_RUNBOOK.md`](../operations/MFA_LOST_DEVICE_RUNBOOK.md).
 - Creating an API key, webhook or AI-app connection asks for the password again
-  and emails the owner. Re-enabling a paused key or AI-app connection asks for
-  the password again too (accounts with no password are not asked).
+  and emails the owner.
+- A burst of refused requests, or an unusually high read rate, pauses the API
+  key or AI-app connection (since 2026-12-06). Its owner re-enables it with the
+  password. An account with no password is asked for a passkey or a fresh
+  provider sign-in where passkeys are on, and is otherwise not asked.
 - **Gap:** nothing requires two-step verification of team owners or admins.
 - **Gap:** no human check (CAPTCHA) on the sign-in forms (MIP-2294).
 

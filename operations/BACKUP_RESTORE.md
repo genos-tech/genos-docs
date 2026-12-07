@@ -11,11 +11,9 @@ rotate their passwords without downtime. Production runs only on Railway
 schedule; the privacy page states the outer bound ("up to 27 days"), which daily backups do not
 change. A test restore of a Railway backup by the workspace owner is still open (§9).
 
-**Uploads volume backups: unconfirmed.** A check earlier on 2026-11-22 found no schedule on
-`backend-django-volume`; later that day it was recorded on MIP-1976 that Ken had turned on weekly
-backups. Nobody has read the dashboard since, and `.railway/railway.ts` does not declare volume
-backups. Until Ken confirms it (backend-django → Backups, MIP-756), plan as if the only copy of
-the uploads is one you take yourself (§3.1).
+**Uploads volume backups: daily and weekly.** Ken confirmed both on `backend-django-volume`
+in the Railway dashboard on 2026-12-06. `.railway/railway.ts` does not declare volume backups, so
+the dashboard is where to check them. A test restore of a Railway backup is still open (§9).
 
 **Tested:** the Postgres and media restores below were rehearsed on
 2026-10-19 against a copy of the dev database (MIP-620), using the same
@@ -30,8 +28,8 @@ has dashboard access to confirm and record.
 
 | Store | Holds | Back it up? | If it's lost |
 | --- | --- | --- | --- |
-| **Postgres** (`Postgres` plugin, volume `postgres-volume`) | Everything durable: users, teams, chat, tasks, notes, billing state, API keys (hashed), OAuth tokens (encrypted), **and every collaborative document** (`yjs_documents`, the table genos-collab writes; MIP-620 checked it's in the dump) | **Yes.** Railway volume backup, weekly (§2.0), plus a dump you take yourself (§2.2) | Everything |
-| **Media volume** (backend-django, `backend-django-volume`, at `DJANGO_MEDIA_ROOT`) | Every upload: avatars, chat attachments and inline images, task and note attachments, custom emoji | **Yes. Whether Railway backs it up is unconfirmed** (see the note above): rely on a manual copy (§3.1). A Postgres backup doesn't contain it | The files. Rows still point at them, so they 404 |
+| **Postgres** (`Postgres` plugin, volume `postgres-volume`) | Everything durable: users, teams, chat, tasks, notes, billing state, API keys (hashed), OAuth tokens (encrypted), **and every collaborative document** (`yjs_documents`, the table genos-collab writes; MIP-620 checked it's in the dump) | **Yes.** Railway volume backups, daily and weekly (§2.0), plus a dump you take yourself (§2.2) | Everything |
+| **Media volume** (backend-django, `backend-django-volume`, at `DJANGO_MEDIA_ROOT`) | Every upload: avatars, chat attachments and inline images, task and note attachments, custom emoji | **Yes.** Railway volume backups, daily and weekly, plus a copy you take yourself (§3.1). A Postgres backup doesn't contain it | The files. Rows still point at them, so they 404 |
 | **Redis** (`Redis` plugin) | Read caches (≤ 1 h), throttle counters (2 days), presence | No: a cache, rebuilds itself | Cold reads for a few minutes. Sign-in is refused while Redis is *down* (MIP-724), not after it comes back empty |
 | **OpenSearch** (`opensearch` service) | The search index, derived from Postgres | No | Search, until `opensearch_reindex` rebuilds it ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7). Its volume and certificates are covered in §4.4 there |
 
@@ -269,11 +267,9 @@ This is the last resort: every write since the dump is lost. If it's needed:
 ### 3.1 Back it up
 
 Railway volumes have their own backups (service → **Backups** tab, §2.0 and
-§2.5 have the mechanics). A weekly schedule for `backend-django-volume` was
-reported on 2026-11-22 and is **unconfirmed**: check the tab before relying on
-it, and turn it on if it is not there (weekly, like Postgres; the volume is
-small and backups are charged only for their exclusive data). To take a copy you
-hold yourself:
+§2.5 have the mechanics). `backend-django-volume` has daily and weekly
+schedules (confirmed in the dashboard 2026-12-06). To take a copy you hold
+yourself:
 
 ```bash
 # Single quotes: $DJANGO_MEDIA_ROOT expands on the service, not your laptop
@@ -366,7 +362,7 @@ confirms each one and fills in the answer and the date.
 | --- | --- | --- | --- |
 | Postgres major version | §2.1 command | Not yet recorded (the 2026-11-22 run had no linked Railway project) | |
 | Postgres backups: on? schedule? retention? | Postgres → Backups | **On; daily added 2026-11-23 (MIP-1976). At this check: weekly, kept 27 days** (Pro plan; `postgres-volume` 5,000 MB, 311 MB used) | 2026-11-22 |
-| Media volume backups: on? schedule? retention? | backend-django → Backups | **Unconfirmed.** Off at the first check; weekly reported on later the same day (MIP-1976). Read the tab and record it here | 2026-11-22 |
+| Media volume backups: on? schedule? retention? | backend-django → Backups | **On: daily and weekly** (confirmed by Ken). Retention per Railway's schedules (§2.0) | 2026-12-06 |
 | Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Open: not done yet | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
 | Encryption at rest for databases and volumes | Railway's security docs, or their support | Railway security docs, read 2026-11-24: "All data stored on Railway is encrypted at rest with AES-256 in every region" (volumes, backups, PITR archives). Vendor statement, not audited; SOC 2 request drafted in [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md) | |

@@ -653,7 +653,7 @@ Rules that bite:
 - OpenSearch is derived; rebuild with `opensearch_reindex`
   ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7).
 - **There is no backup outside Railway** (MIP-773, Blocked on a location
-  decision). Railway's own backup state is `TBD` (MIP-756). If Railway is the
+  decision). Railway's own backups are daily and weekly (`BACKUP_RESTORE.md` §6). If Railway is the
   incident, there may be nothing to restore from. This is the largest
   recovery gap.
 - After restoring, no sessions need re-issuing unless `JWT_SECRET_KEY` was

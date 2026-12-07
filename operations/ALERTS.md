@@ -53,6 +53,12 @@ checks would be more frequent and from more places than a GitHub runner, but
 it's another account and keys. Revisit when there's room for one; the probe's
 checks would move over unchanged.
 
+### At night
+
+Security alert mails are to trigger a sound rule on the operator's phone
+(decided 2026-11-29, MIP-2637). The rule lives on the phone, not in code, and
+a test of it with the phone locked is not recorded yet.
+
 ### One incident, one message
 
 The tick mails each incident **once**. It doesn't mail resolutions, so when
@@ -112,9 +118,21 @@ read volume has its own part, [Unusual read volume](#unusual-read-volume).
   20) in one minute. That's someone probing what a key or account can
   reach, or a script that's lost its permissions and keeps trying. Anonymous
   requests aren't counted (they are throttled per IP instead), and neither are
-  401s, so a public-API key sent to an app endpoint doesn't count.
+  401s, so a public-API key sent to an app endpoint doesn't count. When the
+  caller is an API key or a connected app, it is also paused
+  ([Automatic pausing](#automatic-pausing)).
 
 The caller is `key:<api key id>`, `user:<user id>` or `ip:<address>`.
+
+### Automatic pausing
+
+`CREDENTIAL_AUTOSUSPEND_MODE=enforce` on backend-django since 2026-12-06
+([MIP-2259](https://genosai.dev/workspace/tasks/project/1/task/3351)). A burst
+of refused requests, or a read volume over the absolute minute numbers below,
+**pauses that API key or connected app** and writes `credential.suspended`. A
+signed-in browser session is never paused. The owner re-enables it in Settings
+with their password (`credential.resumed`); nothing is deleted or revoked. To
+go back to logging only, set the variable to `shadow`.
 
 ### Unusual read volume
 
@@ -141,10 +159,9 @@ variables on backend-django, read at process start, and **none has to be set**):
   `SECURITY_READ_USER_MULTIPLIER` (2) times the absolute numbers; the share of
   the daily limit is already per person.
 - 0 turns one call or character threshold off.
-- **Only the absolute minute numbers can pause a key**, and only with
-  `CREDENTIAL_AUTOSUSPEND_MODE=enforce`. Everything under the plan alerts only.
-  Keep the mode at `shadow` until these have run a week
-  ([MIP-2259](https://app.genosai.dev/workspace/tasks/project/1/task/3351)).
+- **Of these thresholds, only the absolute minute numbers can pause a key or
+  connected app** ([Automatic pausing](#automatic-pausing)). Everything under
+  the plan alerts only.
 - **Everything under the plan is operator-only for now (shadow).**
   `SECURITY_READ_PLAN_ALERTS` (backend-django) is `shadow` by default: you get
   the mail, and **nothing is written to the member's security log**, so there
