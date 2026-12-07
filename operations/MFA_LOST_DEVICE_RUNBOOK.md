@@ -30,6 +30,43 @@ did not make, a request that does not match what we know), **do not reset**: tre
 an incident ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §3) and, if needed, cut the
 account off (§5.2 there).
 
+## 1a. A lost device that held a passkey
+
+Only where passkeys are switched on (`PASSKEYS_ENABLED`; how they work:
+[`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md) §4.8). Using the passkey needs the
+device's own unlock, but remove it anyway.
+
+**The person can still get in** (another signed-in session, the password,
+Google/GitHub, or a synced passkey on a new device signed in to the same password
+manager):
+
+1. Settings → Security → Passkeys → the lost device's row → **Remove**. It asks
+   "Confirm it's you".
+2. Removing a passkey does **not** sign the lost device out. A password reset ends
+   every session (and every API key and AI-app connection). Google/GitHub
+   accounts have no reset: if the device may be in someone's hands, treat it as an
+   incident ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.2).
+3. Delete the passkey from the password manager too, if it synced there.
+
+**No session is left and the password is forgotten:**
+
+1. Password reset (the normal "Forgot password?" link). It ends every session. It
+   does **not** remove passkeys and does not turn two-step verification off.
+2. Passkeys added in the 7 days before the reset are **paused**; older ones keep
+   working. So review the whole list.
+3. Sign in, open Settings → Security → Passkeys: remove the lost device's passkey
+   and any they do not recognise; choose **Confirm** (new password) on a paused
+   one they added.
+4. Two-step verification still applies. No phone and no recovery code: continue
+   with this runbook (§2).
+
+**Operator removal** (only after §2, and only when the person cannot remove them):
+add `--passkeys` to the command in §4. It removes **every** passkey **and**, if it
+is on, turns two-step verification off: there is no way to keep two-step
+verification while removing passkeys yet (MIP-3030). It
+sends no email, so tell the person (§5) that their passkeys are gone and must be
+added again.
+
 ## 2. Prove identity first (rule A)
 
 Never reset from a chat message, a social profile, a phone number, or an email that arrives
@@ -84,7 +121,9 @@ python manage.py operator_mfa_reset <user_id> --reason "<see below>" --dry-run
 ```
 
 Expected output: `[dry-run] user <id>: delete the secret and N recovery code(s).` Check
-that N looks right (10 if none used). Then run the same line without `--dry-run`. It
+that N looks right (10 if none used). With `--passkeys` (§1a) the line also says
+`and remove M passkey(s)`; with no two-step verification set up it names only the
+passkeys. Then run the same line without `--dry-run`. It
 prints `recorded as security event <id>`.
 
 **`--reason`** (required, 1000 characters at most, and it refuses an `@`): what and how,

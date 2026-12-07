@@ -367,7 +367,7 @@ Passkeys/WebAuthn are strictly better security — phishing-resistant, no shared
 secret, no code to retype. But TOTP is what buyers and security questionnaires
 mean by "2FA", it works on any authenticator app with no device-registration UX,
 and it's perhaps a third of the work. **Ship TOTP now, passkeys later as a UX
-upgrade.** They coexist fine.
+upgrade.** They coexist fine. (Passkeys have since been built: §4.8.)
 
 Library: **`pyotp`** — small, dependency-free, no Django coupling. Not
 `django-otp`, which is built around Django's session auth and fights a JWT API.
@@ -458,6 +458,89 @@ who are also in other teams. Roughly double the work.
 
 **Never flip enforcement globally on a live app** — it locks out every user who
 hasn't enrolled, including the ones who can't reach support.
+
+### 4.8 Passkeys (built, behind a switch)
+
+State on 2026-12-07: built and merged in genos-api and genos-frontend, **off by
+default (`PASSKEYS_ENABLED`) and not yet switched on in production**. Turning it
+on is Ken's call (MIP-2985). Written from the code on `main`
+(`origin/services/passkeys.py`, `passkey_register.py`, `passkey_auth.py`,
+`passkey_alert.py`, `recent_auth.py`, the passkey views).
+
+**What it is.** A WebAuthn credential kept by the person's device or password
+manager. The server stores the public key, never a secret. Registration and every
+use require **user verification** (face, fingerprint or device PIN), so a passkey
+counts as two factors and a passkey sign-in asks for no 6-digit code. No device
+attestation is requested.
+
+**Relying party: derived, not configured.** The RP ID is the hostname of
+`FRONTEND_BASE_URL` and the only accepted origin is that URL's scheme, host and
+port (`genosai.dev` in production). **Never change that host once people have
+passkeys: every passkey stops working.**
+
+**Where a passkey is accepted**
+
+| Gate | Rule |
+| --- | --- |
+| Sign-in | Button or browser autofill. No email is asked and no account is looked up; every failure gets one answer. Refused for an inactive account, an unverified email-and-password account and a paused passkey. Throttled per IP, no human check (CAPTCHA) |
+| Second step | Only after the right password, when two-step verification is on and the person has a usable passkey. A failed passkey counts toward the same lock as a wrong code. Passkeys alone do not turn two-step verification on |
+| "Confirm it's you" | Same short-lived token (10 minutes) as the password: API keys, webhooks, AI-app connections, re-enabling a paused API key or AI app, and adding or removing a passkey. **Not** re-enabling a paused passkey (password only) |
+
+The session is the same pair, cookie and family as a password sign-in, so sign-out,
+refresh-reuse revocation and "a password reset ends every session" apply unchanged.
+
+**Adding and removing.** Both ask "Confirm it's you". A person can hold **20**
+passkeys. Challenges are single-use, tied to one purpose and (where known) one
+person, live 5 minutes, and are refused if the cache is down.
+
+**Accounts with no password** (Google or GitHub only). With nothing to type, they
+confirm with an existing passkey, or with a provider sign-in **less than 5 minutes
+old** (the way to add the first one). The provider step is its account picker, a
+click, not a re-entered password (Ken accepted that, 2026-12-07). With the switch
+on, the same rule also applies to API keys, webhooks and AI-app connections,
+which these accounts were not asked about before.
+
+**Synced and device-bound.** Both are accepted. A synced passkey (iCloud
+Keychain, Google Password Manager, a password manager) shows **Synced** in
+Settings; a device-bound one (a security key, for example) does not.
+
+**Pause states.** A paused passkey cannot sign in, be the second step or confirm.
+
+| Why | When | How it comes back |
+| --- | --- | --- |
+| Signature counter did not go up (a possible copy; synced passkeys report 0 and are not compared) | The use is **always** refused. The passkey is paused only with `CREDENTIAL_AUTOSUSPEND_MODE=enforce` (production since 2026-12-06, [`ALERTS.md`](ALERTS.md)) | It does not. The owner removes it and adds it again |
+| Reset review: added in the **7 days** before a password reset | At the moment the reset completes. Older passkeys are untouched | The owner chooses **Confirm** on its row and types the **new password** (another passkey is not enough), or removes it |
+
+**A password reset does not remove passkeys** (Ken, 2026-12-07: a reset proves
+only the mailbox, and a mailbox taker must not be able to erase them). The reset
+email says how many the account has. A second reset within 7 days of adding a
+passkey pauses it again, even if it was confirmed.
+
+**Owner emails** (security notices, no opt-out): added and removed (the app's 7
+languages); paused (English and Japanese, others read English; passkeys paused
+together arrive as one email). None goes to an account with no real address.
+
+**The two-step lock.** A failed passkey at the second step counts like a wrong
+code. A passkey **sign-in** (no password) does not look at that lock, so a person
+locked out by wrong codes can still sign in with a passkey.
+
+**Audit.** `passkey.added`, `.removed`, `.renamed`, `.suspended`, `.resumed`,
+`.reauth`. A passkey sign-in is `signin.succeeded` / `signin.failed` with
+`method: passkey`. A passkey used as the second step succeeds as
+`signin.succeeded` with `second_factor: passkey`; it fails as `signin.failed`
+(`stage: second_step`) plus `mfa.failed` (`stage: signin_passkey`). A failed
+"Confirm it's you" is `recent_auth.failed` (repeated failures alert and email the
+owner). No credential id, key or name in the metadata.
+
+**Removal paths.** The person, in Settings → Security; account deletion;
+`operator_mfa_reset --passkeys` ([`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md)).
+Removing a passkey does **not** end sessions already open.
+
+**The switch.** Set `PASSKEYS_ENABLED=true` on `backend-django`. **Undo: turn it
+off.** Off, every passkey route answers 404, the frontend hides all passkey UI,
+and nothing else changes. Saved passkeys stay in the database and work again if
+it is turned back on. While off, people who relied on a passkey use their
+password (plus code) or Google/GitHub.
 
 ---
 

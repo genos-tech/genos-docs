@@ -70,6 +70,13 @@ between people; AI agents use Ken's own logins (gap, policy 01 §5).
   for members, for password sign-in only; Google and GitHub sign-ins rely on
   the provider. A lost-device reset follows
   [`../operations/MFA_LOST_DEVICE_RUNBOOK.md`](../operations/MFA_LOST_DEVICE_RUNBOOK.md).
+- Passkeys (WebAuthn, user verification required) are **implemented behind the
+  `PASSKEYS_ENABLED` switch and not yet on in production** (2026-12-07). When on,
+  they are an optional sign-in method and an alternative second step; the owner is
+  emailed when one is added, removed or paused; a password reset pauses those
+  added in the previous 7 days
+  ([`../operations/AUTH_SECURITY_PLAN.md`](../operations/AUTH_SECURITY_PLAN.md)
+  §4.8).
 - Creating an API key, webhook or AI-app connection asks for the password again
   and emails the owner.
 - A burst of refused requests, or an unusually high read rate, pauses the API

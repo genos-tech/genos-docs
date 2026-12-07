@@ -27,8 +27,9 @@ standing rules; the rules file that `/genos:setup` writes does. The list of skil
    `/plugin install genos@genos`. A screen asks where to install it: choose **Install for you** (every project on
    this machine).
 2. Run `/mcp`, choose **genos** and sign in. On the Genos consent page choose the team and what Claude may do
-   (deleting starts unticked), then press **Allow**. Genos may first ask for your password again ("Confirm it's
-   you"); accounts that sign in with Google or GitHub are not asked.
+   (deleting starts unticked), then press **Allow**. Genos may first ask you to confirm it's you: your password
+   (or a passkey, where passkeys are available). Accounts that sign in with Google or GitHub have no password;
+   where passkeys are available they use a passkey or sign in again, and otherwise they are not asked.
 
 **No browser on that machine** (SSH, a server): `/mcp` shows a sign-in address instead. Open it on another
 computer and approve. The browser then tries to open a `localhost` page that does not load: copy the full address
