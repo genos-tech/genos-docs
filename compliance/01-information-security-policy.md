@@ -19,7 +19,7 @@ and the accounts and processors in the inventories.
 | Owner, incident lead, engineer, approver | Ken | Holds every console login. Sets and approves policy. Decides every merge (policy 03 §1). Decides whether to tell customers. Decides money, legal and publishing questions |
 | AI agents (coding, review, operations) | Run on Ken's machines | Draft code, docs and reviews inside a git worktree and open pull requests. They merge only when Ken delegates it, never write to production without Ken's explicit go, never print secrets. See policy 03 §4 |
 | Legal / privacy advisor | `TBD (operator)` | Counsel reviews customer-facing wording and breach questions (policy 12 §6) |
-| Backup operator | **None** | Open gap: nobody else can rotate a secret, restore the database or take Genos offline (MIP-2248, MIP-773) |
+| Backup operator | **None** | Accepted risk (2026-11-24, MIP-2280): nobody else can rotate a secret, restore the database or take Genos offline. [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) |
 
 ## 3. Principles
 
@@ -91,7 +91,7 @@ task of the affected policy.
 | --- | --- |
 | Risk register, control map and these policies are not approved | MIP-2275, MIP-2274 |
 | Evidence is not collected on a schedule | MIP-2276 |
-| No second operator; recovery codes not escrowed | MIP-2280, MIP-773 |
+| No second operator (accepted); offline copy of recovery codes not confirmed | MIP-2280, MIP-773 |
 | MFA status of every console not recorded | MIP-771 (closed without a per-account record) |
 | The GitHub organisation does not require 2FA (read 2026-11-29) and is on the free plan, so private repos have no branch rules | MIP-2272 |
 | Certification: Ken decided on 2026-11-24 not to buy one now; what is said instead is in [`public-statement/`](public-statement/README.md) | MIP-2277, MIP-2284 |
