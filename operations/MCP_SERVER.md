@@ -2934,7 +2934,7 @@ they were.
 - **A link names the item by its title (MIP-3045).** A link's text is the item's title (a task: its display id), never an
   internal id such as "note 669", whether it is a chip or a web link: the person never sees that number. Two places in the server
   instructions say so: the `MCP_RESULT_LINKS` sentence ("Paste `link_md` ... `url_md` ...; never name an item by its internal id
-  (\"note 669\")"), which is in the handshake while that switch is on, and the core-rules paragraph (it reaches a client only
+  ("note 669")."), which is in the handshake while that switch is on, and the core-rules paragraph (it reaches a client only
   while `MCP_CORE_RULES` is on). So do the setup rules block (`v8`) and the plugin's link guardrails. `MCP_RESULT_LINKS` is on
   in production (owner, 2026-12-09), so a write's reply, `create_note` included, already holds the ready `link_md` to paste.
   No tool description changed: the flag-off answer stays byte for byte what it was.
