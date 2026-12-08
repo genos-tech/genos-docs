@@ -2931,6 +2931,11 @@ they were.
 - Size: about 140 characters per row for `url_md` (about 40 for `link_md`), before the result limits below.
 - A `task:` / `note:` / `milestone:` target opens inside Genos text. It is not a web address, so a
   terminal or a chat app outside Genos shows it as a link that does not open: use `url_md` there.
+- **A link names the item by its title (MIP-3045).** A link's text is the item's title (a task: its display id), never an
+  internal id such as "note 669", whether it is a chip or a web link: the person never sees that number. The core-rules
+  paragraph in the server instructions says so (it reaches a client only while `MCP_CORE_RULES` is on), and so do the
+  setup rules block (`v8`) and the plugin's link guardrails. `MCP_RESULT_LINKS` is on in production (owner, 2026-12-09), so
+  a write's reply, `create_note` included, already holds the ready `link_md` to paste.
 
 **Result limits (MIP-1367, phase 2; OFF by default; genos-api #908, #910, #911).** One cap on what a tool answer weighs, per-item
 caps, and paging for the answers that had none. All of it lives in `origin/views/public/mcp/` (wrappers

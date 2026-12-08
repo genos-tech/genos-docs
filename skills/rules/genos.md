@@ -27,7 +27,8 @@ parent (a task or milestone that will outlive it), what blocks it and what it bl
 them. Keep what you create organized so the user can recap it later: put each task, note and
 comment where a person would look for it, suggest a new milestone when new work is its own
 outcome, and never create a project without asking. Link every item you mention (tasks,
-notes, pull requests, web addresses) so the reader can open it. A status must be true: in progress
+notes, pull requests, web addresses) so the reader can open it, and name it by its title, never
+by an internal id ("note 669"). A status must be true: in progress
 only while someone is working on it now; after a change ships, re-read the task and update its
 status the same day. Every status change gets a comment saying why.
 <!-- genos-core-rules:end -->
