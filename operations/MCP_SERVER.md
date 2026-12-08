@@ -2580,8 +2580,17 @@ the client's name, which is free text the registrant picks (registration is open
   The authorization code goes to the registered redirect, so a stranger who lists only official
   callbacks cannot read it and never gets a token. A client that adds its own address, or lists
   two families, earns nothing.
-- **No icon on purpose** for Claude Code and any client with a loopback redirect (anything on the
-  machine can claim a loopback address), and for OpenAI's developer-console callback.
+- **Claude Code is taken at its word** (Ken, 2026-12-08). It has no official callback to prove
+  itself with, so it earns `claude` in two cases only:
+  - signed in: **every** redirect URI is plain `http` to a loopback address **and** the registered
+    name is `Claude Code` or `Claude Code (<server>)`. A remote stranger cannot receive the code.
+  - with an **API key**: the request's `User-Agent` is `claude-code/<version>`
+    (`{kind: "api_key", app: "claude"}`).
+
+  Accepted cost: a program the member runs, or hands a key to, can call itself Claude Code and put
+  the mark on that member's own writes. The mark grants nothing.
+- **No icon** for other loopback clients, other API-key callers, and OpenAI's developer-console
+  callback.
 - The family is stamped **at write time** (`McpOAuthCredential.via()`), so history keeps the family of
   that moment; rows written before MIP-1568 have none and show the generic mark.
 - **One switch**: `SHOW_OAUTH_APP_TO_EVERYONE` in `via_privacy.py`. Set to `False`, colleagues
