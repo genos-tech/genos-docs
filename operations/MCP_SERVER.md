@@ -2580,7 +2580,7 @@ the client's name, which is free text the registrant picks (registration is open
   The authorization code goes to the registered redirect, so a stranger who lists only official
   callbacks cannot read it and never gets a token. A client that adds its own address, or lists
   two families, earns nothing.
-- **Claude Code is taken at its word** (Ken, 2026-12-08). It has no official callback to prove
+- **Claude Code is taken at its word** (Ken asked for its mark, 2026-12-08). It has no official callback to prove
   itself with, so it earns `claude` in two cases only:
   - signed in: **every** redirect URI is plain `http` to a loopback address **and** the registered
     name is `Claude Code` or `Claude Code (<server>)`. A remote stranger cannot receive the code.
