@@ -301,9 +301,19 @@ flowchart LR
   alone turns it into a `/workspace/...` path, from the database row, and only when **every** reader may
   open it. A skill's `ref` is kept only for an id that a Genos tool returned in that run. The delivery
   saves the revision with `NoteHtmlRevision.server_rendered = true` (migration `0295`); only then does the
-  page route add the click script (under a nonce-only `script-src`) and the frame endpoint answer
-  `links: true`, which is the only case the viewer listens. Any other save of the page clears it. The
-  sandbox stays `allow-scripts` alone.
+  page route add the interactive script and serve the page under a nonce-only `script-src`. Any other save
+  of the page clears it. The sandbox stays `allow-scripts` alone.
+  - **A link in any HTML note** (MIP-3044). Before, only such a page had the click script, so a link in a page
+    that a person or an AI app saved navigated the frame itself and the viewer's self-navigation guard
+    replaced it with "This page tried to open another page". Now the first script of EVERY page catches a
+    browser-made click on a link whose `href` is an `http(s)` address or a `/workspace/...` path, cancels
+    the navigation and posts the `href` with the load's nonce; the frame endpoint answers `links: true` for
+    every page. The viewer checks the address again (`htmlNoteOpenTarget`: its own list of app routes, `http(s)`
+    only, no credentials, no whitespace, at most 2,048 characters; the app's own origin must be one of the
+    routes, with no query or fragment) and opens it through the same door as a link in a note's text: an app
+    route as the in-app preview, any other address in a new tab with no opener. A page's own `a.click()` is
+    not a browser-made click, so it still hits the guard. `#anchor`, `mailto:` and `javascript:` links are not
+    touched. The sandbox is unchanged (no popups, no top navigation).
 - **Interactive parts** (MIP-2452). A reader can open a "+N more" (attention cards, due-date timeline, done
   lately), sort the timeline by due date, status or owner, filter it by status or person and the attention
   cards by person, sort a table by a column, hover, tap or arrow through chart values, and fold a section.
