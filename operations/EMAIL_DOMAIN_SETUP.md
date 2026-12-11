@@ -24,7 +24,7 @@ Today's env vars on the `backend-django` service:
 EMAIL_BACKEND=anymail.backends.resend.EmailBackend
 RESEND_API_KEY=re_xxx
 DEFAULT_FROM_EMAIL=Genos <onboarding@resend.dev>
-FRONTEND_BASE_URL=https://genos.up.railway.app
+FRONTEND_BASE_URL=https://genosai.dev
 ```
 
 `onboarding@resend.dev` is Resend's shared test sender. It works without
