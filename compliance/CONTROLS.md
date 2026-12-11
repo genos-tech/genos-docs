@@ -74,8 +74,8 @@
 | A.5.26 Response to incidents | Yes | Partly | Runbook steps and two playbooks; `operator_cutoff` for a user, API keys or connected apps, audited | `api:origin/management/commands/operator_cutoff.py` | No notice sender for a breach ([MIP-2641]) |
 | A.5.27 Learning from incidents | Yes | Planned | A post-incident record and a policy review after each incident | `compliance/12` §5, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | No incident or completed exercise to learn from yet ([MIP-2262]) |
 | A.5.28 Collection of evidence | Yes | Partly | Append-only `SecurityEvent`; redacted logs; runbook says to export before changing; `operator_access_report` gives ids and counts of what a credential did | `operations/INCIDENT_RESPONSE.md` | No second copy of logs ([MIP-2296], [MIP-2297]); REST v1 reads and list or search results are not recorded (no task: widening the log needs Ken and counsel) |
-| A.5.29 Information security during disruption | Yes | Partly | Daily and weekly Railway backups; restore runbook | `operations/BACKUP_RESTORE.md`, `compliance/10`, `compliance/11` | No restore drilled from a Railway backup ([MIP-2248]); no failover host (R-30) |
-| A.5.30 ICT readiness for business continuity | Yes | Planned | Continuity policy, rollback runbook, break-glass procedure for an unavailable owner | `compliance/11`, `compliance/BUSINESS_CONTINUITY.md`, `operations/ROLLBACK.md` | Recovery time unmeasured ([MIP-2248]); no copy outside Railway ([MIP-773]); the unavailable-owner procedure is written but not rehearsed and its offline copy not confirmed ([MIP-2280]) |
+| A.5.29 Information security during disruption | Yes | Partly | Daily and weekly Railway backups; restore runbook | `operations/BACKUP_RESTORE.md`, `compliance/10`, `compliance/11` | A restore of a fresh dump and uploads was drilled 2026-12-11; Railway's own backups are not test-restored; no failover host (R-30) |
+| A.5.30 ICT readiness for business continuity | Yes | Planned | Continuity policy, rollback runbook, break-glass procedure for an unavailable owner | `compliance/11`, `compliance/BUSINESS_CONTINUITY.md`, `operations/ROLLBACK.md` | Only the data restore is timed (2026-12-11, 1 min 44 s); no copy of data or keys outside Railway ([MIP-773]); the unavailable-owner procedure is written but not rehearsed and its offline copy not confirmed ([MIP-2280]) |
 | A.5.31 Legal, statutory, regulatory and contractual requirements | Yes | Partly | Counsel reviews legal drafts; privacy and terms pages | `legal/`, `compliance/09` | Breach duties not decided ([MIP-2641])                                               |
 | A.5.32 Intellectual property rights | Yes | Partly | Dependency licences visible in lockfiles; AI-generated code reviewed by the owner | `compliance/03` | No automated licence check and no task: accepted until a buyer asks (Ken to confirm, [MIP-2275]) |
 | A.5.33 Protection of records | Yes | Partly | Retention periods run daily in production since 2026-11-28 | `compliance/09` §3, cron heartbeats, [MIP-2251] | Deleted tasks and orphaned files are purged by hand ([MIP-2281]) |
@@ -141,7 +141,7 @@ applied to those devices only.
 | A.8.10 Information deletion | Yes | Partly | Account deletion (Stripe cancelled first), closed-team purge, daily retention jobs | `api:origin/services/account_deletion.py`, `compliance/09` | Hand-run purges for deleted tasks and files ([MIP-2281]) |
 | A.8.11 Data masking | Yes | Met | Logs redacted in all three backends; AST scan found no content in logger calls; no Sentry; gunicorn writes no access log | `compliance/05`, `api:apis/log_redaction.py`, findings note §3 | None |
 | A.8.12 Data leakage prevention | Yes | Partly | Export throttled with an alert; MCP plan limits and result caps; egress check on the agent's web search | `operations/ALERTS.md`, `operations/MCP_SERVER.md` §6, [MIP-2266] | Alerts on reading under the limits are in shadow for members, kept so on 2026-12-11 ([MIP-2652]) |
-| A.8.13 Information backup | Yes | Partly | Daily and weekly backups of Postgres and uploads (Railway); dump restore rehearsed 2026-10-19 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway restore never tested ([MIP-2248]); no off-Railway copy ([MIP-773]) |
+| A.8.13 Information backup | Yes | Partly | Daily and weekly backups of Postgres and uploads (Railway); restore drill on a fresh copy of production passed 2026-12-11 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway's own backups never test-restored; no off-Railway copy ([MIP-773]) |
 | A.8.14 Redundancy of information processing facilities | Partly | Planned | One host, one region; database redundancy is Railway's | `compliance/11` | No failover; accepted risk awaiting signature (R-30, [MIP-2275]) |
 | A.8.15 Logging | Yes | Partly | `SecurityEvent` rows (365 days), operator actions recorded, redacted application logs | `compliance/05`, `operations/ALERTS.md` | Railway log retention unrecorded ([MIP-2645]); external copy not switched on ([MIP-2296]) |
 | A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe; a key or AI app is paused on a burst (since 2026-12-06) | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Under-limit read thresholds reviewed 2026-12-11 and kept ([MIP-2652]); night channel is a phone sound rule, tested 2026-12-11 ([MIP-2637]) |
@@ -203,13 +203,13 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 | CC7.2 | Monitoring for anomalies | Partly | Security alerts and cron alerts | `operations/ALERTS.md` | [MIP-2259] |
 | CC7.3 | Security events evaluated | Partly | Severity table | `compliance/12` §3 | No event record yet beyond alerts ([MIP-2276]) |
 | CC7.4 | Incident response | Partly | Runbook, cut-off, one paper tabletop | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | [MIP-2262], [MIP-2641] |
-| CC7.5 | Recovery from incidents | Partly | Backups, rollback runbook | `operations/BACKUP_RESTORE.md`, `operations/ROLLBACK.md` | [MIP-2248] |
+| CC7.5 | Recovery from incidents | Partly | Backups, rollback runbook, restore drill (2026-12-11) | `operations/BACKUP_RESTORE.md`, `operations/ROLLBACK.md` | Railway's own backups never test-restored |
 | CC8.1 | Change management | Partly | PR, CI, owner-decided merge, migration guard | `compliance/03` | Admin bypass and 0 approvals; private repos have no rules ([MIP-2272]) |
-| CC9.1 | Business disruption risk mitigation | Partly | Backups, continuity policy, break-glass procedure (not rehearsed) | `compliance/10`, `compliance/11`, `compliance/BUSINESS_CONTINUITY.md` | [MIP-773], [MIP-2248], [MIP-2280] |
+| CC9.1 | Business disruption risk mitigation | Partly | Backups, continuity policy, break-glass procedure (not rehearsed) | `compliance/10`, `compliance/11`, `compliance/BUSINESS_CONTINUITY.md` | [MIP-773], [MIP-2280] |
 | CC9.2 | Vendor and partner risk | Partly | Vendor register and policy | `operations/SUBPROCESSORS.md`, `compliance/07` | [MIP-2246] |
 | A1.1 | Capacity monitored and managed | Partly | Railway scaling, throttles, search capacity alerts | `operations/BACKEND_SCALING.md`, `operations/ALERTS.md` | [MIP-2235] |
-| A1.2 | Backups and recovery infrastructure | Partly | Railway backups; restore runbook | `operations/BACKUP_RESTORE.md` | [MIP-2248], [MIP-773] |
-| A1.3 | Recovery plan tested | Planned | Dump restore rehearsed 2026-10-19 on a dev copy; not from a Railway backup | `operations/BACKUP_RESTORE.md` | [MIP-2248] |
+| A1.2 | Backups and recovery infrastructure | Partly | Railway backups; restore runbook | `operations/BACKUP_RESTORE.md` | [MIP-773] |
+| A1.3 | Recovery plan tested | Partly | Restore drill on a fresh copy of production passed 2026-12-11; quarterly | `operations/BACKUP_RESTORE.md` | Railway's own backups never test-restored |
 | C1.1 | Confidential information identified and protected | Partly | Classification, access guards, encryption of PII; content relies on host encryption | `compliance/08`, `operations/DATA_MAP.md` | [MIP-2284] |
 | C1.2 | Confidential information disposed of | Partly | Retention jobs running since 2026-11-28; account deletion | `compliance/09` | [MIP-2281] |
 | PI1.1 to PI1.5 | Processing integrity | n/a | Not in the proposed scope | none | Re-open if a buyer asks ([MIP-2277]) |
@@ -222,7 +222,8 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
    about a dozen `Planned` rows into evidence.
 3. **[MIP-2276]**: the monthly evidence job and review calendar. Most remaining
    `Planned` rows are policies with nothing showing they operate.
-4. **[MIP-2248]** then **[MIP-773]**: restore drill and a copy outside Railway.
+4. **[MIP-773]**: a copy of the data and keys outside Railway (the restore drill
+   passed 2026-12-11).
    A.5.30, A.8.13, A1.2, A1.3.
 5. **[MIP-2272]**: rulesets on the private repos. A.5.3, A.8.4, A.8.32, CC8.1.
 6. **[MIP-2647]**: what is left of the incident drill's gaps (rescan public
