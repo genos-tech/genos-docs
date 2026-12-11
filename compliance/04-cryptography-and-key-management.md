@@ -23,10 +23,10 @@ after any suspected exposure.
 | Email lookups | HMAC blind index, keys `BLIND_INDEX_KEYS` | `genos-api` |
 | Passwords, reset and verification tokens | Salted password hash (Django's auth framework); reset and verify tokens 256-bit and stored hashed | `genos-api` |
 | API keys, OAuth tokens | SHA-256 hash; the plaintext is shown once | `genos-api` |
-| Sessions | HMAC-signed JWT (`JWT_SECRET_KEY`), bound to the password hash. RS256 signing is built and not switched on (MIP-2243) | `genos-api` |
+| Sessions | RS256-signed JWT since 2026-11-29 (MIP-2243), bound to the password hash | `genos-api` |
 | Two-step verification secrets | Encrypted in the application; recovery codes stored hashed | `genos-api` |
-| Customer content (messages, tasks, notes, AI history, collab documents) | **Not encrypted by the application.** Relies on Railway's encryption at rest, which Railway's documentation states as AES-256 for volumes and backups (read 2026-11-24). This is the vendor's statement; its audit report has not been read | [`../operations/RAILWAY_ATTESTATION_REQUEST.md`](../operations/RAILWAY_ATTESTATION_REQUEST.md) |
-| Backups | Railway's own, inside Railway | policy 10 |
+| Customer content (messages, tasks, notes, AI history, collab documents) | Relies on Railway's encryption at rest, which Railway's documentation states as AES-256 for volumes and backups (read 2026-11-24). This is the vendor's statement; review of its audit report is tracked in Genos | [`../operations/RAILWAY_ATTESTATION_REQUEST.md`](../operations/RAILWAY_ATTESTATION_REQUEST.md) |
+| Backups | Railway's own                 | policy 10 |
 
 The server refuses to boot in production without valid `FIELD_ENCRYPTION_KEYS`
 and `BLIND_INDEX_KEYS`, with a duplicate key, or with development keys.
@@ -39,8 +39,7 @@ and `BLIND_INDEX_KEYS`, with a duplicate key, or with development keys.
   `COLLAB_INTERNAL_SECRET` and `SOCKETS_INTERNAL_SECRET` differ.
 - Stored only as Railway variables (or in the vendor console). Never in a repo,
   a ticket, a log, a PR body or an agent transcript. Documents name them, never
-  print them. The `gitleaks` scan fails a pull request that contains one (blocking only in
-  genos-api and genos-frontend).
+  print them. The `gitleaks` scan fails a pull request that contains one (a required check in genos-api and genos-frontend).
 - The **secrets inventory** lists every one: name, services, owner, last
   rotation, and what a rotation breaks. An "Unknown" rotation date counts as
   never rotated.
@@ -58,11 +57,9 @@ and `BLIND_INDEX_KEYS`, with a duplicate key, or with development keys.
 | Internal shared secrets | Yearly, all services in the row at once |
 | API keys of customers | Default life 90 days, set by the user |
 
-**Current state is behind this rule:** after Railway's 2026-10-21 security
-disclosure, containment is done (Ken, 2026-11-24) and `DATABASE_URL` was
-rotated (2026-11-21); the JWT, field encryption, blind-index and vendor keys are
-`Unknown` or `Never` in the inventory. This is the highest open risk
-(MIP-791, MIP-733).
+Production secrets were rotated on 2026-11-29 (MIP-791, MIP-733), after
+Railway's 2026-10-21 security disclosure. Left-over clean-up is tracked in
+Genos.
 
 ## 5. Exposure and offboarding
 
@@ -75,15 +72,12 @@ leaves, rotate every secret they could read.
 
 ## 6. Key recovery
 
-Losing `FIELD_ENCRYPTION_KEYS` makes the encrypted columns unreadable. There is
-no escrowed copy outside Railway today (MIP-773). A sealed, offline copy held
-by Ken and, once one exists, a backup operator is the intended control.
+Losing `FIELD_ENCRYPTION_KEYS` makes the encrypted columns unreadable. Key recovery copy: open item, tracked in Genos (MIP-773). A sealed, offline
+copy held by Ken and, once one exists, a backup operator is the intended control.
 
 ## 7. Known gaps
 
-Unrotated secrets (MIP-791, MIP-733); customer content not encrypted by the
-application, and Railway's SOC 2 report not yet requested or read
-([`../operations/RAILWAY_ATTESTATION_REQUEST.md`](../operations/RAILWAY_ATTESTATION_REQUEST.md));
-no key escrow (MIP-773); the asymmetric signing switch (MIP-2243). The
+Open items are tracked in Genos (MIP-773, MIP-2284). Closed: secrets rotated
+and RS256 signing switched on, both 2026-11-29 (MIP-791, MIP-2243). The
 variables that services never read were removed (checked by name 2026-11-27,
 MIP-2470).

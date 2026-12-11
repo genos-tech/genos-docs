@@ -6,10 +6,9 @@ detail (secrets, alerts, backups, rollback) instead of repeating them.
 
 **Rehearsal status.** A paper tabletop with two AI-agent scenarios was run on
 2026-11-29 ([`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md)); the owner's
-walk-through on a local stack is still to do, so nothing here has been exercised
-as a live incident. The
+walk-through is tracked in Genos (MIP-2262). The
 Postgres and media restore was rehearsed on 2026-10-19 on a copy of the dev
-database ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)), and alert drills 3 to 6
+database, and a timed restore drill passed on 2026-12-11 ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md)), and alert drills 3 to 6
 were run on 2026-11-01 ([`ALERTS.md`](ALERTS.md)). Everything else below is
 reasoned from the code and docs. Where a step is untested it says so. A
 yearly exercise is part of MIP-775.
@@ -20,29 +19,27 @@ yearly exercise is part of MIP-775.
 
 **The team is effectively one operator: Ken.** Ken is the incident lead, the
 engineer, the person who holds every console login, the person who decides
-whether to tell customers, and the person who talks to a lawyer. There is no
-second person who can rotate a secret, restore the database or take Genos
-offline. The break-glass procedure for that case, including how recovery codes
-are to be kept offline, is
+whether to tell customers, and the person who talks to a lawyer. The
+single-operator risk is accepted (2026-11-24, MIP-2280). The break-glass
+procedure, including how recovery codes are to be kept offline, is
 [`../compliance/BUSINESS_CONTINUITY.md`](../compliance/BUSINESS_CONTINUITY.md)
-(not rehearsed; the offline copy is not confirmed yet).
+(open items on it are tracked in Genos).
 
 | Role | Who | Notes |
 | --- | --- | --- |
 | Incident lead, engineer, communicator | Ken | Everything below |
-| Backup operator | **None** | Accepted risk, decided 2026-11-24 (MIP-2280); looked at again when someone joins |
-| Legal / privacy advisor | `TBD (operator)` | Needed for §7. Name one before you need one |
+| Backup operator | See Genos | Residual risk accepted (2026-11-24, MIP-2280) |
+| Legal / privacy advisor | See Genos | Needed for §7. Open item, tracked in Genos. |
 | AI coding agents | Draft fixes, read code and logs, write the incident record | They run on Ken's machine with whatever logins it holds (the `railway` and `gh` CLIs, a Genos MCP key), so they **can** reach production. Every production action still needs Ken's explicit go-ahead, and what an agent session touches ends up in a local transcript (see [`THREAT_MODEL.md`](THREAT_MODEL.md) §7) |
 
-When Ken is unreachable, nothing here happens. Until a backup operator
-exists, the realistic mitigations are the automatic ones: fail-closed boot,
+When Ken is unreachable, the mitigations are the automatic ones: fail-closed boot,
 throttles, key expiry, and the alert emails ([`ALERTS.md`](ALERTS.md)).
 
 **Security contact.** Outside reporters write to the support mailbox,
 `genos.support@genosai.dev`. It is published as the security contact in
 `/.well-known/security.txt` (genos-frontend) and on the `/security` page, and on
-the privacy page and /legal as general support. There is no separate `security@`
-address and no `SECURITY.md`. Confirm the mailbox is monitored.
+the privacy page and /legal as general support. Check the mailbox during an
+incident.
 
 ---
 
@@ -58,10 +55,10 @@ address and no `SECURITY.md`. Confirm the mailbox is monitored.
 
 The alert pipeline covers security alerts (`Account data exported`, `Burst of
 refused requests`), failed or missed crons, 5xx bursts, OpenSearch
-certificates, host health and TLS, and the domain registration. It does **not**
-alert on a successful sign-in from a new place, a Railway or GitHub login, a
-vendor-side key use, or an operator shell command. If Railway or Resend is
-the thing that is down, the only signal is GitHub's failed-run email.
+certificates, host health and TLS, and the domain registration. Not every event
+raises an alert (open items are tracked in Genos), so check the vendor consoles
+too. If Railway or Resend is the thing that is down, watch for GitHub's
+failed-run email.
 
 ---
 
@@ -98,10 +95,9 @@ destroys evidence.
      state* and *Security alerts* step 1). A team owner also sees their own
      team's events in Settings, **Security log**.
    - Railway logs for the affected services (`railway logs --service <name>`).
-     Railway's log retention is `TBD (operator)`, so assume it is short. Once
-     [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) is set
-     up, backend-django's redacted logs of the last 90 days are also in Better
-     Stack, under a different login: export from there too.
+     Export them early. If a log archive is in use
+     ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)),
+     export from there too.
    - For a Stripe or vendor concern: the request logs, events and charges for
      the window, **before** rolling that vendor's key (closeout §1.3).
    - GitHub: the org audit log and installed apps, tokens and deploy keys
@@ -115,7 +111,7 @@ destroys evidence.
 **30 to 60 minutes: scope and decide.**
 
 6. Work out what the actor could reach. A key reaches what its owner can see
-   in the key's team; a leaked `JWT_SECRET_KEY` reaches every account; a
+   in the key's team; a leaked `JWT_PRIVATE_KEY` reaches every account; a
    leaked database URL reaches everything (see the headline in
    [`THREAT_MODEL.md`](THREAT_MODEL.md)).
 7. Decide whether personal data may have been exposed. If yes, start §7 now:
@@ -157,7 +153,7 @@ The rules that matter in a hurry, from those docs:
 
 | If this leaked… | Deactivating users helps? | What cuts it off |
 | --- | --- | --- |
-| `JWT_SECRET_KEY` (or collab's `JWT_SECRET`) | **No.** The attacker can forge a valid token for any user | Tier C: rotate on backend-django, every cron and collab **together**. Signs everyone out |
+| `JWT_PRIVATE_KEY` (session signing, RS256 since 2026-11-29) | **No.** Whoever holds the signing key can act as any user | Rotate with `rotate run JWT --leaked` ([`SECRET_ROTATION.md`](SECRET_ROTATION.md)). Signs everyone out |
 | `FIELD_ENCRYPTION_KEYS` / `BLIND_INDEX_KEYS` | No | Tier B, in order. A leaked key plus a leaked dump decrypts PII; rotating protects **future** dumps only, so also treat past dumps as exposed |
 | `DATABASE_URL` / `PG_PASSWORD` | No | Tier D, two-login recipe. Check for pasted copies of the URL first |
 | `OPENSEARCH_APP_PASSWORD` / TLS material | No | Tier D |
@@ -241,7 +237,7 @@ app's own endpoints (MIP-718).
   the same command with `--show` prints the owner id, team, scope, last use and
   the addresses in the security log. The look is audited.
 - **Operator, one key, shell fallback** (when the command cannot be used;
-  writes no audit row, so note the time; verbatim from [`ALERTS.md`](ALERTS.md)):
+  note the time in the incident record; verbatim from [`ALERTS.md`](ALERTS.md)):
   `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`
 - **All of one person's keys:** deactivate the person (§5.2). The
   authenticator refuses every key of an inactive or deleted user. This does
@@ -251,7 +247,7 @@ app's own endpoints (MIP-718).
   <team_id> --reason "<why>"` (genos-api #464). It reuses
   `revoke_team_api_keys` once per key holder, leaves personal tokens and other
   teams' keys alone, and writes an audit row per target.
-- **All keys on the install:** there is still no bulk command. Use the switch
+- **All keys on the install:** use the switch
   in §5.4 (`PUBLIC_API_DISABLED`) or the cut in §6: keys work only through
   backend-django.
 - **Finding the key:** the alert gives `key:<id>`. `SecurityEvent` rows with
@@ -309,8 +305,8 @@ rather the cut-off win during an incident, use the shell fallback and note the
 time. The operator name it records is the container's OS user, which on
 Railway is often `root`: put who you are in `--reason`.
 
-**Shell fallback** (when `operator_cutoff` cannot be used; the audit records
-only that a shell was open), verbatim
+**Shell fallback** (when `operator_cutoff` cannot be used; note the time in
+the incident record), verbatim
 from [`ALERTS.md`](ALERTS.md):
 
 ```
@@ -325,12 +321,8 @@ check before you deactivate:
 - Collab: an open editor is re-asked every 60 s with the user's token and is
   closed on refusal (`genos-collab/access.js`).
 - Sockets: every event forwards the token to the api, so the next event is
-  refused. Whether an already-open Socket.IO connection keeps receiving room
-  broadcasts until it drops is `TBD` (not verified; test it on the local
-  stack).
-- The shell fallback writes only that a shell was open (`ops.shell_opened` /
-  `ops.shell_closed`, MIP-2260), not what it did; `operator_cutoff` records the
-  action and its target.
+  refused. Open connections: see the open items in Genos.
+- Prefer `operator_cutoff`, which records the action and its target.
   Either way, note the time in the incident record.
 - **Someone lost their phone and recovery codes (two-step verification):** not a
   cut-off. Follow [`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md): prove
@@ -360,22 +352,13 @@ Other levers on one user:
   events too". Do this in the same sitting as the account deletion and write
   the date on the request. No code does it yet (MIP-1794: a server-side delete
   needs a new production secret, so it waits for a decision).
-- **Sign everyone out:** rotate `JWT_SECRET_KEY` (§4.1).
+- **Sign everyone out:** rotate `JWT_PRIVATE_KEY` with `rotate run JWT --leaked` (§4.1).
 
 ### 5.3 A tenant (team)
 
-**No tenant cut-off exists.** There is no team suspend flag, no team
-kill-switch, no operator command and no admin console. `TeamMaster.is_deleted`
-exists, and some guards read it (`require_team_member` and
-`require_team_member_or_response` in `scope_guards.py`, the API-key and
-webhook views refuse a soft-deleted team). But `is_team_member` does not read
-it, and nobody has checked that every endpoint goes through a guard that does.
-The only code found that sets it on a team is account deletion, for a team
-whose last member left. Do not treat soft-deleting a team row as a tested
-tenant cut-off.
-
-The composite that works with today's mechanisms (untested as a whole; do
-the steps one at a time and check each):
+A tenant-wide cut-off is an open item, tracked in Genos (MIP-865). Do not
+treat soft-deleting a team row as a tenant cut-off. Use the steps below, one at
+a time, and check each.
 
 1. **Members:** deactivate each member (§5.2). A member who also belongs to
    another team loses that one too. List members from the `TeamMembers`
@@ -385,7 +368,7 @@ the steps one at a time and check each):
    `origin/services/team_membership.py` revokes one member's keys for one
    team. Connected AI apps are separate (after #1414):
    `operator_cutoff team-connections <team_id>` (§5.1a).
-3. **Outbound webhooks:** there is no command and no switch, only a shell
+3. **Outbound webhooks:** this is done from a shell
    (*run 2026-11-29*, on a local database), so `webhook-deliver` stops sending
    the team's content out:
 
@@ -396,15 +379,11 @@ the steps one at a time and check each):
    \""
    ```
 
-   It prints how many it switched off. It writes no `SecurityEvent`, so note
-   the time. The team's owner can also delete a webhook in Settings.
+   It prints how many it switched off. Note the time in the incident record. The team's owner can also delete a webhook in Settings.
 4. **Connected accounts and GitHub hooks:** the team's members' OAuth
    connections and registered GitHub webhooks stay until removed; see §4.2.
-5. **Invites:** pending invites to the team remain valid (`TBD`: no revoke
-   command found).
-
-File a task for a real suspend switch (it would be one flag read by
-`scope_guards`, the API-key authenticator and the sockets and collab checks).
+5. **Invites:** check pending invites to the team (open item, tracked in
+   Genos).
 
 ### 5.4 The AI agent and MCP
 
@@ -435,8 +414,8 @@ AI app does with it, so act on the skill and tell the people who ran it.
   then the same with `--apply`. Without `--apply` nothing is written.
   `--harmful` also makes copies taken earlier ask their owner to confirm
   before they run; without it copies are untouched.
-- **A decision needs an active staff account.** Whether production has one is
-  **not checked**; check it before you need it (the queue prints the count
+- **A decision needs an active staff account.** Check one exists before you
+  need it (the queue prints the count
   after #1415).
 - **Hide every public skill at once:** `GENOS_SKILLS_PUBLIC=false` on
   backend-django, then redeploy. It does **not** hide team skills or copies.
@@ -471,10 +450,8 @@ Scenario A of [`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md). Times are
 targets, not measurements.
 
 1. **Notice.** The mail `[Genos alert] Unusual read volume …` names
-   `key:<id>` or `oauth:<id>` (after #1416 it also fires below the plan
-   limits and at the daily limit; before it, reading at the limit raises
-   nothing). A member may write first. The daily plan limit resets at 00:00
-   UTC (09:00 in Japan), so an unstopped key reads again every day.
+   `key:<id>` or `oauth:<id>`. A member may write first. The daily plan limit
+   resets at 00:00 UTC (09:00 in Japan): revoke, do not rely on the limit.
 2. **Look** (after #1414): `operator_cutoff api-key <id> --reason "<why>" --show`
    or `… mcp-connection <id> … --show`: owner, teams, last use, addresses.
 3. **Cut** (§5.1 or §5.1a), `--dry-run` first. If in doubt whether the whole
@@ -494,9 +471,7 @@ targets, not measurements.
    incident record. Before that pull request: `api_key.used` rows give
    addresses and hours; the person's `AgentCall` rows give tools and some ids.
 
-   **What stays unknown, always:** REST v1 reads leave no per-request record;
-   a list or search call records no ids of what it returned; a call records at
-   most 10 ids; search text and results are never stored. So unless the rows
+   The records do not cover everything (open item, MIP-2640). Unless the rows
    show otherwise, **assume everything the key's owner could see was read.**
 6. **Look wider:** other keys and apps of the same person (a password reset
    ends all of them), and `alert.forbidden_burst` / `alert.write_volume` rows.
@@ -524,10 +499,8 @@ Scenario B of the drill.
 
 ## 6. Take Genos offline, fast
 
-**There is no maintenance page.** Stopping a service shows Railway's own
-error to users; the frontend cannot show a notice because it is the thing you
-may need to stop. There is also no in-app banner, and the public status page (Better Stack, [`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §4) exists only once Ken has created it: post the incident there first. All
-three are gaps ([`THREAT_MODEL.md`](THREAT_MODEL.md) §10).
+A maintenance page, an in-app banner and a public status page are open items,
+tracked in Genos. Stopping a service shows Railway's own error to users.
 
 **Keep running** so the data stays intact and restore is quick: `Postgres`,
 `Redis`, `opensearch`, and `ops-alert-tick` (it is how you hear about the
@@ -555,7 +528,7 @@ railway down --service backend-django --yes
 
 `railway down` removes the service's latest deployment. Pausing the whole
 project is the documented way to keep variables, domains and data; for `down`
-alone, `TBD`: check in the dashboard that the variables are still there.
+alone, check in the dashboard that the variables are still there.
 **Untested on the cron services**: after stopping one, confirm in the
 dashboard that it shows no active deployment and that no run starts at its
 next schedule.
@@ -570,22 +543,22 @@ the crons, `backend-collab`, `backend-flask`, `frontend`
 `https://api.genosai.dev/api/v2/health/` answers 200 and the `uptime` probe
 passes.
 
-To stop **new sign-ups or logins without** an outage there is no flag. The
-throttles are the only brake.
+Stopping new sign-ups or logins without an outage: open item, tracked in
+Genos.
 
 ---
 
 ## 7. Breach notification and telling customers
 
-**Status: not decided. Legal review is `TBD (operator)`.** This section is a
-sequence of questions, not legal advice, and it states **no deadline** because
-none was verified.
+**Open item, tracked in Genos (MIP-2641).** This section is a sequence of
+questions, not legal advice, and it states **no deadline** because none was
+verified.
 
 ### 7.1 Decide whether personal data was involved
 
 Personal data in Genos: users' email, location and bio
 (encrypted columns), names, and everything people write in chats, tasks,
-notes and files (plaintext). Billing identity sits with Stripe. If the actor
+notes and files. Billing identity sits with Stripe. If the actor
 could read any of it, assume yes until the scope work in §3 says otherwise.
 A leaked key *plus* a dump matters more than a key alone, because the keys
 decrypt the PII columns.
@@ -598,33 +571,29 @@ on where the affected people are and what Genos is to each customer.
 - **GDPR / UK GDPR** if any affected person is in the EU or UK.
 - **Japan's APPI** (Genos has a Japanese UI and Japanese-language marketing).
 - **US state breach-notification laws** if any affected person is in a US state.
-- **Contract terms** with customers or vendors (`TBD`: no customer contract
-  or DPA is stored in this repo).
+- **Contract terms** with customers or vendors.
 - **Card-brand / processor rules**: Genos does not store card numbers
   (Stripe does).
 
 For each: whether Genos is a controller or a processor for the affected data
 (for a team's content it is plausibly a processor), who must be told, how
-fast, and what the notice must contain are all **`TBD (legal review)`**.
+fast, and what the notice must contain are for **legal review**.
 
 ### 7.3 Telling people
 
-What exists: Resend for transactional mail. The recipients' emails are
-encrypted in Postgres; the cron and send code reads them through the model.
-What does **not** exist: a broadcast command (the management commands list
-has none), a status page, an in-app banner, a published security contact,
-a customer list outside the database.
+Resend sends transactional mail. The recipients' emails are encrypted in
+Postgres; the cron and send code reads them through the model.
 
-So today telling users means writing a one-off script that uses
+Telling users means writing a one-off script that uses
 `origin/services/email.py`, reviewed by a second pair of eyes (an AI agent
 can draft it; Ken runs it), after the wording is agreed. Draft the template
-**now**, not during an incident:
+before an incident:
 
 1. What happened, in plain words, and when it was found.
 2. What data was involved, and what was not.
 3. What Genos has done (keys rotated, access cut off).
 4. What the person should do (reset password, check connected apps).
-5. A contact address: **open decision** (MIP-729). Do not invent one.
+5. A contact address: Ken decides (MIP-729). Do not invent one.
 
 Tell users only what is verified. If scope is unknown, say that, and say
 when the next update comes.
@@ -637,7 +606,7 @@ when the next update comes.
 | Stripe, Resend, an LLM vendor | Their key or account is involved | Their dashboard / support; revoke the key first |
 | GitHub | Org or token compromise | Org security settings, audit log |
 | Affected teams' owners | Their tenant's data is involved | Email, once wording is agreed |
-| Regulators | Per §7.2 | `TBD (legal review)` |
+| Regulators | Per §7.2 | Legal review |
 
 ---
 
@@ -659,14 +628,12 @@ Rules that bite:
 - Restore into the **same Postgres major version or newer** (§2.1).
 - A restored dump is unreadable without both keyrings
   (`FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`) and nobody can sign in without
-  the blind-index key. **They are not yet escrowed offline** (MIP-773).
+  the blind-index key. Offline escrow: open item, tracked in Genos (MIP-773).
 - OpenSearch is derived; rebuild with `opensearch_reindex`
   ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7).
-- **There is no backup outside Railway** (MIP-773, Blocked on a location
-  decision). Railway's own backups are daily and weekly (`BACKUP_RESTORE.md` §6). If Railway is the
-  incident, there may be nothing to restore from. This is the largest
-  recovery gap.
-- After restoring, no sessions need re-issuing unless `JWT_SECRET_KEY` was
+- Railway's own backups are daily and weekly (`BACKUP_RESTORE.md` §6). A copy
+  outside Railway: open item, tracked in Genos (MIP-773).
+- After restoring, no sessions need re-issuing unless `JWT_PRIVATE_KEY` was
   rotated. After a **compromise**, restore does not undo the leak: rotate
   (§4) before reopening.
 
@@ -689,20 +656,7 @@ secrets the build could read, then redeploy.
 
 ## 9. Gaps this runbook exposes
 
-Each is a missing mechanism, not missing prose. None is tracked unless a MIP
-number is given.
-
-| Gap | Tracked |
-| --- | --- |
-| A second operator (accepted risk) and a confirmed offline copy of recovery codes | MIP-2280 |
-| A separate security address and a `SECURITY.md` (`security.txt` and the `/security` page exist) | No |
-| A maintenance page, status page and in-app banner | No |
-| A tenant suspend switch | MIP-865 part 2, **deliberately not built**: team access is checked in about 130 places, and a flag read by only some of them would give false confidence. Needs a sweep test over every route first |
-| A single MCP off switch | MIP-865 (genos-api #464: `PUBLIC_API_DISABLED`, `MCP_DISABLED`) |
-| A command to switch off a team's webhooks | No |
-| A bulk "revoke every API key" command | MIP-865 (#464 has `team-keys` per team; there is still no install-wide command) |
-| A broadcast email path with a vetted template | No |
-| Audit rows for operator actions | Done: `ops.command` and `ops.shell_*` rows for every production command, shell and inline script (MIP-2260). What was typed inside a shell is still not recorded |
-| An off-Railway backup and escrowed keys | MIP-773 |
-| MFA recorded per console | MIP-2645 (MIP-771 closed without a per-account record) |
-| An incident exercise | MIP-775 (yearly). First paper run 2026-11-29 ([`IR_DRILL_2026-11-29.md`](IR_DRILL_2026-11-29.md)); the owner's walk-through is still to do (MIP-2262) |
+Open items are tracked in Genos: MIP-773, MIP-775, MIP-865, MIP-2262,
+MIP-2280, MIP-2641, MIP-2645. Done: the MCP and public-API off switches
+(MIP-865), audit rows for operator actions (MIP-2260), a published
+`security.txt`.

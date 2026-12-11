@@ -24,7 +24,7 @@ by a job that runs, not by hand.
   bookkeeping (decision of 2026-11-02, MIP-874).
 - **Closed-team purge** removes a team's content.
 - **Content deletion.** A deleted message or task body is blanked; the search
-  index is swept every 10 minutes. Yjs documents are not yet purged (MIP-812).
+  index is swept every 10 minutes. Yjs document purge: open item, tracked in Genos (MIP-812).
 - **Export.** A member can download their own data; each export raises an alert.
 - **After a restore** erasures made since the backup are replayed from an
   ids-only log kept 35 days
@@ -50,12 +50,12 @@ job should check the values, not only the heartbeat (MIP-2276).
 | Expired tokens, invites, verification, push subscriptions | Expiry plus a margin | `housekeeping-prune` | yes |
 | Deletion tombstones; member activity rows | Per the job | `tombstone-prune`, `member-memory-sweep` | yes |
 | Closed teams; demo accounts | Per the job | `closed-team-purge`, `demo-user-cleanup` | scheduled |
-| Orphaned collaborative documents | Idle 30 days | `collab-orphan-sweep` | scheduled; whether it deletes or only reports is not confirmed |
-| Tasks with status Deleted; orphaned and detached files | After a grace period | `file-purge` cron, which has `backend-django` run the purge commands (`operations/FILE_PURGE.md`) | no: built, switched off (MIP-2281) |
+| Orphaned collaborative documents | Idle 30 days | `collab-orphan-sweep` | scheduled; open item, tracked in Genos                         |
+| Tasks with status Deleted; orphaned and detached files | After a grace period | `file-purge` cron, which has `backend-django` run the purge commands (`operations/FILE_PURGE.md`) | open item (MIP-2281)               |
 | Messages, tasks, notes, files | While the account or team exists | product content | n/a |
 | Deleted accounts | Anonymised at once; billing record kept at Stripe | account deletion | yes |
 | Backups | Up to 27 days (Railway), then gone | policy 10 | yes |
-| Logs | Railway's retention (`TBD (operator)`); no content in them | provider | n/a |
+| Logs | Railway's retention (status kept in Genos); no content in them | provider | n/a |
 
 ## 4. Rules
 
@@ -71,7 +71,5 @@ job should check the values, not only the heartbeat (MIP-2276).
 
 ## 5. Known gaps
 
-Deleted tasks and orphaned files are not purged on a schedule yet: the schedule
-is built and switched off (MIP-2281, `operations/FILE_PURGE.md`); the
-collaborative-document sweep's live mode is unconfirmed; the privacy page does
-not state every period the code has ([MIP-2689](https://genosai.dev/workspace/tasks/project/1/task/3899)).
+Open items are tracked in Genos (MIP-2281, `operations/FILE_PURGE.md`;
+[MIP-2689](https://genosai.dev/workspace/tasks/project/1/task/3899)).

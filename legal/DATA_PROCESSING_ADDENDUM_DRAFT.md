@@ -34,7 +34,7 @@ make, so it is kept here.
 7. **Retention and deletion commitments:** the site's facts are in privacy section 4. Counsel to
    decide whether any periods are promised; open items are the retention decision in MIP-1786
    and whether Stripe's records must be kept (MIP-874).
-8. **Backups:** schedule and retention are not documented (BACKUP_RESTORE.md has blank cells).
+8. **Backups:** schedule and retention are recorded in BACKUP_RESTORE.md §2.0 and §6.
 9. **Return and deletion on termination:** Article 11 of the Terms promises an export window on
    service stop; no deletion certificate is offered.
 10. **Liability and governing law** for the addendum: counsel.
@@ -42,5 +42,4 @@ make, so it is kept here.
 ## Open facts for the operator (before counsel can finish)
 
 - PostHog project region (US or EU) and host.
-- Whether any DPA has been accepted with Google, Stripe, Resend, OpenAI or Railway (THIRD_PARTY_REVIEW
-  §2–3 records `TBD` for each).
+- DPA status with Google, Stripe, Resend, OpenAI and Railway: kept in Genos (MIP-2246).

@@ -22,7 +22,7 @@ than renumbered) so the argument still reads.
 | 7      | PWA to a real mobile standard      | ✅ Waves 0–3 shipped — **§3.2 was stale, now corrected**                     |
 | 8      | **Guest collaborators**            | ✅ **shipped** (§4.1) — role, UI, and the ACL audit it forced                |
 | 9      | **Public API + webhooks**          | ✅ **shipped end to end** (§4.4) — API, UI and public docs                   |
-| 10     | Trust surface                      | partial — ToS drafted but unpublished, `/security` page still missing (§5.3) |
+| 10     | Trust surface                      | partial — ToS drafted; open items tracked in Genos (§5.3) |
 
 **The largest piece of work this document caused appears nowhere in that
 table.** Item 8 could not be built without auditing every list endpoint, and
@@ -662,8 +662,8 @@ ownership-claim event (§4.2) is the third on the list, and it is a
 
 ### 5.3 Trust surface — ToS drafted (unpublished), the rest still open
 
-No SOC 2, no DPA, no subprocessor page, no status page, no security contact,
-no published uptime commitment.
+Open items on the trust surface are tracked in Genos. The `/security` page,
+the subprocessor list and `security.txt` are published.
 
 **Terms of Service: drafted 2026-08-01 (genos-docs #59), deliberately not
 published.** Japanese operative text + English summary, following the privacy

@@ -134,7 +134,7 @@ Code: `origin/services/report_ai/llm.py` (`preflight`, `credit_block`, `demo_blo
 - **Credits.** `surface=schedule` is in `billable_surfaces` of `apis/credit_policy.yaml` (decided
   2026-11-22, MIP-1960): a run that made the model call posts one charge, like any other AI use. At zero
   credits (when credits are the limit, `credit_ledger.credits_authoritative()`) the call is skipped and
-  the plain report says so. An unreadable balance fails open (the call may go ahead).
+  the plain report says so. Behaviour on an unreadable balance: see Genos.
 - **The cost meter.** Every call goes through `metered_request(surface="schedule")`, so each
   `AiSpendEvent` and the `AiRequestCost` row carry the surface and the effort. A job that can use AI must
   name the request that paid (`Report.ai_request_id`) or say why it spent nothing (`ai_skipped`); if it
@@ -1062,7 +1062,7 @@ Scheduled jobs and Genos reports are a **Core-and-up** feature (Core, Pro, Max, 
 members get no reports, which is a reason to upgrade. The gate is the tier capability
 `schedules_enabled` in `TIER_QUOTAS` (Free `false`, the others `true`), read by
 `quota.get_schedules_enabled` like every other capability: the **effective tier**, the best of the
-member's own tier and their teams' plans. It **fails open** (a missing or malformed value allows),
+member's own tier and their teams' plans. Behaviour on a missing or malformed value: see Genos.
 as `mcp_enabled` does, because it gates a paid feature and an incident must not pause a paying
 member's reports. MCP itself is Core and up (api #639), so Core members manage schedules over MCP
 too.
@@ -1378,5 +1378,4 @@ logs for `schedule_failed` and `schedule_paused` (WARNING, with ids only).
   skipped and recorded.
 - **Reports are kept 30 days, at most 60 per schedule** (above); a member who wants one
   longer copies it out, and the account export holds only what is still there.
-- **Manual runs are not rate limited** in this step; the surfaces built on
-  `run_now` (steps 3 and later) should throttle.
+- **Rate limiting of manual runs** (`run_now`): open item, tracked in Genos.

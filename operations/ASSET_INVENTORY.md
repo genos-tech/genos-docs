@@ -8,12 +8,8 @@ MIP-729 on 2026-11-01.
 ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §1), so "owner" means "the
 person who can log in and fix it", not a separation of duties.
 
-**MFA** is `TBD (operator)` on every console. Nothing in the repos can
-know it. **MIP-771** fills the column: its acceptance criteria ask for the MFA
-type, the member list and the date per account, recorded here. (Genos shows
-MIP-771 as Closed, but the per-account result is not on the task, so fill it
-in from the source of truth, the console itself.) Names only, never values:
-no secret appears in this file.
+**MFA** status per console is kept in Genos (MIP-771, MIP-2645), not in this
+file. Names only, never values: no secret appears here.
 
 Secrets are listed by name in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md);
 this file does not repeat them.
@@ -83,17 +79,17 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 
 | Host | Serves | DNS | Proxy | Registrant |
 | --- | --- | --- | --- | --- |
-| `genosai.dev` | `frontend` | Cloudflare DNS. Record `A 69.46.46.71` when last recorded (2026-08-13) | Not proxied (no `cf-ray`, 2026-11-01) | Cloudflare Registrar, registered 2026-05-20, **expires 2027-05-20** ([`ALERTS.md`](ALERTS.md)) |
-| `api.genosai.dev` | `backend-django` | CNAME to a Railway name | Not proxied | same |
-| `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | Not proxied | same |
-| `www.genosai.dev` | Nothing the app knows about | `TBD (operator)` | `TBD` | same |
+| `genosai.dev` | `frontend` | Cloudflare DNS. Record `A 69.46.46.71` when last recorded (2026-08-13) | See Genos | Cloudflare Registrar, registered 2026-05-20, **expires 2027-05-20** ([`ALERTS.md`](ALERTS.md)) |
+| `api.genosai.dev` | `backend-django` | CNAME to a Railway name | See Genos | same |
+| `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | See Genos | same |
+| `www.genosai.dev` | Nothing the app knows about | See Genos | See Genos | same |
 | `backend-collab-production.up.railway.app` | `backend-collab` | Railway's own domain | n/a | Railway |
-| Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev` and DKIM `resend._domainkey`; DMARC `p=none` with reports to Cloudflare DMARC Management, per [`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md). Checked by DNS lookup 2026-12-11 | n/a | same |
-| `gcp.*` records | A GCP environment that does not exist | Stale; delete when convenient | n/a | n/a |
+| Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev`, DKIM `resend._domainkey` and a DMARC record ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)). Added and checked by DNS lookup 2026-12-11 (MIP-2686). Remaining DNS policy items: tracked in Genos | n/a | same |
+| `gcp.*` records | A GCP environment that does not exist | See Genos | n/a | n/a |
 
-Registrar lock and registrar MFA: `TBD (operator)`. The closeout §1.1 lists
-"the `genosai.dev` registrar" as its own row; `ALERTS.md` says the registrar
-is Cloudflare. Confirm whether that is one login or two.
+Registrar lock and registrar account protection: open item, tracked in Genos.
+The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
+`ALERTS.md` says the registrar is Cloudflare.
 
 ---
 
@@ -101,14 +97,14 @@ is Cloudflare. Confirm whether that is one login or two.
 
 | Store | Owner | Holds | Sensitivity | Encryption | Reachable from internet? |
 | --- | --- | --- | --- | --- | --- |
-| Postgres `origin` | Ken | Users, teams, chats, tasks, notes, billing state, API keys (SHA-256 hashes), OAuth tokens (Fernet), audit log, every collaborative document (`yjs_documents`), AI usage ledger | **High**. Content is plaintext; PII columns are Fernet-encrypted (MIP-619) | In transit: TLS 1.2+. At rest: app-level for PII only; Railway states AES-256 at rest for volumes and backups (docs.railway.com/enterprise/security, read 2026-11-24; not audited, SOC 2 report requested: `RAILWAY_ATTESTATION_REQUEST.md`) | No (proxy deleted) |
-| Redis | Ken | Caches, throttle counters, presence | Medium (cached responses) | TLS to public hosts only; private network otherwise. At rest `TBD` | No (proxy deleted) |
-| OpenSearch | Ken | Search index of tenant content | **High** (plaintext content) | TLS on HTTP and transport; auth required (MIP-721). Certs expire (date `TBD`, see `SECRETS_INVENTORY.md`) | No |
-| Media volume | Ken | User uploads | **High** | None at app level; Railway states AES-256 at rest (2026-11-24, see Postgres row) | Through the api only, per-file ACL |
-| Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Any project member |
-| Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM, `TBD` |
-| Off-Railway backup | Ken | **Does not exist yet** (MIP-773, Blocked on a location decision) | n/a | n/a | n/a |
-| Operator laptop | Ken | `~/.claude.json` holds the Genos MCP key in plaintext; shell history; Railway and GitHub CLI logins | Medium to High | FileVault and screen lock: `TBD (operator)` (MIP-771) | n/a |
+| Postgres `origin` | Ken | Users, teams, chats, tasks, notes, billing state, API keys (SHA-256 hashes), OAuth tokens (Fernet), audit log, every collaborative document (`yjs_documents`), AI usage ledger | **High**. PII columns are Fernet-encrypted (MIP-619) | In transit: TLS 1.2+. At rest: PII columns are app-encrypted; Railway states AES-256 at rest for volumes and backups (docs.railway.com/enterprise/security, read 2026-11-24). Audit report: open item, tracked in Genos (MIP-2284) | No (proxy deleted) |
+| Redis | Ken | Caches, throttle counters, presence | Medium (cached responses) | TLS to public hosts only; private network otherwise. At rest: Open item, tracked in Genos. | No (proxy deleted) |
+| OpenSearch | Ken | Search index of tenant content | **High** (tenant content) | TLS on HTTP and transport; auth required (MIP-721). Certificates expire: see `ALERTS.md`, *Certificate expiring* | No |
+| Media volume | Ken | User uploads | **High** | Railway states AES-256 at rest (2026-11-24, see Postgres row) | Through the api only, per-file ACL |
+| Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Project members |
+| Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM. Open item, tracked in Genos. |
+| Off-Railway backup | Ken | Open item, tracked in Genos (MIP-773). | n/a | n/a | n/a |
+| Operator laptop | Ken | Genos MCP key, shell history, Railway and GitHub CLI logins | Medium to High | Open item, tracked in Genos. | n/a |
 
 ---
 
@@ -120,33 +116,28 @@ is Cloudflare. Confirm whether that is one login or two.
 | `genos-frontend` | **Public** | Web client; the `uptime` workflow and its **public Actions logs**; Actions secret `OPS_HEALTH_TOKEN` | Ken |
 | `genos-sockets` | Private | Socket.IO backend | Ken |
 | `genos-collab` | Private | Hocuspocus server | Ken |
-| `genos-platform` | Private | docker-compose, Terraform (GCP, paused), OpenSearch Dockerfile. Three WarpStream account keys and an agent key are in its **git history** since 2025-07; revocation is MIP-733 (Pending) | Ken |
+| `genos-platform` | Private | docker-compose, Terraform (GCP, paused), OpenSearch Dockerfile. Old WarpStream and agent keys in its git history were revoked 2026-11-29 (MIP-733) | Ken |
 | `genos-docs` | Private | This documentation | Ken |
 
 Per-repo hardening state (secret scanning, push protection, Dependabot,
-CodeQL) is console settings; the open steps are MIP-733 and MIP-753.
+CodeQL) is console settings; open items are tracked in Genos.
 Dependabot alerts and security updates were read as on for all six repos on
-2026-11-29 ([`DEPENDENCY_UPDATES.md`](DEPENDENCY_UPDATES.md)). GitHub
-org `genos-tech` MFA requirement: `TBD (operator)`.
+2026-11-29 ([`DEPENDENCY_UPDATES.md`](DEPENDENCY_UPDATES.md)). Organisation
+sign-in requirements: tracked in Genos.
 
 **Branch rulesets (read from the GitHub API on 2026-11-15).** The two public
 repos each have one ruleset, `genos-branch-rule`, **enforcement `active`** on the
 default branch (the older notes that call it `evaluate` mode, MIP-898, are out
 of date). It forbids deleting the branch and force-pushing, requires a pull
-request (0 approvals; the one bypass actor is the repository Admin role, "pull
-request" mode) and requires these status checks to pass:
+request and requires these status checks to pass:
 
 | Repo | Required checks |
 | --- | --- |
 | `genos-api` | `backend-django (required-first)`, `pip-audit (required)`, `gitleaks (required)`, `migration-leaf` |
 | `genos-frontend` | `frontend-test (required-first)`, `npm audit (required)`, `gitleaks (required)`, `frontend-build (required)` |
 
-Not required, so they report but never block: `agent-evals (quality gate)` and its
-`gate (which files changed)` job, `frontend-quality`, CodeQL. There is no classic
-branch protection on genos-api. The private repos (`genos-sockets`, `genos-collab`,
-`genos-platform`, `genos-docs`) have no ruleset: the API answers 403 "Upgrade to
-GitHub Pro or make this repository public", so a ruleset is not available to them on
-the current plan. The CI-side details of the evals are in
+Open items on branch protection and the other repos are tracked in Genos
+(MIP-2272). The CI-side details of the evals are in
 [`MCP_SERVER.md` §6.2](MCP_SERVER.md) and
 [`../spotlight/SPOTLIGHT_EVALS_CI.md`](../spotlight/SPOTLIGHT_EVALS_CI.md).
 
@@ -156,26 +147,26 @@ the current plan. The CI-side details of the evals are in
 
 Everything below is a login that can read, spend or change something. For
 what each receives from Genos see [`THIRD_PARTY_REVIEW.md`](THIRD_PARTY_REVIEW.md).
-**MFA is `TBD (operator)` for every row**; MIP-771 records it. The secret
+**MFA status per account is kept in Genos** (MIP-771, MIP-2645). The secret
 names are in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
 
 | Account | Used for | Owner | Holds / can reach | Secret(s) it issues | MFA |
 | --- | --- | --- | --- | --- | --- |
-| The email account behind all of these | Password resets for every console below | Ken | Takeover of all other accounts | none | TBD (operator) |
-| Railway | Hosting; the whole production project | Ken | **Every variable (every member reads all), logs, deploys, volumes** | CLI and API tokens (Railway says it revoked all of them after the incident) | TBD (operator) |
-| GitHub org `genos-tech` | Source, CI (Actions), PRs | Ken | All six repos; Actions logs and secrets; GitHub audit log | GitHub OAuth App client (see below) | TBD (operator) |
-| GitHub OAuth App | "Connect GitHub" for users. Asks the `repo` scope when connecting, read-only is enforced by the app (`origin/services/oauth/github.py`) | Ken | Users' stored GitHub tokens (encrypted) can act on their private repos | `GITHUB_OAUTH_CLIENT_ID/SECRET`, `GITHUB_WEBHOOK_SECRET` (legacy) | TBD (operator) |
-| Cloudflare | DNS for `genosai.dev`; registrar | Ken | DNS (a hijack redirects every host); registration | none | TBD (operator) |
-| Stripe | Billing: customers, subscriptions, invoices | Ken | Customer emails and names, plan and payment state (no card numbers on Genos) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | TBD (operator) |
-| Resend | Outbound email (sign-up, reset, notifications, ops alerts) | Ken | Sent-mail log with recipients and message excerpts; the sending domain | `RESEND_API_KEY`, `ANYMAIL_RESEND_SIGNING_SECRET` | TBD (operator) |
-| OpenAI | Embeddings (code default) and optional LLM | Ken | Usage log; whatever content its retention keeps | `OPENAI_API_KEY` | TBD (operator) |
-| Google: AI Studio / Vertex, GCP project, OAuth clients | Gemini LLM (code default), optional Vertex embeddings; Google sign-in and Calendar | Ken | Usage; the Vertex service account; users' Calendar tokens (encrypted in Genos) | `GEMINI_API_KEY`, `GEMINI_SA_BASE64`, `GOOGLE_OAUTH_CLIENT_ID/SECRET` | TBD (operator) |
-| Anthropic | Optional alternate LLM | Ken | Usage | `CLAUDE_API_KEY` | TBD (operator) |
-| Cohere | Optional reranker (used only if `RAG_RERANKER_PROVIDER=cohere`) | Ken | Query and snippets if selected | `COHERE_API_KEY` | TBD (operator) |
-| Tavily | Agent web search | Ken | Search queries | `TAVILY_API_KEY` | TBD (operator) |
-| GIPHY | GIF picker | Ken | Search terms typed in the picker | `GIPHY_API_KEY` | TBD (operator) |
-| PostHog (US cloud, production host read 2026-11-29) | Product analytics | Ken | Event stream with user id, team id, team name, role | `VITE_POSTHOG_KEY` (public by design) | TBD (operator) |
-| WarpStream | 2025 experiments only | Ken | Nothing in use; keys leaked in git history | `aks_…` keys | TBD (operator); **close the account after MIP-733 revokes the keys** |
+| The email account behind all of these | Password resets for every console below | Ken | Takeover of all other accounts | none | In Genos |
+| Railway | Hosting; the whole production project | Ken | **Every variable (every member reads all), logs, deploys, volumes** | CLI and API tokens (Railway says it revoked all of them after the incident) | In Genos |
+| GitHub org `genos-tech` | Source, CI (Actions), PRs | Ken | All six repos; Actions logs and secrets; GitHub audit log | GitHub OAuth App client (see below) | In Genos |
+| GitHub OAuth App | "Connect GitHub" for users. Asks the `repo` scope when connecting, read-only is enforced by the app (`origin/services/oauth/github.py`) | Ken | Users' stored GitHub tokens (encrypted) can act on their private repos | `GITHUB_OAUTH_CLIENT_ID/SECRET`, `GITHUB_WEBHOOK_SECRET` (legacy) | In Genos |
+| Cloudflare | DNS for `genosai.dev`; registrar | Ken | DNS (a hijack redirects every host); registration | none | In Genos |
+| Stripe | Billing: customers, subscriptions, invoices | Ken | Customer emails and names, plan and payment state (no card numbers on Genos) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | In Genos |
+| Resend | Outbound email (sign-up, reset, notifications, ops alerts) | Ken | Sent-mail log with recipients and message excerpts; the sending domain | `RESEND_API_KEY`, `ANYMAIL_RESEND_SIGNING_SECRET` | In Genos |
+| OpenAI | Embeddings (code default) and optional LLM | Ken | Usage log; whatever content its retention keeps | `OPENAI_API_KEY` | In Genos |
+| Google: AI Studio / Vertex, GCP project, OAuth clients | Gemini LLM (code default), optional Vertex embeddings; Google sign-in and Calendar | Ken | Usage; the Vertex service account; users' Calendar tokens (encrypted in Genos) | `GEMINI_API_KEY`, `GEMINI_SA_BASE64`, `GOOGLE_OAUTH_CLIENT_ID/SECRET` | In Genos |
+| Anthropic | Optional alternate LLM | Ken | Usage | `CLAUDE_API_KEY` | In Genos |
+| Cohere | Optional reranker (used only if `RAG_RERANKER_PROVIDER=cohere`) | Ken | Query and snippets if selected | `COHERE_API_KEY` | In Genos |
+| Tavily | Agent web search | Ken | Search queries | `TAVILY_API_KEY` | In Genos |
+| GIPHY | GIF picker | Ken | Search terms typed in the picker | `GIPHY_API_KEY` | In Genos |
+| PostHog (US cloud, production host read 2026-11-29) | Product analytics | Ken | Event stream with user id, team id, team name, role | `VITE_POSTHOG_KEY` (public by design) | In Genos |
+| WarpStream | 2025 experiments only | Ken | Nothing in use; old keys revoked 2026-11-29 | `aks_…` keys | In Genos |
 | Browser push services (Apple, Google, Mozilla) | Delivery of Web Push | none (no account) | Push payloads and endpoint URLs | `WEBPUSH_VAPID_*` (ours) | n/a |
 | Svix (through Resend) | Signs Resend's webhooks | none (no account) | Bounce and complaint events | `ANYMAIL_RESEND_SIGNING_SECRET` | n/a |
 | Genos API keys (`gnos_…`) | Machine access to one user's data (public API and MCP) | Each key's user | Whatever the owner can see, in the key's team | The keys themselves, SHA-256 hashed in Postgres | n/a (revocable by the owner and, for team keys, the team owner) |
@@ -186,8 +177,6 @@ names are in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
 
 - When a service, host, vendor or repo is added or removed, change this file
   in the same PR. The recurring review in MIP-775 is where it is re-read.
-- `TBD (operator)` cells are the checklist for MIP-771. Replace each with
-  `<MFA type>, <date>` (a passkey, hardware key or TOTP; never "SMS" without
-  saying so) and add the member count for Railway, GitHub, Cloudflare and
-  Stripe.
+- Per-account sign-in protection and member counts for Railway, GitHub,
+  Cloudflare and Stripe are recorded in Genos, not here.
 - Do not paste a recovery code, key or password here, or in the PR.

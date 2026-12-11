@@ -9,6 +9,9 @@ it, it says what to do first and what was already checked.
 Everything here is a runbook step, not a change the repos make. Nothing in it
 needs GCP (paused as of 2026-11-01).
 
+**Updated 2026-12-11:** secrets were rotated and the old keys revoked on
+2026-11-29. The status of the other steps is kept in Genos, not here.
+
 ## Where things stand (checked 2026-11-01)
 
 | Item | State |
@@ -16,12 +19,12 @@ needs GCP (paused as of 2026-11-01).
 | Postgres and Redis public TCP proxies | **Deleted** 2026-11-01. `railway tcp-proxy list` is empty for both |
 | Postgres TLS | Verified: `ssl=on`, TLS 1.2 minimum; the api forces `sslmode=require` |
 | Edge TLS (all four public hosts) | TLS 1.0 and 1.1 **refused**, 1.2 and 1.3 accepted. Certificates valid to Dec 16 and Dec 26 |
-| Cloudflare proxy | **Not in front of any host** (no `cf-ray`; the edge is Railway's) |
+| Cloudflare proxy | See [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) |
 | `COLLAB_INTERNAL_SECRET` | Set on backend-django and backend-collab |
 | `REDIS_URL` on backend-django | The private `railway.internal` reference |
 | `ops-alert-tick`, `security-event-prune` | **Exist and run as crons** since 2026-11-01 (applied from genos-api `.railway/railway.ts`, MIP-857). A test tick sent 4 alerts |
 | `OPS_HEALTH_TOKEN` | Set on backend-django and as the genos-frontend Actions secret, 2026-11-01. The uptime probe says `All checks passed.` |
-| Secret rotation | **None recorded** since Railway's Oct 21 disclosure |
+| Secret rotation | **Done 2026-11-29** ([`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)) |
 
 ## The order
 
@@ -144,22 +147,14 @@ Left for you:
 
 ## 3. Remove the dead secret copies
 
-Checked 2026-11-01 against `main` of each repo and the live variable names:
-
-| Service | Variable | Read by the code? | Action |
-| --- | --- | --- | --- |
-| `backend-flask` (sockets) | `JWT_SECRET_KEY` | **No.** Nothing reads it since genos-sockets #30 (MIP-754 says delete it) | Delete |
-| `backend-flask` (sockets) | `FIELD_ENCRYPTION_KEYS` | **No** | Delete |
-| `backend-collab` | `FIELD_ENCRYPTION_KEYS` | **No** (collab reads `JWT_SECRET` and `COLLAB_INTERNAL_SECRET`) | Delete |
+Which variables are unused copies, and the state of the clean-up, is tracked in
+Genos. To remove one, first check that the service's code does not read it:
 
 ```bash
-railway variable delete JWT_SECRET_KEY --service backend-flask
-railway variable delete FIELD_ENCRYPTION_KEYS --service backend-flask
-railway variable delete FIELD_ENCRYPTION_KEYS --service backend-collab
+railway variable delete <NAME> --service <service>
 ```
 
 Each delete redeploys that service. Do one, check it comes up, then the next.
-Re-check the table if either repo changes before you run this.
 
 ---
 
@@ -231,30 +226,22 @@ This signs everyone out.
 
 ### The MIP-733 items (same sweep)
 
-1. **WarpStream:** revoke the three account keys (`aks_…`) and the agent key
-   that `genos-platform` `infra/deployments` carried. They're in git history
-   since 2025-07.
-2. **The Genos MCP key:** the old helper script is gone, so do it by hand.
-   The current key sits in plaintext in `~/.claude.json` and was printed into
-   a local Claude Code transcript on 2026-11-01. Rotate it regardless.
+1. **WarpStream:** the old account and agent keys were revoked on 2026-11-29.
+2. **The Genos MCP key:** the old helper script is gone, so rotate it by
+   hand.
    1. Genos → Settings → API keys → create a new key.
    2. `claude mcp remove genos`, then
       `claude mcp add --transport http genos https://api.genosai.dev/api/public/v1/mcp --header "Authorization: ApiKey <new key>"`
       ([`MCP_SERVER.md`](MCP_SERVER.md) has the exact form).
    3. Revoke the old key. Run `/mcp` to check.
    4. **Never run `claude mcp get genos`:** it prints the key.
-   5. The new key will land in `~/.claude.json` in plaintext again. Either keep
-      it out some other way, or record the accepted risk in MIP-771.
-3. **Older Genos keys:** revoke the two older `gnos_` keys in Settings → API
-   keys. (`genos-split/.claude/settings.local.json` no longer exists, so there
-   are no lines left to delete.)
-4. **GCP service account key:** `secrets/gcp-service-account-key.json` is no
-   longer at that path. If it was deleted, still **disable the key in GCP**:
-   deleting a file doesn't revoke it. GCP being paused doesn't change that.
+3. **Older Genos keys:** revoked 2026-11-29.
+4. **GCP service account key:** deleting a key file does not revoke the key;
+   disable it in GCP. Status is tracked in Genos (MIP-733).
 5. **genos-frontend and genos-api are public:** Settings → Code security →
    turn on **secret scanning** and **push protection** on both (free on
    public repos).
-6. **Required check:** add `gitleaks (required)` to each repo's branch ruleset. *(Done on the two public repos, checked 2026-11-15: genos-api and genos-frontend have an active `genos-branch-rule` ruleset requiring `gitleaks (required)`; the private repos cannot have rulesets on the current plan. See [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4.)*
+6. **Required check:** add `gitleaks (required)` to each repo's branch ruleset. *(Done on genos-api and genos-frontend, checked 2026-11-15: an active `genos-branch-rule` ruleset requires `gitleaks (required)`. See [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4.)*
 
 **Done when:** MIP-791's checklist is ticked and no Inventory row says *Unknown*.
 MIP-733 closes with it.
@@ -265,7 +252,7 @@ MIP-733 closes with it.
 
 ### MIP-756: Railway backups, encryption, proxies
 
-Already done: both TCP proxies are deleted. What's left can't be read from
+Already done: both TCP proxies are deleted. These checks can't be read from
 the CLI:
 
 | Check | Where | Record in |
@@ -275,24 +262,17 @@ the CLI:
 | Encryption at rest for databases and volumes | Railway's security docs, or ask their support. If they can't state it, record that | §6 |
 | Members who can open the dashboard | Project → Members (done in §1.2) | §6 |
 
-Also set the two proxy rows in §6 to *Off, deleted 2026-11-01*. Note
-`postgres-volume` is **500 MB and about 40% full**: relevant to the restore
-drill in §6 below.
+Also set the two proxy rows in §6 to *Off, deleted 2026-11-01*.
 
 ### MIP-754: edge
 
 Already verified: Postgres TLS, `COLLAB_INTERNAL_SECRET`, `REDIS_URL`, and the
-TLS minimum at the edge. Left:
+TLS minimum at the edge. Also:
 
-- **Delete `JWT_SECRET_KEY` from backend-flask** (§3 above).
 - **Check the api log for `collab body push` errors** after one `update_task`
   body edit with the task open in the editor.
-- **Decide Cloudflare per host.** Nothing is proxied today. My lean: **leave
-  it off for now.** It would add a challenge surface in front of the Stripe,
-  Resend and GitHub webhooks and `/api/public/v1/mcp`, and a 100 MB body
-  limit below the api's 200 MiB upload ceiling, for a WAF you'd first have to
-  run in log mode for a week. Revisit before launch. Record the decision in
-  [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md).
+- **Cloudflare per host:** decided 2026-11-24 (MIP-2235), see
+  [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md).
 - **HSTS `preload`:** hard to undo; skip unless you want it.
 
 ### MIP-753: repository settings
@@ -300,17 +280,15 @@ TLS minimum at the edge. Left:
 On genos-api, genos-sockets, genos-collab and genos-frontend: Settings → Code
 security → **Dependabot security updates → Enable**. Do **not** turn on CodeQL
 "default setup" on genos-api or genos-frontend (the advanced `codeql.yml`
-conflicts with it). Decide whether paid GitHub Advanced Security is worth it
-for the two private repos (sockets, collab); if not, leave them to the audits
-and Dependabot. Branch rulesets: add `pip-audit` / `npm audit` once those
+conflicts with it). Code scanning for the private repos: tracked in Genos.
+Branch rulesets: add `pip-audit` / `npm audit` once those
 jobs pass. *(Done on genos-api and genos-frontend: `pip-audit (required)` and `npm audit (required)` are required checks, 2026-11-15.)*
 
 ---
 
 ## 6. Backups (MIP-773)
 
-Blocked on MIP-756's answers and on one decision: **where the off-Railway copy
-lives.** The requirements, from the task:
+Open item, tracked in Genos (MIP-773). The requirements, from the task:
 
 - A different provider or account from Railway.
 - **Write-only** credentials for the producer and a **retention lock**, so
@@ -340,18 +318,17 @@ that the producer's key can't lift. Then:
 
 ## 7. Self-test, docs and the pen test (MIP-774, MIP-729)
 
-**MIP-774, passive pass: done 2026-11-01** (details on the task). What's left
-for you:
+**MIP-774, passive pass: done 2026-11-01** (details on the task). The further
+steps:
 
 - The **cross-tenant black-box check** with two accounts in two teams, through
   the UI, REST, sockets and MCP. Do it against the **local** stack.
 - ZAP's active scan: local stack only, never production.
-- File each finding as a task here. One is already filed: **MIP-856**.
+- File each finding as a task here.
 
 **MIP-729:** the documentation (threat model, asset inventory, incident
-runbook, `SECURITY.md`) can be drafted without you; only these parts need you:
-the MFA facts from §1, the security contact address, and **booking the pen
-test**, which should happen after MIP-774's self-test comes back clean.
+runbook) is written. Open items, the pen test among them, are tracked in Genos
+(MIP-2278).
 
 ---
 
@@ -359,15 +336,15 @@ test**, which should happen after MIP-774's self-test comes back clean.
 
 | Task | Decide | Recommendation |
 | --- | --- | --- |
-| **MIP-766** | Run `flushexpired`? | **Yes, it's ready.** The refresh lifetime is 7 days and both MIP-619 releases landed Oct 20, so every token minted with the email claim has expired. `railway ssh --service backend-django "python manage.py flushexpired"`, then confirm no row decodes an `email` claim. Optionally schedule it |
+| **MIP-766** | Run `flushexpired`? | `railway ssh --service backend-django "python manage.py flushexpired"`, then check the result. Status in Genos. |
 | **MIP-767** | Does Stripe need the customer email? | **Keep it.** Stripe uses it for receipts and Checkout prefill. Record Stripe as a processor in the privacy notes and decide whether a Genos email change syncs to the customer |
-| **MIP-769** | People-search email | Already decided (option A) and folded into MIP-809. Close it when you're happy the search email can stay while signed in |
-| **MIP-734** | Narrow CSP `img-src` | Ask the database which hosts notes actually embed (read-only, hosts only). If it's a handful, **allowlist**; if not, ship the narrow policy in report-only first. Needs a go-ahead before it touches production data |
-| **MIP-812** | Retention per table | Set `RETENTION_<NAME>_DAYS` for `agent_runs`, `agent_step_results`, `webhook_deliveries`, `email_notification_events`, `note_versions`, `task_activities`, `deleted_message_bodies` on a new `retention-purge` cron. Preview with `retention_purge --list` and `--dry-run`. The numbers are a product and legal call, so they're yours. The Yjs purge in genos-collab is a code change I can do |
-| **MIP-822** | CodeQL cleanup | (1) Dismiss the 25 read-and-safe alerts in the GitHub UI with a reason: the task lists each. Dismiss frontend #11 only after #532 merges. (2) Pick a **body-size cap** number for notes, comments and tasks. (3) Enable GHAS on sockets or not (same decision as MIP-753). (4) Make CodeQL required once the list is empty |
+| **MIP-769** | People-search email | Decided (option A) |
+| **MIP-734** | Narrow CSP `img-src` | Open item, tracked in Genos. |
+| **MIP-812** | Retention per table | Set `RETENTION_<NAME>_DAYS` on the `retention-purge` cron; preview with `retention_purge --list` and `--dry-run`. The numbers are a product and legal call. Status in Genos. |
+| **MIP-822** | CodeQL cleanup | Dismiss read-and-safe alerts in the GitHub UI with a reason each (the task lists them). Status in Genos. |
 | **MIP-752** | `npm install` in the frontend's Railway build | Needs a **real Railway build** before it merges (the old `npm ci` failure only shows there). Do it on a branch deploy, not production |
 | **MIP-623**, **MIP-775** | Move out of this milestone | Both are post-launch by their own titles. Moving them keeps the milestone honest |
-| **MIP-856** | The sockets cookie | Low. Find what sets `chat_app_cookie`, then fix or drop |
+| **MIP-856** | The sockets cookie | Open item, tracked in Genos. |
 
 ## What closing the milestone takes
 

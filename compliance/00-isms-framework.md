@@ -22,8 +22,8 @@ all production hosting. **ISMS scope:** the scope in the [README](README.md).
 
 | Objective | Measure | Target date |
 | --- | --- | --- |
-| Rotate every secret exposed by the 2026-10-21 disclosure | `SECRETS_INVENTORY.md` has no `Unknown` or `Never` in scope (MIP-791) | Ken to set |
-| Prove a restore | One timed restore from a Railway backup (MIP-2248), then quarterly | Ken to set |
+| Rotate every secret exposed by the 2026-10-21 disclosure | `SECRETS_INVENTORY.md` has no `Unknown` or `Never` in scope (MIP-791) | Done 2026-11-29 |
+| Prove a restore | One timed restore from a Railway backup (MIP-2248), then quarterly | Drill passed 2026-12-11; then quarterly |
 | Know who can get in | MFA and member list recorded for every console (MIP-771) | Ken to set |
 | No critical finding open past its target time | Policy 06 §3 | Ongoing |
 

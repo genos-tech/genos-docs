@@ -56,13 +56,11 @@ Also run, not blocking: CodeQL, frontend-quality, the agent-evals gate (billed,
 cancelled unless the change can move retrieval or agent quality). Every repo
 runs the `gitleaks` scan; the four services' CI publishes a dependency SBOM and
 their Dockerfiles pin base images by digest (production uses the Dockerfile for
-the API only, §8). Every third-party GitHub Action is pinned to
+the API only). Every third-party GitHub Action is pinned to
 a commit SHA; there is no `pull_request_target`; cloud access uses workload
 identity, not long-lived keys. The rules on genos-api and genos-frontend forbid force-push and
-branch deletion and require a pull request. **Gaps:** the four private repos
-(sockets, collab, platform, docs) can have no ruleset on the free GitHub plan,
-so their checks block nothing (MIP-2272); approvals required is 0 and an Admin
-can bypass (compensating controls in policy 01 §5).
+branch deletion and require a pull request. Open items on repository rules are tracked in Genos (MIP-2272);
+compensating controls are in policy 01 §5.
 
 ## 4. AI coding agents
 
@@ -124,13 +122,4 @@ back through a PR the same day.
 
 ## 8. Known gaps
 
-- The public `genos-claude-plugin` repo, which customers install from, has no
-  branch protection or ruleset (read 2026-11-29).
-- Railway deploys `main` without waiting for CI (`checkSuites: false`).
-- The frontend's base image is pinned in `nixpacks.toml`, which Dependabot does
-  not read: it is moved by hand.
-- Private repos without rulesets (MIP-2272).
-- Publishing skills to the public plugin repo is a manual run by the owner;
-  an approval environment needs a paid GitHub plan (MIP-2270).
-- GitHub secret-scanning registration for Genos API keys waits for the partner
-  form (MIP-2271).
+Open items are tracked in Genos (MIP-2270, MIP-2271, MIP-2272).

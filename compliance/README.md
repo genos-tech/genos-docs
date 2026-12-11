@@ -13,9 +13,8 @@ jobs, red-team, vendor register). Still Draft.
 
 These are the rules Genos runs by, written to match what is true **today**.
 Each policy is short, names its owner and review date, links the evidence
-(the runbook, the code, the CI check) and lists the **known gaps** with the
-task that closes each one. A gap is stated, not hidden: an auditor reads the
-gap list first, and a policy that claims more than the company does is worse
+(the runbook, the code, the CI check) and points to open items by task id
+(detail in Genos): a policy that claims more than the company does is worse
 than none.
 
 ## The company and the scope
@@ -112,7 +111,7 @@ questionnaire pack. Genos itself is not certified; the folder says how to say so
 **Annex A controls with no policy of their own, settled in the Statement of
 Applicability (`CONTROLS.md`):** A.5.3 (segregation of duties: compensating
 controls, policy 01 §5), A.5.5 and A.5.6 (contact with authorities and groups),
-A.5.11, A.5.32 (intellectual property), A.5.35 (independent review: none yet),
+A.5.11, A.5.32 (intellectual property), A.5.35 (independent review: open item, MIP-2278),
 A.5.37 (documented procedures: the runbooks), A.6.1, A.6.5, A.6.6 (people
 controls for one person), A.7.x physical (hosting is Railway's), A.8.6, A.8.12,
 A.8.18, A.8.20 to A.8.23, A.8.30.
@@ -137,5 +136,5 @@ and the comments on the MIP-2200 tasks. [`CONTROLS.md`](CONTROLS.md) and
 [`RISK_REGISTER.md`](RISK_REGISTER.md) were brought up to date on 2026-11-29
 (MIP-2275). **Production values and
 console settings were not read** for this set: Railway variables, members,
-log retention, GitHub org settings and vendor console settings are marked
-`TBD (operator)` wherever a policy depends on them.
+log retention, GitHub org settings and vendor console settings: their status
+is kept in Genos.

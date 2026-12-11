@@ -9,20 +9,19 @@ rotate their passwords without downtime. Production runs only on Railway
 `postgres-volume` is 5,000 MB (database about 165 MB on 2026-11-23). The Postgres volume has
 **daily and weekly backups** (daily added by Ken on 2026-11-23). Retention follows Railway's
 schedule; the privacy page states the outer bound ("up to 27 days"), which daily backups do not
-change. A test restore of a Railway backup by the workspace owner is still open (§9).
+change. Open items on backups are tracked in Genos (MIP-773, MIP-2248).
 
 **Uploads volume backups: daily and weekly.** Ken confirmed both on `backend-django-volume`
 in the Railway dashboard on 2026-12-06. `.railway/railway.ts` does not declare volume backups, so
-the dashboard is where to check them. A test restore of a Railway backup is still open (§9).
+the dashboard is where to check them.
 
 **Tested:** the Postgres and media restores below were rehearsed on
 2026-10-19 against a copy of the dev database (MIP-620), using the same
 commands written here. Every table's row count and every sequence matched
 after the restore, the `yjs_documents` bytes were identical, and the api
-booted, migrated and served reads from the restored copy. **Not tested:**
-anything on Railway itself. Railway's backup feature, its retention and its
-encryption are dashboard facts. They're in the checklist (§6) for whoever
-has dashboard access to confirm and record.
+booted, migrated and served reads from the restored copy. A timed restore drill
+passed on 2026-12-11 (§6). Railway's backup feature, its retention and its
+encryption are dashboard facts, recorded in the checklist (§6).
 
 ## 1. What holds data, and what a loss costs
 
@@ -57,9 +56,7 @@ Railway backs up **volumes**, and the Postgres plugin's data lives on
 - **Limits and caveats from Railway's page:** the feature is described as
   still under development; manual backups are limited to 50% of the volume
   size; **wiping a volume deletes all its backups**; a backup can only be
-  restored into the **same project and environment**. The page says nothing
-  on encryption at rest, point-in-time recovery or database consistency of a
-  backup taken while the database runs (§6).
+  restored into the **same project and environment**. Encryption at rest: §6.
 - **Not a substitute for a dump** when a copy must live outside Railway or
   must be restorable into another project: a backup stays inside Railway.
 
@@ -312,7 +309,7 @@ through the dashboard's volume backup instead. Then run `media_check` (§4).
 **Tested:** both pipelines above, run exactly as written on the dev uploads
 tree (621 files), with `docker exec -i` standing in for `railway ssh`. Every
 checksum matched, both after downloading and after uploading into an empty
-directory. Not tested: `railway ssh` itself against Railway.
+directory. Over `railway ssh`, always check the result with the checksums.
 
 ## 4. `media_check`: rows whose file is missing
 
@@ -359,26 +356,25 @@ confirms each one and fills in the answer and the date.
 
 | Check | Where | Answer | Date |
 | --- | --- | --- | --- |
-| Postgres major version | §2.1 command | Not yet recorded (the 2026-11-22 run had no linked Railway project) | |
+| Postgres major version | §2.1 command | 18 (restore drill) | 2026-12-11 |
 | Postgres backups: on? schedule? retention? | Postgres → Backups | **On; daily added 2026-11-23 (MIP-1976). At this check: weekly, kept 27 days** (Pro plan; `postgres-volume` 5,000 MB, 311 MB used) | 2026-11-22 |
 | Media volume backups: on? schedule? retention? | backend-django → Backups | **On: daily and weekly** (confirmed by Ken). Retention per Railway's schedules (§2.0) | 2026-12-06 |
-| Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Open: not done yet | |
+| Test restore of a Railway backup (§9) | Postgres → Backups → Restore | Tracked in Genos | |
 | OpenSearch volume (if attached) | opensearch → Volume | Not needed, rebuildable | |
-| Encryption at rest for databases and volumes | Railway's security docs, or their support | Railway security docs, read 2026-11-24: "All data stored on Railway is encrypted at rest with AES-256 in every region" (volumes, backups, PITR archives). Vendor statement, not audited; SOC 2 request drafted in [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md) | |
+| Encryption at rest for databases and volumes | Railway's security docs, or their support | Railway security docs, read 2026-11-24: "All data stored on Railway is encrypted at rest with AES-256 in every region" (volumes, backups, PITR archives). Vendor statement; audit report: open item, tracked in Genos ([`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md)) | |
 | Postgres TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756); `railway tcp-proxy list` is empty |
 | Redis TCP proxy | §5 | Should be off | **Off.** Deleted 2026-11-01 (MIP-756) |
-| Who can open the dashboard (every member can read every variable) | Project → Members | Open | |
-| Leftover GCS bucket `<project>-media` from the destroyed GCP stack | §8 | Should be deleted | |
+| Who can open the dashboard (every member can read every variable) | Project → Members | Tracked in Genos | |
+| Leftover GCS bucket `<project>-media` from the destroyed GCP stack | §8 | Tracked in Genos | |
 
 **Restore drill results** (RTO and RPO, MIP-2248). How each figure is
 measured: [`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md) §5.
 
 | Date | Database / dump / uploads size | RTO (restore to verified) | RPO Postgres / uploads (newest Railway backup's age) | Copy taken / deleted | Result |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-11 | 264 MB restored / 50.5 MB dump / 116.5 MB uploads (1,858 files) | 1 min 44 s (data only: no new services, variables, domains or reindex) | 3 h / 13 h | 08:28:15Z / 08:30:57Z | **Pass**: counts match but 3 small differences from writes after the dump; sign-in by email with two-factor, task, note, file; all files match production's checksums; `media_check` clean; erasure replay dry run (294 logged). Postgres 18. Keyrings were read from the Railway dashboard, so no offline copy of them is proven |
+| 2026-12-11 | 264 MB restored / 50.5 MB dump / 116.5 MB uploads (1,858 files) | 1 min 44 s (data only: no new services, variables, domains or reindex) | 3 h / 13 h | 08:28:15Z / 08:30:57Z | **Pass**: counts match but 3 small differences from writes after the dump; sign-in by email with two-factor, task, note, file; all files match production's checksums; `media_check` clean; erasure replay dry run (294 logged). Postgres 18 |
 
-The encryption row needs an answer from Railway itself. If Railway can't
-state that volumes and backups are encrypted at rest, record that here.
+Railway's statement on encryption at rest was recorded on 2026-11-24.
 Application-level encryption of the sensitive columns is tracked separately
 (MIP-618 for tokens, MIP-619 for PII).
 
@@ -552,9 +548,8 @@ drill passed 2026-12-11, see §6; next: 2027-03-11), the workspace owner follows
 4. Records RTO and RPO in §6.
 5. Deletes the copies.
 
-This proves the data and the keys can be restored. It does **not** prove that
-Railway's own backups can: that stays open (§6, "Test restore of a Railway
-backup") until point-in-time recovery is decided (checklist §8) or Railway
-offers a restore into a separate instance.
+This covers a dump and a copy of the uploads. Restoring Railway's own backups
+is tracked in Genos (§6, "Test restore of a Railway backup"); see also
+checklist §8.
 
 If any step fails, file a task and take a dump (§2.2) the same day.

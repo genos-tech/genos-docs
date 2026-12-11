@@ -99,8 +99,8 @@ members' presence. A shared note folder has no socket room: genos-collab re-chec
 | Pending invites (`GET /api/v2/team/invites/`, `POST /api/v2/team/invite/revoke/`) | owner and editors                            | owner, editors, or the person who sent that invite; the link stops working at once                                                      |
 | Personal API tokens, Google and GitHub accounts                                   | the person only                              | the person only (they span their other teams)                                                                                           |
 
-The security log stays owner-only. A removed member's **personal** tokens are not revoked: each request
-re-checks team membership, so they stop working for this team on their own. If the person who
+The security log stays owner-only. A removed member's **personal** tokens stay theirs: each request
+re-checks team membership, so they stop working for this team. If the person who
 registered a GitHub webhook is removed, that team's PR auto-sync stops silently (known, not changed).
 
 ## 5. Not done, on purpose

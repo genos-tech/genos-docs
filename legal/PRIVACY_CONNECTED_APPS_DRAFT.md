@@ -125,9 +125,8 @@ with it:
 > browser string. The same rule applies to the list of a team's API keys: the key owner's
 > email address is shown to the team's owner only. [Ken, 2026-11-07: the owner reading the
 > log is intended. The managers' list was added on 2026-11-10 (MIP-1371). Ken, 2026-11-14:
-> the email is for the owner only; the connected-apps list shipped that way (genos-api #825);
-> the same change for the API-keys list is decided and in progress (not on `main` when this
-> was written, so the API-keys sentence above is not yet true of the code). Counsel to
+> the email is for the owner only; the connected-apps list shipped that way (genos-api #825),
+> and so has the API-keys list (checked on `main` 2026-12-11). Counsel to
 > confirm the wording, questions 3 and 6.]
 >
 > **Where your content goes.** Genos sends the app what it asks for, within what you
@@ -389,10 +388,9 @@ team only (`drop_team`): the owner for anyone, an editor for a viewer or guest a
 themselves. The member's other teams keep working; a connection left with no team ends.
 Logged as `mcp.updated` with reason `removed_by_team`, with the manager as the actor (the
 request's user; read, not run). Nobody can forbid connected apps for a team in advance.
-**The team's API-keys list** (`GET /api/v2/team/api-keys/`, `TeamApiKeyListView`) still
-returns the key owner's `userEmail` to editors on `main` at `9d34c831`. Ken decided on
-2026-11-14 that it becomes owner-only too; that change is in progress on a genos-api branch
-(`team-api-keys-email-owner-only`) and is **not on `main` yet**.
+**The team's API-keys list** (`GET /api/v2/team/api-keys/`, `TeamApiKeyListView`) returns
+the key owner's email to the team owner only (Ken's decision of 2026-11-14; checked on
+`main` 2026-12-11).
 
 ### 3.4 Where the content goes
 
@@ -414,9 +412,8 @@ team ids, `last_used_at`, `revoked_at`. The app's own record (the OAuth library'
 can choose freely (`MCP_OAUTH.md` section 6: "A registered client's name proves
 nothing").
 
-**The credentials.** Authorization codes (60 seconds, single use) are stored in the
-library's `Grant` table **in plaintext** (`MCP_OAUTH.md` section 6). Access and refresh
-tokens are stored hashed. A credential names only which person and which app; what it
+**The credentials.** Authorization codes are single use and live 60 seconds
+(`MCP_OAUTH.md` section 6). Access and refresh tokens are stored hashed. A credential names only which person and which app; what it
 may do is read from the connection on every request, never copied into it.
 
 **The security log** (`SecurityEvent`, append only). Five actions concern connected
@@ -475,7 +472,7 @@ one of Genos's access tokens (junk, a session token) is not written at all
 written, and `MCP_OAUTH.md` section 6 says the same).
 
 Every row is also written as a line in the server logs (id, action, actor id, team,
-target, source, IP). How long the host keeps those lines was not checked.
+target, source, IP). Host log retention: open item, tracked in Genos.
 
 **Who can read these rows.** The member, in their own security log (rows where they
 are the actor), and the **owner of the team** whose id is on the row (the default team
@@ -853,11 +850,11 @@ settled from the code.
    a transfer by Genos, by the member, or by the app, and does the policy need a transfer
    statement? Does anything change for members in the EEA or the UK given that the live
    page asserts no compliance regime?
-9. **Credentials and plaintext codes.** Authorization codes sit in plaintext for up to
-   60 seconds (section 3.5). Does anything in the policy need to say how credentials
-   are stored, or is "stored only in hashed form" a statement better left out, since it
-   is true of access and refresh tokens but not of codes? The draft text in section 2
-   says "Both are stored only in hashed form" about the two long-lived credentials only.
+9. **Stored credentials.** Does anything in the policy need to say how credentials
+   are stored (section 3.5), or is "stored only in hashed form" a statement better left
+   out? The draft text in section 2
+   says "Both are stored only in hashed form" about the two long-lived credentials only
+   (it is not true of every credential type; detail in Genos).
 10. **What disconnecting does and does not do.** The draft says disconnecting does not
    delete what the app already received. Is there a wording counsel prefers, and does
    the policy owe the member a way to ask the app's provider to delete it (Genos cannot
@@ -920,8 +917,7 @@ settled from the code.
   `railway config apply` and eight variables set by hand); that the sign-up checkbox is
   live in production (the frontend deploy was not checked); that the reset email, with its
   warning, is what Resend delivers; a real Google or GitHub sign-up round trip. The notice
-  in the web app after a reset, the owner-only API-keys email and `/terms` are **not
-  shipped**.
+  in the web app after a reset and `/terms` are **not shipped**.
 - **2026-11-14 refresh, not run:** the "via MCP" chip, the team managers' list, the
   notices of what an app did and the assistant features were read in the code and the
   merged PRs, not exercised in a browser or against a live API. Whether report AI
@@ -929,9 +925,8 @@ settled from the code.
   were not established.
 - **"Delete off by default"** rests on the consent page code and the review package, not
   on a run of the page.
-- **Host log retention** (Railway), backups of the database (and how long a deleted row
-  survives in them), and any copy of workspace content held by an AI app or provider:
-  not checked.
+- **Host log retention** (Railway) and database backups: open items, tracked in Genos.
+  Any copy of workspace content held by an AI app or provider: not checked.
 - **The statement that the member can see the log entries** relies on the API
   (`/api/v2/user/security-events/`); whether the web app has a screen that lists these
   five actions for the member was not checked. The in-app Security log screen is the

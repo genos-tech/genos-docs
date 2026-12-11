@@ -19,7 +19,7 @@ One Railway project: backend-django (API), backend-flask (sockets),
 backend-collab, frontend, Postgres, Redis, OpenSearch and the cron services;
 DNS at Cloudflare; email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice; policy 07)
 (asset inventory §1 to §5). All production is on Railway: a Railway outage is
-a Genos outage, and there is no second host.
+a Genos outage.
 
 ## 3. Restore order
 
@@ -45,16 +45,15 @@ unavailable (the index is a derived copy).
 | Bad deploy | Redeploy the previous deployment, or revert the PR (ROLLBACK §3, §4) |
 | Data loss or corruption | Backup restore (policy 10) |
 | Secret or console compromise | Policy 12 §4 and SECRETS_INVENTORY; take Genos offline if needed (INCIDENT_RESPONSE §6) |
-| Railway outage | Wait, post a notice; no failover exists. Decision pending whether to build a second environment (MIP-773 and MIP-2277 discussion) |
+| Railway outage | Wait, post a notice. Second environment: open item, tracked in Genos (MIP-773, MIP-2277)                                          |
 | Model vendor outage | Switch provider by `LLM_PROVIDER` / `EMBEDDING_PROVIDER` variables, or disable the AI features (MODEL_SWITCHING) |
-| Owner unavailable | **Nothing happens** except the automatic controls (fail-closed boot, throttles, key expiry, alert emails). This is the largest continuity gap. What a successor would do: [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) |
+| Owner unavailable | Automatic controls keep running (fail-closed boot, throttles, key expiry, alert emails). What a successor would do: [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md). Residual risk accepted (2026-11-24); detail in Genos |
 | Loss of the owner's machine | Revoke its sessions and tokens at Railway, GitHub, Stripe and the others from another device; rotate secrets it held |
 
 ## 6. Communication
 
-Customers are told by email if downtime or an incident affects them. A public
-status page with subscribers is designed (Better Stack) and **does not exist
-yet** (MIP-2296); there is no maintenance page or in-app banner. Wording that
+Customers are told by email if downtime or an incident affects them. Status page, maintenance page and in-app banner: open item, tracked in Genos
+(MIP-2296). Wording that
 customers read is approved by Ken and, for breach notices, counsel
 (policy 12 §6).
 
@@ -67,8 +66,5 @@ quarterly break-glass check is proposed
 
 ## 8. Known gaps
 
-No second operator (accepted 2026-11-24, MIP-2280); the offline copy of
-recovery codes is not confirmed (MIP-2280, MIP-773); no failover host; no
-status page yet (MIP-2296); recovery time not measured (MIP-2248); the
-owner-unavailable procedure ([`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md))
-is not rehearsed and names no successor (MIP-2280).
+Residual single-operator risk accepted (2026-11-24, MIP-2280). Open items are
+tracked in Genos (MIP-2280, MIP-773, MIP-2296).

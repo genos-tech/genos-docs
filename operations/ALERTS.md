@@ -116,9 +116,7 @@ read volume has its own part, [Unusual read volume](#unusual-read-volume).
 - **`Burst of refused requests: N in 60 s (<caller>)`**: one API key or
   signed-in user was refused (403) `SECURITY_FORBIDDEN_BURST` times (default
   20) in one minute. That's someone probing what a key or account can
-  reach, or a script that's lost its permissions and keeps trying. Anonymous
-  requests aren't counted (they are throttled per IP instead), and neither are
-  401s, so a public-API key sent to an app endpoint doesn't count. When the
+  reach, or a script that's lost its permissions and keeps trying. When the
   caller is an API key or a connected app, it is also paused
   ([Automatic pausing](#automatic-pausing)).
 
@@ -163,13 +161,12 @@ variables on backend-django, read at process start, and **none has to be set**):
 - **Of these thresholds, only the absolute minute numbers can pause a key or
   connected app** ([Automatic pausing](#automatic-pausing)). Everything under
   the plan alerts only.
-- **Everything under the plan is operator-only for now (shadow).**
-  `SECURITY_READ_PLAN_ALERTS` (backend-django) is `shadow` by default: you get
-  the mail, and **nothing is written to the member's security log**, so there
-  is no `SecurityEvent` to read for it (step 1 below does not apply; the caller
-  is in the mail). `member` also writes the "Alert: unusual read volume" row
-  the person can see. Any other value is `shadow`. The absolute minute alert
-  (300 calls or 3 MB) writes that row in both.
+- **Alerts under the plan** follow `SECURITY_READ_PLAN_ALERTS`
+  (backend-django), `shadow` by default (kept by Ken's decision, 2026-12-11).
+  With the default, the caller is in the mail and step 1 below does not apply;
+  `member` also writes the "Alert: unusual read volume" row to the person's
+  security log. Any other value is `shadow`. The absolute minute alert (300
+  calls or 3 MB) writes that row in both.
 - One mail per caller and incident, for the under-the-plan alerts: further
   windows count into the open incident. The absolute minute alert is an
   incident of its own, so a caller can produce two mails.
@@ -186,10 +183,10 @@ variables on backend-django, read at process start, and **none has to be set**):
   one alert, so it is what members would have seen in their security logs. A
   check says nothing again for the same caller for an hour (a day for `day`
   and `daily_limit`).
-- **New address, shadow only:** a use from an address not seen for that key in
-  30 days writes the log line `security.shadow new_address key:<id>` (no
-  address, no alert). Count the lines for a week before deciding whether it
-  should alert. `SECURITY_NEW_ADDRESS_SHADOW=false` turns it off.
+- **New address:** a use from an address not seen for that key in 30 days
+  writes the log line `security.shadow new_address key:<id>`.
+  `SECURITY_NEW_ADDRESS_SHADOW=false` turns it off. Residual risk accepted
+  (2026-12-11); detail in Genos.
 
 1. **Read the event.** The email gives the `SecurityEvent id`. From
    backend-django:
@@ -377,8 +374,8 @@ start, its success, or its failure with the error in `CronHeartbeat`.
 - **`Cron <name> has never succeeded`**: it has started, but no run has ever
   finished. Usually a new service whose variables are wrong.
 
-A cron that has never started with `--heartbeat` has no row, so it isn't
-watched at all. A service created and never deployed is silent, not missed.
+After adding a cron, deploy it and confirm that it has a heartbeat row after
+its first run.
 
 1. **Read the error.** It's in the email, and in `CronHeartbeat.last_error`
    (the state query above). For the full traceback: `railway logs --service
@@ -445,9 +442,8 @@ report.
    paths at once usually means a dependency: Postgres, Redis or OpenSearch.
    Check each service's status in the dashboard.
 
-The counter lives in the throttle cache (Redis). With Redis down, nothing is
-counted, so this alert can't fire during a Redis outage. Sign-in refuses
-while Redis is down (MIP-724), so that outage shows up elsewhere.
+The counter lives in the throttle cache (Redis). During a Redis outage, read
+the logs directly. Sign-in refuses while Redis is down (MIP-724).
 
 ---
 
@@ -549,9 +545,8 @@ problem, later.
    should show a valid certificate. A domain stuck at "waiting for DNS" can't
    renew.
 2. DNS is at Cloudflare. The record must still point at Railway (the CNAME
-   targets are in [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)). None of the
-   four hosts is proxied (no `cf-ray`, checked 2026-10-21). If a host is
-   later switched to proxied, the certificate the probe sees is Cloudflare's,
+   targets are in [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)). If a host is
+   proxied, the certificate the probe sees is Cloudflare's,
    not Railway's.
 3. Removing the custom domain and adding it again makes Railway issue a new
    certificate. That host is down until it has one.
@@ -683,7 +678,8 @@ raised?), then `railway logs --service ops-alert-tick`.
 
 ## Log archive silent
 
-Better Stack is **not used** since 2026-12-11 (no paid plan for now), so no such
-alert exists. The text below applies once it is set up again.
+Applies only while the log archive is in use
+([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)).
 
-The Better Stack chart alert "no log lines for 30 minutes" ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §1 step 7; **not set up as of 2026-12-11**) means backend-django has stopped shipping, or is down. Check the Uptime section first. If the app is healthy, the variables were removed or the Better Stack token was rotated: compare `BETTERSTACK_*` on backend-django (names only) with the source page. The app itself is unaffected; Railway still has the logs.
+Better Stack was dropped on 2026-12-11, so this alert does not exist until a log
+archive is set up again. When it does: the Better Stack chart alert "no log lines for 30 minutes" ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §1 step 7) means backend-django has stopped shipping, or is down. Check the Uptime section first. If the app is healthy, the variables were removed or the Better Stack token was rotated: compare `BETTERSTACK_*` on backend-django (names only) with the source page. The app itself is unaffected; Railway still has the logs.

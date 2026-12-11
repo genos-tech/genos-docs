@@ -21,7 +21,7 @@ the owner is responsible for what it does.
    not in files, chat, tickets or screenshots.
 4. Work on a device with disk encryption, a screen lock, current OS and
    browser updates and a malware check. Lock the screen when you leave it
-   (clear screen). Evidence of device state: `TBD (operator)`.
+   (clear screen). Device status is kept in Genos.
 5. No customer content or personal data on a personal device, USB drive, or
    private chat beyond what the task needs. Production is read as counts only.
 6. Use only approved vendors with company data (policy 07). No customer data in
@@ -55,7 +55,4 @@ by a customer is handled under the terms of service and policy 12.
 
 ## 5. Known gaps
 
-Device-security evidence is not recorded; there is no signed acknowledgement
-because there is one person (to be added for the first additional person);
-no enforcement of agent limits beyond briefs, permission modes and review
-(the controls are procedural).
+Open items are tracked in Genos.

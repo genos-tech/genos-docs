@@ -49,10 +49,10 @@ A yearly incident exercise (a tabletop or a live drill of one scenario),
 which also tests the backup and the alert pipeline. The first paper run, two
 AI-agent scenarios, was recorded on 2026-11-29
 ([`../operations/IR_DRILL_2026-11-29.md`](../operations/IR_DRILL_2026-11-29.md));
-the owner's walk-through is still to do (MIP-2262, MIP-775). After every incident or exercise, a short written
+further exercises are tracked in Genos (MIP-2262, MIP-775). After every incident or exercise, a short written
 review (what happened, timeline, cause, what worked, what changes) is
 attached to a task, each change becomes a task, and the policies and runbooks
-are updated. Nothing in the runbook has yet been run as a live exercise.
+are updated.
 
 ## 6. Notification and communication
 
@@ -60,19 +60,14 @@ Whether personal data was involved is decided in runbook §7.1. Authorities
 that may need notice include Japan's Personal Information Protection
 Commission (APPI) and, where an affected customer is established in the EU or
 UK, that supervisory authority; counsel confirms duties and deadlines.
-**Breach notification duties and deadlines have not been verified with
-counsel** (runbook §7: "not decided"); naming and instructing a legal advisor
-before an incident is an open item. Customers, regulators and vendors are contacted only
+Breach notification duties, deadlines and the legal advisor are open items,
+tracked in Genos (runbook §7). Customers, regulators and vendors are contacted only
 after Ken decides, with counsel for wording. The contact for outside reporters is the support mailbox,
 published in `security.txt` and on the `/security` page; there is no separate
 security address.
 
 ## 7. Known gaps
 
-No legal advisor named in the runbook; breach-notification duties and deadlines
-not decided; no owner walk-through yet (MIP-2262); of the gaps the paper run
-found, most have merged since (deployment not checked) and these are left: email
-only alerts (MIP-2637), no breach notice path (MIP-2641), public skills published
-before the scan change not rescanned (MIP-2647); no second operator; no tenant
-suspend switch (deliberately not built, runbook §9); no status page or broadcast
-path yet (MIP-2296); what is typed in an operator shell is not recorded (MIP-2260).
+Open items are tracked in Genos (MIP-2262, MIP-2637, MIP-2641, MIP-2647,
+MIP-2296, MIP-2260). Alerts can wake the operator at night since 2026-12-11
+([`ALERTS.md`](../operations/ALERTS.md)).

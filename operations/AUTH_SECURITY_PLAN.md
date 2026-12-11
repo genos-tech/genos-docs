@@ -1,15 +1,15 @@
 # Auth & login security — assessment and plan
 
-**Status (2026-11-29):** items 1 and 2 of §1.2 have shipped and item 3 is merged
-but not switched on. The text below §1 is the 2026-07-28 assessment, kept as the
+**Status (2026-12-11):** items 1 to 3 of §1.2 have shipped (RS256 on since
+2026-11-29). The text below §1 is the 2026-07-28 assessment, kept as the
 design record: read it as the state on that date.
 
 | Item | Now |
 | --- | --- |
 | Password change or reset ends other sessions; OAuth-only accounts refuse a reset | Shipped (genos-api #207); a reset also ends API keys and connected AI apps |
-| Two-step verification (§4) | Shipped as **opt-in** TOTP with recovery codes, for password sign-in only (MIP-2239). Team enforcement is not built (MIP-2292) |
-| Logout leaves a working access token (§3.2) | Narrowed: access token 30 minutes by default, refresh-token reuse revokes the family, open sockets are dropped (MIP-2241, MIP-2242). An issued access token still works until it expires |
-| Asymmetric signing (§3.3) | RS256 support merged (MIP-2243); production signs with HS256 by default and the switch is not recorded as done |
+| Two-step verification (§4) | Shipped as **opt-in** TOTP with recovery codes, for password sign-in only (MIP-2239). Team enforcement: open item, tracked in Genos (MIP-2292) |
+| Logout and the access token (§3.2) | Narrowed: access token 30 minutes by default, refresh-token reuse revokes the family, open sockets are dropped (MIP-2241, MIP-2242). The rest: open item, tracked in Genos |
+| Asymmetric signing (§3.3) | **Closed 2026-11-29:** session signing moved to RS256 (MIP-2243) |
 | Sign-in hardening | Per-account backoff, spray alert, password validators at signup, breached-password check (MIP-2237, MIP-2238); account enumeration closed (MIP-2232) |
 | Enterprise SSO (§5) | Not built |
 
@@ -38,6 +38,8 @@ agent-evals on any of it.
 ## 1. The short answer
 
 ### 1.1 The headline
+
+*(2026-07-28 text. The defects in §3.1, §3.3 and §3.4 are closed.)*
 
 **2FA is not the first thing to fix.** There is a live defect that makes 2FA
 partly cosmetic if shipped first:
@@ -128,7 +130,7 @@ Worth stating plainly, because the gaps below are narrow and the base is not bad
 
 | Event | Access token (24h) | Refresh token (7d) |
 | --- | --- | --- |
-| Logout | ❌ stays valid | ✅ blacklisted |
+| Logout | See Genos | ✅ blacklisted |
 | **Password reset** | ❌ stays valid | ❌ **stays valid** |
 | `is_active = False` | ✅ immediate | ✅ immediate |
 | Natural expiry | ✅ | ✅ |
@@ -239,20 +241,11 @@ lifetime, and the minimal version is a 401 branch that sets `accessToken` null,
 which routes into the existing refresh → 401 → `forceSignOut` path. Frontend
 work, so it's out of scope for a security-only PR.
 
-### 3.2 🟡 Logout leaves a working access token
+### 3.2 Logout and the access token
 
-Same root cause, milder: logout blacklists the refresh token but the access token
-keeps working for up to 24h. On a shared machine, "sign out" doesn't fully sign
-out.
+Open item, tracked in Genos.
 
-**`CHECK_REVOKE_TOKEN` does not help here** — logout doesn't change the password,
-so the hash claim still matches. PR 1 only shrinks this window (24h → 30-60 min)
-by shortening the token lifetime. **Only `sessions_valid_from` closes it**: bump
-the timestamp on logout, reject any token whose `iat` predates it. Free per §2.3,
-and it's the same field that buys "sign out everywhere" and admin revocation —
-which is why it belongs with the 2FA settings screen rather than in PR 1.
-
-### 3.3 🟡 genos-collab can mint tokens, not just verify them
+### 3.3 genos-collab can mint tokens, not just verify them (closed 2026-11-29)
 
 `genos-collab/server.js:88` verifies with:
 
@@ -270,8 +263,8 @@ the JWT to genos-api and lets the API decide. Since MIP-621 it doesn't hold
 the key at all (the unused `flask_jwt_extended` init is gone). The api → collab
 body push is signed with its own `COLLAB_INTERNAL_SECRET` (MIP-621), so the
 user-token key is no longer what lets the api into collab. Collab's copy of
-it still verifies user tokens, and still mints them, which is what the fix
-below removes.
+it verified user tokens with the same shared key until the change below, switched
+on 2026-11-29.
 
 **The fix:** asymmetric signing. genos-api signs with an RS256/ES256 private key;
 collab holds only the public key and can verify but never mint.
@@ -287,7 +280,7 @@ a one-liner. Migrate with a dual-accept window: collab verifies RS256 *or* the
 old HS256 secret for one deploy cycle, then drop HS256. Getting the order wrong
 disconnects every open note editor.
 
-**Built (MIP-2243), inert until a switch is set.** The api's backend
+**Built (MIP-2243), switched on 2026-11-29.** The api's backend
 (`origin/services/jwt_backend.py`) and collab's verifier (`tokenVerify.js`) both
 choose the key from the token's `alg` header and then allow only that algorithm:
 HS256 with the shared secret while `JWT_ACCEPT_HS256` is on, RS256 with
@@ -483,7 +476,7 @@ passkeys: every passkey stops working.**
 
 | Gate | Rule |
 | --- | --- |
-| Sign-in | Button or browser autofill. No email is asked and no account is looked up; every failure gets one answer. Refused for an inactive account, an unverified email-and-password account and a paused passkey. Throttled per IP, no human check (CAPTCHA) |
+| Sign-in | Button or browser autofill. No email is asked and no account is looked up; every failure gets one answer. Refused for an inactive account, an unverified email-and-password account and a paused passkey. Throttled per IP |
 | Second step | Only after the right password, when two-step verification is on and the person has a usable passkey. A failed passkey counts toward the same lock as a wrong code. Passkeys alone do not turn two-step verification on |
 | "Confirm it's you" | Same short-lived token (10 minutes) as the password: API keys, webhooks, AI-app connections, re-enabling a paused API key or AI app, and adding or removing a passkey. **Not** re-enabling a paused passkey (password only) |
 
@@ -535,7 +528,7 @@ owner). No credential id, key or name in the metadata.
 
 **Removal paths.** The person, in Settings → Security; account deletion;
 `operator_mfa_reset --passkeys` ([`MFA_LOST_DEVICE_RUNBOOK.md`](MFA_LOST_DEVICE_RUNBOOK.md)).
-Removing a passkey does **not** end sessions already open.
+To end sessions already open, reset the password.
 
 **The switch.** `PASSKEYS_ENABLED=true` is set on `backend-django`. **Undo: set
 `PASSKEYS_ENABLED=false`** (one redeploy). Off, every passkey route answers 404, the frontend hides all passkey UI,

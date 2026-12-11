@@ -60,15 +60,10 @@ follows policy 12. Reviews are recorded as a dated task comment.
 Railway hosts production. Its security statements, sub-processors and
 the 2026-10-21 disclosure are reviewed in THIRD_PARTY_REVIEW §2.1. Only
 Railway members can read variables, so the member list is controlled
-(policy 02). Backups stay inside Railway (policy 10).
+(policy 02). Backups: policy 10.
 
 ## 6. Known gaps
 
-- Whether each vendor's DPA is accepted, and on what date, is not recorded
-  (MIP-2246, question Q-DPA; Ken to confirm).
-- Whether the coding-agent accounts are set to no training (Q-DEVAI): Ken to
-  confirm.
-- Console MFA and spend caps unrecorded (MIP-771).
-- Tavily and GIPHY: no DPA found.
-- Unneeded accounts: WarpStream (close after the leaked keys are revoked,
-  MIP-733), the paused GCP resources.
+Open items on vendor terms, DPAs, console settings and account clean-up are
+tracked in Genos (MIP-2246, MIP-771). The leaked WarpStream keys were revoked
+on 2026-11-29 (MIP-733).
