@@ -239,6 +239,11 @@ every new model field silently join this contract.
 Per key rather than per user, so one noisy integration cannot spend
 another's budget — and revoking a key frees it. Over the limit is `429`.
 
+**A daily cap per KEY on REST v1** (`PUBLIC_API_DAILY_RATE`, for example
+`3000/day`), off while the variable is unset. It counts per UTC day, beside the
+per-minute limit. Over it is `429` with `Retry-After` and a message naming the
+daily limit. With Redis down it counts in each process, like the limit above.
+
 > **With Redis down it counts in this process** (MIP-2266): each worker counts
 > the key's requests itself, answers `429` past the rate, and logs
 > `throttle.cache_unavailable ... action=count_in_process|refuse`. It is a
