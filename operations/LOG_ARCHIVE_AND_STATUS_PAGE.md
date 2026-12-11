@@ -11,13 +11,21 @@ expect during an incident, and `INCIDENT_RESPONSE.md` §6 had none.
 
 **Code state.** genos-api ships its own already-redacted log lines to Better
 Stack when two variables are set (`apis/log_shipping.py`). With either unset
-nothing is attached and nothing is sent. **Nothing is switched on until Ken
-does the steps below.** genos-sockets and genos-collab do not ship yet (a
+nothing is attached and nothing is sent. genos-sockets and genos-collab do not ship yet (a
 follow-up task, see §5).
+
+**Where this stands (2026-12-11, MIP-2296).** Ken created the sign-in and set
+the two variables on `backend-django`; genos-platform's `.railway/railway.ts`
+declares both. The alert (step 7) and the status page (§4) are **not set up**.
+The checks, region, retention, plan and price are recorded on MIP-2296 as they
+are done, not here.
 
 ## 1. What Ken does (about 20 minutes, in this order)
 
-1. **Create the account** at betterstack.com with a work email Ken controls.
+1. **Create the account** at betterstack.com. The sign-in is
+   `ops@genosai.dev`, a Cloudflare forwarding address into Ken's mailbox, so
+   sign-in mail and password resets depend on that forwarding rule
+   ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)).
    Immediately: **Account → Security → turn on two-factor authentication**
    (an authenticator app or a passkey, not SMS), and save the recovery codes
    offline. Invite nobody else.
@@ -27,21 +35,26 @@ follow-up task, see §5).
    - **Region**: choose Asia / Singapore if the list offers it, otherwise the
      nearest region (decision: cloud region Singapore, Ken 2026-11-22). Write
      down which one was chosen in the task.
-   - **Data retention: 90 days** (source settings → Data retention). The free
-     tier keeps less; if 90 days needs a paid plan, that is a money
-     decision: check the plan page and tell the master the price before
-     paying.
+   - **Data retention: 90 days** (source settings → Data retention). The
+     [pricing page](https://betterstack.com/pricing) (read 2026-12-11) gives the
+     free tier 3 GB of logs kept for **3 days**, and bundles 30 days. It does
+     not say what 90 days of logs costs, or whether it is offered. Paying is a
+     money decision: look at what the plan offers and tell the master the price
+     first.
 3. On the source page copy two values. Treat both as secrets: do not paste
    them into chat, a task, a note or a PR.
    - **Source token** (becomes `BETTERSTACK_SOURCE_TOKEN`).
    - **Ingesting host**, which the page shows as `sNNNN.<region>.betterstackdata.com`.
-     The variable is the full URL, `https://<ingesting host>/`
-     (becomes `BETTERSTACK_INGEST_URL`).
+     The variable (`BETTERSTACK_INGEST_URL`) is the full URL,
+     `https://<ingesting host>/`. **It must start with `https://`.** With the
+     bare host the app treats shipping as off: it sends nothing and logs no
+     error (the first try on 2026-12-11 did this).
 4. **Set both on Railway, service `backend-django` only** (dashboard →
    backend-django → Variables, or `railway variables --service backend-django
    --set ...` typed by hand so the token stays out of history tooling). Setting
-   them redeploys the service. Also confirm `LOG_FORMAT=json` is set there
-   (it should be: the shipped lines are the same JSON).
+   them redeploys the service. `LOG_FORMAT` does not matter here: the shipped
+   lines are JSON whatever it says (it only sets the format of the lines Railway
+   gets).
 5. **Verify** (one minute after the deploy): in Better Stack open *Live tail*
    for the source. Lines like `{"level":"info","logger":"origin.perf",…}`
    should appear. Sign in to the app once, then search for the `request_id`
@@ -50,10 +63,22 @@ follow-up task, see §5).
    address you know exists (`@`), and for `Bearer`, `gnos_` and `eyJ`. None
    should match: the lines are redacted before they leave. If one does, unset
    both variables at once (that turns shipping off) and file a task.
-7. **Alerts on the source** (so the archive itself is watched): *Alerts →
-   Create alert* → "Source has no logs for 30 minutes", sent to
-   `OPS_ALERT_EMAIL`'s address.
-8. **Record the facts**: write in the MIP-2261 task the region, the
+7. **Alert when the archive goes silent** (so the archive itself is watched),
+   sent to `OPS_ALERT_EMAIL`'s address. This is **not** a setting on the source:
+   Better Stack sets alerts on a **chart in a dashboard**
+   ([their guide](https://betterstack.com/docs/logs/dashboards/alerts/), read
+   2026-12-11):
+   - *Metrics* → *Create dashboard* → **+** (new chart), with a query that
+     counts the lines of `genos-api-production`.
+   - On the chart, the **Alerts** triangle → *Threshold*: fire when the count
+     over 30 minutes is 0.
+   - Set **If data is missing** to **Start an incident**: a silent source may
+     give no data instead of a zero.
+
+   Not confirmed from their docs, and not tried yet: the exact query, which
+   window setting gives "30 minutes", how to pick the recipient, and whether the
+   free plan includes this alert.
+8. **Record the facts**: write in the MIP-2296 task the region, the
    retention actually applied, the plan and its monthly price.
 
 To turn shipping off at any time: delete either variable on `backend-django`.
@@ -87,7 +112,9 @@ token" and do not claim immutability.
 
 ## 4. Status page: what to monitor and show
 
-Better Stack Uptime: *Uptime → Create monitor*, then *Status pages → Create*.
+Better Stack Uptime: *Monitors → Create monitor* (the address goes in **URL to
+monitor**), then *Status pages → Create*. The free plan allows 10 monitors and
+one status page, with checks every 3 minutes.
 Use a custom subdomain such as `status.genosai.dev` (a CNAME at Cloudflare,
 DNS only, as for the other hosts) once Ken wants it public; before that the
 `*.betteruptime.com` address works.

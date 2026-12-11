@@ -48,6 +48,7 @@ fails auth between services, not at boot.
 | `CLAUDE_API_KEY` | Optional alternate LLM provider | Ken | 2026-11-29 (`rotate`) | As above |
 | `COHERE_API_KEY` | Reranking | Ken | Unknown | As above |
 | `TAVILY_API_KEY` | Agent web search | Ken | 2026-11-29 (`rotate`) | As above |
+| `BETTERSTACK_SOURCE_TOKEN` | Writes log lines into the Better Stack source (backend-django only). Set with `BETTERSTACK_INGEST_URL`, the source's `https://` address: keep that out of notes and PRs too ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)) | Ken | 2026-12-11 (created) | Nothing in the app: lines are not archived until the token matches again. Better Stack's docs show no way to regenerate a token (read 2026-12-11), so expect a new source, with a new URL |
 | `GIPHY_API_KEY` | GIF picker | Ken | 2026-11-29 (`rotate`) | As above |
 | `RESEND_API_KEY` | Outbound email, including the alerts `ops-alert-tick` sends Ken (MIP-772). Set it there too | Ken | 2026-11-29 (`rotate`) | As above. While `ops-alert-tick` has a revoked key, alerts wait unsent and the `uptime` workflow fails with `unsent for over 15 minutes` |
 | `ANYMAIL_RESEND_SIGNING_SECRET` | Verifies Resend's bounce/complaint webhooks | Ken | 2026-11-29 (`rotate`) | Webhooks until the Resend endpoint and the variable match again |
