@@ -48,8 +48,8 @@ has it and is skipped.
 | `/genos:catchup` | Today on one screen and three next steps | Nothing |
 | `/genos:wrapup` | What you did, true statuses, comments, tomorrow's first step | Status fixes, comments, to-dos, after a yes |
 | `/genos:weekly-review` | Done, slipped, stuck, next week's top five | A personal note, after a yes |
-| `/genos:create-task` | One task or a few, with a parent or milestone, blockers and what waits for it, read back | Tasks and links, after a yes |
-| `/genos:plan-project` | A goal becomes a milestone with tasks, every task blocked or marked "starts at once", links read back. "How hard is it" or "don't build yet": one investigation task and one plan page, no build tasks | A milestone, tasks, a note, after a yes |
+| `/genos:create-task` | One task or a few, with a parent or milestone, blockers and what waits for it, read back | Tasks and links (no yes needed for your own new work) |
+| `/genos:plan-project` | A goal becomes a milestone with tasks, every task blocked or marked "starts at once", links read back. "How hard is it" or "don't build yet": one investigation task and one plan page, no build tasks | A milestone, tasks, a note (no yes needed for your own new work) |
 | `/genos:record-decision` | A "Decision: ..." note linked from the task, one line per choice, also what was dropped | A note and a comment |
 | `/genos:meeting-notes` | Minutes, one task per action, decision notes | A note, tasks, comments, after a yes |
 | `/genos:triage` | Each inbox item and mention gets an outcome | Replies, tasks, to-dos you pick |
