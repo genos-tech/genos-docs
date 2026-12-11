@@ -88,7 +88,7 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 | `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | Not proxied | same |
 | `www.genosai.dev` | Nothing the app knows about | `TBD (operator)` | `TBD` | same |
 | `backend-collab-production.up.railway.app` | `backend-collab` | Railway's own domain | n/a | Railway |
-| Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | `TBD (operator)`: the SPF/DKIM/DMARC records per [`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md) | n/a | `TBD` |
+| Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev` and DKIM `resend._domainkey`; DMARC `p=none` with reports to Cloudflare DMARC Management, per [`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md). Checked by DNS lookup 2026-12-11 | n/a | same |
 | `gcp.*` records | A GCP environment that does not exist | Stale; delete when convenient | n/a | n/a |
 
 Registrar lock and registrar MFA: `TBD (operator)`. The closeout §1.1 lists
