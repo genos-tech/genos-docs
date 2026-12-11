@@ -202,7 +202,7 @@ Detail, data flows and the keep-or-drop view are in
 ## 7. Operator and admin consoles
 
 Consoles that can reach production: the email account behind them, Railway,
-GitHub (`genos-tech`), Cloudflare (DNS), the `genosai.dev` registrar, Stripe,
+GitHub (`genos-tech`), Cloudflare (DNS and proxy), the `genosai.dev` registrar, Stripe,
 Resend, each LLM and search vendor, PostHog, GIPHY, WarpStream. Full list in
 [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 
@@ -222,8 +222,8 @@ Resend, each LLM and search vendor, PostHog, GIPHY, WarpStream. Full list in
 
 | Topic | State | Open |
 | --- | --- | --- |
-| TLS | TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted on all four public hosts; certificates valid to Dec 16 and Dec 26 (closeout, 2026-11-01). HSTS `max-age=31536000; includeSubDomains`, no `preload` ([`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)) | Certificates are monitored by the `uptime` workflow |
-| Cloudflare proxy / WAF | Decision 2026-11-24 (MIP-2235, D3): Cloudflare free plan in front of the apex and api; steps in [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) | Open item, tracked in Genos (MIP-2235). |
+| TLS | TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted on all four public hosts (closeout, 2026-11-01; apex, api and sockets re-checked 2026-12-11). HSTS `max-age=31536000; includeSubDomains`, no `preload` ([`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md)) | Certificates are monitored by the `uptime` workflow |
+| Cloudflare proxy / WAF | On since 2026-12-11 (free plan, MIP-2235 D3) for the apex and api: TLS mode Full, minimum TLS 1.2, two custom rules and one sign-in rate limiting rule; the api takes the real client address through `RealClientIPMiddleware`. Sockets and collab: DNS only. [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) | Further edge items, tracked in Genos. |
 | Sockets (`genos-sockets`) | Never verifies a token itself; forwards the client's bearer to the api for every event; refuses to boot with a wildcard CORS entry | Open item, tracked in Genos (MIP-856). |
 | Collab (`genos-collab`) | Verifies the JWT, then asks the api per document; fails closed; viewers read-only; re-check every 60 s; internal body push signed with its own `COLLAB_INTERNAL_SECRET` (MIP-621, MIP-714) | Closed 2026-11-29: session signing moved to RS256 (MIP-2243). |
 | Fail-closed config | A missing secret stops a service booting (`RAILWAY_DEPLOY.md` §3.1, MIP-719); `DJANGO_DEBUG` is off unless exactly `true` | Optional features that are unset are skipped silently by design |

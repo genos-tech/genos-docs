@@ -1,14 +1,26 @@
 # Cloudflare in front of the app and API: runbook (MIP-2235, decision D3)
 
 Ken decided on 2026-11-24 (D3 on MIP-2200): put the **Cloudflare free plan** in front of
-`genosai.dev` and `api.genosai.dev`. Ken creates nothing new (DNS is already at Cloudflare) and
-does the dashboard steps below; the repo half is shipped and safe to merge first. Sockets
-(`app.genosai.dev`) and collab stay unproxied until WebSockets are tested through the edge.
+`genosai.dev` and `api.genosai.dev`. Sockets (`app.genosai.dev`) and collab stay unproxied
+(DNS only) until WebSockets are tested through the edge.
+
+## Live since 2026-12-11
+
+| What | State |
+| --- | --- |
+| Proxy | `api.genosai.dev` since about 20:41 JST, `genosai.dev` since about 20:55 JST. `app.genosai.dev` and collab: DNS only |
+| SSL/TLS mode | **Full** (not Full (strict), see §3) |
+| Edge certificates | Minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS on, Cloudflare HSTS off |
+| Rules | Custom rules `machines: skip` and `api: block obvious scanners`; rate limiting rule `api: sign-in burst` (§5) |
+| Managed ruleset | Not switched on (§5) |
+| Bot Fight Mode | Off |
+| Real client address | Passed: Ken's sign-in was recorded with his usual address, and no request was recorded with a Cloudflare address |
+| After the flip | `/.env` and `/.git/config` get 403 at the edge. Health, OAuth metadata, MCP (401 without a key), the Stripe webhook (400 unsigned) and the GitHub App webhook (401 unsigned) reach the app |
 
 This page is the exact procedure, the rule list, the checks and the rollback. The per-host
 background (TLS minimum, WebSocket limits, HSTS) stays in [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md).
-Nothing here was run against production: every dashboard value is a recommendation to confirm on
-screen, and Cloudflare's free-plan limits below are quoted from its public docs and may have changed.
+The dashboard is the record of what is set. Menu names and free-plan limits below were read in
+Cloudflare's docs on 2026-12-11 and may change.
 
 ## 1. What shipped in the repos
 
@@ -20,7 +32,7 @@ screen, and Cloudflare's free-plan limits below are quoted from its public docs 
 
 Without the middleware, turning the proxy on would make **every visitor behind one Cloudflare
 edge share one throttle bucket** (20 sign-ins a minute for all of them) and every security event
-would record a Cloudflare address. So the API PR must be deployed **before** step 3 below. It is a
+would record a Cloudflare address. So it must be deployed **before** step 3 below. It is a
 no-op while Cloudflare is off.
 
 ## 2. Before you start (10 minutes, read-only)
@@ -37,9 +49,11 @@ no-op while Cloudflare is off.
 
 Do the API host first, check, then the apex.
 
-1. **SSL/TLS → Overview → Full (strict)**. Never Flexible: the Cloudflare-to-Railway hop would be
-   plaintext (the problem MIP-621 removed). Railway presents a valid certificate for both names, so
-   strict works.
+1. **SSL/TLS → Overview → Full**. Railway's
+   [custom domain docs](https://docs.railway.com/networking/domains/working-with-domains) say that
+   behind the Cloudflare proxy the mode must be Full, and that Full (strict) "will not work as
+   intended". Never Flexible: the Cloudflare-to-Railway hop would be plaintext (the problem MIP-621
+   removed).
 2. **SSL/TLS → Edge Certificates**: Minimum TLS Version **1.2**, TLS 1.3 **on**, Always Use HTTPS
    **on**. HSTS stays at the origin (Django and `serve.json` already send
    `max-age=31536000; includeSubDomains`); leave Cloudflare's HSTS setting **off** so there is one
@@ -57,7 +71,7 @@ From a laptop:
 curl -sI https://api.genosai.dev/ | grep -i -E 'cf-ray|server|strict-transport'
 ```
 
-Wanted: a `cf-ray` header, and `strict-transport-security: max-age=31536000; includeSubDomains`.
+`/` on the API answers 404; the headers are what matter. Wanted: a `cf-ray` header, and `strict-transport-security: max-age=31536000; includeSubDomains`.
 
 Real client address (the one that matters; do it right after the flip):
 
@@ -75,13 +89,14 @@ Functional checks (a minute each): web app loads and signs in; a file upload; a 
 applies to a response that sends no byte for 100 s); the MCP connection from claude.ai still
 answers; the Stripe webhook test event (Stripe Dashboard → Webhooks → send test) returns 200.
 
-## 5. Rules to add (free plan)
+## 5. Rules (free plan)
 
-Free-plan limits (Cloudflare docs, confirm on screen): about **5 custom WAF rules**, **1 rate
-limiting rule** (counted per IP, 10 s window, 10 s block), the **free managed ruleset** (always
-on), **Bot Fight Mode** (a single switch), unmetered DDoS mitigation.
+Free-plan limits (Cloudflare docs, read 2026-12-11): **5 custom rules**, **1 rate limiting rule**
+(counted per IP, 10 s period, 10 s block; the expression offers only the Path and Verified Bot
+fields), **Bot Fight Mode** (a single switch), DDoS mitigation.
 
-**Do not turn on Bot Fight Mode while the API is proxied.** On the free plan it is zone-wide and
+**Do not turn on Bot Fight Mode while the API is proxied** (**Security → Settings**, filter by
+**Bot traffic**). On the free plan it is zone-wide and
 cannot be skipped for a path, so it would challenge or block the things that are meant to be
 machines: the MCP endpoint (claude.ai and Claude Desktop), the Stripe, GitHub and Resend
 webhooks, public-API keys and the OAuth token endpoint. Re-check this if the plan changes to Pro
@@ -92,30 +107,31 @@ script (`fetch`), and a script cannot solve a challenge page, so real users woul
 A challenge on the API only helps a visitor who already holds a clearance cookie. The human check
 on sign-in and signup is the Turnstile widget in the form (§9).
 
-Rules, in this order (WAF → Custom rules unless stated). Expressions are Cloudflare's rule
-language; paste them in "Edit expression".
+Custom rules, in this order (**Security → Security rules → Create rule → Custom rules**).
+Expressions are Cloudflare's rule language; paste them in "Edit expression".
 
 | # | Name | Expression | Action | Why |
 | --- | --- | --- | --- | --- |
 | 1 | `machines: skip` | `(http.host eq "api.genosai.dev" and (starts_with(http.request.uri.path, "/api/public/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/api/v2/mcp/oauth/") or http.request.uri.path in {"/api/v2/billing/stripe/webhook/" "/api/v2/github/webhook/" "/api/v2/github/app/webhook/"}))` | **Skip**: all remaining custom rules and rate limiting rules | Callers with no browser: public API, MCP, OAuth metadata, vendor webhooks. They have their own auth (key hash, HMAC signature) and per-key throttles in Django. |
 | 2 | `api: block obvious scanners` | `(http.host eq "api.genosai.dev" and (http.request.uri.path contains "/.env" or http.request.uri.path contains "/.git" or http.request.uri.path contains "wp-login" or http.request.uri.path contains "/phpmyadmin" or http.request.uri.path contains "/vendor/phpunit"))` | **Block** | Path probes no Genos route answers. Saves Django a 404 per probe and keeps logs readable. |
 
-Three rules are left free; keep them for what Security → Events shows in the first weeks. Do **not**
+Three rules are left free; keep them for what Security → Analytics → Events shows in the first weeks. Do **not**
 add a challenge rule for signup or password reset for the same reason as sign-in (script callers).
 
-Rate limiting rule (Security → WAF → Rate limiting rules, **1 rule on free**):
+Rate limiting rule (**Security → Security rules → Create rule → Rate limiting rules**, **1 rule
+on free**). On free the expression offers path fields only:
 
 | Name | If | Counting | Then |
 | --- | --- | --- | --- |
-| `api: sign-in burst` | `http.host eq "api.genosai.dev" and http.request.uri.path eq "/api/v2/user/signin/" and http.request.method eq "POST"` | same IP, more than **15 requests per 10 seconds** | **Block for 10 seconds** |
+| `api: sign-in burst` | `http.request.uri.path eq "/api/v2/user/signin/"` | same IP, more than **15 requests per 10 seconds** | **Block for 10 seconds** |
 
 Django already allows 20 sign-ins a minute per address and 300 an hour; this edge rule only stops a
 burst before it reaches the app, and it is the only rule the free plan allows. Per-account
 throttling and a spray alert are separate app work (MIP-2237).
 
-**Managed ruleset.** Security → WAF → Managed rules → turn the **Cloudflare Free Managed Ruleset**
-on and leave it on its defaults. For the first week watch Security → Events for blocks on real
-traffic (look for `/api/v2/` paths with a 403 from "Managed rules") before trusting it.
+**Managed ruleset.** Not switched on: on this account the dashboard showed managed rules as a Pro
+feature (2026-12-11). If one is switched on later, watch **Security → Analytics → Events** for a
+week for blocks on real `/api/v2/` traffic.
 
 **Caching.** Leave Caching at its defaults: Cloudflare does not cache `/api/*` JSON by default
 (only static extensions). Do not add a "Cache Everything" rule on `api.genosai.dev`: it would serve
@@ -124,8 +140,8 @@ fingerprinted).
 
 ## 6. What this does NOT cover
 
-* Direct requests to the Railway hostnames: open item, tracked in Genos. The real-IP middleware
-  ignores `CF-Connecting-IP` on a request that did not come through Cloudflare.
+* Requests that do not come through Cloudflare. The real-IP middleware ignores `CF-Connecting-IP`
+  on them. Further edge items are tracked in Genos.
 * Sockets and collab. They stay unproxied. Turning them on later: Cloudflare proxies WebSockets
   on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and sockets
   needs the same real-IP handling before its per-address limits mean anything.
@@ -141,8 +157,8 @@ fingerprinted).
    entry is not a Cloudflare address and the middleware does nothing.
 3. If sign-in throttle has been counting a shared address, it clears within its window (1 minute
    for the burst throttle, 1 hour for the sustained one); there is nothing to delete.
-4. If a Cloudflare rule is blocking real users but you want to stay proxied: Security → Events,
-   find the rule, set it to **Log** or disable it. Do not delete it, so the history stays.
+4. If a Cloudflare rule is blocking real users but you want to stay proxied: Security → Analytics → Events,
+   find the rule and disable it (free has no Log action). Do not delete it, so the history stays.
 5. Only if the range list in the code is wrong and you want the middleware off without a deploy:
    set `TRUST_CLOUDFLARE_IP=0` on `backend-django` (a variable change restarts the service).
    This makes every visitor look like one address, so use it only together with step 1.
@@ -151,9 +167,9 @@ fingerprinted).
 
 * Monthly (or when Cloudflare announces a change): run `python scripts/check_cloudflare_ranges.py`
   in genos-api. Exit 1 = open a PR updating `CLOUDFLARE_RANGES`.
-* Update [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2 and [`THREAT_MODEL.md`](THREAT_MODEL.md)
-  (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) once the flip is
-  done: proxied hosts, date, `cf-ray` seen.
+* A change to the proxied hosts, the TLS settings or the rules updates this page,
+  [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2, [`THREAT_MODEL.md`](THREAT_MODEL.md)
+  (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 * Cloudflare account: turn on MFA (a hijacked account redirects every host) and record it in
   `ASSET_INVENTORY.md`.
 

@@ -1,7 +1,7 @@
 # Edge: TLS, HSTS and Cloudflare per public host
 
 What every public Genos host sends to a browser at the edge, and the
-decisions still open there. Written for MIP-621 (internal traffic over TLS or
+settings behind it. Written for MIP-621 (internal traffic over TLS or
 the private network). The code half of that task is in the repos; this is the
 half that lives in the Cloudflare and Railway dashboards, so a PR can't change
 it and can't prove it.
@@ -14,20 +14,20 @@ front of `genosai.dev` and `api.genosai.dev`; sockets and collab stay
 unproxied until WebSockets are tested.** The exact dashboard steps, rule
 list, checks and rollback are in
 [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md); the api reads the
-real client address through `RealClientIPMiddleware`. Proxy state per host is
-kept in Genos. TLS mode must be **Full
-(strict)** (§4).
+real client address through `RealClientIPMiddleware`. **The proxy is on for
+those two hosts since 2026-12-11**, with TLS mode **Full** (§4).
 
 ## The hosts
 
 From the records in [`ENVIRONMENTS.md`](ENVIRONMENTS.md) Runbook B (last
-checked 2026-08-13; re-check before relying on them):
+checked 2026-08-13; re-check before relying on them; the proxy column is as of
+2026-12-11):
 
 | Host | Serves | Record | Cloudflare proxy |
 | --- | --- | --- | --- |
-| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | See Genos |
-| `api.genosai.dev` | backend-django | CNAME to a Railway name | See Genos |
-| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | See Genos |
+| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | On |
+| `api.genosai.dev` | backend-django | CNAME to a Railway name | On |
+| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | Off (DNS only) |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
 | `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | See Genos | See Genos |
 
@@ -50,16 +50,17 @@ takes months to ship), so it's a separate decision. If wanted later: confirm
 every subdomain is HTTPS-only, add `preload` in both places, then submit at
 hstspreload.org.
 
-## Open: needs a decision in the dashboards
+## Settings in the dashboards
 
 ### 1. Minimum TLS version: confirm 1.2+, prefer 1.3
 
 Railway terminates TLS for every host whose proxy is off. A host with the
 proxy on is terminated by Cloudflare, so its **SSL/TLS → Edge Certificates →
-Minimum TLS Version** setting applies there. Set it to 1.2, and leave **TLS
-1.3** on.
+Minimum TLS Version** setting applies there. It is 1.2, with **TLS 1.3** on and
+**Always Use HTTPS** on (2026-12-11). Cloudflare's own HSTS setting is off.
 
-Checked 2026-11-01: 1.0 and 1.1 refused. To re-check each host from a laptop (read-only). Parse the handshake summary
+Checked 2026-12-11 on `genosai.dev`, `api.genosai.dev` and
+`app.genosai.dev`: 1.1 refused, 1.2 and 1.3 accepted. To re-check each host from a laptop (read-only). Parse the handshake summary
 line, `New, <protocol>, Cipher is <cipher>`, and check that `openssl` runs at
 all. Two earlier versions of this loop were wrong: grepping for a `Protocol :`
 line reports a **refused** handshake as accepted on OpenSSL 3, and an
@@ -85,30 +86,33 @@ host that accepts 1.1 is behind a proxy with a lower minimum; fix it there.
 
 ### 2. Cloudflare proxy (orange cloud) per host
 
-Check the current state with `curl -sI https://<host>/ | grep -i cf-ray`. A
-`cf-ray` header means the proxy is on.
+On since 2026-12-11: `api.genosai.dev` (about 20:41 JST) and `genosai.dev`
+(about 20:55 JST). DNS only: `app.genosai.dev` and collab. Check the current
+state with `curl -sI https://<host>/ | grep -i cf-ray`. A `cf-ray` header means
+the proxy is on.
 
-| Host | Recommendation | Why |
+| Host | State | Why |
 | --- | --- | --- |
-| `genosai.dev` | **Proxy on** | Static files. Cloudflare's cache, DDoS absorption and WAF all fit, and nothing here holds a long connection. |
-| `api.genosai.dev` | **Proxy on**, with the exceptions below | The surface worth a WAF. Watch three things: (a) Cloudflare's 100 MB request-body limit on Free/Pro, which is **below** the api's 200 MiB absolute upload ceiling (`origin/views/utils/upload_limits.py`), so a tier allowed more than 100 MB would get Cloudflare's 413 instead of the api's own answer; (b) the Stripe, Resend and GitHub webhook paths, which must not get a challenge page (skip the managed challenge for `/api/v2/billing/stripe/webhook/` and the other webhook URLs); (c) `/api/public/v1/mcp`, which agents call with no browser, so no bot challenge there either. |
-| `app.genosai.dev` (sockets) | **Proxy on is fine** | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. If it is turned on, re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and expect `cf-ray` in the answers. |
+| `genosai.dev` | **Proxied** | Static files. Cloudflare's cache, DDoS absorption and WAF all fit, and nothing here holds a long connection. |
+| `api.genosai.dev` | **Proxied**, with the exceptions below | The surface worth a WAF. Watch three things: (a) Cloudflare's 100 MB request-body limit on Free/Pro, which is **below** the api's 200 MiB absolute upload ceiling (`origin/views/utils/upload_limits.py`), so a tier allowed more than 100 MB would get Cloudflare's 413 instead of the api's own answer; (b) the Stripe, Resend and GitHub webhook paths and (c) `/api/public/v1/mcp` are called with no browser, so they must never get a challenge page. |
+| `app.genosai.dev` (sockets) | **DNS only**; proxying it is fine once tested | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. If it is turned on, re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and expect `cf-ray` in the answers. |
 | collab | Leave on the Railway domain, or give it `collab.genosai.dev` with proxy on | Same WebSocket terms as sockets. A custom domain means a frontend rebuild (`VITE_COLLAB_URL`). |
 
-### 3. WAF rules, if a host is proxied
+### 3. WAF rules
 
-Start with Cloudflare's managed ruleset in **log** mode for a week before
-blocking, on `api.genosai.dev` first. The api already rate-limits logins and
-exports itself ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md), the `THROTTLE_*`
-table), so an edge rate limit is a second layer, not the only one. Exclude the
-webhook paths and the MCP endpoint from bot challenges, as above.
+The rules that are live, and the managed ruleset note, are in
+[`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) §5. The api also
+rate-limits logins and exports itself ([`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md),
+the `THROTTLE_*` table), so the edge rate limit is a second layer, not the only
+one. Webhook paths and the MCP endpoint stay out of bot challenges, as above.
 
-### 4. Origin certificate check
+### 4. TLS mode to the origin
 
-With the proxy on, set **SSL/TLS → Overview** to **Full (strict)**, so
-Cloudflare checks Railway's certificate on the way to the origin. Flexible
-would send the second hop in plaintext, which is the problem MIP-621 exists
-to remove.
+**SSL/TLS → Overview** is **Full**: Cloudflare connects to Railway over TLS.
+It is not Full (strict), because Railway's
+[custom domain docs](https://docs.railway.com/networking/domains/working-with-domains)
+say strict "will not work as intended" behind the proxy. Flexible would send
+the second hop in plaintext, which is the problem MIP-621 exists to remove.
 
 ## Internal hops
 

@@ -17,9 +17,11 @@ restore first are made now, not during the outage.
 
 One Railway project: backend-django (API), backend-flask (sockets),
 backend-collab, frontend, Postgres, Redis, OpenSearch and the cron services;
-DNS at Cloudflare; email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice; policy 07)
+DNS at Cloudflare, which also proxies the web app and API (since 2026-12-11; runbook rollback in
+[`../operations/CLOUDFLARE_EDGE_RUNBOOK.md`](../operations/CLOUDFLARE_EDGE_RUNBOOK.md) §7); email through Resend; AI through Google Vertex (Anthropic and OpenAI for a member's own model choice; policy 07)
 (asset inventory §1 to §5). All production is on Railway: a Railway outage is
-a Genos outage.
+a Genos outage, and a Cloudflare
+proxy outage takes the web app and API with it.
 
 ## 3. Restore order
 
