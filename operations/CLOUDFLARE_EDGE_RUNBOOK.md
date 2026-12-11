@@ -28,7 +28,8 @@ Cloudflare's docs on 2026-12-11 and may change.
 | --- | --- | --- |
 | Real client address | genos-api `origin/middleware/real_client_ip.py` | Behind Cloudflare, Railway sees a Cloudflare edge address as the peer. The middleware trusts `CF-Connecting-IP` **only when the last `X-Forwarded-For` entry (written by Railway, unforgeable by a client) is inside a published Cloudflare range**, and then rewrites `X-Forwarded-For` to that one address. `NUM_PROXIES = 1`, every throttle, `SecurityEvent.ip` and the alerts keep working with no other change. A request that bypasses Cloudflare and sends `CF-Connecting-IP` itself is ignored. |
 | Kill switch | env `TRUST_CLOUDFLARE_IP=0` on `backend-django` | Turns the middleware off (default on). Only needed if the range list is wrong. |
-| Range check | genos-api `scripts/check_cloudflare_ranges.py` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
+| Sockets, same rule | genos-sockets `utils/cloudflare.py` | The same check for the sockets per-address limits. Does nothing while `app.genosai.dev` is unproxied. |
+| Range check | genos-api and genos-sockets, each `scripts/check_cloudflare_ranges.py` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
 
 Without the middleware, turning the proxy on would make **every visitor behind one Cloudflare
 edge share one throttle bucket** (20 sign-ins a minute for all of them) and every security event
@@ -143,8 +144,9 @@ fingerprinted).
 * Requests that do not come through Cloudflare. The real-IP middleware ignores `CF-Connecting-IP`
   on them. Further edge items are tracked in Genos.
 * Sockets and collab. They stay unproxied. Turning them on later: Cloudflare proxies WebSockets
-  on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and sockets
-  needs the same real-IP handling before its per-address limits mean anything.
+  on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5 and test a
+  WebSocket through the edge first. Sockets already has the real-IP handling (§1); that path has not
+  yet been exercised behind Cloudflare.
 * The Turnstile check (§9, on since 2026-12-06, first switched on 2026-11-29) and per-account
   throttling (MIP-2237, shipped) are separate from the proxy.
 
@@ -166,7 +168,8 @@ fingerprinted).
 ## 8. Keeping it right
 
 * Monthly (or when Cloudflare announces a change): run `python scripts/check_cloudflare_ranges.py`
-  in genos-api. Exit 1 = open a PR updating `CLOUDFLARE_RANGES`.
+  in **both** genos-api and genos-sockets (each repo keeps its own copy of the list). Exit 1 = open a
+  PR in that repo updating `CLOUDFLARE_RANGES`.
 * A change to the proxied hosts, the TLS settings or the rules updates this page,
   [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2, [`THREAT_MODEL.md`](THREAT_MODEL.md)
   (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
