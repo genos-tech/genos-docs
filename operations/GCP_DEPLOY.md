@@ -210,7 +210,7 @@ easiest via Console → Cloud Run → Jobs → job → execution → Logs.
 > Terraform mitigates it.** Cloud Run rejects non-streamed requests over
 > **32 MiB** at the edge — before Django, so the response is a Google
 > 413 with no body, no `limit_reached`, and no `limit_mb`. The per-file
-> tier ceilings are 5 / 25 / 50 / 100 / 200 MB
+> tier ceilings are 5 / 25 / 50 / 95 / 95 MB
 > ([`SUBSCRIPTION_TIERS.md`](./SUBSCRIPTION_TIERS.md) §1.2), so **pro,
 > max and enterprise would all silently cap at ~32 MB** on GCP. Railway
 > (today's prod) has no such ceiling: Django's

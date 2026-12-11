@@ -74,7 +74,7 @@ recorded on MIP-2266 and not re-read since; changing the switch is a production 
 | `search_workspace` per day | none | no separate cap (a search spends AI credits) | no separate cap | no separate cap | unlimited |
 | Bulk items per call / list page | none | 10 / 50, live (MIP-1614) | 30 / 100, live (MIP-1614) | 30 / 100, live (MIP-1614) | unlimited |
 | Chat history (MCP reads follow it) | 180 days | 365 days | unlimited | unlimited | unlimited |
-| Upload size per file | 5 MB | 25 MB | 50 MB | 100 MB | 200 MB |
+| Upload size per file | 5 MB | 25 MB | 50 MB | 95 MB | 95 MB |
 | Total storage per team | n/a | no cap yet (byte accounting first) | no cap yet | no cap yet | no cap yet |
 | **Webhook endpoints per team** (live, MIP-1960) | 0 | 3 | 10 | 25 | unlimited |
 | **Scheduled reports per person** (live, MIP-1960) | none | 5 | 20 | 20 | 20 |
@@ -166,7 +166,7 @@ tests, on purpose.
 | `task_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | embeddings + OpenSearch rows + Postgres per task |
 | `note_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
-| `upload_max_mb` | 5 | 25 | 50 | 100 | 200 | per-file media storage |
+| `upload_max_mb` | 5 | 25 | 50 | 95 | 95 | per-file media storage |
 
 **MCP volume limits (LIVE values: MIP-1367 phase 3, switched on by MIP-1614).** Volume and reach only; which tools a plan gets is MIP-1825 and is not in this table. The live values in `TIER_QUOTAS` equal the numbers below (pinned in `MCP_TIER_LIMITS_PROPOSED`, `genos-api/origin/services/mcp_tier_limits.py`, and a test compares the two); `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) decides whether they bind: `enforce` applies them. Every call weighs 1 and there is no separate search cap (MIP-1214 decisions, 2026-11-22). Ken may tune the numbers after asking pilot users. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
 
@@ -361,6 +361,11 @@ Behaviour on an infra error is set per check; open items are tracked in Genos.
 > null) it stays permissive and lets the 413 answer. A client guard that
 > is stricter than the server is invisible — nothing errors, the
 > entitlement is simply absent.
+>
+> No plan goes above 95 MB a file: the edge in front of the api refuses a
+> request body over 100 MB with its own error page, so the api's absolute
+> ceiling (95 MiB, which also caps any tier value) keeps the app's own
+> answer in front.
 >
 > Note the `fallback_bytes` arm of `check_upload_size` (chat's historical
 > 25 MiB) is now unreachable: it applies only when the tier supplies no
