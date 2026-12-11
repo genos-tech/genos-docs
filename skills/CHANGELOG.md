@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## A note saved on a project is named by its title, not linked (2026-12-11, MIP-3065; `genos-product` 0.1.7, `genos-support` 0.1.4, `genos-founder` 0.1.4, not published yet)
+Changed: `status-report`, `release-notes`, `support-digest`, `investor-update` and `weekly-priorities` can save a note with `project_id` only. Such a note has no chip, so they now give its title and say it is in that project's notes, instead of writing `note:task:<id>`. Notes saved on a task link as before. Core rules changed: no. Real situation: a `status-report` run on a project gave a link that opened nothing, in 7 of 7 runs. Not verified: no fresh-session run with this text.
+
 ## `tidy-board` also does housekeeping: dates, duplicates, grouping, dependencies (2026-12-11, MIP-3055; `genos` 0.8.9, not published yet)
 Changed: `/genos:tidy-board` now checks overdue and impossible due dates, Open or Pending work untouched for 30 days, tasks whose pull request merged, duplicate tasks and milestones by meaning (the duplicate is set to Rejected, never deleted), loose tasks to group or combine, and missing dependencies. It lists only unfinished statuses, so old open tasks no longer fall off the pages behind closed ones. Core rules changed: no. Real situation: the owner found milestones and tasks go out of date, doubled and unorganized, and chose to extend this skill rather than add one. The app's official catalog gets the text when genos-api rebuilds it from the next release. Tried once (Sonnet, `/tidy-board` then "yes", a local stack with planted problems): it found every planted one, wrote nothing before the yes, and the milestone date and status changes went through on the `core` address. **Not verified:** a Haiku run, a large project, other people's tasks, a merged pull request.
 
