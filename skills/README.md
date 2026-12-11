@@ -53,7 +53,7 @@ has it and is skipped.
 | `/genos:record-decision` | A "Decision: ..." note linked from the task, one line per choice, also what was dropped | A note and a comment |
 | `/genos:meeting-notes` | Minutes, one task per action, decision notes | A note, tasks, comments, after a yes |
 | `/genos:triage` | Each inbox item and mention gets an outcome | Replies, tasks, to-dos you pick |
-| `/genos:tidy-board` | Stale or untrue statuses, loose tasks, missing links | One batched fix, after a yes |
+| `/genos:tidy-board` | Overdue dates, stale or untrue statuses, duplicates, loose tasks, missing dependencies | One batched fix, after a yes |
 | `/genos:handoff` | Hand-off note, completion comment, true status | A note, a comment, a status, after a yes |
 | `/genos:html-page` | A diagram, dashboard or chart as one HTML page (`save_html_note`), with a summary search finds | One HTML note |
 | `/genos:dashboard-page` | The starter for a dashboard made by a skill: reads your tasks (or a project or milestone) and answers with the data a dashboard schedule draws | Nothing |
