@@ -256,11 +256,13 @@ The skills are meant to be refined by using them in real work.
    text and its pin (`WORKING_RULES_SHA256` in `origin/views/public/mcp/core_rules.py`). A warn-only check
    (`.github/workflows/core-rules-check.yml`) reports a difference; it blocks nothing. Any other change to a skill
    needs no genos-api change.
-8. Run `python3 scripts/sync_plugin_skills.py` and commit the generated copies with the source. Merging publishes the
-   plugins to the public repo (`.github/workflows/publish-plugin.yml`), but users only get a change when that
-   plugin's `version` in `plugins/<plugin>/.claude-plugin/plugin.json` also goes up, so bump it in the same PR (the
-   publish gate fails closed when content changed and the version did not). Never edit a plugin's generated
-   `skills/` by hand. Publishing a release (a tag in the public repo) is a separate, manual step.
+8. Run `python3 scripts/sync_plugin_skills.py` and commit the generated copies with the source. Merging publishes nothing: on a push to
+   `main`, `.github/workflows/publish-plugin.yml` only shows a preview of the outgoing diff. The plugins reach the
+   public repo when the repository owner runs that workflow by hand on `main`, and a release (a tag in the public
+   repo) is a further manual step. Users only get a change when that plugin's `version` in
+   `plugins/<plugin>/.claude-plugin/plugin.json` also goes up, so bump it in the same PR (the publish gate fails
+   closed when content changed and the version did not). Never edit a plugin's generated
+   `skills/` by hand.
 
 A change is good when, on the same situation, the assistant's behaviour gets better and does not get worse on the
 others. When a skill grows a step you cannot test with a real or sample job, write the sample down next to it in
