@@ -50,7 +50,7 @@ only so far). These plugin skills are not installed in ChatGPT; it gets the core
 `plan_my_day`, and the member's saved Genos skills (`list_my_skills`, `run_skill`) from the connector.
 
 The core address has the tools for day-to-day work. Pull request tools are on `.../api/public/v1/mcp/github`;
-deleting a comment is on `/mcp/tasks`, and a note's history and undo on `/mcp/notes`. Each extra address is one more connected app
+a note's history and undo are on `/mcp/notes`. Each extra address is one more connected app
 on your plan; the full address, `.../api/public/v1/mcp`, is one connector with everything.
 
 ## 2. Run `/genos:setup`
