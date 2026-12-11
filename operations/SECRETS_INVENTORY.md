@@ -48,7 +48,6 @@ fails auth between services, not at boot.
 | `CLAUDE_API_KEY` | Optional alternate LLM provider | Ken | 2026-11-29 (`rotate`) | As above |
 | `COHERE_API_KEY` | Reranking | Ken | Not set (2026-11-29) | As above |
 | `TAVILY_API_KEY` | Agent web search | Ken | 2026-11-29 (`rotate`) | As above |
-| `BETTERSTACK_SOURCE_TOKEN` | Writes log lines into the Better Stack source (backend-django only). Set with `BETTERSTACK_INGEST_URL`, the source's `https://` address: keep that out of notes and PRs too ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)) | Ken | **None exists**: created and deleted with its source on 2026-12-11, not set on any service | Nothing in the app: lines are not archived until the token matches again. Better Stack's docs show no way to regenerate a token (read 2026-12-11), so expect a new source, with a new URL |
 | `GIPHY_API_KEY` | GIF picker | Ken | 2026-11-29 (`rotate`) | As above |
 | `RESEND_API_KEY` | Outbound email, including the alerts `ops-alert-tick` sends Ken (MIP-772). Set it there too | Ken | 2026-11-29 (`rotate`) | As above. While `ops-alert-tick` has a revoked key, alerts wait unsent and the `uptime` workflow fails with `unsent for over 15 minutes` |
 | `ANYMAIL_RESEND_SIGNING_SECRET` | Verifies Resend's bounce/complaint webhooks | Ken | 2026-11-29 (`rotate`) | Webhooks until the Resend endpoint and the variable match again |
@@ -76,7 +75,9 @@ is set in one place only. Made by `genos-platform/docker/opensearch/make-certs.s
 | `OPENSEARCH_TLS_KEY` / `OPENSEARCH_TLS_CERT` | The node's TLS identity, HTTP and transport. **The certificate expires**: record the date `make-certs.sh` prints below, and renew before it | Ken | 2026-11-29 (`rotate`) | Rotated with `OPENSEARCH_TLS_CA`, always: see that row. |
 | `OPENSEARCH_TLS_CA` (clients: `OPENSEARCH_CA_CERT`) | The only CA the clients trust for OpenSearch. `make-certs.sh` discards the CA's private key, so every renewal is a new CA and a new node pair together | Ken | 2026-11-29 (`rotate`) | Search on every client until it redeploys with the new CA. Set all three on `opensearch`, redeploy it, then redeploy the clients straight after. |
 
-Record the certificate expiry date here after each `make-certs.sh` run.
+**Certificate expiry: 2031-12-06**, for both the CA and the node certificate
+(re-issued 2026-12-07, MIP-3026; read on the live certificates). Record the new
+date here after each `make-certs.sh` run.
 Since MIP-772, `ops-alert-tick` mails Ken 30 days before either the CA or
 the node certificate expires ([`ALERTS.md`](ALERTS.md), *Certificate
 expiring*).
@@ -85,7 +86,7 @@ expiring*).
 
 | Name | Protects | Owner | Last rotated | A rotation breaks |
 | --- | --- | --- | --- | --- |
-| `FLASK_SECRET_KEY` | Flask session signing | Ken | 2026-11-29 (`rotate`) | Nothing that persists |
+| `FLASK_SECRET_KEY` | Signs nothing: genos-sockets issues no session cookie since [genos-sockets #34](https://github.com/genos-tech/genos-sockets/pull/34) (MIP-856, checked in the code 2026-12-11). It can be removed from `backend-flask` | Ken | 2026-11-29 (`rotate`) | Nothing |
 
 genos-sockets reads no JWT key (MIP-621). The state of left-over variables and
 vendor-side keys is tracked in Genos.
@@ -117,6 +118,12 @@ name.
 | genos-docs repository secret `PLUGIN_REPO_TOKEN` | genos-docs → Settings → Secrets and variables → Actions | Ken | 2026-11-29 (`rotate`) | **Scope:** fine-grained PAT, resource owner genos-tech, repository `genos-claude-plugin` only; Contents read+write and Workflows read+write, nothing else. **Expiry:** 90 days at most (MIP-2270). Pushes `plugins/**` to the public plugin repo that customers install. The gate is the workflow: only the `publish` job of `publish-plugin.yml` reads the secret, and that job runs only on a manual run (`workflow_dispatch`) of `main` by the owner (`github.actor` guard), after the owner read the diff the `preview` job wrote to the run summary; a push never publishes. Rotate by creating a new fine-grained PAT, updating the repository secret, revoking the old token. Created: 2026-11-24; expires: 2027-02-22 (renew before then). |
 | GitHub organisation genos-tech | GitHub | Ken | n/a | Secret scanning: each repo runs the blocking `secret-scan` workflow (gitleaks). On genos-frontend, which is public, also turn on GitHub secret scanning and push protection. |
 | Railway logins and tokens of each machine: `RAILWAY_CLI_LOGIN` | Railway → Account → Tokens, Sessions | Ken | 2026-11-29 (`rotate`) | They can read every variable. No CI uses one |
+
+## Removed secrets
+
+| Name | What it was | Removed |
+| --- | --- | --- |
+| `BETTERSTACK_SOURCE_TOKEN` | Wrote log lines into the Better Stack source (backend-django only, with `BETTERSTACK_INGEST_URL`) | 2026-12-11: the token went with its source, and it was never left set on a service ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)) |
 
 ## When a secret leaks
 

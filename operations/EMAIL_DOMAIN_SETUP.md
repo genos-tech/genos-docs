@@ -23,13 +23,17 @@ Today's env vars on the `backend-django` service:
 ```
 EMAIL_BACKEND=anymail.backends.resend.EmailBackend
 RESEND_API_KEY=re_xxx
-DEFAULT_FROM_EMAIL=Genos <onboarding@resend.dev>
+DEFAULT_FROM_EMAIL=Genos <noreply@genosai.dev>
 FRONTEND_BASE_URL=https://genosai.dev
 ```
 
-`onboarding@resend.dev` is Resend's shared test sender. It works without
-any domain setup, but Resend will only deliver mail to the address you
-signed up with — useful for self-testing, useless for real users.
+The sender is on our own domain (variable read on `backend-django`
+2026-12-11). The live DMARC record at `_dmarc.genosai.dev` is `p=none`, with
+aggregate reports to Cloudflare (public DNS lookup, 2026-12-11).
+
+`onboarding@resend.dev` is Resend's shared test sender, for a setup with no
+domain of its own: Resend only delivers its mail to the address you signed up
+with.
 
 ---
 

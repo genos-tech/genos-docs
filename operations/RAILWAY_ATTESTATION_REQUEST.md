@@ -54,7 +54,8 @@ volume is encrypted with a separate key.
 >    penetration test summary), and tell us under which terms we may share it
 >    with our auditor and with customers who ask.
 > 2. Confirm in writing, for **our project's Postgres volume, the volume
->    backups and point-in-time archives, and the application volume**:
+>    backups and point-in-time archives, the Redis volume, and the application
+>    volume**:
 >    a. they are encrypted at rest (your docs say AES-256);
 >    b. whether encryption is per volume or per customer, and who holds the keys;
 >    c. whether a backup is encrypted with the same key as its volume;

@@ -97,7 +97,7 @@ The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
 | Store | Owner | Holds | Sensitivity | Encryption | Reachable from internet? |
 | --- | --- | --- | --- | --- | --- |
 | Postgres `origin` | Ken | Users, teams, chats, tasks, notes, billing state, API keys (SHA-256 hashes), OAuth tokens (Fernet), audit log, every collaborative document (`yjs_documents`), AI usage ledger | **High**. PII columns are Fernet-encrypted (MIP-619) | In transit: TLS 1.2+. At rest: PII columns are app-encrypted; Railway states AES-256 at rest for volumes and backups (docs.railway.com/enterprise/security, read 2026-11-24). Audit report: open item, tracked in Genos (MIP-2284) | No (proxy deleted) |
-| Redis | Ken | Caches, throttle counters, presence | Medium (cached responses) | TLS to public hosts only; private network otherwise. At rest: Open item, tracked in Genos. | No (proxy deleted) |
+| Redis | Ken | Caches, throttle counters, presence | Medium (cached responses) | TLS to public hosts only; private network otherwise. At rest: it runs on a Railway volume (`redis-volume`, listed 2026-12-11), and Railway states AES-256 at rest for volumes (docs.railway.com/enterprise/security, read 2026-11-24, not audited) | No (proxy deleted) |
 | OpenSearch | Ken | Search index of tenant content | **High** (tenant content) | TLS on HTTP and transport; auth required (MIP-721). Certificates expire: see `ALERTS.md`, *Certificate expiring* | No |
 | Media volume | Ken | User uploads | **High** | Railway states AES-256 at rest (2026-11-24, see Postgres row) | Through the api only, per-file ACL |
 | Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Project members |
