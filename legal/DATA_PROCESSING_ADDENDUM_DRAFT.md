@@ -46,7 +46,7 @@ make, so it is kept here.
 
 ## Cloudflare as a proxy (since 2026-12-11): facts, draft wording, questions
 
-Draft for Ken, then counsel. Nothing here is approved. Tracked in MIP-3087.
+The public wording below was approved by Ken and counsel on 2026-12-11 and is live on `/privacy` and `/subprocessors`. Tracked in MIP-3087.
 
 ### Facts and sources
 
