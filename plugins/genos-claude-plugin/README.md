@@ -113,9 +113,9 @@ update the plugin.
   `claude -p --plugin-dir ./plugins/genos-claude-plugin --output-format stream-json --verbose --include-hook-events`.
 - Edit skills in `skills/` only. Run `python3 scripts/sync_plugin_skills.py` to copy them here, then commit
   both. `python3 scripts/sync_plugin_skills.py --check` reports any difference without changing files.
-- The MCP endpoint lives in `.mcp.json`: `core` (38 tools). It is a public URL, and must never contain a key or token.
+- The MCP endpoint lives in `.mcp.json`: `core` (44 tools). It is a public URL, and must never contain a key or token.
   Tools the skills name that core lacks are on other addresses, which a person adds only if they need them: the pull
-  request tools on `/mcp/github`, `list_my_unread` on `/mcp/me`, `restore_task_body` on `/mcp/tasks`,
+  request tools on `/mcp/github`, `delete_comment` on `/mcp/tasks`,
   `get_note_history` and `restore_note_version` on `/mcp/notes`; the skills say so. The full address
   (`/api/public/v1/mcp`) is one connector with all of them. Each connector counts as one connected app on the plan.
 - Upgrading from 0.1.1 moves the connection from the full address to core, which needs a new sign-in; revoke the old

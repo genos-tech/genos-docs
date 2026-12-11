@@ -49,8 +49,8 @@ string. Sign in to Genos when asked, choose the team and what Claude may do, and
 only so far). These plugin skills are not installed in ChatGPT; it gets the core rules, the prompts `catch_me_up` and
 `plan_my_day`, and the member's saved Genos skills (`list_my_skills`, `run_skill`) from the connector.
 
-The core address has the tools for day-to-day work. Pull request tools are on `.../api/public/v1/mcp/github`, and
-the undo and unread tools on `/mcp/tasks`, `/mcp/notes` and `/mcp/me`. Each extra address is one more connected app
+The core address has the tools for day-to-day work. Pull request tools are on `.../api/public/v1/mcp/github`;
+deleting a comment is on `/mcp/tasks`, and a note's history and undo on `/mcp/notes`. Each extra address is one more connected app
 on your plan; the full address, `.../api/public/v1/mcp`, is one connector with everything.
 
 ## 2. Run `/genos:setup`
