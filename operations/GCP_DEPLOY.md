@@ -4,7 +4,9 @@
 > banner in [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) for what happened
 > and the side effects). Everything below is the runbook for an
 > environment that no longer exists — kept for a future re-apply, not
-> current operations. Production runs on Railway
+> current operations. Its DNS records and domain mappings were removed on
+> 2026-12-11, so `<frontend-domain>` and `<api-domain>` below stand for hosts you
+> would have to create. Production runs on Railway
 > ([`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md)).
 
 How to ship changes to the **GCP environment** (Cloud Run, Tokyo /
@@ -16,7 +18,7 @@ Related docs — read those for what this doc deliberately skips:
 | Doc | Covers |
 | --- | --- |
 | `genos-platform/infra/gcp/README.md` ([repo](https://github.com/genos-tech/genos-platform/blob/main/infra/gcp/README.md)) | **Canonical bootstrap runbook** — first-time Terraform apply, image bootstrap, OAuth/custom-domain/Vertex setup, post-apply verification |
-| [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) | Railway ⇄ GCP topology, DNS, the `DEPLOY_TO_GCP` switch in depth, cost/pause runbooks, promote/rollback |
+| [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) | What is still used in Google Cloud, and production hosts |
 | [`GCP_MIGRATION.md`](./GCP_MIGRATION.md) | Historical Railway→GCP migration rationale and service mapping |
 | [`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md) | The Railway environment (still the config source of truth) |
 
@@ -74,8 +76,7 @@ gh variable set DEPLOY_TO_GCP --repo genos-tech/genos-api --body true   # or fal
 
 ⚠️ Turning it **off freezes deploys, not the bill** — Cloud SQL, the
 OpenSearch VM, Redis and warm Cloud Run keep billing. To actually cut
-cost, use the pause/teardown runbook in
-[`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §Going Railway-only.
+cost, stop or destroy the resources themselves.
 
 ### Did my merge actually deploy?
 
@@ -121,7 +122,7 @@ exactly happened with PostHog and, before that, web-push VAPID). Copy
 the **exact** `docker build` command from the `deploy` job in
 `genos-frontend/.github/workflows/ci.yml` — that job is the single
 source of truth for the GCP arg set (it builds `Dockerfile.cloudrun`
-with the `gcp.genosai.dev` URLs).
+with that environment's URLs).
 
 ---
 
@@ -318,7 +319,7 @@ gcloud run jobs execute genos-reindexer --region asia-northeast1
 Fast smoke (the full checklist is in the infra README §Verify):
 
 ```bash
-curl -sS https://api.gcp.genosai.dev/api/v2/health/    # 200 + DB ping
+curl -sS https://<api-domain>/api/v2/health/    # 200 + DB ping
 # Frontend loads, and one real Spotlight ask returns sources — a Vertex
 # embedding-dimension mismatch fails SILENTLY (empty results, no error),
 # so exercise search, don't just boot-check.
