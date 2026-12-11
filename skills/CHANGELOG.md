@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Twelve more role skills record the person's own new work without waiting for a yes (2026-12-11, MIP-3078; `genos-engineering` 0.1.9, `genos-founder` 0.1.6, `genos-product` 0.1.9, `genos-research` 0.1.6, `genos-support` 0.1.5, `genos-designer` 0.1.5, `genos-teaching` 0.1.5, `genos-sales` 0.1.4, not published yet)
+Changed: `investor-update`, `weekly-priorities`, `release-notes`, `status-report`, `research-update`, `support-digest`, `ui-check`, `grading-tracker` (new batch only), `ticket-to-task`, `file-bug`, and the new note of `call-follow-up` and `design-handoff` are saved without a "yes/no". Comments on tracked tasks, changes to existing tasks and anything that involves other people still ask. `lesson-prep` keeps its yes: the to-dos are Claude's own suggestion. Core rules changed: no. Real situation: after MIP-3075 these role skills still stopped before saving the person's own new record.
+
 ## Role packs record the person's own new work without waiting for a yes (2026-12-11, MIP-3075; `genos-student` 0.1.4, `genos-research` 0.1.5, `genos-marketing` 0.1.5, `genos-teaching` 0.1.4, `genos-founder` 0.1.5, `genos-product` 0.1.8, not published yet)
 Changed: `assignment-plan`, `exam-prep`, `study-plan`, `experiment-log`, `literature-review`, `campaign-plan`, `launch-checklist`, `campaign-recap`, `course-plan`, `feedback-to-tasks` and `write-spec` create the person's own new records without a "yes/no", say what was recorded with its link, then show it. They still ask when the person wants to see it first, when it would change existing work (an existing note or task body, comments on tracked tasks, links that make an existing task wait) or involve other people. Core rules changed: no. Real situation: the general skills stopped asking (MIP-3063), and these role skills still did.
 

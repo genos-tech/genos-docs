@@ -67,7 +67,7 @@ has it and is skipped.
 | Skill | Does | Writes |
 | --- | --- | --- |
 | `/genos-engineering:start-task` | Read the task and its blockers, check the branch link and the main branch, set in progress with a reason, plan comment | A status, a comment, maybe a note |
-| `/genos-engineering:file-bug` | Duplicate search, repro / expected / actual, parent that outlives it, blockers wired | One task, after a yes |
+| `/genos-engineering:file-bug` | Duplicate search, repro / expected / actual, parent that outlives it, blockers wired | One task (a yes only to change existing work or involve others) |
 | `/genos-engineering:open-pr` | Link the pull request to its task, comment what it does and how it was checked; task id only on the last pull request | A link, a comment |
 | `/genos-engineering:ready-to-merge` | The "Ready to merge" comment: every pull request, order, checks, merge now yes or no | A comment, a status, drafts made ready after a yes |
 | `/genos-engineering:close-out` | Merged-but-open tasks checked, true statuses with reasons, parents and waiting tasks | Statuses and comments, after a yes |
@@ -76,9 +76,9 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-product:status-report` | Report from the data: decisions needed, what changed, risks | A note, after a yes |
+| `/genos-product:status-report` | Report from the data: decisions needed, what changed, risks | A note (no yes needed for your own new work) |
 | `/genos-product:write-spec` | Goal, why, acceptance criteria a stranger can check, out of scope, open questions | A spec note, the task body, a comment (a yes only to change existing work or involve others) |
-| `/genos-product:release-notes` | Notes from what really closed and merged in a milestone | A note, after a yes |
+| `/genos-product:release-notes` | Notes from what really closed and merged in a milestone | A note (no yes needed for your own new work) |
 | `/genos-product:reprioritize` | A proposal with a reason per task, checked against blockers and workload | Priorities in one call, after a yes |
 
 ### Plugin `genos-designer`: designers
@@ -86,15 +86,15 @@ has it and is skipped.
 | Skill | Does | Writes |
 | --- | --- | --- |
 | `/genos-designer:design-review` | Read the comment threads on a design note, draft an answer to each, one task per requested change | Replies and tasks, after a yes |
-| `/genos-designer:design-handoff` | A handoff note, linked from every build task, with the open questions as comments | A note, an appended line per task, comments, after a yes |
-| `/genos-designer:ui-check` | UI problems found in a build become one task each, with device and screenshot reference | Tasks under one parent, after a yes |
+| `/genos-designer:design-handoff` | A handoff note, linked from every build task, with the open questions as comments | A note without asking; an appended line per task and comments after a yes |
+| `/genos-designer:ui-check` | UI problems found in a build become one task each, with device and screenshot reference | Tasks under one parent (a yes only to change existing work or involve others) |
 
 ### Plugin `genos-sales`: sales
 
 | Skill | Does | Writes |
 | --- | --- | --- |
 | `/genos-sales:account-brief` | Before a call: what Genos knows about the account, open asks, three questions | Nothing |
-| `/genos-sales:call-follow-up` | A call note, tasks for the team's follow-ups, dated to-dos for your own | A note, tasks, to-dos, a comment, after a yes |
+| `/genos-sales:call-follow-up` | A call note, tasks for the team's follow-ups, dated to-dos for your own | A call note without asking; tasks, to-dos and a comment after a yes |
 | `/genos-sales:pipeline-review` | Deals that went quiet, a next step for each, dates and statuses fixed in one call | Due dates, priorities, statuses, after a yes |
 
 ### Plugin `genos-marketing`: marketing
@@ -110,8 +110,8 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-support:ticket-to-task` | A customer report becomes a bug or request after a duplicate search, no personal data copied | One task or a comment, after a yes |
-| `/genos-support:support-digest` | Weekly themes with counts, fixes and open escalations | A note, after a yes |
+| `/genos-support:ticket-to-task` | A customer report becomes a bug or request after a duplicate search, no personal data copied | One task (no yes needed for your own new work); a comment on a tracked one after a yes |
+| `/genos-support:support-digest` | Weekly themes with counts, fixes and open escalations | A note (no yes needed for your own new work) |
 | `/genos-support:escalate` | One comment with the facts that mentions the owner; optionally a higher priority | A comment, a priority, after a yes |
 
 ### Plugin `genos-research`: researchers
@@ -121,7 +121,7 @@ has it and is skipped.
 | `/genos-research:experiment-log` | Findings note: question, data, method, your numbers, conclusion, how to reproduce; null results count | A note and a comment (no yes needed for your own new work) |
 | `/genos-research:literature-review` | A note per source you give and one synthesis note; never invents a citation | Notes, optionally a comment (a yes only to change an existing note or involve others) |
 | `/genos-research:study-plan` | A study as a milestone: protocol, steps in order, blockers, estimated dates | A milestone, tasks, a note (no yes needed for your own new work) |
-| `/genos-research:research-update` | The weekly update from closed tasks and findings notes | A note, after a yes |
+| `/genos-research:research-update` | The weekly update from closed tasks and findings notes | A note (no yes needed for your own new work) |
 
 ### Plugin `genos-teaching`: teachers
 
@@ -129,7 +129,7 @@ has it and is skipped.
 | --- | --- | --- |
 | `/genos-teaching:course-plan` | A milestone per unit, a dated task per lesson, counted from the first day of term | Milestones and tasks (no yes needed for your own new work) |
 | `/genos-teaching:lesson-prep` | The week's lessons, the materials still to make, class times from the calendar | To-dos, after a yes |
-| `/genos-teaching:grading-tracker` | One task per assignment batch with counts and a checklist, no student names | One task or a count update, after a yes |
+| `/genos-teaching:grading-tracker` | One task per assignment batch with counts and a checklist, no student names | One new task without asking; a count update after a yes |
 
 ### Plugin `genos-student`: students
 
@@ -143,8 +143,8 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-founder:weekly-priorities` | Five priorities with the reason for each, blockers, load as counts | A note, after a yes |
-| `/genos-founder:investor-update` | A draft update from what shipped plus your figures; never sent | A draft note, after a yes |
+| `/genos-founder:weekly-priorities` | Five priorities with the reason for each, blockers, load as counts | A note (no yes needed for your own new work) |
+| `/genos-founder:investor-update` | A draft update from what shipped plus your figures; never sent | A draft note (no yes needed for your own new work) |
 | `/genos-founder:feedback-to-tasks` | Customer feedback grouped into requests, one task per new request | Tasks (no yes needed), comments on tracked tasks after a yes |
 
 The pull request steps use `get_pr` and `list_pr_reviews` (the `github` address, or the full address) and `gh` for
