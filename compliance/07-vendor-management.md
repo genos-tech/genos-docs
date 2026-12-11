@@ -23,8 +23,8 @@ logins. Vendors that receive data: Railway (hosting, everything, in
 Singapore), Google (Vertex AI on its global endpoint, with no data residency,
 for the LLM and the search embeddings, as read on 2026-11-29; sign-in,
 Calendar, cost-report storage), Tavily, Stripe, Resend, PostHog (consent-gated,
-US cloud), GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS, and Turnstile on the
-password forms),
+US cloud), GIPHY, GitHub, Have I Been Pwned (hash prefix only), Cloudflare (DNS, the proxy in
+front of the web app and API since 2026-12-11, and Turnstile on the password forms),
 browser push services. Anthropic and OpenAI keys are set but get no customer
 content once the API refuses a member's Claude or GPT choice (register
 section 2); `EMBEDDING_PROVIDER` and `LLM_PROVIDER` decide that, and the code

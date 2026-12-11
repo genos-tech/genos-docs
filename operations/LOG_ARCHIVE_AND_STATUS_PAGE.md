@@ -111,7 +111,7 @@ Better Stack Uptime: *Monitors → Create monitor* (the address goes in **URL to
 monitor**), then *Status pages → Create*. The free plan allows 10 monitors and
 one status page, with checks every 3 minutes.
 Use a custom subdomain such as `status.genosai.dev` (a CNAME at Cloudflare,
-DNS only, as for the other hosts) once Ken wants it public; before that the
+DNS only) once Ken wants it public; before that the
 `*.betteruptime.com` address works.
 
 Monitors (HTTP, every 3 minutes on the free plan, alert when 2 checks fail):

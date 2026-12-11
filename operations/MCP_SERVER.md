@@ -2880,7 +2880,7 @@ declaration and a prompt are unchanged.
   FAILED (a request that authenticates is never counted, so many people behind one address cannot lock a
   valid caller out). `THROTTLE_MCP_ANONYMOUS`, default **300/min** per address; the 301st gets HTTP **429**
   with `Retry-After` and a JSON-RPC body (`id: null`, `error.data = {"limit_reached": true, "category":
-  "mcp_anonymous"}`), without the body being read. The address is the one Railway's proxy wrote
+  "mcp_anonymous"}`), without the body being read. The address is the client address as the api reads it
   (`NUM_PROXIES=1`: the last `X-Forwarded-For` entry), an IPv6 one by its /64. A
   client doing it right makes one refused call, then signs in over OAuth (those endpoints have their own
   limits). The authenticated limit (120/min per credential) is unchanged, and so is its bare

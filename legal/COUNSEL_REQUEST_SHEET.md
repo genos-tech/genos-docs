@@ -92,7 +92,7 @@ Brief §4 の第9条の2（第 1〜9 項）。先生の判断が最も必要な�
 
 | 項目 | 事実 | 出典 |
 | --- | --- | --- |
-| 本番の運用基盤 | **Railway のみ**（Cloudflare は DNS と、登録・サインイン・再設定フォームの Turnstile）。GCP は停止中（Vertex 利用時のサービスアカウントと、費用ダッシュボードのバケットのみ残存） | `/privacy`、`THIRD_PARTY_REVIEW.md` §2.2・§3.12、`SECRETS_INVENTORY.md` |
+| 本番の運用基盤 | **Railway**（Cloudflare は DNS、Web アプリと API の前段のプロキシ（2026-12-11 から）、登録・サインイン・再設定フォームの Turnstile）。GCP は停止中（Vertex 利用時のサービスアカウントと、費用ダッシュボードのバケットのみ残存） | `/privacy`、`THIRD_PARTY_REVIEW.md` §2.2・§3.12、`SECRETS_INVENTORY.md` |
 | リージョン | 本番のサービス定義（Railway）を 2026-11-14 に確認: 全サービスが `asia-southeast1`（シンガポール）。Postgres とメディアボリュームの地域は同じ Railway プロジェクト内だが個別には未確認 | `.railway/railway.ts`、Railway の稼働中デプロイ設定 |
 | バックアップ | Railway 上のバックアップは日次・週次、Railway の説明では保管時に暗号化（2026-11-24 記録、`BACKUP_RESTORE.md` §6）。その他の未対応の項目は Genos で管理（MIP-773） | `BACKUP_RESTORE.md` §6、`ASSET_INVENTORY.md` |
 
