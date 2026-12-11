@@ -262,7 +262,7 @@ The skills are meant to be refined by using them in real work.
    repo) is a further manual step. Users only get a change when that plugin's `version` in
    `plugins/<plugin>/.claude-plugin/plugin.json` also goes up, so bump it in the same PR (the publish gate fails
    closed when content changed and the version did not). Never edit a plugin's generated
-   `skills/` by hand. Publishing a release (a tag in the public repo) is a separate, manual step.
+   `skills/` by hand.
 
 A change is good when, on the same situation, the assistant's behaviour gets better and does not get worse on the
 others. When a skill grows a step you cannot test with a real or sample job, write the sample down next to it in
