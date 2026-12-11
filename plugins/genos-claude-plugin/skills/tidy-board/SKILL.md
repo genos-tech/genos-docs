@@ -1,6 +1,6 @@
 ---
 name: tidy-board
-description: Tidy a Genos project or milestone: overdue and impossible due dates, statuses that are no longer true, waiting tasks with no clear next step, duplicate tasks and milestones, loose tasks to group or combine, and missing dependencies, then fix them in one batch after a yes. Use when the person says "tidy the board", "clean up the project", "housekeeping", "what is stale", "what is overdue", "find duplicates", "organize the tasks", "fix the statuses", "ghosted tasks", "why is this pending", or types /genos:tidy-board. Uses list_tasks, list_milestones, list_my_tasks, search_workspace, get_task, get_task_history, list_task_dependencies, get_stale_tasks, create_task, update_tasks_bulk, update_task, update_task_dependencies, add_comment. Reads first; writes after a yes.
+description: Tidy a Genos project or milestone: overdue and impossible due dates, statuses that are no longer true, waiting tasks with no clear next step, duplicate tasks and milestones, loose tasks to group or combine, and missing dependencies, then fix them in one batch after a yes. Use when the person says "tidy the board", "clean up the project", "housekeeping", "what is stale", "what is overdue", "find duplicates", "organize the tasks", "fix the statuses", "ghosted tasks", "why is this pending", or types /genos:tidy-board. Uses list_tasks, list_milestones, list_project_tags, list_my_tasks, search_workspace, get_task, get_task_history, list_task_dependencies, get_stale_tasks, create_task, update_tasks_bulk, update_task, update_task_dependencies, add_comment. Reads first; writes after a yes.
 ---
 
 # Tidy the board
@@ -22,6 +22,7 @@ You get: a short list of what is outdated, doubled or loose on a project or mile
    - an open task under a closed parent or milestone (`closed_by_ancestor`): move it, or close it;
    - a parent or milestone that disagrees with its tasks: all closed, or one in progress while it is not;
    - Blocked with no open blocker, or Open with an open blocker;
+   - a status that does not fit its meaning (project's names: `list_project_tags` `statuses`). Open: not yet checked or queued. Ready: queued, nothing missing. In progress: someone works on it now. Pending: an outside wait (answer, merge, date, reply). Blocked: another task, linked. So Pending with no outside wait is Ready (else Open); Pending on another task is Blocked, with the link; Open that is checked and queued is Ready;
    - the person's own task whose pull request merged (`list_my_tasks` with `delivery: "merged_pr"`);
    - ghosted: for each Pending or Blocked task (at most 20, longest quiet first) read the latest comment with `get_task`. Flag it when it does not say why, who, what they do, when and what happens next, or its date has passed. Draft the new comment (`references/completion-comment.md`, "Waiting") from what the task says.
 5. Duplicates and order. Compare titles by meaning, tasks and milestones; for a likely pair, or a task that may already be done, use `search_workspace` and read both with `get_task` (at most 15 pairs). Then:
