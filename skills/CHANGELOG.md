@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## The core rules paragraph says the same in fewer characters (2026-12-11, MIP-3104)
+Changed: `rules/genos.md` only, no rule added or dropped, no plugin version bump (this folder is not built into a plugin). Core rules changed: yes (genos-api copies the text and the pin in its own PR, docs first). Real situation: the connector's server instructions were 4 characters under the 4,096 that Claude Code reads. Not verified: no fresh-session run with this text.
+
 ## What each task status means, set up for the person (2026-12-11, MIP-3106; `genos` 0.8.13, `genos-engineering` 0.1.10, not published yet)
 Changed: the block `/genos:setup` writes (now `v11`) says what Open, Ready, WIP, Pending, Blocked, Closed and Rejected mean, that Pending is only for an outside wait, and that work given now is started, not left waiting. `setup` reads the project's own status names and writes a one-line mapping into "About me", without asking. `create-task`, `plan-project`, `wrapup` and `close-out` set the status that is true (work merely left over is no longer Pending); `tidy-board` flags a status that does not fit its meaning. Core rules changed: no (the paragraph in `rules/genos.md` and the connector's instructions follow in their own change). Real situation: the owner found that agents left many new tasks Pending, although nothing outside the work held them. **Not verified:** no fresh-session run with this text. People who already ran `/genos:setup` get it by running it again. Publishing waits for the owner: manual run of `publish-plugin`.
 
