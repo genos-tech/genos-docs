@@ -375,7 +375,7 @@ measured: [`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md) §5.
 
 | Date | Database / dump / uploads size | RTO (restore to verified) | RPO Postgres / uploads (newest Railway backup's age) | Copy taken / deleted | Result |
 | --- | --- | --- | --- | --- | --- |
-| Not run yet | | | | | |
+| 2026-12-11 | 264 MB restored / 50.5 MB dump / 116.5 MB uploads (1,858 files) | 1 min 44 s (data only: no new services, variables, domains or reindex) | 3 h / 13 h | 08:28:15Z / 08:30:57Z | **Pass**: counts match but 3 small differences from writes after the dump; sign-in by email with two-factor, task, note, file; all files match production's checksums; `media_check` clean; erasure replay dry run (294 logged). Postgres 18. Keyrings were read from the Railway dashboard, so no offline copy of them is proven |
 
 The encryption row needs an answer from Railway itself. If Railway can't
 state that volumes and backups are encrypted at rest, record that here.
@@ -535,9 +535,8 @@ Then record the outcome in §6.
 
 ## 9. Quarterly restore drill
 
-Backups nobody has restored are a hope, not a backup. Once a quarter (next:
-2027-02-22; the first drill is still open after the 2026-11-22 setup), the
-workspace owner follows
+Backups nobody has restored are a hope, not a backup. Once a quarter (first
+drill passed 2026-12-11, see §6; next: 2027-03-11), the workspace owner follows
 **[`RESTORE_DRILL_CHECKLIST.md`](RESTORE_DRILL_CHECKLIST.md)**. In short:
 
 1. Checks in the dashboard that the backups exist, and how old the newest is.
