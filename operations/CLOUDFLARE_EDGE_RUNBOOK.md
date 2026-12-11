@@ -13,6 +13,7 @@ Ken decided on 2026-11-24 (D3 on MIP-2200): put the **Cloudflare free plan** in 
 | Edge certificates | Minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS on, Cloudflare HSTS off |
 | Rules | Custom rules `machines: skip` and `api: block obvious scanners`; rate limiting rule `api: sign-in burst` (§5) |
 | Managed ruleset | Not switched on (§5) |
+| Cache rule | `api: never cache`: the API host is never cached at the edge (§5, added 2026-12-11) |
 | Bot Fight Mode | Off |
 | Real client address | Passed: Ken's sign-in was recorded with his usual address, and no request was recorded with a Cloudflare address |
 | After the flip | `/.env` and `/.git/config` get 403 at the edge. Health, OAuth metadata, MCP (401 without a key), the Stripe webhook (400 unsigned) and the GitHub App webhook (401 unsigned) reach the app |
@@ -59,7 +60,8 @@ Do the API host first, check, then the apex.
    **on**. HSTS stays at the origin (Django and `serve.json` already send
    `max-age=31536000; includeSubDomains`); leave Cloudflare's HSTS setting **off** so there is one
    source.
-3. **DNS** → `api.genosai.dev` → click the grey cloud to **orange (Proxied)**. Keep the record
+3. Check that the cache rule `api: never cache` (§5) is deployed **before** the API host is
+   proxied. Then **DNS** → `api.genosai.dev` → click the grey cloud to **orange (Proxied)**. Keep the record
    value unchanged.
 4. Do §4 for the API. If it passes, repeat step 3 for `genosai.dev`.
 5. Leave `app.genosai.dev` (sockets) and the collab host **grey**.
@@ -134,10 +136,26 @@ throttling and a spray alert are separate app work (MIP-2237).
 feature (2026-12-11). If one is switched on later, watch **Security → Analytics → Events** for a
 week for blocks on real `/api/v2/` traffic.
 
-**Caching.** Leave Caching at its defaults: Cloudflare does not cache `/api/*` JSON by default
-(only static extensions). Do not add a "Cache Everything" rule on `api.genosai.dev`: it would serve
-one person's data to another. On `genosai.dev` the default is fine (the build files are
-fingerprinted).
+**Caching: the API host is never cached at the edge.** Ken added this Cache Rule on 2026-12-11
+(**Caching → Cache Rules**) and purged the cache (**Caching → Configuration → Purge Everything**):
+
+| Name | If | Then |
+| --- | --- | --- |
+| `api: never cache` | Hostname equals `api.genosai.dev` | **Bypass cache** |
+
+Why: the API host serves per-user files (`/media/`) and per-user answers. Django decides on each
+request who may have them, so every request has to reach it. Cloudflare's defaults are not enough:
+they cache by file extension, and `/media/` paths end in one.
+
+The app says the same itself: private media responses (including 401 and 404) carry
+`Cache-Control: private, no-cache`
+([genos-api #1662](https://github.com/genos-tech/genos-api/pull/1662)). Public files such as
+avatars keep their own headers. Keep both the rule and the header. Do not add a "Cache Everything"
+rule on `api.genosai.dev`.
+
+Check: `cf-cache-status` on an `api.genosai.dev` response is `BYPASS` or `DYNAMIC`, never `HIT`.
+
+On `genosai.dev` the default is fine (the build files are fingerprinted).
 
 ## 6. What this does NOT cover
 
@@ -152,6 +170,10 @@ fingerprinted).
 
 ## 7. Rollback (one minute, no deploy)
 
+**Keep the cache rule `api: never cache` (§5) whatever else is rolled back**, whether that is the
+proxy, another rule or the app. Do not disable or delete it: it has to be in place whenever
+`api.genosai.dev` is proxied.
+
 1. Cloudflare → DNS → click the orange cloud on `api.genosai.dev` (and `genosai.dev`) back to
    **grey (DNS only)**. Traffic goes straight to Railway again within the record's TTL (Auto = 5
    minutes at most; most clients move in under one). Keep the records as they are.
@@ -161,6 +183,7 @@ fingerprinted).
    for the burst throttle, 1 hour for the sustained one); there is nothing to delete.
 4. If a Cloudflare rule is blocking real users but you want to stay proxied: Security → Analytics → Events,
    find the rule and disable it (free has no Log action). Do not delete it, so the history stays.
+   This never applies to the cache rule `api: never cache`.
 5. Only if the range list in the code is wrong and you want the middleware off without a deploy:
    set `TRUST_CLOUDFLARE_IP=0` on `backend-django` (a variable change restarts the service).
    This makes every visitor look like one address, so use it only together with step 1.
@@ -170,7 +193,7 @@ fingerprinted).
 * Monthly (or when Cloudflare announces a change): run `python scripts/check_cloudflare_ranges.py`
   in **both** genos-api and genos-sockets (each repo keeps its own copy of the list). Exit 1 = open a
   PR in that repo updating `CLOUDFLARE_RANGES`.
-* A change to the proxied hosts, the TLS settings or the rules updates this page,
+* A change to the proxied hosts, the TLS settings, the rules or the cache rule updates this page,
   [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2, [`THREAT_MODEL.md`](THREAT_MODEL.md)
   (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 * Cloudflare account: turn on MFA (a hijacked account redirects every host) and record it in
