@@ -14,13 +14,13 @@ Stack when two variables are set (`apis/log_shipping.py`). With either unset
 nothing is attached and nothing is sent. genos-sockets and genos-collab do not ship yet (a
 follow-up task, see §5).
 
-**Where this stands (2026-12-11, MIP-2296).** **Log shipping is off.** Ken does
-not want a paid plan for now: the two variables were set on `backend-django` and
-removed the same day, because log storage is marked billable and the free tier
-keeps only 3 days. The uptime monitors and a status page are set up (free tier).
-The alert (step 7) is not set up. To turn log shipping on again, follow the steps
-below and declare both names in genos-platform's `.railway/railway.ts` with
-`preserve()`.
+**Where this stands (2026-12-11, MIP-2296).** **Better Stack is not used.** Ken does
+not want a paid plan for now. The same day he set it up, he deleted everything there
+(log source, monitors, status page) and cancelled the plan, and both variables were
+removed from `backend-django`. So there is no second copy of the logs and no public
+status page. genos-frontend's `uptime` probe still checks the four services (§4).
+To start again, follow the steps below and declare both names in genos-platform's
+`.railway/railway.ts` with `preserve()`.
 
 ## 1. What Ken does (about 20 minutes, in this order)
 
