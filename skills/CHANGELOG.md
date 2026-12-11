@@ -2,6 +2,9 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## The connector's core paragraph says what each status means (2026-12-11, MIP-3106)
+Changed: `rules/genos.md` only; no plugin version bump (this folder is not built into a plugin). One sentence about a true status became the meanings of Open, Ready, WIP, Pending, Blocked, Closed and Rejected, and that work given now is started. Core rules changed: yes (genos-api copies the text and the pin in its own PR, docs first). Real situation: agents left many new tasks Pending, although nothing outside the work held them. Not verified: no fresh-session run with this text.
+
 ## The core rules paragraph says the same in fewer characters (2026-12-11, MIP-3104)
 Changed: `rules/genos.md` only, no rule added or dropped, no plugin version bump (this folder is not built into a plugin). Core rules changed: yes (genos-api copies the text and the pin in its own PR, docs first). Real situation: the connector's server instructions were 4 characters under the 4,096 that Claude Code reads. Not verified: no fresh-session run with this text.
 
