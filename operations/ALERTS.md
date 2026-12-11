@@ -357,6 +357,45 @@ did. One open incident per command name; repeats join it.
 
 ---
 
+## Burst of unauthenticated requests
+
+`Burst of unauthenticated requests: N in 600 s (ip:<address>)`: one address was
+answered 401 `SECURITY_UNAUTH_BURST_THRESHOLD` times (default 300) in ten
+minutes. Operator only: no security event is written, so nothing shows in a
+member's security log. The address and last path are in the alert's detail.
+
+1. **Is it one of our own services?** A service that calls the api for members
+   (sockets, collab) shares one address: expired sessions there add up.
+2. **Otherwise** look for the address in `railway logs --service backend-django`.
+   Sign-in, key and token endpoints keep their own per-address limits.
+
+## Use from a new address
+
+`A key or connected app was used from a new address (key:<id>)`: a use from an
+address not seen for that key or app in 30 days. Off unless
+`SECURITY_NEW_ADDRESS_ALERTS=operator` on backend-django. Operator only, at
+most once per credential per day. The address is in the alert's detail.
+
+1. A laptop on a new network or a hosted agent that changes address is the
+   usual cause.
+2. If it fits nothing the owner does, ask the owner, and revoke the key or
+   disconnect the app in Settings.
+
+## A check was skipped
+
+An outside check could not be made, so the request was let through. Repeats
+join one open incident, with a count per UTC day in its detail.
+
+- **`Human check unreachable`** (`turnstile.unreachable`): Cloudflare's
+  siteverify did not answer. Check [Cloudflare status](https://www.cloudflarestatus.com).
+- **`Human check misconfigured`** (`turnstile.misconfigured`): the secret was
+  refused. Compare `TURNSTILE_SECRET_KEY` with the widget in Cloudflare.
+- **`Breached-password check unreachable`** (`password_breach.unreachable`):
+  the range lookup failed, so a new password was accepted without it. Nothing
+  to do for a short outage.
+
+---
+
 ## Cron failed or missed
 
 Every genos-api cron runs with `--heartbeat <service>`, which records its
@@ -517,6 +556,11 @@ A failed run of genos-frontend's `uptime` workflow. GitHub's email says only
 that the run failed. The cause is in the run: its summary lists what's
 **New**, what's **Still failing** and what's **Resolved**, and the log has one
 `::error::` line per new failure.
+
+**`alerting: the api can't reach Redis`**: `health/alerting` answered 503 with
+`redis: unreachable`. Check the Redis service in the Railway dashboard. While it
+is down the burst counters count nothing and sign-in refuses. The deploy check
+(`/api/v2/health/`) stays 200 on purpose.
 
 **`<host>: <url> answered <status>`** or **`… unreachable (<error>)`**: the
 host's health URL, from a GitHub runner, failed twice 20 seconds apart.
