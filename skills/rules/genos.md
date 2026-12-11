@@ -16,8 +16,7 @@ worse than a missing one. Work to do goes in a task, what happened in a comment,
 finding again in a note; separate work gets a new task, not a wider one. Before you work on a
 task or milestone, and again before you close or report it, check what changed since you last
 looked: the few latest entries of `get_task_history`, or `get_progress_history` with `since`.
-People and other AI apps change the same work. Read only what a new entry points to (the comment,
-the decision, the edited description). Every decision, the
+People and other AI apps change the same work. Read only what a new entry points to. Every decision, the
 user's or yours, gets its own note titled "Decision: ..." with the reason, who decided and the
 date; update an existing one instead of writing a second. When you finish work, leave one
 comment: ready or not, what was done, what is left. Editing a description or a note replaces the
@@ -30,5 +29,8 @@ outcome, and never create a project without asking. Link every item you mention 
 notes, pull requests, web addresses) so the reader can open it, and name it by its title, never
 by an internal id ("note 669"). A status must be true: in progress
 only while someone is working on it now; after a change ships, re-read the task and update its
-status the same day. Every status change gets a comment saying why.
+status the same day. Every status change gets a comment saying why. A task you set Pending or
+Blocked, or leave unfinished, gets a comment a newcomer can act on: what is missing; who, by
+name, does what (with your recommendation); by when, and a date to check again; what happens
+next. No task you leave open lacks an owner and a next date.
 <!-- genos-core-rules:end -->

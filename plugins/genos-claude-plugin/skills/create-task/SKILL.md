@@ -21,7 +21,7 @@ You get: the task or tasks you asked for, each with a parent or milestone, its b
 6. The person's own new work (they gave it to you to do, or asked for the task) needs no yes: create it, then say in one line what you created, with its link. Show it first (at most 25 lines: per task the title, parent or milestone, blocked by, blocks or "starts at once", fields), ask "Create this in <project>, yes/no?" and stop only when they only mentioned a problem in passing, it is work you thought of yourself, it would assign or mention other people, or they asked to see it before it is saved.
 7. One task is `create_task`; two or more are `create_task_plan` (`parent_index`, `blocked_by_indexes`, or `existing_milestone_id`; max 20). Then `update_task_dependencies` for every link to a task that already existed. A suggestion in the reply is advice: use it only if it is right.
 8. Read back: `list_task_dependencies` (with `milestone_id` when there is one) or `get_task`. Every new task has a parent or milestone, and every one that does not start at once has a blocker. Fix a gap now.
-9. Leave one `add_comment` per task (or one on the parent for several) saying what it was linked to, with links, or why nothing blocks it.
+9. Leave one `add_comment` per task (or one on the parent for several) saying what it was linked to, with links, or why nothing blocks it. A task that ends Pending or Blocked gets the Waiting form instead (`references/completion-comment.md`), with those links.
 10. Say what was created, with links, the parent, the blockers and what waits for each task.
 
 ## Leaves behind

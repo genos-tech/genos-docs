@@ -12,7 +12,7 @@ students and hiring. Several can apply. Add-ons sit inside the same markers (see
 ## Core block (everyone)
 
 ```text
-<!-- genos-rules:begin v9 (written by /genos:setup; edit freely, setup shows changes before it replaces this block) -->
+<!-- genos-rules:begin v10 (written by /genos:setup; edit freely, setup shows changes before it replaces this block) -->
 ## Genos: where my work is tracked
 A line that names a skill (/genos:...): run that skill first; do its steps by hand only if you do not have it. I track my work in Genos (the Genos tools); none connected: ignore this section.
 
@@ -34,6 +34,7 @@ Where things go
 
 Statuses and finishing
 - A status must be true: in progress only while someone works on it now; Pending, never Open, while it waits for my answer, look or merge; Closed only when nothing is left and I have seen every choice made in it: before closing, list any still unseen and update the note. Every status change gets a comment saying why.
+- No task is ghosted. When you set a task Pending or Blocked, or stop while it is not Closed, leave one comment a newcomer can act on, after the status change: (1) why it waits, exactly what is missing; (2) who must act, by name; (3) what exactly they do: the steps or the question, links, options with your recommendation; (4) when: a date or the event, plus a date to check again; (5) what happens next: who resumes and what closes it. Every open task you touch ends with an owner and a next date in its latest comment; update it when that changes. A name or date nobody gave is marked "proposed".
 - After a task changes, check its parent, its milestone and the tasks waiting on it. A parent closes last. End of the day: /genos:wrapup.
 - When you finish, leave one comment: ready or not, each deliverable linked and whether it is safe on its own, the order, what I must do, what is still open. Each finished sub-task gets its own line too: done, how checked, what was not checked.
 - Editing a description or a note replaces the whole body unless you append or replace one passage: read it first.
