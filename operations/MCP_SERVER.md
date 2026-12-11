@@ -88,15 +88,16 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 41 (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
+| `/api/public/v1/mcp/core` | 44 (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 24 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
 - Connecting several URLs at once shows the same tool more than once (for example `core` and
   `tasks` both list `get_task`). Pick one main URL, or accept the duplicates.
 - A sign-in (OAuth) connection is bound to the URL it was made on (the `resource` the app sends, RFC 8707): one made on the full URL works on every URL of this server; one made on a surface URL works on that URL only, and a token for another URL is refused. The protected-resource metadata and the 401 challenge of a surface name that surface's own URL (RFC 9728). `prompts/list` is empty on a URL that does not publish `get_my_briefing`. Each connector counts toward the plan's connected apps, so a member who connects `core` and `github` separately uses two.
-- Not on `core` on purpose: `get_note_history`, `restore_task_body`,
-  `restore_note_version`. They are on the matching domain URL.
+- Not on `core` on purpose: `get_note_history`, `restore_note_version`, and the delete
+  `delete_comment`. They are on the matching domain URL. `update_comment` and `restore_task_body`
+  are on `core` since MIP-3059, so a client there can fix a comment and undo a description edit.
 - The public Claude plugin (`plugins/genos-claude-plugin/.mcp.json`) connects `core`
   (MIP-1877, Ken's decision): the general skills (`/genos:*`) assume core; the PR tools the engineer skills
   use are on `github`, which `/genos:setup` and the skills tell the person to add if needed. The skills name `/me`, `/tasks` and `/notes` for the tools that are not there. `list_my_unread` and `list_my_waiting_comments` are on `core` too since MIP-2485: the general skills `unread-summary` and `comments-waiting-on-me` call them.
