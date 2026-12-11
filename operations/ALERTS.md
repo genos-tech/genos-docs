@@ -683,4 +683,7 @@ raised?), then `railway logs --service ops-alert-tick`.
 
 ## Log archive silent
 
+Log shipping is **off** since 2026-12-11 (no paid plan for now), so no such alert
+is expected. The text below applies once it is on again.
+
 The Better Stack chart alert "no log lines for 30 minutes" ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md) §1 step 7; **not set up as of 2026-12-11**) means backend-django has stopped shipping, or is down. Check the Uptime section first. If the app is healthy, the variables were removed or the Better Stack token was rotated: compare `BETTERSTACK_*` on backend-django (names only) with the source page. The app itself is unaffected; Railway still has the logs.
