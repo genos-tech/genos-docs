@@ -55,10 +55,11 @@ Pages marked "read 2026-12-11" were read on that day; vendor pages change.
 | Fact | Source |
 | --- | --- |
 | `genosai.dev` and `api.genosai.dev` go through the Cloudflare proxy (free plan). `app.genosai.dev` (real-time) and collab do not | [runbook](../operations/CLOUDFLARE_EDGE_RUNBOOK.md) "Live since 2026-12-11"; `cf-ray` seen on both proxied hosts on 2026-12-11 |
-| Cloudflare therefore handles the client IP address and the content of requests and responses on those two hosts, decrypted at its edge | [register](../operations/SUBPROCESSORS.md) Cloudflare row; [EDGE_TLS_POLICY](../operations/EDGE_TLS_POLICY.md) §2 |
+| Cloudflare therefore handles the client IP address and the content of requests and responses on those two hosts, decrypted at its edge | [register](../operations/SUBPROCESSORS.md) Cloudflare row; [EDGE_TLS_POLICY](../operations/EDGE_TLS_POLICY.md) §2 (hosts) and §4 (TLS mode Full: it ends at Cloudflare, then a new TLS connection to the host) |
+| Besides passing through, content can be stored on Cloudflare's network (its default caching of some file types) | [privacy policy](https://www.cloudflare.com/privacypolicy/) §6; [default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/) |
 | Agreement: Cloudflare's Customer DPA, v6.4, effective 2026-04-03; "forms part of the Main Agreement", which includes the Self-Serve Subscription Agreement | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/), read 2026-12-11 |
 | The Self-Serve Subscription Agreement (updated 2025-09-12) §6.1 incorporates the DPA for Customer Content that includes personal data of **European data subjects** (EU, UK, Swiss law) and CCPA "personal information". That clause does not name Japan's APPI | [terms](https://www.cloudflare.com/terms/) §6.1, read 2026-12-11 |
-| Roles: Cloudflare is a processor for the content passing through and for customer logs; it says it is a controller for other personal information it collects | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §2.3; [privacy policy](https://www.cloudflare.com/privacypolicy/) (effective 2025-11-04) §6 |
+| Roles: Cloudflare is the processor of the customer's personal data (DPA §2.3); its privacy policy says it is also a processor of Customer Logs and a controller for other personal information it collects (§6) | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §2.3; [privacy policy](https://www.cloudflare.com/privacypolicy/) (effective 2025-11-04) §6 |
 | Cloudflare keeps rights in "Network Data" it derives from traffic and may use it to provide, maintain, develop and improve its services | [terms](https://www.cloudflare.com/terms/) §2.5, read 2026-12-11 |
 | Where: Cloudflare's network, not limited to one country. It says it primarily stores information in the United States and the EEA. Data localization is an Enterprise add-on. Requests from Japan were answered at its Tokyo location on 2026-12-11 | [privacy policy](https://www.cloudflare.com/privacypolicy/) §7; [data localization](https://developers.cloudflare.com/data-localization/); `cf-ray` suffix `NRT` |
 | Transfers: EU-U.S. Data Privacy Framework and standard contractual clauses; certified to the Global CBPR and PRP systems | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §3.2, §6; [privacy policy](https://www.cloudflare.com/privacypolicy/) §7 |
@@ -78,12 +79,9 @@ below. The region column stays "not stated".
 
 ### Draft public wording (added after the approved Turnstile sentence, which is unchanged)
 
-> We also use Cloudflare to deliver and protect the Genos web app and API. Requests between your
-> browser or connected app and Genos pass through Cloudflare's network, so Cloudflare processes
-> technical information, such as your IP address and browser details, and the content you send
-> and receive (messages, tasks, notes, files and similar).
+> We also use Cloudflare to deliver and protect the Genos web app and API. Requests to the Genos website and API, from your browser, connected apps and integrations, pass through Cloudflare's network, so Cloudflare processes technical information, such as your IP address and browser details, and the content sent and received in those requests (messages, tasks, notes, files and similar).
 
-> また、本サービスのウェブアプリと API の配信と保護にも Cloudflare を利用しています。お使いのブラウザや接続したアプリと本サービスとの間の通信は Cloudflare のネットワークを経由するため、IP アドレスやブラウザの情報などの技術的な情報と、送受信する内容（メッセージ、タスク、ノート、ファイルなど）が Cloudflare で処理されます。
+> また、本サービスのウェブアプリおよび API の配信と保護にも Cloudflare を利用しています。本サービスのウェブサイトおよび API への通信（お使いのブラウザ、連携したアプリケーションおよび外部サービスからのもの）は Cloudflare のネットワークを経由するため、IP アドレスやブラウザの情報などの技術的な情報と、これらの通信で送受信される内容（メッセージ、タスク、ノート、ファイルなど）を Cloudflare が取り扱います。
 
 ### Questions for counsel
 
@@ -93,4 +91,5 @@ below. The region column stays "not stated".
    is a further agreement or notice needed?
 3. Must the policy name the countries, given a global network?
 4. Must Cloudflare's own use of Network Data, or browser error reports to Cloudflare, be stated?
-5. What should Genos's own DPA say about Cloudflare as a sub-processor (notice and objection)?
+5. The Cookies page names no Cloudflare cookie. Cloudflare's terms (§2.5) allow it to add cookies to the domain, for example after a security challenge. Should the page say so?
+6. What should Genos's own DPA say about Cloudflare as a sub-processor (notice and objection)?
