@@ -19,7 +19,7 @@ page copy and says the same.
 
 | # | Where on the page | Line (English) | Source (read 2026-11-24) | Limit |
 | --- | --- | --- | --- | --- |
-| P1 | "Where your data is kept" | "Railway states that it holds a SOC 2 Type II report and a SOC 3 report from an independent auditor, that all data stored on Railway is encrypted at rest with AES-256, and that its public endpoints require HTTPS with TLS 1.2 or 1.3. These are Railway's statements about its platform. Genos itself holds no certification." | [docs.railway.com/enterprise/security](https://docs.railway.com/enterprise/security): "Railway has a SOC 2 Type II report and a SOC 3 report from an independent auditor"; "All data stored on Railway is encrypted at rest with AES-256 in every region"; "public endpoints require HTTPS with TLS 1.2 or 1.3". [docs.railway.com/enterprise/compliance](https://docs.railway.com/enterprise/compliance) | It is Railway's attestation. We do not copy Railway's word "certified". The report period and issue date are not published in the docs (Ken's step 4). The TLS line is true of Railway's termination; the Cloudflare proxy was off for the app hosts on 2026-11-01 ([EDGE_TLS_POLICY](../../operations/EDGE_TLS_POLICY.md)): re-check before publishing |
+| P1 | "Where your data is kept" | "Railway states that it holds a SOC 2 Type II report and a SOC 3 report from an independent auditor, that all data stored on Railway is encrypted at rest with AES-256, and that its public endpoints require HTTPS with TLS 1.2 or 1.3. These are Railway's statements about its platform. Genos itself holds no certification." | [docs.railway.com/enterprise/security](https://docs.railway.com/enterprise/security): "Railway has a SOC 2 Type II report and a SOC 3 report from an independent auditor"; "All data stored on Railway is encrypted at rest with AES-256 in every region"; "public endpoints require HTTPS with TLS 1.2 or 1.3". [docs.railway.com/enterprise/compliance](https://docs.railway.com/enterprise/compliance) | It is Railway's attestation. We do not copy Railway's word "certified". The report period and issue date are not published in the docs (Ken's step 4). The TLS line is true of Railway's termination; re-check [EDGE_TLS_POLICY](../../operations/EDGE_TLS_POLICY.md) before publishing |
 | P2 | New section "Guidance we refer to" | "Genos is built and run with reference to public security guidance: the IPA guidelines for information security measures at small and medium-sized enterprises (version 4.0), the OWASP Application Security Verification Standard (version 5.0) and OWASP Top 10 (2025), and the NIST Cybersecurity Framework 2.0." | [IPA guideline page](https://www.ipa.go.jp/security/guide/sme/about.html), [OWASP ASVS](https://asvs.owasp.org/), [OWASP Top 10](https://top10.owasp.org/2025), [NIST CSWP 29](https://doi.org/10.6028/NIST.CSWP.29); the mapping in [`03-…`](03-framework-mapping.md) | "With reference to", never "compliant". No ASVS level is named |
 | P3 | Same section | "This is the guidance we use as a reference when we design and review our work. It is not an audit, and Genos has not been assessed or certified against any of it." | [`03-…`](03-framework-mapping.md) "What this mapping supports" (a first pass, not a full check, so "use as a reference", not "check against") | Optional: counsel may prefer to drop it. Dropping it does not change the truth, only the clarity |
 | P4 | New section "Information security basic policy" | The five-article policy | [`02-…`](02-basic-policy-public.md) | Needs the 制定日 line on approval. Required before the declaration |
@@ -59,10 +59,9 @@ Use after Ken has received the 自己宣言ID, and not before.
 5. Decided by Ken on 2026-11-29 ([decision note](https://genosai.dev/workspace/notes/task/project/1/task/3292/note/464)): say plainly that
    Genos holds no certification (P3 stays, Q-NOTCERT), and a buyer reply may
    mention the Railway 2026-10-21 disclosure, with counsel's wording first
-   (Q-DISCLOSE). **The page line P1 sits next to
-   a fact Ken should weigh:** after that disclosure only the database
-   password was rotated and the other keys are unrotated (MIP-791, MIP-733). P1
-   is true as written, but a buyer who reads "SOC 2 Type II" will ask about it.
+   (Q-DISCLOSE). On the page
+   line P1: production secrets were rotated on 2026-11-29 (MIP-791, MIP-733),
+   after that disclosure.
 
 ## 4. Where the claims stop
 

@@ -453,9 +453,8 @@ railway variables --service backend-django \
 ```
 
 > **Postgres TLS (MIP-621).** collab asks Postgres for TLS by default
-> (`PG_SSLMODE` unset means `require`: encrypted, certificate not checked,
-> like libpq). `verify-full` with `PG_SSLROOTCERT` (a path to the CA) checks
-> the certificate too. `disable` is refused here; it is for the compose stack.
+> (`PG_SSLMODE` unset means `require`, as in libpq). `verify-full` with
+> `PG_SSLROOTCERT` (a path to the CA) also checks the certificate. `disable` is refused here; it is for the compose stack.
 >
 > **Private network, optional.** Both collab ↔ api hops may skip the public
 > internet. Plain `http://` is allowed to a `*.railway.internal` host, and
@@ -897,8 +896,8 @@ needed. Rates are `N/s`, `N/min`, `N/hour` or `N/day`.
 The sign-in, sign-up and password-reset limits are per IP and fixed in
 `auth_views.py`. **They refuse (429, `Retry-After: 60`) while Redis is
 unreachable**, so a Redis outage shows up as "try again shortly" on
-sign-in. Every other limit allows the request and logs
-`throttle.cache_unavailable action=allow`.
+sign-in. The other limits log `throttle.cache_unavailable` with the action
+taken.
 
 To see what is being refused, each 429 logs a `throttle.denied scope=…`
 line. The per-scope counts are in the private-network Redis, so read

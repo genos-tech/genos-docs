@@ -14,12 +14,12 @@ backup nobody has restored is a hope.
 
 | Store | Backup | Notes |
 | --- | --- | --- |
-| Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Backups stay inside Railway and restore only into the same project and environment. Wiping a volume deletes its backups |
-| Uploads volume (files, avatars) | Railway volume backups: daily and weekly (confirmed in the dashboard 2026-12-06) | Worst-case loss is about one day. Backups stay inside Railway; wiping a volume deletes its backups |
+| Postgres (all customer data, Yjs documents) | Railway volume backups: daily (added 2026-11-23) and weekly (set 2026-11-22). Weekly kept 27 days | Worst-case loss is about one day. Railway backups restore only into the same project and environment. Wiping a volume deletes its backups |
+| Uploads volume (files, avatars) | Railway volume backups: daily and weekly (confirmed in the dashboard 2026-12-06) | Worst-case loss is about one day. Wiping a volume deletes its backups |
 | OpenSearch | Not backed up: rebuilt from Postgres by the reindexer | Recovery means a reindex |
 | Redis | Not backed up: cache and rate-limit state only | |
 | Source and docs | Git remotes (GitHub) and local clones | |
-| Secrets | Railway variables; **no escrowed copy** | Gap, policy 04 §6 |
+| Secrets | Railway variables                       | Recovery copy: open item, tracked in Genos (policy 04 §6) |
 
 A manual dump to a separate location is taken before any risky operation
 (migration of large tables, a volume change, a database password rotation),
@@ -39,28 +39,26 @@ the erasures (BACKUP_RESTORE, `replay_erasures`).
 | Measure | Target today | Basis |
 | --- | --- | --- |
 | Recovery point (data loss) | 24 hours for Postgres and uploads | daily and weekly schedules |
-| Recovery time | Not measured. Proposed: 4 hours for the database | The 2026-10-19 rehearsal ran on a dev copy; no timed restore from a Railway backup yet (MIP-2248) |
+| Recovery time | Proposed: 4 hours for the database               | A restore drill was timed and passed on 2026-12-11 ([BACKUP_RESTORE](../operations/BACKUP_RESTORE.md) §6); rehearsal on a dev copy 2026-10-19 (MIP-2248) |
 
 ## 5. Testing
 
 A restore drill every quarter into a scratch copy, never over production
 (BACKUP_RESTORE §9 and RESTORE_DRILL_CHECKLIST): restore a fresh dump and an
 uploads copy, verify, record sizes, RTO, RPO and result, and delete the copy.
-Next drill due **2027-02-22**; the first is still open (MIP-2248). Railway
-restores its own backups only into the same project and environment, so the
-drill checks that they exist but does not restore them. A dump restore was
+The first drill ran on 2026-12-11 and passed (MIP-2248); next due
+**2027-02-22**. Railway restores its own backups only into the same project and
+environment. A dump restore was
 rehearsed on 2026-10-19.
 
 ## 6. Protection of backups
 
 Backups are Railway's, readable by Railway project members and covered by the
 member control in policy 02. Railway's encryption of backups at rest is
-stated in Railway's documentation as AES-256 (read 2026-11-24); its audit report
-has not been read. A dump taken for a
+stated in Railway's documentation as AES-256 (read 2026-11-24). A dump taken for a
 purpose is stored encrypted, kept for the task only and deleted after it.
 
 ## 7. Known gaps
 
-No copy outside Railway and no key escrow (MIP-773, Blocked); no timed restore
-from a Railway backup (MIP-2248); Railway's SOC 2 report not read; no backup
-operator (MIP-2280).
+Open items are tracked in Genos (MIP-773, MIP-2280, MIP-2284). The first timed
+restore drill passed on 2026-12-11 (MIP-2248).

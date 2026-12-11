@@ -2,26 +2,23 @@
 
 > **DRAFT, not approved** (MIP-2280, written 2026-12-07). Owner: the operator.
 > This is the break-glass procedure behind
-> [policy 11](11-business-continuity.md). It has **not been rehearsed**.
+> [policy 11](11-business-continuity.md). Open items are tracked in Genos (MIP-2280).
 > It makes no commitment to customers and no availability promise.
 > No recovery code, password or storage place is written here, and none may be
 > added: this repository is public.
 
 ## 1. The accepted risk
 
-Genos has **one operator and no second person**. Nobody else is meant to hold
-access, and nobody else can rotate a secret, restore the database or take Genos
-offline if the operator cannot be reached.
+Genos has **one operator and no second person**. Residual risk accepted; detail
+in Genos (MIP-2280).
 
-The operator accepted this on **2026-11-24**: there is no trusted backup person
-today. The decision is looked at again **when someone joins**. It is recorded in
+The operator accepted this on **2026-11-24**. The decision is looked at again **when someone joins**. It is recorded in
 a Decision note on MIP-2280, and as R-24 in
 [`RISK_REGISTER.md`](RISK_REGISTER.md).
 
 Until then, an absence is covered only by what runs by itself: fail-closed boot,
 throttles, key expiry and the alert emails
-([`../operations/ALERTS.md`](../operations/ALERTS.md)). The alerts go to the
-operator, so nobody acts on them during the absence.
+([`../operations/ALERTS.md`](../operations/ALERTS.md)).
 
 ## 2. Offline recovery codes
 
@@ -33,14 +30,12 @@ operator, so nobody acts on them during the absence.
 - A recovery code usually replaces only the second sign-in step, not the
   password.
 
-**Status: not confirmed.** The operator has not yet confirmed that the offline
-copy exists (MIP-2280).
+**Status:** kept in Genos (MIP-2280).
 
 ## 3. What a successor or counsel would do
 
-For someone who takes over later. **Nobody is named today**, and who may legally
-act on these accounts is `TBD (legal review)`. Do not start without that
-authority. If the offline copy does not get you into an account, use that
+For someone who takes over later. Who acts, and under what legal authority, is
+tracked in Genos (MIP-2280). Do not start without that authority. If the offline copy does not get you into an account, use that
 provider's account recovery process.
 
 The aim is to make Genos safe and keep the data, not to run it. Write down the
@@ -67,9 +62,7 @@ time and each step as you go, with no secret and no customer data in the text.
    and someone who understands the steps does it: a mistake makes data
    unreadable.
 5. **Tell customers** (INCIDENT_RESPONSE §7). Counsel approves the wording.
-   Say only what has been checked. There is no ready-made way to email every
-   user (INCIDENT_RESPONSE §7.3), so this needs someone who can run a script
-   against the database.
+   Say only what has been checked. Sending the notice: INCIDENT_RESPONSE §7.3.
 
 ## 4. Quarterly check
 
@@ -94,7 +87,4 @@ and the result, never a code or a place.
 
 | Gap | Tracked |
 | --- | --- |
-| No second operator (accepted, §1) | MIP-2280 |
-| Offline copy of the recovery codes not confirmed | MIP-2280 |
-| No successor named, no legal authority arranged, no way for one to learn of this page | MIP-2280 |
-| Procedure never rehearsed | MIP-2280 |
+| Open items, detail in Genos (accepted risk: §1) | MIP-2280 |

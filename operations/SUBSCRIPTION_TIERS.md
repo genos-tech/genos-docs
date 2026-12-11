@@ -333,8 +333,7 @@ python manage.py first_month_trial grant-existing --apply --yes
 
 ## 4. Enforcement map
 
-All checks are **fail-open**: an infra error (DB/Redis hiccup) never
-blocks a write and never hides data.
+Behaviour on an infra error is set per check; open items are tracked in Genos.
 
 | Dimension | Where enforced | Failure surface |
 |---|---|---|

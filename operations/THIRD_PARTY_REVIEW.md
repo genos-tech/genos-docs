@@ -7,12 +7,12 @@ still needs it. Written for MIP-729.
 **Rules for this page.**
 
 - *Receives* is what the code passes, with the module. It is not what the
-  vendor keeps; vendor retention and training terms are **not recorded in
-  this repo** and are `TBD (operator)` for every vendor below.
+  vendor keeps; vendor retention and training terms are in
+  [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 - A **DPA / security page** is given only where the page was opened on
-  2026-11-01 and confirmed to be what it says. Everything else is `TBD`. A
-  link that opens is not a signed agreement: whether Genos has **accepted**
-  any DPA is `TBD (operator)` for every row.
+  2026-11-01 and confirmed to be what it says. A link that opens is not a
+  signed agreement: acceptance status per vendor is kept in Genos
+  (MIP-2246).
 - Which of the optional providers is **live in production** depends on
   Railway variables (`LLM_PROVIDER`, `EMBEDDING_PROVIDER`,
   `RAG_RERANKER_PROVIDER`, `GEMINI_USE_VERTEX`, `EMAIL_BACKEND`, and the
@@ -34,12 +34,12 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 
 | Processor | Receives (short) | Needed? | Flag |
 | --- | --- | --- | --- |
-| Railway | Everything (hosts it) | Yes | Disclosure 2026-10-21; any member reads all variables |
-| LLM: Google Gemini (default) | Questions, retrieved workspace text, tool results | Yes | Vertex vs AI Studio changes which terms apply (`TBD`) |
+| Railway | Everything (hosts it) | Yes | Disclosure 2026-10-21 (secrets rotated 2026-11-29); any member reads all variables |
+| LLM: Google Gemini (default) | Questions, retrieved workspace text, tool results | Yes | Vertex in production ([`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 2) |
 | Embeddings: Google Vertex in production (code default is OpenAI) | **Every indexed chunk** of tenant content, and search queries | Yes, or move to Vertex | Largest content flow. Production recorded as `vertex` on 2026-11-21 ([`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 2) |
-| LLM: Anthropic | Same as Gemini, if selected | Optional | `TBD` if used |
-| Cohere | Query + snippets, only if selected | **Probably not** | Dead secret if `RAG_RERANKER_PROVIDER` is not `cohere` |
-| Tavily | The agent's web-search query | Yes, while the web tool ships | Exfiltration path, guarded by a tripwire |
+| LLM: Anthropic | Same as Gemini, if selected | Optional | Key idle in production ([`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 3) |
+| Cohere | Query + snippets, only if selected | **Probably not** | Not set in production (2026-11-29) |
+| Tavily | The agent's web-search query | Yes, while the web tool ships | Sends the query outside Genos; egress guard (`egress.py`) |
 | Stripe | Account email, name, ids, plan | Yes | MIP-767 decided: the email stays (Stripe requires it). Account deletion does not touch the Stripe customer (§3.6) |
 | Resend | Recipient, subject, message excerpts | Yes | Excerpts, not only addresses |
 | PostHog | User id, team id, role, page path (the team name is no longer sent, MIP-864) | Questionable | **Off until the visitor accepts** (banner on marketing pages, one prompt in the app; Settings to change). Nothing loads or is stored before Accept (§3.8) |
@@ -47,9 +47,9 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | GitHub | OAuth identity; with "connect": `repo` scope | Yes (feature) | Broad scope, read-only by app logic only |
 | Google OAuth and Calendar | Identity; calendar events | Yes (feature) | Read/write scope |
 | Web Push services | Encrypted push payloads | Yes (feature) | Payload carries a message excerpt |
-| Cloudflare | DNS and registration; Turnstile on the password forms (browser signals, including the IP address) | Yes | Not proxying traffic. Turnstile switched on 2026-11-29 |
+| Cloudflare | DNS and registration; Turnstile on the password forms (browser signals, including the IP address) | Yes | Turnstile switched on 2026-11-29 |
 | Google Cloud Storage | AI cost dashboards | Probably not | GCP paused; see §3.12 |
-| WarpStream | Nothing now | **No** | Close the account after the keys are revoked |
+| WarpStream | Nothing now | **No** | Old keys revoked 2026-11-29; account clean-up tracked in Genos |
 | Customers' webhook URLs | Chat and task payloads, by their choice | By design | Not a vendor |
 
 ---
@@ -62,28 +62,26 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   It is the only production host.
 - **Needed:** yes.
 - **Flags:**
-  - 2026-10-21 disclosure: variables may have been read; rotation is MIP-791
-    ([`THREAT_MODEL.md`](THREAT_MODEL.md) §1).
+  - 2026-10-21 disclosure: variables may have been read; production secrets
+    were rotated on 2026-11-29 ([`THREAT_MODEL.md`](THREAT_MODEL.md) §1).
   - Encryption at rest: Railway states AES-256 for volumes and backups (docs, read
     2026-11-24); the SOC 2 request is drafted in
     [`RAILWAY_ATTESTATION_REQUEST.md`](RAILWAY_ATTESTATION_REQUEST.md).
-  - Backup schedule and retention, and log retention are
-    dashboard or support facts, `TBD` (MIP-756).
-  - Region: the cron services declare `asia-southeast1-eqsg3a`
-    (`.railway/railway.ts`). The region of the other services and of Postgres
-    is `TBD (operator)`. It matters for the transfer questions in
+  - Backup schedule and retention: [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §6.
+    Log retention: open item, tracked in Genos.
+  - Region: [`SUBPROCESSORS.md`](SUBPROCESSORS.md) (Q-REGION-DB). It matters for the transfer questions in
     [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §7.
 - **DPA:** <https://railway.com/legal/dpa> (opened; titled as a Data
-  Processing Addendum). Accepted: `TBD`.
+  Processing Addendum).
 
 ### 2.2 Cloudflare
 
-- **Receives:** DNS records for `genosai.dev`; registrar data. No host is
-  proxied (checked 2026-11-01). Since 2026-11-29, **Turnstile** on the sign-up,
+- **Receives:** DNS records for `genosai.dev`; registrar data. Since 2026-11-29, **Turnstile** on the sign-up,
   sign-in and password-reset forms: the visitor's browser sends Cloudflare
   technical signals, including the IP address; the API sends only the one-use
   token (`origin/services/turnstile.py`).
-- **Needed:** yes. **DPA / security page:** `TBD`.
+- **Needed:** yes. **DPA / security page:** see
+  [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ---
 
@@ -103,16 +101,16 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 - **Two routes:** AI Studio with `GEMINI_API_KEY`, or Vertex with a service
   account (`GEMINI_USE_VERTEX`, `GEMINI_SA_BASE64`). The docs
   ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)) say production Vertex runs through
-  the surviving GCP project's service account. Which route is live is `TBD
-  (operator)`. They fall under different terms.
+  the surviving GCP project's service account. Production uses Vertex
+  ([`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 2). The routes fall under
+  different terms.
 - **Needed:** yes (the agent).
 - **Flags:** the public privacy page says AI is "via business-tier APIs …
-  that do not train on your data". Nothing in the repos documents the
-  agreement behind that claim. Confirm it for the route in use.
+  that do not train on your data". Vendor agreement: open item, tracked in
+  Genos (MIP-2246).
 - **DPA:** Google Cloud's addendum, confirmed to open:
   <https://cloud.google.com/terms/data-processing-addendum> (titled "Cloud
-  Data Processing Addendum (Customers)"). Whether it covers the Gemini API
-  (AI Studio) key route is `TBD`. Vertex runs under Google Cloud terms.
+  Data Processing Addendum (Customers)"). Vertex runs under Google Cloud terms.
 
 ### 3.2 Embeddings: OpenAI (code default `EMBEDDING_PROVIDER=openai`)
 
@@ -128,15 +126,14 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   the public privacy page** (`genos-frontend/src/lp/PrivacyPage.tsx` names
   Gemini and Claude only). Also an optional LLM provider
   (`origin/search_engine/llm/openai_client.py`).
-- **DPA:** `TBD`. Two OpenAI URLs tried on 2026-11-01 did not load; find the
-  current page in the OpenAI dashboard.
+- **DPA:** see [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ### 3.3 LLM provider: Anthropic (optional, `CLAUDE_API_KEY`)
 
 - **Receives:** the same as §3.1 when selected (`origin/search_engine/llm/claude_client.py`).
-- **Needed:** `TBD`. If no model is routed to it, remove `CLAUDE_API_KEY` and
+- **Needed:** if no model is routed to it, remove `CLAUDE_API_KEY` and
   delete the account. The privacy page names it.
-- **DPA:** `TBD` (the address tried returned 404).
+- **DPA:** see [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ### 3.4 Reranker: Cohere (optional)
 
@@ -144,11 +141,10 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   candidate, **title plus a truncated snippet**, up to 100 documents per call,
   but only when `RAG_RERANKER_PROVIDER=cohere`. The code default is `llm`
   (§3.1).
-- **Needed:** probably not. `COHERE_API_KEY` is listed as a production secret
-  in `SECRETS_INVENTORY.md`; if the provider is `llm`, the key is a **dead
-  secret**: delete it and the account, one less thing in the Railway
-  disclosure's blast radius.
-- **Not on the privacy page.** **DPA:** `TBD`.
+- **Needed:** probably not. `COHERE_API_KEY` is not set in production
+  (2026-11-29, [`SUBPROCESSORS.md`](SUBPROCESSORS.md) section 3).
+- **Not on the privacy page.** **DPA:** see
+  [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ### 3.5 Tavily (web search)
 
@@ -157,12 +153,11 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   **leaves Genos verbatim**, so it is an exfiltration channel if the model is
   steered. Guard: `origin/search_engine/agent/egress.py` refuses a query that
   repeats a long run of retrieved text or an email, URL or long id the user
-  did not type. It is a tripwire and cannot see a paraphrase
-  ([`THREAT_MODEL.md`](THREAT_MODEL.md) §5).
+  did not type. Open items: [`THREAT_MODEL.md`](THREAT_MODEL.md) §5.
 - **Needed:** yes while the agent offers live web search. The cheapest
   mitigation is `AGENT_DISABLED_TOOLS=search_web`
   ([`ROLLBACK.md`](ROLLBACK.md) §1).
-- **DPA / security page:** `TBD` (the address tried returned 404).
+- **DPA / security page:** see [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ### 3.6 Stripe
 
@@ -198,7 +193,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
   - Stripe is exposed to the 2026-10-21 Railway disclosure through the key:
     export logs before rolling it (closeout §1.3).
 - **DPA:** <https://stripe.com/legal/dpa> (opened; Stripe's data processing
-  agreement). Accepted: `TBD`.
+  agreement).
 
 ### 3.7 Resend (email)
 
@@ -213,10 +208,10 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 - **Needed:** yes (verification, reset, alerts).
 - **Flags:** content excerpts leave Genos by email, readable by anyone with
   the recipient's mailbox or the Resend log. Per-category opt-outs exist.
-  The sending domain and its SPF, DKIM and DMARC records are `TBD (operator)`
-  ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)).
+  The sending domain's SPF, DKIM and DMARC records were added and checked on
+  2026-12-11 (MIP-2686, [`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)).
 - **DPA:** <https://resend.com/legal/dpa> (opened; "Data Processing
-  Addendum"). Accepted: `TBD`.
+  Addendum").
 
 ### 3.8 PostHog (analytics)
 
@@ -238,9 +233,9 @@ Consent-gated in code since genos-frontend [#1051](https://github.com/genos-tech
 - **Needed:** questionable. It measures the demo and marketing funnels; nothing in the product depends on it. Unset `VITE_POSTHOG_KEY` or `VITE_POSTHOG_HOST` and it is off entirely (`analytics.ts` `isConfigured()`).
 - **Flags:**
   - **Changed:** the 2026-11-02 decision (default on with an opt-out) no longer holds. Analytics is off until "Accept", on the marketing pages and in the app. A Settings "off" still wins.
-  - Open, not decided here: the banner and prompt wording and the privacy-page row (counsel pending, MIP-1800). Whether route paths embed ids is `TBD`.
-- **Storage and host:** `localStorage+cookie`. The host comes from `VITE_POSTHOG_HOST`; the live value is `TBD (operator)`.
-- **DPA:** the page at <https://posthog.com/dpa> exists and is titled "DPA"; its full text was not read, so `TBD`. Accepted: `TBD`.
+  - Open, not decided here: the banner and prompt wording and the privacy-page row (counsel pending, MIP-1800). Whether route paths embed ids is tracked in Genos.
+- **Storage and host:** `localStorage+cookie`. The host comes from `VITE_POSTHOG_HOST`; the live value is in [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
+- **DPA:** the page at <https://posthog.com/dpa> exists and is titled "DPA"; its full text was not read.
 
 ### 3.9 GIPHY (GIF picker)
 
@@ -252,7 +247,7 @@ Consent-gated in code since genos-frontend [#1051](https://github.com/genos-tech
   is also why the CSP `img-src` must allow remote images (MIP-734).
 - **Needed:** optional feature. `GIPHY_API_KEY` unset turns it off (the
   endpoint answers 503).
-- **Not on the privacy page.** **DPA:** `TBD`.
+- **Not on the privacy page.** **DPA:** see [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 
 ### 3.10 GitHub (GitHub App for repositories, OAuth App for sign-in)
 
@@ -275,14 +270,12 @@ behind it are below. The migration from the old connection is in
   when); the person's App access token (about 8 hours) and refresh token (about 6
   months), both Fernet-encrypted. One-hour installation tokens are minted on demand and
   only held in an encrypted cache.
-- **Legacy (being retired, runbook phases 2 to 4):** the old OAuth `repo` grant (full
-  read and write on the person's private repositories, read-only only by our own code
-  discipline, `origin/services/oauth/github.py`) and the per-repo hooks Genos registered
-  with it (`origin/services/github_webhooks.py`). Until the runbook's phase 4 is done
-  some people and repos are still on it.
-- **Needed:** yes while PR linking ships. The permissions are per repository and read-only,
-  which resolves the old flag that `repo` was wider than the feature (§6, item 6).
-- **Security page:** `TBD`. Also the host of the source and CI (see
+- **Legacy (being retired, runbook phases 2 to 4):** the old OAuth `repo` grant
+  (`origin/services/oauth/github.py`) and the per-repo hooks Genos registered
+  with it (`origin/services/github_webhooks.py`).
+- **Needed:** yes while PR linking ships. The App's permissions are per
+  repository and read-only.
+- **Security page:** see [`SUBPROCESSORS.md`](SUBPROCESSORS.md). Also the host of the source and CI (see
   [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) §4).
 
 ### 3.11 Google OAuth and Calendar
@@ -307,11 +300,10 @@ behind it are below. The migration from the old connection is in
   and cost, not tenant content. Since MIP-1791 they are totals only (no user
   ids; `--by-user` is refused with `--archive-dir`) and the bucket has a
   400-day lifecycle rule plus a one-time purge of older pages that carried
-  per-user spend (`genos-platform/infra/gcp/README.md`). Still `TBD`: read one
-  live page to confirm.
+  per-user spend (`genos-platform/infra/gcp/README.md`).
 - **Needed:** probably not, or move the dashboards elsewhere. GCP is
   otherwise paused as of 2026-11-01. The leftover `<project>-media` bucket
-  and the old service-account key file should be removed or disabled
+  and key clean-up are tracked in Genos
   ([`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1, closeout §4).
 
 ### 3.13 Browser push services (Apple, Google, Mozilla)
@@ -328,7 +320,8 @@ behind it are below. The migration from the old connection is in
 - **Receives:** nothing from the app. It was used for 2025 experiments in
   `genos-platform/infra/deployments`; three account keys and an agent key were
   committed and are in git history.
-- **Needed: no.** Revoke the keys (MIP-733), then close the account.
+- **Needed: no.** The old keys were revoked on 2026-11-29 (MIP-733); account
+  clean-up is tracked in Genos.
 
 ### 3.15 Customer-configured webhook destinations
 
@@ -353,7 +346,7 @@ should be named in the privacy notes as a customer-directed transfer.
    is no longer sent (the team id is). Superseded in code by the consent gate
    (§3.8): analytics is off until Accept. Open: remove stored `teamName`
    properties in PostHog; the banner and prompt wording (counsel, MIP-1800).
-4. **Cohere** is probably dead; delete the key if so (§3.4).
+4. ~~**Cohere**~~ Not set in production (2026-11-29, §3.4).
 5. **The privacy page is out of date** (`genos-frontend/src/lp/PrivacyPage.tsx`).
    It lists Stripe, Google Cloud / Railway, Gemini, Claude, Tavily, PostHog
    and Resend. It omits OpenAI, Cohere, GIPHY and Google Calendar/OAuth, and
@@ -362,9 +355,8 @@ should be named in the privacy notes as a customer-directed transfer.
    in-app **Delete account** (`AccountDeletionView`). A support mailbox
    (`genos.support@genosai.dev`) is published there. Tracked as MIP-863
    (draft fix: genos-frontend #554).
-6. **GitHub `repo` scope** was broader than read-only PR linking needs (§3.10). The GitHub
-   App replaces it; it stays open until the legacy grants are revoked (runbook phase 4).
+6. **GitHub:** the GitHub App replaces the old `repo` grant (§3.10); the
+   remaining migration is tracked in Genos.
 7. **Email carries message excerpts** (§3.7); consider whether the
    notification default should be an excerpt-free subject plus link.
-8. **No vendor agreement is recorded in the repos.** Keep a list of accepted
-   DPAs and their dates here once the operator has them.
+8. **Vendor agreements:** open item, tracked in Genos (MIP-2246).

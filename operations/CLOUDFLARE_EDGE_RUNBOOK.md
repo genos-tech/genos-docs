@@ -89,9 +89,8 @@ webhooks, public-API keys and the OAuth token endpoint. Re-check this if the pla
 
 **Do not put a Managed Challenge on `/api/v2/user/signin/` itself.** The web app calls it with a
 script (`fetch`), and a script cannot solve a challenge page, so real users would be locked out.
-A challenge on the API only helps a visitor who already holds a clearance cookie. The right place
-for a human check on sign-in and signup is a Turnstile widget in the form (an app change, filed as
-a follow-up). Until then the edge adds volume protection, not a login challenge.
+A challenge on the API only helps a visitor who already holds a clearance cookie. The human check
+on sign-in and signup is the Turnstile widget in the form (§9).
 
 Rules, in this order (WAF → Custom rules unless stated). Expressions are Cloudflare's rule
 language; paste them in "Edit expression".
@@ -125,17 +124,13 @@ fingerprinted).
 
 ## 6. What this does NOT cover
 
-* **The origin is still reachable directly.** The Railway hostnames (`*.up.railway.app`) keep
-  answering, so an attacker who knows one skips every rule above. The real-IP middleware makes that
-  harmless for address handling (a direct caller cannot choose its address), but WAF and rate rules
-  are skipped. Railway cannot restrict the origin to Cloudflare addresses. A secret header set by a
-  Cloudflare Transform Rule and required by Django would close it, but it turns a rollback to
-  grey cloud into an outage, so it is **not** shipped; decide separately if direct hits become real.
+* Direct requests to the Railway hostnames: open item, tracked in Genos. The real-IP middleware
+  ignores `CF-Connecting-IP` on a request that did not come through Cloudflare.
 * Sockets and collab. They stay unproxied. Turning them on later: Cloudflare proxies WebSockets
   on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and sockets
   needs the same real-IP handling before its per-address limits mean anything.
-* A login challenge (Turnstile, §9: built, switched off) and per-account throttling (MIP-2237,
-  shipped).
+* The Turnstile check (§9, on since 2026-12-06, first switched on 2026-11-29) and per-account
+  throttling (MIP-2237, shipped) are separate from the proxy.
 
 ## 7. Rollback (one minute, no deploy)
 
@@ -166,9 +161,8 @@ fingerprinted).
 
 A Cloudflare Turnstile check sits just above the button on sign-up, sign-in and "Forgot password?".
 The web app shows it, and the API verifies it (`origin/services/turnstile.py`) before any password is
-checked. **Ken switched it on on 2026-11-29.** It does not need the proxy above, and the proxy does not need it.
-Google and GitHub sign-in, the demo, the code step of two-factor and the reset link's "new password"
-form have no check.
+checked. **On since 2026-12-06 (first switched on 2026-11-29).** It does not need the proxy above, and the proxy does not need it.
+The check covers those three forms.
 
 | Variable | Service | What it does |
 | --- | --- | --- |
@@ -197,8 +191,8 @@ is in [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
 **Switch off:** unset `TURNSTILE_ENFORCE` (the API stops asking at once). Remove the site key and
 rebuild the frontend only if the widget itself is the problem.
 
-**If Cloudflare is down.** The API lets the request through and logs `turnstile.unreachable` when it
-cannot get an answer (and `turnstile.misconfigured` when the secret is wrong). A browser that cannot
+**If Cloudflare is down.** Watch the log for `turnstile.unreachable` and
+`turnstile.misconfigured` (residual risk accepted; detail in Genos). A browser that cannot
 load the widget at all sends no token and **is refused**: switch `TURNSTILE_ENFORCE` off. Neither log
 line carries the token or an address.
 

@@ -86,8 +86,8 @@ since 2026-11-07: `get_item_line`, `get_timeline`, `list_my_unread`, `get_progre
    or an operator). The account's plan is set by an operator
    (`python manage.py feature_access set-tier --email ... --tier pro`; tiers are core, pro, max; see
    [`SUBSCRIPTION_TIERS.md`](SUBSCRIPTION_TIERS.md)), not bought. Its email is
-   verified, it signs in with a password (not Google), and it has no second factor
-   (Genos has no 2FA yet, [`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)).
+   verified, it signs in with a password (not Google), and leave two-step
+   verification off for this account ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)).
 5. Run all eight cases in section 6 yourself, through a ChatGPT custom MCP server
    connected to the reviewer account, and fix the data or the wording until they hold.
    OpenAI asks for each case to be run before submitting. Do the last negative case

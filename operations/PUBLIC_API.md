@@ -147,9 +147,9 @@ Omitting it, or sending `null`, means **90 days**; there is no "never",
 and a boolean is a 400 rather than being read as `1`. (Until MIP-718 a
 key defaulted to never expiring and could be set to last ten years, so
 the keys that leak, the ones pasted into a CI config and forgotten,
-were exactly the ones that never stopped working.) Keys made before that
-change still carry `expires_at = null` and stay valid until revoked.
-Settings → Developer labels them "Never expires — replace it".
+were exactly the ones that never stopped working.) Replace any key that
+Settings → Developer labels "Never expires — replace it" (made before that
+change).
 
 The response carries `key` **once**. Only a SHA-256 hash is stored, so
 there is no recovery path; a lost key is re-created, not retrieved.
@@ -239,12 +239,10 @@ every new model field silently join this contract.
 Per key rather than per user, so one noisy integration cannot spend
 another's budget — and revoking a key frees it. Over the limit is `429`.
 
-> **With Redis down it counts in this process** (MIP-2266). Before, a Redis
-> outage meant _unlimited_. Now each worker counts the key's requests itself
-> against the same rate and answers `429` past it, and logs
-> `throttle.cache_unavailable ... action=count_in_process|refuse`. The count is
-> per worker, so it can only under-count (N workers allow up to N times the
-> rate): a safety net during an outage, not a precise limit. The MCP endpoint's
+> **With Redis down it counts in this process** (MIP-2266): each worker counts
+> the key's requests itself, answers `429` past the rate, and logs
+> `throttle.cache_unavailable ... action=count_in_process|refuse`. It is a
+> safety net during an outage, not a precise limit. The MCP endpoint's
 > own plan limits (calls per minute and per day, keys and connected apps per
 > person) are separate and are switched by `MCP_TIER_LIMITS_MODE`
 > (`off` | `shadow` | `enforce`; shadow only logs `mcp.tier_would_limit`).

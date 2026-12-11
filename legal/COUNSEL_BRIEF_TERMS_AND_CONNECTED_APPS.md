@@ -152,8 +152,8 @@ if you want it, the clause in section 4 rewritten.
   owner can read the connection rows of that team** (Ken: intended). Separately, a team's
   owner **and editors** see which apps their members connected, with the member's name (no
   IP address), and can end an app's access to their team; **only the owner also sees the
-  member's email** (since 2026-11-14, api #825; the team's API-keys list, which still shows
-  editors the key owner's email on `main`, is being changed the same way).
+  member's email** (since 2026-11-14, api #825; the team's API-keys list works the same way,
+  checked on `main` 2026-12-11).
 - **Cross-team sharing.** Two teams can agree to connect; the host team's owner or an
   editor can then offer a group chat, a project or a private team note folder to the other
   team, whose owner or editor accepts it for specific people, as viewers or editors up to a
@@ -336,7 +336,7 @@ member connects. Questions:
 | --- | --- |
 | Operator name, court, effective date (the 【】 placeholders) | Ken, with counsel's advice on the court |
 | Checkbox at signup, password reset, notice retention, vendor list | **Decided 2026-11-14** (see the decided list above); the wording stays with counsel |
-| Ops steps the shipped code needs: `railway config apply` and the eight variables for `ai-app-notice-prune`; the web notice after a reset; the owner-only API-keys email (in progress); `/terms` and its link | Ken, with the lead session |
+| Ops steps the shipped code needs: `railway config apply` and the eight variables for `ai-app-notice-prune`; the web notice after a reset; `/terms` and its link | Ken, with the lead session |
 | Whether the proposed terms additions (3-4, 5-4, 9-4, 9-5, 第9条の3, 10-3, 13-2 to 13-5, plus 2-4 and wording in 6-3, 8-3, 9-2) go to counsel as they are | Ken |
 | Publishing: terms at `/terms`, footer link, signup link, privacy sections | Claude builds it once counsel has approved the wording |
 

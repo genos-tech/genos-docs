@@ -16,7 +16,7 @@ the fix worked. The monthly evidence snapshot
 | --- | --- | --- | --- | --- |
 | Evidence snapshot read | Monthly | 05 section 4, this folder | 2027-01-05 | Comment on the review task |
 | Access review | Quarterly | 02 section 3 | 2026-12-31 | Comment listing what was removed |
-| Restore drill | Quarterly | 10, 11 | 2027-02-22 (set by policy 10; the first drill, MIP-2248, is still open) | Drill record from `operations/RESTORE_DRILL_CHECKLIST.md` |
+| Restore drill | Quarterly | 10, 11 | 2027-02-22 (set by policy 10; the first drill, MIP-2248, passed 2026-12-11) | Drill record from `operations/RESTORE_DRILL_CHECKLIST.md` |
 | Alert test | Quarterly | 05 section 4 | 2027-01-15 | Comment with the alert's time |
 | Break-glass check | Quarterly | `BUSINESS_CONTINUITY.md` section 4 | 2027-03-07 | Comment on the review task, no code or place in it |
 | Risk register review | Quarterly while items are open, then yearly | `RISK_REGISTER.md` | 2027-02-28 (set in its header) | Dated comment on the risk-register task |

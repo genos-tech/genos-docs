@@ -2814,13 +2814,7 @@ carry no workspace data, and answering them lets the client finish its
 handshake and *show* the upgrade message — a client refused at
 `initialize` reports a bare connection failure instead.
 
-The check **fails open** (`get_mcp_enabled` defaults to `True`), like
-every capability key except `digest_cadence`. That looks wrong for a
-paid gate until you weigh the two failures: a Pro user whose agent dies
-mid-task during a Redis incident loses work and files a ticket; a Free
-user who briefly reaches MCP costs a few tool calls. `digest_cadence`
-fails closed because its doubtful action — sending an unsolicited email
-— cannot be taken back. Answering a tool call can.
+The behaviour when the plan cannot be read is set by `get_mcp_enabled`.
 
 **May this key write?** — the API key's scope, not the agent tier ladder
 (`tool_tiers.disabled_tools_for_level`), which governs what *Genos's own
@@ -2861,7 +2855,7 @@ message lists the ones that exist.
 
 | Concern | Where |
 | --- | --- |
-| **Rate limit** | `PublicApiThrottle`, 120/min per key, shared with the rest of the public API. Fails **open** on a Redis outage. Requests with no valid credential are limited per address, see "Limits" below. |
+| **Rate limit** | `PublicApiThrottle`, 120/min per key, shared with the rest of the public API. Redis outage: [`PUBLIC_API.md`](PUBLIC_API.md) §4. Requests with no valid credential are limited per address, see "Limits" below. |
 | **Kill switch** | `AGENT_DISABLED_TOOLS` hides and refuses a tool here too — it names registry tools, so switching one off means everywhere, not just in the Genos UI. An MCP-only tool (§8) can be named in it too; the in-app typo check counts it as a real name. |
 | **Cost attribution** | Calls run inside `metered_request(surface="mcp")`, so `search_workspace`'s embedding spend lands on the team's ledger instead of `unattributed`. Filter `AiRequestCost` on `surface="mcp"` to see what an integration costs. |
 | **Spec** | `GET /api/public/v1/openapi.json` documents the route; a test fails if it is added without documenting it. |
@@ -2887,15 +2881,15 @@ declaration and a prompt are unchanged.
   valid caller out). `THROTTLE_MCP_ANONYMOUS`, default **300/min** per address; the 301st gets HTTP **429**
   with `Retry-After` and a JSON-RPC body (`id: null`, `error.data = {"limit_reached": true, "category":
   "mcp_anonymous"}`), without the body being read. The address is the one Railway's proxy wrote
-  (`NUM_PROXIES=1`: the last `X-Forwarded-For` entry), an IPv6 one by its /64. Fails open with Redis down. A
+  (`NUM_PROXIES=1`: the last `X-Forwarded-For` entry), an IPv6 one by its /64. A
   client doing it right makes one refused call, then signs in over OAuth (those endpoints have their own
   limits). The authenticated limit (120/min per credential) is unchanged, and so is its bare
   `{"detail": ...}` 429 body.
 - **How big a result is** (genos-api #903). The `perf.request` line of a `tools/call` ends with
   `tool=<name> result_chars=<n>` (characters of the serialized text content; `bytes=` is the wire size).
   A **shadow cap**, `MCP_RESULT_SHADOW_CAP_CHARS` (default 24,000), logs one
-  `mcp.result_over_shadow_cap tool= result_chars= cap=` line when a result is over it and does nothing else:
-  the caller gets the whole answer. It exists so a real cap can be chosen from what clients are sent. Names
+  `mcp.result_over_shadow_cap tool= result_chars= cap=` line when a result is over it (a log line only;
+  the caps that cut are the `MCP_RESULT_LIMITS` ones below). It exists so a real cap can be chosen from what clients are sent. Names
   and sizes only, never arguments or content.
 - **Text fields** (genos-api #904). A title or name that does not fit its column is refused in words
   before anything is written, naming the field and the limit and saying nothing was changed: `create_task`,
@@ -3008,7 +3002,7 @@ around the shared tool functions), so the in-app agent's results are byte-identi
   `update_note` or `update_task` with `content_text` (the argument that REPLACES the whole body) on that
   item is refused in words, nothing changed ("You have read only part of this note ... Read it
   completely first, or ..."), until they read it completely. The memory is a cache marker per person and
-  item (one hour; `body_paging.remember_read`; `personal`, `team` and `shared` notes are one family); a cache that fails makes no refusal (fail open). Partial
+  item (one hour; `body_paging.remember_read`; `personal`, `team` and `shared` notes are one family). Partial
   edits (`body_append`, `body_prepend`, `body_replace`) and title-only changes are not refused. So a note
   of more than about 20,000 characters cannot be rewritten whole over MCP; a change to part of it is made one
   block at a time with `edit_note_block`, and the refusal says so (MIP-1666: it used to say "a note has no

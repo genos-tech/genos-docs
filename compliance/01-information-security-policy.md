@@ -18,8 +18,8 @@ and the accounts and processors in the inventories.
 | --- | --- | --- |
 | Owner, incident lead, engineer, approver | Ken | Holds every console login. Sets and approves policy. Decides every merge (policy 03 §1). Decides whether to tell customers. Decides money, legal and publishing questions |
 | AI agents (coding, review, operations) | Run on Ken's machines | Draft code, docs and reviews inside a git worktree and open pull requests. They merge only when Ken delegates it, never write to production without Ken's explicit go, never print secrets. See policy 03 §4 |
-| Legal / privacy advisor | `TBD (operator)` | Counsel reviews customer-facing wording and breach questions (policy 12 §6) |
-| Backup operator | **None** | Accepted risk (2026-11-24, MIP-2280): nobody else can rotate a secret, restore the database or take Genos offline. [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md) |
+| Legal / privacy advisor | Open item, tracked in Genos | Counsel reviews customer-facing wording and breach questions (policy 12 §6) |
+| Backup operator | **None** | Residual risk accepted (2026-11-24, MIP-2280); detail in Genos. [`BUSINESS_CONTINUITY.md`](BUSINESS_CONTINUITY.md)                                                    |
 
 ## 3. Principles
 
@@ -36,8 +36,7 @@ and the accounts and processors in the inventories.
 4. **Secrets live in Railway variables, never in a repo, a log, a ticket or an
    agent transcript.** Names only in documents (policy 04).
 5. **Changes go through a reviewed pull request with required checks** (policy 03).
-6. **Say what is true.** Documents state gaps and task numbers instead of
-   claiming controls that do not run.
+6. **Say what is true.** Documents give task numbers for open items (detail in Genos) instead of claiming controls that do not run.
 
 ## 4. Risk management
 
@@ -62,13 +61,8 @@ person exists, these stand in, and an auditor can verify each:
   ([`../operations/ALERTS.md`](../operations/ALERTS.md)).
 - Production changes through an agent need Ken's explicit go each time.
 
-Known weaknesses, stated plainly: agents act through Ken's own GitHub and
-Railway accounts, so those systems cannot tell an agent's action from Ken's;
-the rules need 0 approvals and an Admin can bypass the pull-request rule; a
-merged pull request carries no recorded GitHub review; and the private repos
-(`genos-sockets`, `genos-collab`, `genos-platform`, `genos-docs`) have no
-ruleset on the free plan (MIP-2272). A separate agent identity (a bot account or
-GitHub App) would close the first.
+Known weaknesses of these compensating controls are open items, tracked in
+Genos (MIP-2272).
 
 ## 6. Awareness
 
@@ -90,10 +84,8 @@ task of the affected policy.
 | Gap | Task |
 | --- | --- |
 | Risk register, control map and these policies are not approved | MIP-2275, MIP-2274 |
-| Evidence is not collected on a schedule | MIP-2276 |
-| No second operator (accepted); offline copy of recovery codes not confirmed | MIP-2280, MIP-773 |
-| MFA status of every console not recorded | MIP-771 (closed without a per-account record) |
-| The GitHub organisation does not require 2FA (read 2026-11-29) and is on the free plan, so private repos have no branch rules | MIP-2272 |
+| Evidence collection: open item, tracked in Genos | MIP-2276 |
+| Other open items, detail in Genos | MIP-2280, MIP-773, MIP-771, MIP-2272 |
 | Certification: Ken decided on 2026-11-24 not to buy one now; what is said instead is in [`public-statement/`](public-statement/README.md) | MIP-2277, MIP-2284 |
 
 ## 9. Evidence

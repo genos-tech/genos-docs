@@ -43,7 +43,7 @@ manager):
 
 1. Settings → Security → Passkeys → the lost device's row → **Remove**. It asks
    "Confirm it's you".
-2. Removing a passkey does **not** sign the lost device out. A password reset ends
+2. To sign the lost device out as well, reset the password: that ends
    every session (and every API key and AI-app connection). Google/GitHub
    accounts have no reset: if the device may be in someone's hands, treat it as an
    incident ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.2).
@@ -179,11 +179,8 @@ Do not send the user id, the security event id or any detail of how the check wa
 
 ## 7. Known gaps
 
-- One operator proves identity and runs the command: nobody checks the check
-  (MIP-2248, `compliance/11-business-continuity.md`).
-- The command trusts the OS user for the operator name: your name in `--reason` is the
-  real record.
-- Shell history keeps the address you typed in §3.
-- The command sends the person no email (it only writes the audit row), so §5 is by
-  hand. A notification from the api itself would close the gap where a takeover goes
-  unseen.
+Open items for this runbook are tracked in Genos (MIP-2248). When you run it:
+
+- Put your name in `--reason`: it is the real record of who ran it.
+- Clear the shell history line that holds the address you typed in §3.
+- Tell the person yourself (§5).

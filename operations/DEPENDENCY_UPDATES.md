@@ -44,8 +44,7 @@ Actions minutes (MIP-2655).
 
 1. Nothing merges by itself.
 2. A grouped patch or minor PR with green CI: the master session reviews it,
-   and Ken merges it or tells the session to. In the private repos no check is
-   required (MIP-2272), so read the checks before merging.
+   and Ken merges it or tells the session to. Read the checks before merging.
 3. A major (an Actions major, or a security fix that needs one): Ken decides.
 4. A merge into an app repo's `main` deploys production. Treat it like any
    other release.

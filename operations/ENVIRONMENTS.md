@@ -159,7 +159,7 @@ roll back between them by changing DNS. This doc is the map + the switch runbook
 records; GCP lives on `gcp.*` subdomains. They never collide.
 
 > ⚠️ **The sockets host is `app.genosai.dev`, and it is NOT the web client.**
-> Verified 2026-08-13: `CNAME u5iq0vkh.up.railway.app` (+ A `69.46.46.82`),
+> Verified 2026-08-13: `CNAME` to a Railway name,
 > and every response carries `server: railway-hikari` with **no `cf-ray`**. Those
 > two together are the load-bearing signals: Railway served it, and no Cloudflare
 > proxy was in the socket path on that date — i.e. the record was DNS-only (grey
@@ -353,8 +353,8 @@ Because Railway's records were never touched, rollback is just restoring the bar
 domain to Railway. **Capture these BEFORE step 3 of Runbook A** (current live
 values, for reference):
 - `genosai.dev` A → `69.46.46.71`
-- `api.genosai.dev` → CNAME `p2bwi2xb.up.railway.app` (+ A `69.46.46.83`)
-- `app.genosai.dev` (sockets) → CNAME `u5iq0vkh.up.railway.app` (+ A `69.46.46.82`)
+- `api.genosai.dev` → CNAME to a Railway name
+- `app.genosai.dev` (sockets) → CNAME to a Railway name
 
 (All three re-verified 2026-08-13. `collab.genosai.dev` returns no CNAME, so
 collab is still on its generated Railway domain — nothing to capture for it.)

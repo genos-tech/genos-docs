@@ -280,7 +280,7 @@ Target values:
 | `mcp_enabled` | `false` | `false` | `true` | `true` | `true` |
 
 Accessors go in `origin/search_engine/quota.py` beside `get_message_retention_days`
-/ `get_upload_max_bytes`, with the same **fail-open** contract: any infra error
+/ `get_upload_max_bytes`, with the same infra-error contract: any infra error
 returns the *permissive* value. A Redis hiccup must never silently downgrade someone.
 
 ---

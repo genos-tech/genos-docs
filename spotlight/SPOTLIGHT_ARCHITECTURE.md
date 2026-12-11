@@ -415,10 +415,10 @@ All tools live in [agent/tools/](../backend_django/origin/search_engine/agent/to
 - **Analytics (Phase 15)**: `get_task_throughput_stats`, `get_top_task_closers`, `get_project_activity_ranking`, `get_workload_distribution`, `get_stale_tasks`.
 - **External integrations**: `fetch_pr`, `list_pr_comments`, `list_pr_reviews`, `list_pr_commits`, `list_pr_files` (GitHub via the user's OAuth token); `list_calendars`, `list_calendar_events` (Google Calendar; and, while `AGENT_PARITY_TOOLS` is on (the default since 2026-11-15), `get_calendar_event`, with an `account` on every calendar tool: MIP-1059). Both gated by `UserFeatureAccess` + OAuth presence checks.
 - **`search_web`** — Tavily (gated by `RAG_WEB_SEARCH_ENABLED` + feature access). It is the one read tool whose argument leaves Genos, so before a query goes out the controller checks it against what the run has already retrieved (`agent/egress.py`, MIP-723). A query is refused, as a tool error telling the model to rephrase in general terms, when:
-  - it lifts an 8-word run (or a 16-character CJK run) from a tool result or an earlier answer that the user didn't type; or
-  - it carries an email address, a URL, or a long digit or hex run that the user didn't type.
+  - it repeats text from a tool result or an earlier answer that the user didn't type; or
+  - it carries an email address, a URL, or a long id that the user didn't type.
 
-  Text from earlier web results doesn't count, because it is public already. This catches the verbatim leak an injection asks for, not a paraphrase. Prompt rule 5 and the tool's description are the other two layers. Web results come back fenced in `<web_content>`, which the prompt treats as less trusted than `<workspace_content>`: anyone can write a web page.
+  Text from earlier web results doesn't count, because it is public already. Prompt rule 5 and the tool's description are the other two layers. Web results come back fenced in `<web_content>`, which the prompt treats as less trusted than `<workspace_content>`: anyone can write a web page.
 
 ### Write tools (require approval)
 

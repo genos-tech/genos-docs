@@ -14,8 +14,8 @@ front of `genosai.dev` and `api.genosai.dev`; sockets and collab stay
 unproxied until WebSockets are tested.** The exact dashboard steps, rule
 list, checks and rollback are in
 [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md); the api reads the
-real client address through `RealClientIPMiddleware`. The table below says
-"Off" until Ken flips a host; update it then. TLS mode must be **Full
+real client address through `RealClientIPMiddleware`. Proxy state per host is
+kept in Genos. TLS mode must be **Full
 (strict)** (§4).
 
 ## The hosts
@@ -25,11 +25,11 @@ checked 2026-08-13; re-check before relying on them):
 
 | Host | Serves | Record | Cloudflare proxy |
 | --- | --- | --- | --- |
-| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | **Off** on 2026-11-01: no `cf-ray`; `server: railway-hikari` |
-| `api.genosai.dev` | backend-django | CNAME `p2bwi2xb.up.railway.app` | **Off** on 2026-11-01: no `cf-ray` |
-| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME `u5iq0vkh.up.railway.app` | **Off** (grey) on 2026-08-13: no `cf-ray` |
+| `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | See Genos |
+| `api.genosai.dev` | backend-django | CNAME to a Railway name | See Genos |
+| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | See Genos |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
-| `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | Unknown | Unknown |
+| `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | See Genos | See Genos |
 
 The `gcp.*` records are a GCP environment that isn't used.
 
@@ -59,7 +59,7 @@ proxy on is terminated by Cloudflare, so its **SSL/TLS → Edge Certificates →
 Minimum TLS Version** setting applies there. Set it to 1.2, and leave **TLS
 1.3** on.
 
-Check each host from a laptop (read-only). Parse the handshake summary
+Checked 2026-11-01: 1.0 and 1.1 refused. To re-check each host from a laptop (read-only). Parse the handshake summary
 line, `New, <protocol>, Cipher is <cipher>`, and check that `openssl` runs at
 all. Two earlier versions of this loop were wrong: grepping for a `Protocol :`
 line reports a **refused** handshake as accepted on OpenSSL 3, and an
@@ -92,7 +92,7 @@ Check the current state with `curl -sI https://<host>/ | grep -i cf-ray`. A
 | --- | --- | --- |
 | `genosai.dev` | **Proxy on** | Static files. Cloudflare's cache, DDoS absorption and WAF all fit, and nothing here holds a long connection. |
 | `api.genosai.dev` | **Proxy on**, with the exceptions below | The surface worth a WAF. Watch three things: (a) Cloudflare's 100 MB request-body limit on Free/Pro, which is **below** the api's 200 MiB absolute upload ceiling (`origin/views/utils/upload_limits.py`), so a tier allowed more than 100 MB would get Cloudflare's 413 instead of the api's own answer; (b) the Stripe, Resend and GitHub webhook paths, which must not get a challenge page (skip the managed challenge for `/api/v2/billing/stripe/webhook/` and the other webhook URLs); (c) `/api/public/v1/mcp`, which agents call with no browser, so no bot challenge there either. |
-| `app.genosai.dev` (sockets) | **Proxy on is fine; off is today's state** | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. If it is turned on, re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and expect `cf-ray` in the answers. |
+| `app.genosai.dev` (sockets) | **Proxy on is fine** | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. If it is turned on, re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and expect `cf-ray` in the answers. |
 | collab | Leave on the Railway domain, or give it `collab.genosai.dev` with proxy on | Same WebSocket terms as sockets. A custom domain means a frontend rebuild (`VITE_COLLAB_URL`). |
 
 ### 3. WAF rules, if a host is proxied

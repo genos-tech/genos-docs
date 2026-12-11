@@ -4,21 +4,18 @@ Decision D8 of MIP-2200 (Ken, 2026-11-24): one vendor, **Better Stack**, for
 the external log archive and the public status page. Task MIP-2261. One
 account, one MFA login.
 
-Why: Railway's log retention is undocumented (`THREAT_MODEL.md` §4.5) and its
-logs live in the account an attacker would take over. A second copy in another
-vendor's account, kept 90 days, answers both. A status page is what customers
-expect during an incident, and `INCIDENT_RESPONSE.md` §6 had none.
+Why: a second copy of the logs in another vendor's account, kept 90 days, and a
+status page, which customers expect during an incident.
 
 **Code state.** genos-api ships its own already-redacted log lines to Better
 Stack when two variables are set (`apis/log_shipping.py`). With either unset
-nothing is attached and nothing is sent. genos-sockets and genos-collab do not ship yet (a
-follow-up task, see §5).
+nothing is attached and nothing is sent. This covers genos-api; see §5.
 
 **Where this stands (2026-12-11, MIP-2296).** **Better Stack is not used.** Ken does
 not want a paid plan for now. The same day he set it up, he deleted everything there
 (log source, monitors, status page) and cancelled the plan, and both variables were
-removed from `backend-django`. So there is no second copy of the logs and no public
-status page. genos-frontend's `uptime` probe still checks the four services (§4).
+removed from `backend-django`. A second log copy and a public status page are open
+items, tracked in Genos (MIP-2296). genos-frontend's `uptime` probe still checks the four services (§4).
 To start again, follow the steps below and declare both names in genos-platform's
 `.railway/railway.ts` with `preserve()`.
 
@@ -103,14 +100,10 @@ The app keeps logging to Railway as before.
 
 ## 3. Tamper resistance, honestly
 
-Better Stack holds the copy under a different login, so taking over Railway
-does not give the attacker the archive. An attacker who also takes over the
-Better Stack account can delete it, so: MFA on, one member only, recovery codes
-offline, and no API token for Better Stack kept on Railway or on a laptop (the
-source token can only write). The service does not offer an immutable (WORM)
-store on the small plans. If an auditor asks for one, that is a plan question,
-not a code one; say "retained 90 days in a separate account with MFA, write-only
-token" and do not claim immutability.
+Better Stack holds the copy under a different login. Keep that account to: MFA on,
+one member only, recovery codes offline, and no API token for Better Stack kept on
+Railway or on a laptop (the source token can only write). Do not claim immutability;
+say "retained 90 days in a separate account with MFA, write-only token".
 
 ## 4. Status page: what to monitor and show
 
@@ -150,9 +143,4 @@ Page rules:
 
 ## 5. Not done yet (tracked)
 
-- genos-sockets and genos-collab do not ship their logs (the Python handler
-  does not fit collab; Node needs its own small shipper). Task filed under
-  MIP-2258.
-- The Better Stack account, monitors and page are Ken's to create. No monitor
-  exists until then, so `THREAT_MODEL.md` §10 keeps the status-page gap open
-  until step 4 here is done.
+Open items are tracked in Genos (MIP-2258, MIP-2261).

@@ -1,13 +1,12 @@
 # Railway security attestation: the request, and what to do with the answer
 
 Written 2026-11-24 for MIP-2245 (milestone MIP-2200, decision D9, approved by Ken 2026-11-24).
-**Ken sends the request** (it needs his Railway login and speaks for the company). Nothing here has been sent.
+**Ken sends the request** (it needs his Railway login and speaks for the company). Send status is kept in Genos (MIP-2245).
 
 ## 1. Why
 
-Customer content (messages, tasks, notes, AI history, Yjs documents) is plaintext
-in Postgres and on the media volume, and relies on Railway's disk and backup
-encryption. Until 2026-11-24 the only evidence was a forum answer
+Customer content (messages, tasks, notes, AI history, Yjs documents) relies on
+Railway's disk and backup encryption. Until 2026-11-24 the only evidence was a forum answer
 (MIP-756). Every certification (SOC 2, ISO 27001) and buyer questionnaire asks
 for it, and our controls will rely on Railway as a subprocessor.
 

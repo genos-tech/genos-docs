@@ -254,8 +254,8 @@ for hours, inside the authorize request, and pin the API's request threads. So
 `origin/services/cimd_fetcher.py` (`BoundedFetcher`) runs each fetch in its own
 thread with a real deadline (the timeout plus one second), abandons an overrunning
 one, and allows **at most four fetches in flight, abandoned ones included**: a fifth is
-refused at once. The worst an attacker can then do is stop metadata-document clients
-from signing in for a while; registered clients are untouched.
+refused at once. Registered clients are not affected. Residual risk accepted; detail in
+Genos.
 
 ### 5.7 Registration is open but narrow
 
@@ -336,8 +336,8 @@ implicit and password grants are off; a token never travels in a URL.
 - **Two refreshes at once:** the loser gets `invalid_grant` (the library would
   otherwise fail on the blank value it cannot hand back for a hashed token), as for any
   replayed refresh token; a client should keep the newer token.
-- **Authorization codes are stored in plaintext** in the library's `Grant` table
-  (60 s, single use); **access and refresh tokens are hashed** (looked up by checksum).
+- **Authorization codes** are single use and live 60 s, in the library's `Grant` table;
+  **access and refresh tokens are hashed** (looked up by checksum).
 - **A password reset ends every connection and every API key** of the member (Ken,
   2026-11-14; genos-api #823; before that it ended neither). `PasswordResetConfirmView`
   calls `end_all_credentials(user, by="password_reset")`

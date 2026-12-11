@@ -39,7 +39,7 @@ realistic threat list:
 | Threat | Still exposed under per-tenant keys? | Why |
 | --- | --- | --- |
 | Compromised app server (RCE, a bug in an endpoint) | **Yes** | The app holds the key material and decrypts for every tenant it serves. |
-| Search index | **Yes** | OpenSearch needs plaintext (`search_text`, snippets, BM25 and ICU/kuromoji analyzers, `origin/search_engine/index_config.py`). One shared index, one `genos_app` login (SECRETS_INVENTORY). |
+| Search index | **Yes** | OpenSearch needs plaintext (`search_text`, snippets, BM25 and ICU/kuromoji analyzers, `origin/search_engine/index_config.py`). See SECRETS_INVENTORY for the index login. |
 | LLM providers and MCP clients | **Yes** | Agent and Spotlight send decrypted content to OpenAI, Gemini or Claude; embeddings are derived from content and sent to the embedding provider. Revoking a key cannot recall what was sent. |
 | Logs | Partly | Redaction exists (`apis/log_redaction.py`, `genos-collab/logRedaction.js`) but it is pattern-based, not a key control. |
 | Redis | **Yes** | `origin/services/task_cache.py` stores the serialized project task list (up to ~1 MB of JSON) for 5 minutes. |

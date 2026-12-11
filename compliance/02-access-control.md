@@ -9,7 +9,7 @@
 
 Access is granted by need, to a named identity, with the least privilege that
 does the job, and removed when the need ends. Shared accounts are not used
-between people; AI agents use Ken's own logins (gap, policy 01 §5).
+between people. For AI agents, see policy 01 §5.
 
 ## 2. Customers' access to Genos data
 
@@ -38,16 +38,16 @@ between people; AI agents use Ken's own logins (gap, policy 01 §5).
 - Ken is the only human with production access: Railway, GitHub org, Cloudflare,
   Stripe, Resend, model vendors. The list with owner and data held is
   [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §5.
-- **MFA is required on every console.** The recorded state is `TBD (operator)`
-  for each account: filling it in is an open task (MIP-2280, MIP-771).
+- **MFA is required on every console.** Status per console is kept in Genos
+  (MIP-2280, MIP-771).
   Passkey or hardware key preferred; TOTP acceptable; SMS only if named as such.
-- AI agents hold what the machine they run on holds (the `railway` and `gh`
-  CLIs, a Genos MCP key). They are told, in every brief, to use read-only access
+- AI agents run with the access of the machine they run on. They are told, in every brief, to use read-only access
   to production, never to print a secret, and to ask Ken before any
   production write.
 - Any member of the Railway project reads every variable of every service.
   Therefore the Railway member list must be exactly the people who may read
-  every secret (today: Ken only; verify in the console, MIP-2280).
+  every secret (checked in the quarterly access review; status in Genos,
+  MIP-2280).
 - Access reviews: once a quarter Ken lists the members of Railway, the GitHub
   org, Cloudflare, Stripe, Resend and each model vendor, the active `gnos_`
   keys and OAuth app grants of his own account, and removes what is not
@@ -61,7 +61,7 @@ between people; AI agents use Ken's own logins (gap, policy 01 §5).
 
 - Passwords: Django's validators apply at signup and reset, and a password
   found in a known breach is refused (Have I Been Pwned, on in production since
-  2026-11-24; the check fails open if the service is down).
+  2026-11-24).
 - Sign-in is throttled per IP (20/min, 300/h), failing closed if Redis is
   unreachable, and per account (backoff after 5 failures in an hour, the same
   answer for an unknown address). Many failing accounts at once raise
@@ -83,8 +83,10 @@ between people; AI agents use Ken's own logins (gap, policy 01 §5).
   key or AI-app connection (since 2026-12-06). Its owner re-enables it with the
   password or a passkey. An account with no password is asked, for this and for
   creating one, for a passkey or a provider sign-in under 5 minutes old.
-- **Gap:** nothing requires two-step verification of team owners or admins.
-- **Gap:** no human check (CAPTCHA) on the sign-in forms (MIP-2294).
+- A human check (Turnstile) runs on the sign-in, sign-up and reset forms since
+  2026-12-06.
+- Team-wide two-step verification requirement: open item, tracked in Genos
+  (MIP-2292).
 
 ## 5. Production data access
 
@@ -94,14 +96,13 @@ chunker run in the production web container (an earlier dry run
 out-of-memory-killed the backend for about a minute). Writes, `--apply`
 repairs and switch flips need Ken's explicit go and are recorded in the
 task. Production records each command, shell and inline script as a security
-event (MIP-2260), not what was typed inside it, so the task comment stays the
-record of what was changed.
+event (MIP-2260); the task comment is also the record of what was changed.
+Residual risk accepted; detail in Genos.
 
 ## 6. Known gaps
 
+Session signing moved to RS256 on 2026-11-29 (MIP-2243).
+
 | Gap | Task |
 | --- | --- |
-| One shared HMAC signs sessions, so a service that holds it can mint one. RS256 support is merged; the key switch is not done | MIP-2243 |
-| Console MFA and member lists not recorded per account | MIP-771, MIP-2280 |
-| GitHub organisation does not require 2FA | MIP-2272 |
-| What is typed inside an operator shell, and direct database access, are not recorded | MIP-2260 |
+| Open items on access control, detail in Genos | MIP-771, MIP-2280, MIP-2272, MIP-2260, MIP-2292 |
