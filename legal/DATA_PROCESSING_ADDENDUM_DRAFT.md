@@ -43,3 +43,54 @@ make, so it is kept here.
 
 - PostHog project region (US or EU) and host.
 - DPA status with Google, Stripe, Resend, OpenAI and Railway: kept in Genos (MIP-2246).
+
+## Cloudflare as a proxy (since 2026-12-11): facts, draft wording, questions
+
+Draft for Ken, then counsel. Nothing here is approved. Tracked in MIP-3087.
+
+### Facts and sources
+
+Pages marked "read 2026-12-11" were read on that day; vendor pages change.
+
+| Fact | Source |
+| --- | --- |
+| `genosai.dev` and `api.genosai.dev` go through the Cloudflare proxy (free plan). `app.genosai.dev` (real-time) and collab do not | [runbook](../operations/CLOUDFLARE_EDGE_RUNBOOK.md) "Live since 2026-12-11"; `cf-ray` seen on both proxied hosts on 2026-12-11 |
+| Cloudflare therefore handles the client IP address and the content of requests and responses on those two hosts, decrypted at its edge | [register](../operations/SUBPROCESSORS.md) Cloudflare row; [EDGE_TLS_POLICY](../operations/EDGE_TLS_POLICY.md) §2 |
+| Agreement: Cloudflare's Customer DPA, v6.4, effective 2026-04-03; "forms part of the Main Agreement", which includes the Self-Serve Subscription Agreement | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/), read 2026-12-11 |
+| The Self-Serve Subscription Agreement (updated 2025-09-12) §6.1 incorporates the DPA for Customer Content that includes personal data of **European data subjects** (EU, UK, Swiss law) and CCPA "personal information". That clause does not name Japan's APPI | [terms](https://www.cloudflare.com/terms/) §6.1, read 2026-12-11 |
+| Roles: Cloudflare is a processor for the content passing through and for customer logs; it says it is a controller for other personal information it collects | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §2.3; [privacy policy](https://www.cloudflare.com/privacypolicy/) (effective 2025-11-04) §6 |
+| Cloudflare keeps rights in "Network Data" it derives from traffic and may use it to provide, maintain, develop and improve its services | [terms](https://www.cloudflare.com/terms/) §2.5, read 2026-12-11 |
+| Where: Cloudflare's network, not limited to one country. It says it primarily stores information in the United States and the EEA. Data localization is an Enterprise add-on. Requests from Japan were answered at its Tokyo location on 2026-12-11 | [privacy policy](https://www.cloudflare.com/privacypolicy/) §7; [data localization](https://developers.cloudflare.com/data-localization/); `cf-ray` suffix `NRT` |
+| Transfers: EU-U.S. Data Privacy Framework and standard contractual clauses; certified to the Global CBPR and PRP systems | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §3.2, §6; [privacy policy](https://www.cloudflare.com/privacypolicy/) §7 |
+| Retention: no period stated for end-user traffic logs. DPA: personal data deleted or returned on termination, at the customer's choice | [privacy policy](https://www.cloudflare.com/privacypolicy/) §11; [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §3.1 |
+| Cloudflare's own sub-processors: 30 days' notice of a new one, 10 days to object | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) §4.4; [list](https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/) |
+| Responses carry `report-to` / `nel` headers, so a browser reports **failed** requests to `a.nel.cloudflare.com` (`success_fraction` 0). Cloudflare says it does not log the client IP in that pipeline | response headers seen 2026-12-11; [Network Error Logging](https://developers.cloudflare.com/network-error-logging/) |
+| No cookie was set by the home page or one API path when requested on 2026-12-11. Bot Fight Mode is off | response headers; runbook "Live since 2026-12-11"; [Cloudflare cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/) |
+
+Not checked: the Cloudflare dashboard (account agreement, log and NEL settings), and cookies
+after a rule has challenged or blocked a visitor.
+
+### Subprocessor list: what changes
+
+No row is added or removed on `/subprocessors` or the privacy page: both are built from one
+table that already has a Cloudflare row for Turnstile. That row gains the proxy sentences
+below. The region column stays "not stated".
+
+### Draft public wording (added after the approved Turnstile sentence, which is unchanged)
+
+> We also use Cloudflare to deliver and protect the Genos web app and API. Requests between your
+> browser or connected app and Genos pass through Cloudflare's network, so Cloudflare processes
+> technical information, such as your IP address and browser details, and the content you send
+> and receive (messages, tasks, notes, files and similar).
+
+> また、本サービスのウェブアプリと API の配信と保護にも Cloudflare を利用しています。お使いのブラウザや接続したアプリと本サービスとの間の通信は Cloudflare のネットワークを経由するため、IP アドレスやブラウザの情報などの技術的な情報と、送受信する内容（メッセージ、タスク、ノート、ファイルなど）が Cloudflare で処理されます。
+
+### Questions for counsel
+
+1. Is the wording enough for the privacy policy, in both languages (Japanese operative)?
+2. The self-serve incorporation clause names European and Californian data. Is the DPA enough for
+   users in Japan under APPI (entrustment, and transfer to a foreign third party, Article 28), or
+   is a further agreement or notice needed?
+3. Must the policy name the countries, given a global network?
+4. Must Cloudflare's own use of Network Data, or browser error reports to Cloudflare, be stated?
+5. What should Genos's own DPA say about Cloudflare as a sub-processor (notice and objection)?
