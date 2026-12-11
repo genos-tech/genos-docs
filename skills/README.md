@@ -77,7 +77,7 @@ has it and is skipped.
 | Skill | Does | Writes |
 | --- | --- | --- |
 | `/genos-product:status-report` | Report from the data: decisions needed, what changed, risks | A note, after a yes |
-| `/genos-product:write-spec` | Goal, why, acceptance criteria a stranger can check, out of scope, open questions | A spec note, the task body, a comment, after a yes |
+| `/genos-product:write-spec` | Goal, why, acceptance criteria a stranger can check, out of scope, open questions | A spec note, the task body, a comment (a yes only to change existing work or involve others) |
 | `/genos-product:release-notes` | Notes from what really closed and merged in a milestone | A note, after a yes |
 | `/genos-product:reprioritize` | A proposal with a reason per task, checked against blockers and workload | Priorities in one call, after a yes |
 
@@ -101,10 +101,10 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-marketing:campaign-plan` | A campaign milestone with content tasks, owners and dates counted back from the launch | A milestone, tasks, a note, after a yes |
+| `/genos-marketing:campaign-plan` | A campaign milestone with content tasks, owners and dates counted back from the launch | A milestone, tasks, a note (no yes needed for your own new work) |
 | `/genos-marketing:content-week` | What publishes this week, what waits for approval, what will miss its date | Nothing |
-| `/genos-marketing:launch-checklist` | A checklist task under the launch milestone, each approval a task that blocks it | Tasks and blockers, after a yes |
-| `/genos-marketing:campaign-recap` | Results note: your numbers against the goal, what to repeat and change | A note, after a yes |
+| `/genos-marketing:launch-checklist` | A checklist task under the launch milestone, each approval a task that blocks it | Tasks and blockers (a yes only to assign people or change existing tasks) |
+| `/genos-marketing:campaign-recap` | Results note: your numbers against the goal, what to repeat and change | A note (no yes needed for your own new work) |
 
 ### Plugin `genos-support`: customer support
 
@@ -118,16 +118,16 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-research:experiment-log` | Findings note: question, data, method, your numbers, conclusion, how to reproduce; null results count | A note and a comment, after a yes |
-| `/genos-research:literature-review` | A note per source you give and one synthesis note; never invents a citation | Notes, after a yes |
-| `/genos-research:study-plan` | A study as a milestone: protocol, steps in order, blockers, estimated dates | A milestone, tasks, a note, after a yes |
+| `/genos-research:experiment-log` | Findings note: question, data, method, your numbers, conclusion, how to reproduce; null results count | A note and a comment (no yes needed for your own new work) |
+| `/genos-research:literature-review` | A note per source you give and one synthesis note; never invents a citation | Notes, optionally a comment (a yes only to change an existing note or involve others) |
+| `/genos-research:study-plan` | A study as a milestone: protocol, steps in order, blockers, estimated dates | A milestone, tasks, a note (no yes needed for your own new work) |
 | `/genos-research:research-update` | The weekly update from closed tasks and findings notes | A note, after a yes |
 
 ### Plugin `genos-teaching`: teachers
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-teaching:course-plan` | A milestone per unit, a dated task per lesson, counted from the first day of term | Milestones and tasks, after a yes |
+| `/genos-teaching:course-plan` | A milestone per unit, a dated task per lesson, counted from the first day of term | Milestones and tasks (no yes needed for your own new work) |
 | `/genos-teaching:lesson-prep` | The week's lessons, the materials still to make, class times from the calendar | To-dos, after a yes |
 | `/genos-teaching:grading-tracker` | One task per assignment batch with counts and a checklist, no student names | One task or a count update, after a yes |
 
@@ -135,9 +135,9 @@ has it and is skipped.
 
 | Skill | Does | Writes |
 | --- | --- | --- |
-| `/genos-student:assignment-plan` | An assignment broken into dated steps counted back from the due date | Tasks, or dated to-dos if you have no project, after a yes |
+| `/genos-student:assignment-plan` | An assignment broken into dated steps counted back from the due date | Tasks, or dated to-dos if you have no project (no yes needed for your own new work) |
 | `/genos-student:study-week` | Deadlines, classes and to-dos of the next seven days; the heaviest day | Nothing |
-| `/genos-student:exam-prep` | A revision plan by topic, with dated sessions and a topic note | A milestone, tasks and a note, or to-dos, after a yes |
+| `/genos-student:exam-prep` | A revision plan by topic, with dated sessions and a topic note | A milestone, tasks and a note, or to-dos (no yes needed for your own new work) |
 
 ### Plugin `genos-founder`: founders and small teams
 
@@ -145,7 +145,7 @@ has it and is skipped.
 | --- | --- | --- |
 | `/genos-founder:weekly-priorities` | Five priorities with the reason for each, blockers, load as counts | A note, after a yes |
 | `/genos-founder:investor-update` | A draft update from what shipped plus your figures; never sent | A draft note, after a yes |
-| `/genos-founder:feedback-to-tasks` | Customer feedback grouped into requests, one task per new request | Tasks and comments, after a yes |
+| `/genos-founder:feedback-to-tasks` | Customer feedback grouped into requests, one task per new request | Tasks (no yes needed), comments on tracked tasks after a yes |
 
 The pull request steps use `get_pr` and `list_pr_reviews` (the `github` address, or the full address) and `gh` for
 checks; a skill without them says so and uses `gh`, or reports the state as unknown. Replying to and resolving
