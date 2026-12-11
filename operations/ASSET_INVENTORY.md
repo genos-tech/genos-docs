@@ -85,7 +85,6 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 | `www.genosai.dev` | Nothing the app knows about | See Genos | See Genos | same |
 | `backend-collab-production.up.railway.app` | `backend-collab` | Railway's own domain | n/a | Railway |
 | Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev`, DKIM `resend._domainkey` and a DMARC record ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)). Added and checked by DNS lookup 2026-12-11 (MIP-2686). Remaining DNS policy items: tracked in Genos | n/a | same |
-| `gcp.*` records | A GCP environment that does not exist | See Genos | n/a | n/a |
 
 Registrar lock and registrar account protection: open item, tracked in Genos.
 The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
@@ -102,7 +101,7 @@ The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
 | OpenSearch | Ken | Search index of tenant content | **High** (tenant content) | TLS on HTTP and transport; auth required (MIP-721). Certificates expire: see `ALERTS.md`, *Certificate expiring* | No |
 | Media volume | Ken | User uploads | **High** | Railway states AES-256 at rest (2026-11-24, see Postgres row) | Through the api only, per-file ACL |
 | Railway logs | Ken | Request and error lines, redacted (MIP-622) | Medium | Railway's | Project members |
-| Google Cloud Storage buckets (paused project) | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM. Open item, tracked in Genos. |
+| Google Cloud Storage buckets | Ken | The `ai-cost-reports` bucket (cost dashboards, totals only since MIP-1791: no user ids; pages written before that carried per-user spend and are purged by a lifecycle rule; 400-day retention); a leftover `<project>-media` bucket from the destroyed stack that [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md) §8.1 says to delete | Low to Medium | Google's | Per bucket IAM. Open item, tracked in Genos. |
 | Off-Railway backup | Ken | Open item, tracked in Genos (MIP-773). | n/a | n/a | n/a |
 | Operator laptop | Ken | Genos MCP key, shell history, Railway and GitHub CLI logins | Medium to High | Open item, tracked in Genos. | n/a |
 

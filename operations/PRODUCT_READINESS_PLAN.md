@@ -953,7 +953,7 @@ next item:
 - ~~The agent eval quality gate has been **inert** since the GCP env was
   torn down~~ — **RESTORED 2026-08-01** (api #238 split the gate onto
   `RUN_AGENT_EVALS`; WIF pool undeleted; AR repo + opensearch image
-  rebuilt per [`ENVIRONMENTS.md`](./ENVIRONMENTS.md) §CI; proven
+  rebuilt (see [`ENVIRONMENTS.md`](./ENVIRONMENTS.md)); proven
   end-to-end on api #235's gate run). Kept for the two-causes lesson:
   turning off GCP _hosting_ also turned off GCP-backed _evals_ because
   one variable gated both, and the WIF pool died with the env because

@@ -19,7 +19,7 @@ those two hosts since 2026-12-11**, with TLS mode **Full** (§4).
 
 ## The hosts
 
-From the records in [`ENVIRONMENTS.md`](ENVIRONMENTS.md) Runbook B (last
+From the records in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) (last
 checked 2026-08-13; re-check before relying on them; the proxy column is as of
 2026-12-11):
 
@@ -30,8 +30,6 @@ checked 2026-08-13; re-check before relying on them; the proxy column is as of
 | `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | Off (DNS only) |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
 | `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | See Genos | See Genos |
-
-The `gcp.*` records are a GCP environment that isn't used.
 
 ## Decided in code (MIP-621)
 
