@@ -57,7 +57,7 @@ checks would move over unchanged.
 
 Security alert mails are to trigger a sound rule on the operator's phone
 (decided 2026-11-29, MIP-2637). The rule lives on the phone, not in code, and
-a test of it with the phone locked is not recorded yet.
+it was tested on 2026-12-11: a test alert was heard.
 
 ### One incident, one message
 

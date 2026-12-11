@@ -70,7 +70,7 @@
 | A.5.22 Monitoring and review of supplier services | Yes | Planned | Yearly vendor review and at every new vendor | `compliance/07` | No completed review recorded; the register was refreshed 2026-11-29 ([MIP-2276]) |
 | A.5.23 Information security for cloud services | Yes | Partly | Railway is the only host; Google only for model calls and cost-report storage | `compliance/07`, `operations/RAILWAY_ATTESTATION_REQUEST.md` | Railway's SOC 2 report not requested or read ([MIP-2284]) |
 | A.5.24 Incident management planning | Yes | Partly | Runbook with roles, steps and contacts; one paper tabletop 2026-11-29 | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)), `compliance/12` | Owner walk-through not done ([MIP-2262]) |
-| A.5.25 Assessment and decision on events | Yes | Partly | Severity table; `SecurityEvent` log and alert emails | `compliance/12` §3, `operations/ALERTS.md` | Alerts on reading under the plan limits are operator-only and not yet tuned ([MIP-2652]); alerts are email only ([MIP-2637]) |
+| A.5.25 Assessment and decision on events | Yes | Partly | Severity table; `SecurityEvent` log and alert emails | `compliance/12` §3, `operations/ALERTS.md` | Alerts on reading under the plan limits are operator-only and not yet tuned ([MIP-2652]); alerts are email only |
 | A.5.26 Response to incidents | Yes | Partly | Runbook steps and two playbooks; `operator_cutoff` for a user, API keys or connected apps, audited | `api:origin/management/commands/operator_cutoff.py` | No notice sender for a breach ([MIP-2641]) |
 | A.5.27 Learning from incidents | Yes | Planned | A post-incident record and a policy review after each incident | `compliance/12` §5, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | No incident or completed exercise to learn from yet ([MIP-2262]) |
 | A.5.28 Collection of evidence | Yes | Partly | Append-only `SecurityEvent`; redacted logs; runbook says to export before changing; `operator_access_report` gives ids and counts of what a credential did | `operations/INCIDENT_RESPONSE.md` | No second copy of logs ([MIP-2296], [MIP-2297]); REST v1 reads and list or search results are not recorded (no task: widening the log needs Ken and counsel) |
@@ -144,7 +144,7 @@ applied to those devices only.
 | A.8.13 Information backup | Yes | Partly | Daily and weekly backups of Postgres and uploads (Railway); dump restore rehearsed 2026-10-19 | `operations/BACKUP_RESTORE.md`, `compliance/10` | Railway restore never tested ([MIP-2248]); no off-Railway copy ([MIP-773]) |
 | A.8.14 Redundancy of information processing facilities | Partly | Planned | One host, one region; database redundancy is Railway's | `compliance/11` | No failover; accepted risk awaiting signature (R-30, [MIP-2275]) |
 | A.8.15 Logging | Yes | Partly | `SecurityEvent` rows (365 days), operator actions recorded, redacted application logs | `compliance/05`, `operations/ALERTS.md` | Railway log retention unrecorded ([MIP-2645]); external copy not switched on ([MIP-2296]) |
-| A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe; a key or AI app is paused on a burst (since 2026-12-06) | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Under-limit read thresholds not yet tuned ([MIP-2652]); night channel decided, not yet tested ([MIP-2637]) |
+| A.8.16 Monitoring activities | Yes | Partly | Alerts for export, refused bursts, sign-in spray, read and write volume, unlisted operator commands, crons, 5xx; outside uptime probe; a key or AI app is paused on a burst (since 2026-12-06) | `operations/ALERTS.md`, `fe:.github/workflows/uptime.yml` | Under-limit read thresholds not yet tuned ([MIP-2652]); night channel is a phone sound rule, tested 2026-12-11 ([MIP-2637]) |
 | A.8.17 Clock synchronization | Yes | Met | Provider-managed hosts | `compliance/05` §5 | None |
 | A.8.18 Use of privileged utility programs | Partly | Partly | `railway ssh` by the owner only; production read-only unless Ken says so; shells recorded | `compliance/02`, `compliance/03` | What is typed in a shell, and direct database access, are not recorded; no open task: accepted (Ken to confirm, [MIP-2275]) |
 | A.8.19 Installation of software on operational systems | Yes | Partly | Software reaches production only through Railway builds of `main`; no manual install | `compliance/03`, `compliance/06` | Builds do not wait for CI |
@@ -200,7 +200,7 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 | CC6.7 | Transmission, movement and removal of information | Partly | TLS; export limits; MCP plan limits | `operations/EDGE_TLS_POLICY.md`, `operations/ALERTS.md` | [MIP-2652], [MIP-2259] |
 | CC6.8 | Prevention of unauthorised software | Partly | Lockfiles, gitleaks, Railway builds `main`, install scripts off | `compliance/03` | [MIP-2635] |
 | CC7.1 | Detection of vulnerabilities and configuration changes | Partly | Dependabot, audits, CodeQL, migration guard | `compliance/06` | [MIP-2278], [MIP-2271] |
-| CC7.2 | Monitoring for anomalies | Partly | Security alerts and cron alerts | `operations/ALERTS.md` | [MIP-2652], [MIP-2637], [MIP-2259] |
+| CC7.2 | Monitoring for anomalies | Partly | Security alerts and cron alerts | `operations/ALERTS.md` | [MIP-2652], [MIP-2259] |
 | CC7.3 | Security events evaluated | Partly | Severity table | `compliance/12` §3 | No event record yet beyond alerts ([MIP-2276]) |
 | CC7.4 | Incident response | Partly | Runbook, cut-off, one paper tabletop | `operations/INCIDENT_RESPONSE.md`, `operations/IR_DRILL_2026-11-29.md` ([genos-docs #529](https://github.com/genos-tech/genos-docs/pull/529)) | [MIP-2262], [MIP-2641] |
 | CC7.5 | Recovery from incidents | Partly | Backups, rollback runbook | `operations/BACKUP_RESTORE.md`, `operations/ROLLBACK.md` | [MIP-2248] |
@@ -225,8 +225,8 @@ Confidentiality (C1). Processing Integrity and Privacy are out.
 4. **[MIP-2248]** then **[MIP-773]**: restore drill and a copy outside Railway.
    A.5.30, A.8.13, A1.2, A1.3.
 5. **[MIP-2272]**: rulesets on the private repos. A.5.3, A.8.4, A.8.32, CC8.1.
-6. **[MIP-2652], [MIP-2647], [MIP-2637]**: what is left of the incident drill's
-   gaps (tune the new read alerts, rescan public skills, a night channel).
+6. **[MIP-2652], [MIP-2647]**: what is left of the incident drill's gaps (tune
+   the new read alerts, rescan public skills).
 7. **[MIP-2246]**: vendor terms and DPAs. A.5.19 to A.5.23, CC9.2.
 
 ## 5. Evidence plan
