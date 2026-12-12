@@ -113,7 +113,7 @@ import { g, type, focusRing } from "../theme/tokens";
 | `border-subtle`, `border`, `border-strong` | Row dividers; inputs, cards, chips; hovered inputs |
 | `text` | Titles, body (AA). Dark lightness 0.97 since MIP-1388 (was 0.955), so the received dark bubble's body text can read as it did on its old hex |
 | `text-secondary` | Labels, descriptions (AA) |
-| `text-tertiary` | IDs, timestamps, placeholders. 3:1, so it never carries the only copy of anything |
+| `text-tertiary` | IDs, timestamps, placeholders: the quietest text. 4.5:1 on every resting surface, at least 3:1 while hovered |
 | `text-disabled` | Disabled controls only |
 | `accent`, `accent-hover`, `accent-fg` | Solid accent fill and the text on it |
 | `accent-text` | Links, selected labels, accent icons (AA on every surface and on its own selected tint) |
@@ -242,7 +242,7 @@ stays inside the row), so it was not changed.
 
 - `src/__tests__/designTokens.test.ts` checks every theme × mode:
   - text and secondary text reach 4.5:1 on every surface, also while hovered;
-  - tertiary text reaches 3:1;
+  - tertiary text reaches 4.5:1 on every resting surface, 3:1 while hovered, and stays quieter than secondary text;
   - text on the accent and on both gradients reaches 4.5:1;
   - accent text reaches 4.5:1 on every surface and on its selected tint;
   - the focus ring reaches 3:1;
