@@ -80,6 +80,11 @@ In Claude Code, with the plugin installed, type `/genos:setup` (or say "set up G
    is set up, what is left for you, how to change it. The rules apply from your next session: quit with `/exit` and
    run `claude` again.
 
+**After a plugin update**, run `/genos:sync` (not setup again): it finds your block, compares its version with the
+plugin's, shows what changed, and replaces only that block after your yes. Your own lines and "About me" stay.
+With no block yet it tells you to run `/genos:setup`. The plugin also says "Genos rules are out of date" at the
+start of a session when your block is older.
+
 The rules text is [`genos/setup/references/rules-template.md`](genos/setup/references/rules-template.md). The core
 block is about 30 lines; each add-on (software, planning and reporting, research, work about people) has up to 10 rules.
 Nothing in it is a secret, a name or an id.

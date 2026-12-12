@@ -1,8 +1,8 @@
 # Genos Claude plugin
 
-This plugin connects Claude to your Genos workspace and gives it seventeen runbooks you call by name. It bundles the
+This plugin connects Claude to your Genos workspace and gives it eighteen runbooks you call by name. It bundles the
 Genos connector (a remote MCP server hosted at `https://api.genosai.dev/api/public/v1/mcp/core`, not inside this
-plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:catchup`, `/genos:wrapup`,
+plugin) with the general skill pack: `/genos:setup` (run it once), `/genos:sync` (after a plugin update), `/genos:catchup`, `/genos:wrapup`,
 `/genos:weekly-review`, `/genos:create-task`, `/genos:plan-project`, `/genos:record-decision`, `/genos:meeting-notes`, `/genos:triage`,
 `/genos:tidy-board`, `/genos:handoff`, `/genos:html-page`, `/genos:dashboard-page`, `/genos:unread-summary`, `/genos:comments-waiting-on-me`, `/genos:write-summary` and `/genos:write-html-summary`. Each skill is one job: it says which Genos tools it calls, what it leaves
 behind, and it asks before a write that touches other people. Role packs are separate plugins that install next to
@@ -11,7 +11,7 @@ this one: `genos-engineering`, `genos-product`, `genos-designer`, `genos-sales`,
 Each person signs in to Genos with their own account, so Claude can only read and change what that person
 can already reach in Genos.
 
-**Connect once, then run `/genos:setup`.** The standing working rules are not in the skills any more: `/genos:setup`
+**Connect once, then run `/genos:setup`; after a plugin update run `/genos:sync`.** The standing working rules are not in the skills any more: `/genos:setup`
 writes them to your memory file (after your yes). The skills `genos-workflow`, `genos-product-team` and `genos-setup`
 of earlier versions are retired; if you copied them by hand, delete them. Details:
 [`skills/CLAUDE_MD_SETUP.md`](../../skills/CLAUDE_MD_SETUP.md) and [`skills/README.md`](../../skills/README.md).
@@ -24,7 +24,7 @@ sign-in, it only adds instructions) and never block you or Claude: each script e
 
 | When | What it does |
 | --- | --- |
-| Session start (`SessionStart`) | Once `/genos:setup` has written the Genos rules (it looks for the `genos-rules:begin` marker in your memory files, locally), **one line only**: Genos tools may be listed only by name (deferred), so load them before deciding Genos is not connected, and start given work from its Genos task. Until then it adds a short note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created; and "run /genos:setup once". Claude ignores it when no Genos tools are connected. |
+| Session start (`SessionStart`) | Once `/genos:setup` has written the Genos rules (it looks for the `genos-rules:begin` marker in your memory files, locally), **one line only**: Genos tools may be listed only by name (deferred), so load them before deciding Genos is not connected, and start given work from its Genos task. Until then it adds a short note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created; and "run /genos:setup once". When the block is older than the plugin's rules, one more line says to run `/genos:sync`. Claude ignores it when no Genos tools are connected. |
 | After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). It reads the command only, never its output, so a command that merely mentions them is silent, as is every other command. |
 | When Claude finishes a turn (`Stop`) | If the session made commits or PRs, or used Genos tools, shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
 
@@ -77,7 +77,7 @@ refuses to list its tools, and upgrading makes the same connection start working
 
 ## What you will see on first connect
 
-- After install, the plugin lists its seventeen skills. Claude loads a skill automatically when a request matches
+- After install, the plugin lists its eighteen skills. Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
 - When you connect, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.

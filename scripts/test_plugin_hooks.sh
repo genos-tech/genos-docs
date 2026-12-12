@@ -49,8 +49,10 @@ expect_out "session-start suggests /genos:setup when no rules block" "run /genos
 # Rules block installed in any of the five places: only the one line. Other text in the same file does not count.
 printf '%s\n' '# notes' 'genos is nice' > "$HOME/.claude/CLAUDE.md"
 expect_out "session-start: file without marker still suggests setup" "run /genos:setup" session-start.sh '{}'
-rules_at() { # file: put the block there, check the short line replaces the setup note, remove it
-    mkdir -p "$(dirname "$2")"; printf '%s\n' '<!-- genos-rules:begin v2 -->' 'x' '<!-- genos-rules:end -->' > "$2"
+CUR=$(sed -n 's/.*genos-rules:begin v\([0-9][0-9]*\).*/\1/p' "$H/../skills/setup/references/rules-template.md" | head -n 1)
+[ -n "$CUR" ] && ok "plugin rules template has a version (v$CUR)" || bad "plugin rules template has a version"
+rules_at() { # file: put a CURRENT block there, check the short line replaces the setup note, remove it
+    mkdir -p "$(dirname "$2")"; printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$2"
     expect_out "session-start one line: $1" '"additionalContext":"Genos tools may be listed only by name (deferred)' session-start.sh '{}'
     out=$(run session-start.sh '{}')
     case "$out" in
@@ -66,6 +68,27 @@ rules_at "./CLAUDE.md" "$CLAUDE_PROJECT_DIR/CLAUDE.md"
 rules_at "./.claude/rules/genos-team.md" "$CLAUDE_PROJECT_DIR/.claude/rules/genos-team.md"
 rules_at "./CLAUDE.local.md" "$CLAUDE_PROJECT_DIR/CLAUDE.local.md"
 expect_out "session-start: block removed -> suggests setup again" "run /genos:setup" session-start.sh '{}'
+
+# /genos:sync (MIP-3122): installed-current adds no sync line, installed-old says run /genos:sync, not-installed says setup.
+OLDV=$((CUR-2)); f="$HOME/.claude/rules/genos.md"
+printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$f"
+out=$(run session-start.sh '{}')
+case "$out" in *'/genos:sync'*|*'/genos:setup'*) bad "installed-current: no sync or setup line" "$out" ;; *) ok "installed-current: no sync or setup line" ;; esac
+printf '%s\n' "<!-- genos-rules:begin v$OLDV (written by /genos:setup) -->" 'x' '<!-- genos-rules:end -->' > "$f"
+expect_out "installed-old (v$OLDV): out-of-date line names /genos:sync" "Genos rules are out of date: tell the user once to run /genos:sync" session-start.sh '{}'
+out=$(run session-start.sh '{}')
+case "$out" in *'run /genos:setup'*) bad "installed-old does not suggest setup" "$out" ;; *) ok "installed-old does not suggest setup" ;; esac
+n=$(printf '%s' "$out" | sed 's/\\n/\n/g' | wc -l | tr -d ' ')
+[ "$n" -le 2 ] && ok "installed-old is at most 2 lines" || bad "installed-old is at most 2 lines" "$n"
+printf '%s\n' '<!-- genos-rules:begin -->' 'x' '<!-- genos-rules:end -->' > "$f"
+expect_out "installed, marker without a version counts as old" "run /genos:sync" session-start.sh '{}'
+printf '%s\n' "<!-- genos-rules:begin v$((CUR+5)) -->" 'x' '<!-- genos-rules:end -->' > "$f"
+out=$(run session-start.sh '{}')
+case "$out" in *'/genos:sync'*) bad "newer block than the plugin is not flagged" "$out" ;; *) ok "newer block than the plugin is not flagged" ;; esac
+printf '%s\n' "<!-- genos-rules:begin v$OLDV -->" 'x' '<!-- genos-rules:end -->' > "$f"
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences the out-of-date line" "" session-start.sh '{}'
+: > "$f"
+expect_out "not-installed: still suggests /genos:setup" "run /genos:setup" session-start.sh '{}'
 
 # PostToolUse Bash
 bash_in() { printf '{"session_id":"a","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
