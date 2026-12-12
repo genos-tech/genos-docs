@@ -19,12 +19,15 @@ of earlier versions are retired; if you copied them by hand, delete them. Detail
 ## Hooks (on by default, suggestions only)
 
 The plugin also ships three small hooks (`hooks/hooks.json`), so Genos gets used without anyone calling a
-skill. They run on your machine, make no network call, read no Genos data (a hook cannot use your Genos
-sign-in, it only adds instructions) and never block you or Claude: each script ends with exit 0.
+skill. They run on your machine, read no Genos data (a hook cannot use your Genos sign-in, it only adds
+instructions) and never block you or Claude: each script ends with exit 0. One of them makes one network request
+a day, to see whether a newer plugin version is published (below); everything else is local.
 
 | When | What it does |
 | --- | --- |
 | Session start (`SessionStart`) | Once `/genos:setup` has written the Genos rules (it looks for the `genos-rules:begin` marker in your memory files, locally), **one line only**: Genos tools may be listed only by name (deferred), so load them before deciding Genos is not connected, and start given work from its Genos task. Until then it adds a short note to Claude's context: when Genos tools are connected, start from `get_my_briefing` (or `get_task` for a named task), keep tasks, decisions, progress and a completion comment in Genos, and organize what is created; and "run /genos:setup once". When the block is older than the plugin's rules, one more line says to run `/genos:sync`. Claude ignores it when no Genos tools are connected. |
+| Session start, at most once a day (new version) | Reads the latest release of [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin/releases) from `api.github.com` (1.5 second limit, without your `curl` settings). When it is higher than your installed version, shows you one line: "Genos plugin X is available (you have Y). Update: /plugin -> Installed -> genos -> Update now (or turn on auto-update), then run /genos:sync." Offline, blocked or the same version: nothing. No Genos data, account or version of yours is sent; GitHub sees your IP address, as for any web request. It needs `curl`. `GENOS_HOOKS=off` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` turns it off. |
+| Session start, once after an update | Shows you one line: "Genos plugin updated from X to Y. New: /genos:…" (the skills that were not there before). Local only. |
 | After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). It reads the command only, never its output, so a command that merely mentions them is silent, as is every other command. |
 | When Claude finishes a turn (`Stop`) | If the session made commits or PRs, or used Genos tools, shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
 
@@ -57,7 +60,9 @@ The steps below are the same for every install.
    asking for access and the permissions it requests. Allow access only if you recognize the app. Sign-in uses
    your Genos account and needs no API key. On a machine without a browser, open the address `/mcp` shows on
    another computer and paste the redirect address back within a minute of pressing Allow.
-2. **Run `/genos:setup`**, then start a new session. It writes the Genos rules to the memory file you choose, after
+2. **Turn on auto-update once**, so new skills and fixes arrive by themselves: `/plugin` → Marketplaces → genos → auto-update.
+   Claude Code leaves it off for marketplaces other than Anthropic's.
+3. **Run `/genos:setup`**, then start a new session. It writes the Genos rules to the memory file you choose, after
    your yes, and gives a first catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task
    in project PRJ for the login bug, after checking that no duplicate exists."
 
@@ -92,8 +97,10 @@ When you use the plugin, Claude sends your request and the Genos data it needs f
 Genos MCP server, which runs the request with your permissions. Genos keeps tasks, notes, comments and chat
 under the rules of your workspace, and it tags each change with the app it came through. You can review,
 change or disconnect a connected app at any time in Genos under **Settings → Developer → Connected apps**.
-Disconnecting revokes that app's access to your Genos account. The plugin stores no data of its own, and it does
-not send anything to any service other than the Genos MCP server above and the Claude client you use.
+Disconnecting revokes that app's access to your Genos account. The plugin keeps no Genos data on your machine; its
+own data folder holds only the time of the last version check, the plugin version you had and the names of its skills. Besides the Genos MCP
+server above and the Claude client you use, it contacts one service: the once-a-day version check on
+`api.github.com` described under Hooks, which sends no Genos data and no account details.
 
 For how Genos handles your data overall, see the Genos privacy policy and the connected-apps section of
 the terms in the app.

@@ -8,6 +8,18 @@ export TMPDIR="$T"
 # Isolate from the real machine: no real ~/.claude rules and no real project files are read.
 export HOME="$T/home"; unset CLAUDE_CONFIG_DIR; export CLAUDE_PROJECT_DIR="$T/proj"
 mkdir -p "$HOME/.claude/rules" "$CLAUDE_PROJECT_DIR/.claude/rules"
+# No test ever reaches the network: a fake curl comes first on PATH. It logs each call to $T/curl.log and
+# answers with $T/curl.body, or fails with the code in $T/curl.rc.
+unset CLAUDE_PLUGIN_DATA CLAUDE_PLUGIN_ROOT CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+mkdir -p "$T/bin"
+cat > "$T/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$T/curl.log"
+[ -f "$T/curl.rc" ] && exit "$(cat "$T/curl.rc")"
+cat "$T/curl.body" 2>/dev/null
+FAKE
+chmod +x "$T/bin/curl"
+export T PATH="$T/bin:$PATH"
 pass=0; failn=0
 ok() { pass=$((pass+1)); echo "ok   $1"; }
 bad() { failn=$((failn+1)); echo "FAIL $1"; shift; for l in "$@"; do echo "     $l"; done; }
@@ -89,6 +101,117 @@ printf '%s\n' "<!-- genos-rules:begin v$OLDV -->" 'x' '<!-- genos-rules:end -->'
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences the out-of-date line" "" session-start.sh '{}'
 : > "$f"
 expect_out "not-installed: still suggests /genos:setup" "run /genos:setup" session-start.sh '{}'
+
+# Plugin update notices (MIP-3124): a newer release, and one "what's new" line after an update.
+RULES="$HOME/.claude/rules/genos.md"
+printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$RULES"
+P="$T/plugin"; D="$T/data"
+plugin_at() { # version [skill...]: a throwaway plugin root with that version and those skills
+    local v=$1 s; shift
+    rm -rf "$P"; mkdir -p "$P/.claude-plugin" "$P/skills/setup/references"
+    printf '{\n  "name": "genos",\n  "version": "%s",\n  "description": "d"\n}\n' "$v" > "$P/.claude-plugin/plugin.json"
+    printf '<!-- genos-rules:begin v%s -->\n' "$CUR" > "$P/skills/setup/references/rules-template.md"
+    for s in setup "$@"; do mkdir -p "$P/skills/$s"; : > "$P/skills/$s/SKILL.md"; done
+}
+release() { printf '{"url":"u","tag_name":"%s","name":"n","body":"b"}' "$1" > "$T/curl.body"; rm -f "$T/curl.rc"; }
+fresh() { rm -rf "$D"; : > "$T/curl.log"; }
+calls() { wc -l < "$T/curl.log" | tr -d ' '; }
+start() { CLAUDE_PLUGIN_ROOT="$P" CLAUDE_PLUGIN_DATA="$D" run session-start.sh '{}'; }
+has() { local out; out=$(start); case "$out" in *"$2"*) ok "$1" ;; *) bad "$1" "expected '$2', got: $out" ;; esac; }
+lacks() { local out; out=$(start); case "$out" in *"$2"*) bad "$1" "did not expect '$2', got: $out" ;; *) ok "$1" ;; esac; }
+check_calls() { [ "$(calls)" = "$2" ] && ok "$1" || bad "$1" "curl calls: $(calls), wanted $2"; }
+
+plugin_at 0.8.13; release v0.8.14; fresh
+out=$(start)
+want='"systemMessage":"Genos plugin 0.8.14 is available (you have 0.8.13). Update: /plugin -> Installed -> genos -> Update now (or turn on auto-update), then run /genos:sync."'
+case "$out" in *"$want"*) ok "newer release: the update line, to the user" ;; *) bad "newer release: the update line, to the user" "$out" ;; esac
+case "$out" in *'"additionalContext":"Genos tools may be listed only by name'*) ok "newer release: Claude's context is still there" ;; *) bad "newer release: Claude's context is still there" "$out" ;; esac
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && ok "newer release: one JSON line" || bad "newer release: one JSON line" "$out"
+if command -v python3 > /dev/null 2>&1; then
+    printf '%s' "$out" | python3 -I -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null && ok "newer release: valid JSON" || bad "newer release: valid JSON" "$out"
+fi
+check_calls "newer release: one request" 1
+call=$(cat "$T/curl.log")
+case "$call" in -q\ *'--max-time 1.5'*'https://api.github.com/repos/genos-tech/genos-claude-plugin/releases/latest') ok "request: no curlrc, 1.5 s limit, the public release list" ;; *) bad "request: no curlrc, 1.5 s limit, the public release list" "$call" ;; esac
+case "$call" in *Authorization*|*0.8.13*|*' -n '*|*--netrc*) bad "request carries no account or version details" "$call" ;; *) ok "request carries no account or version details" ;; esac
+lacks "second start within a day: no line" "is available"
+check_calls "second start within a day: no second request" 1
+printf '%s\n' "$(( $(date +%s) - 86500 ))" > "$D/update-check"
+has "a day later: the line again" "Genos plugin 0.8.14 is available"
+check_calls "a day later: a second request" 2
+plugin_at 0.8.14; release v0.8.14; fresh
+lacks "same version: silent" "systemMessage"
+check_calls "same version: it did ask" 1
+plugin_at 0.8.15; fresh
+lacks "older release than installed: silent" "systemMessage"
+plugin_at 0.8.9; release v0.8.10; fresh
+has "0.8.10 is newer than 0.8.9 (numbers, not text)" "Genos plugin 0.8.10 is available"
+plugin_at 0.8.13; fresh; echo 28 > "$T/curl.rc"
+lacks "offline or timed out: silent" "systemMessage"
+lacks "offline: the next start is silent too" "systemMessage"
+check_calls "offline: not retried within a day" 1
+fresh; echo 22 > "$T/curl.rc"
+lacks "blocked (HTTP error): silent" "systemMessage"
+fresh; rm -f "$T/curl.rc"; printf '%s' '<html>blocked by proxy</html>' > "$T/curl.body"
+lacks "not JSON: silent" "systemMessage"
+fresh; release 'v9.0.0-rc1'
+lacks "a tag that is not a plain version: silent" "systemMessage"
+fresh; printf '%s' '{"tag_name":"v9.0.0\" x"}' > "$T/curl.body"
+lacks "a tag with odd characters: silent" "systemMessage"
+fresh; release v0.8.14
+GENOS_HOOKS=off; export GENOS_HOOKS
+out=$(start); [ -z "$out" ] && ok "GENOS_HOOKS=off: no line" || bad "GENOS_HOOKS=off: no line" "$out"
+check_calls "GENOS_HOOKS=off: no request" 0
+unset GENOS_HOOKS
+[ ! -d "$D" ] && ok "GENOS_HOOKS=off: nothing written" || bad "GENOS_HOOKS=off: nothing written"
+: > "$T/curl.log"
+out=$(CLAUDE_PLUGIN_ROOT="$P" run session-start.sh '{}')
+case "$out" in *systemMessage*) bad "no data directory: silent" "$out" ;; *) ok "no data directory: silent" ;; esac
+check_calls "no data directory: no request (it could not be limited to once a day)" 0
+fresh; : > "$D"
+lacks "unusable data directory: silent" "systemMessage"
+check_calls "unusable data directory: no request" 0
+rm -f "$D"
+fresh; CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1; export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+lacks "nonessential traffic off: no line" "is available"
+check_calls "nonessential traffic off: no request" 0
+unset CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+# Without /genos:setup the line still shows, next to the setup note.
+rm -f "$RULES"; fresh
+has "no rules block: update line still shown" "Genos plugin 0.8.14 is available"
+printf '%s\n' "<!-- genos-rules:begin v$OLDV -->" 'x' '<!-- genos-rules:end -->' > "$RULES"; fresh
+has "old rules block: the sync line names the plugin version" "Genos rules are out of date: tell the user once to run /genos:sync (plugin 0.8.13)."
+printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$RULES"
+
+# What's new: once, after an update.
+release v0.8.1
+plugin_at 0.8.13 catchup; fresh
+lacks "first run: no what's-new line" "updated"
+plugin_at 0.8.14 catchup sync
+has "after an update: one line naming the new skill" '"systemMessage":"Genos plugin updated from 0.8.13 to 0.8.14. New: /genos:sync."'
+lacks "after an update: only once" "updated"
+plugin_at 0.8.15 catchup sync
+has "update without new skills" '"systemMessage":"Genos plugin updated from 0.8.14 to 0.8.15."'
+plugin_at 0.8.16 catchup sync aa bb
+has "two new skills" "New: /genos:aa, /genos:bb."
+# A session still running the older plugin (Claude Code keeps its path until reload) says nothing, and
+# does not make the newer one announce itself again.
+plugin_at 0.8.12 catchup; release v0.8.16; printf '%s\n' 0 > "$D/update-check"
+lacks "older plugin after a newer one was seen: no what's-new line" "updated"
+printf '%s\n' 0 > "$D/update-check"
+lacks "older plugin after a newer one was seen: no update line for that version" "is available"
+plugin_at 0.8.16 catchup sync aa bb
+lacks "back on the newest: not announced twice" "updated"
+fresh; plugin_at 0.8.13; start > /dev/null; plugin_at 0.8.14 sync; release v0.9.0
+printf '%s\n' 0 > "$D/update-check"
+has "updated and still behind: both lines" 'Genos plugin updated from 0.8.13 to 0.8.14. New: /genos:sync.\nGenos plugin 0.9.0 is available (you have 0.8.14).'
+printf '%s\n' 'garbage' > "$D/seen"; printf '%s\n' 'garbage' > "$D/update-check"; release v0.8.14
+lacks "damaged state files: silent" "systemMessage"
+# The shipped plugin itself is readable by the hook.
+fresh; release v99.0.0
+out=$(CLAUDE_PLUGIN_DATA="$D" run session-start.sh '{}')
+case "$out" in *'Genos plugin 99.0.0 is available (you have '[0-9]*) ok "shipped plugin: its version is read" ;; *) bad "shipped plugin: its version is read" "$out" ;; esac
+rm -f "$RULES"
 
 # PostToolUse Bash
 bash_in() { printf '{"session_id":"a","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
