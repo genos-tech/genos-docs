@@ -19,7 +19,8 @@ if genos_rules_installed; then
     line="Genos tools may be listed only by name (deferred); load them (ToolSearch) before deciding Genos is not connected, and when given work, start from its Genos task."
     if genos_rules_outdated; then
         # The block is older than this plugin's rules: say so, in one extra line.
-        line="$line\\nGenos rules are out of date: tell the user once to run /genos:sync."
+        v=$(genos_plugin_version)
+        line="$line\\nGenos rules are out of date: tell the user once to run /genos:sync${v:+ (plugin $v)}."
     fi
     genos_emit_context SessionStart "$line" "$notice"
     exit 0

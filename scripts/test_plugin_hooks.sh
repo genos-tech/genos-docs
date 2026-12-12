@@ -180,7 +180,7 @@ unset CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
 rm -f "$RULES"; fresh
 has "no rules block: update line still shown" "Genos plugin 0.8.14 is available"
 printf '%s\n' "<!-- genos-rules:begin v$OLDV -->" 'x' '<!-- genos-rules:end -->' > "$RULES"; fresh
-has "old rules block: the sync line stays" "Genos rules are out of date: tell the user once to run /genos:sync."
+has "old rules block: the sync line names the plugin version" "Genos rules are out of date: tell the user once to run /genos:sync (plugin 0.8.13)."
 printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$RULES"
 
 # What's new: once, after an update.
