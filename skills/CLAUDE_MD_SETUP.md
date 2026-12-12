@@ -55,6 +55,21 @@ The core address has the tools for day-to-day work. Pull request tools are on `.
 a note's history and undo are on `/mcp/notes`. Each extra address is one more connected app
 on your plan; the full address, `.../api/public/v1/mcp`, is one connector with everything.
 
+**For organisations.** An admin can turn auto-update on for everyone the managed settings reach, by setting
+`"autoUpdate": true` on the marketplace entry
+([Claude Code's `extraKnownMarketplaces` setting](https://code.claude.com/docs/en/settings-reference#extraknownmarketplaces)):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "genos": {
+      "source": { "source": "github", "repo": "genos-tech/genos-claude-plugin" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
 ## 2. Run `/genos:setup`
 
 In Claude Code, with the plugin installed, type `/genos:setup` (or say "set up Genos"). It:
