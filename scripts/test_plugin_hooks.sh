@@ -132,7 +132,7 @@ if command -v python3 > /dev/null 2>&1; then
 fi
 check_calls "newer release: one request" 1
 call=$(cat "$T/curl.log")
-case "$call" in -q\ *'--max-time 2'*'https://api.github.com/repos/genos-tech/genos-claude-plugin/releases/latest') ok "request: no curlrc, 2 s limit, the public release list" ;; *) bad "request: no curlrc, 2 s limit, the public release list" "$call" ;; esac
+case "$call" in -q\ *'--max-time 1.5'*'https://api.github.com/repos/genos-tech/genos-claude-plugin/releases/latest') ok "request: no curlrc, 1.5 s limit, the public release list" ;; *) bad "request: no curlrc, 2 s limit, the public release list" "$call" ;; esac
 case "$call" in *Authorization*|*0.8.13*|*' -n '*|*--netrc*) bad "request carries no account or version details" "$call" ;; *) ok "request carries no account or version details" ;; esac
 lacks "second start within a day: no line" "is available"
 check_calls "second start within a day: no second request" 1

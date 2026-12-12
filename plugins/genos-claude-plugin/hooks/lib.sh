@@ -196,7 +196,7 @@ genos_newer_release() {
     [ $((now - 10#$last)) -ge 0 ] && [ $((now - 10#$last)) -lt 86400 ] && return 0
     { printf '%s\n' "$now" >"$dir/update-check"; } 2>/dev/null || return 0
     # -q first: the person's curlrc is not read, so nothing of theirs is added to the request.
-    latest=$(curl -q -fsS --max-time 2 -A genos-plugin "$GENOS_RELEASE_URL" 2>/dev/null | head -c 200000 |
+    latest=$(curl -q -fsS --max-time 1.5 -A genos-plugin "$GENOS_RELEASE_URL" 2>/dev/null | head -c 200000 |
         grep -Eo '"tag_name"[[:space:]]*:[[:space:]]*"v?[0-9.]+"' | head -n 1 |
         sed 's/.*"v\{0,1\}\([0-9.]*\)"$/\1/')
     genos_is_version "$latest" && genos_version_gt "$latest" "$cur" || return 0
