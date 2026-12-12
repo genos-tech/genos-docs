@@ -103,7 +103,8 @@ With no block yet it tells you to run `/genos:setup`. The plugin also says "Geno
 start of a session when your block is older.
 
 The rules text is [`genos/setup/references/rules-template.md`](genos/setup/references/rules-template.md). The core
-block is about 30 lines; each add-on (software, planning and reporting, research, work about people) has up to 10 rules.
+block is about 40 lines; each add-on (software, planning and reporting, research, work about people) has a dozen rules
+or fewer. An optional one, running several agents, is only for people who run subagents or background agents.
 Nothing in it is a secret, a name or an id.
 
 **Without files** (claude.ai, Claude Desktop, ChatGPT) there is no memory file to write. The connector already sends
