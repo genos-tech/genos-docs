@@ -30,6 +30,8 @@ standing rules; the rules file that `/genos:setup` writes does. The list of skil
    (deleting starts unticked), then press **Allow**. Genos may first ask you to confirm it's you: your password
    (or a passkey, where passkeys are available). Accounts that sign in with Google or GitHub have no password;
    where passkeys are available they use a passkey or sign in again, and otherwise they are not asked.
+3. Turn on auto-update once, so new skills and fixes arrive by themselves: `/plugin` → Marketplaces → genos → auto-update.
+   Claude Code leaves it off for marketplaces other than Anthropic's.
 
 **No browser on that machine** (SSH, a server): `/mcp` shows a sign-in address instead. Open it on another
 computer and approve. The browser then tries to open a `localhost` page that does not load: copy the full address
