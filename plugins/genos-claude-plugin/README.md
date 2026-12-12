@@ -60,7 +60,7 @@ The steps below are the same for every install.
    asking for access and the permissions it requests. Allow access only if you recognize the app. Sign-in uses
    your Genos account and needs no API key. On a machine without a browser, open the address `/mcp` shows on
    another computer and paste the redirect address back within a minute of pressing Allow.
-2. **Turn on auto-update once, so new skills and fixes arrive by themselves**, so new skills and fixes arrive by themselves: `/plugin` → Marketplaces → genos → auto-update.
+2. **Turn on auto-update once**, so new skills and fixes arrive by themselves: `/plugin` → Marketplaces → genos → auto-update.
    Claude Code leaves it off for marketplaces other than Anthropic's.
 3. **Run `/genos:setup`**, then start a new session. It writes the Genos rules to the memory file you choose, after
    your yes, and gives a first catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task
@@ -98,7 +98,7 @@ Genos MCP server, which runs the request with your permissions. Genos keeps task
 under the rules of your workspace, and it tags each change with the app it came through. You can review,
 change or disconnect a connected app at any time in Genos under **Settings → Developer → Connected apps**.
 Disconnecting revokes that app's access to your Genos account. The plugin keeps no Genos data on your machine; its
-own data folder holds only the time of the last version check and the version you had. Besides the Genos MCP
+own data folder holds only the time of the last version check, the plugin version you had and the names of its skills. Besides the Genos MCP
 server above and the Claude client you use, it contacts one service: the once-a-day version check on
 `api.github.com` described under Hooks, which sends no Genos data and no account details.
 
