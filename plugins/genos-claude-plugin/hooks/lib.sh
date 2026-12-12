@@ -145,6 +145,38 @@ genos_data_dir() {
     [ -n "${CLAUDE_PLUGIN_DATA:-}" ] && mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && printf '%s' "$CLAUDE_PLUGIN_DATA"
 }
 
+# genos_skill_names: the skills this plugin carries, on one line.
+genos_skill_names() {
+    local d n out=''
+    for d in "$(genos_plugin_root)"/skills/*/; do
+        [ -f "$d/SKILL.md" ] || continue
+        n=$(basename "$d")
+        case "$n" in *[!a-z0-9-]*) continue ;; esac
+        out="$out $n"
+    done
+    printf '%s' "${out# }"
+}
+
+# genos_updated_line: one line, once, after the plugin changed to a higher version, naming the skills that
+# were not there before. Silent on the first run (nothing to compare with). The highest version seen is
+# kept: a session that still runs an older copy (until /reload-plugins) says and changes nothing.
+genos_updated_line() {
+    local dir cur had='' known='' now s new=''
+    cur=$(genos_plugin_version) && dir=$(genos_data_dir) || return 0
+    { IFS= read -r had; IFS= read -r known; } 2>/dev/null <"$dir/seen"
+    genos_is_version "$had" || had=''
+    [ -n "$had" ] && ! genos_version_gt "$cur" "$had" && return 0
+    now=$(genos_skill_names)
+    # Remember first: when that fails, say nothing rather than say it at every session.
+    { printf '%s\n%s\n' "$cur" "$now" >"$dir/seen"; } 2>/dev/null || return 0
+    [ -n "$had" ] || return 0
+    for s in $now; do
+        case " $known " in *" $s "*) ;; *) new="$new, /genos:$s" ;; esac
+    done
+    [ -n "$new" ] && new=" New: ${new#, }."
+    printf 'Genos plugin updated from %s to %s.%s' "$had" "$cur" "$new"
+}
+
 # genos_newer_release: at most once a day, read the latest plugin version from the public release list and
 # print one line when it is higher than the installed one. Only the address is requested: no Genos data, no
 # account, no version of yours. Silent on every failure; a failed try also counts for the day. Not asked when

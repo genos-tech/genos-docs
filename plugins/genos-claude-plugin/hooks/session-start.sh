@@ -6,8 +6,12 @@
 genos_hooks_off && exit 0
 genos_read_input
 
-# A line for the person (not for Claude) when a newer release is published (MIP-3124).
-notice=$(genos_newer_release)
+# Lines for the person (not for Claude): what an update brought, and a newer release (MIP-3124).
+notice=$(genos_updated_line)
+newer=$(genos_newer_release)
+if [ -n "$newer" ]; then
+    notice="${notice:+$notice\\n}$newer"
+fi
 
 # Once /genos:setup (or /genos:sync) has written the rules block to a memory file, Claude already has these rules: do not repeat
 # them. One line stays, because Genos tools that are only listed by name were read as not connected (MIP-2668).

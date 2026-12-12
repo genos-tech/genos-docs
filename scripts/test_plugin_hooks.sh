@@ -183,6 +183,30 @@ printf '%s\n' "<!-- genos-rules:begin v$OLDV -->" 'x' '<!-- genos-rules:end -->'
 has "old rules block: the sync line stays" "Genos rules are out of date: tell the user once to run /genos:sync."
 printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$RULES"
 
+# What's new: once, after an update.
+release v0.8.1
+plugin_at 0.8.13 catchup; fresh
+lacks "first run: no what's-new line" "updated"
+plugin_at 0.8.14 catchup sync
+has "after an update: one line naming the new skill" '"systemMessage":"Genos plugin updated from 0.8.13 to 0.8.14. New: /genos:sync."'
+lacks "after an update: only once" "updated"
+plugin_at 0.8.15 catchup sync
+has "update without new skills" '"systemMessage":"Genos plugin updated from 0.8.14 to 0.8.15."'
+plugin_at 0.8.16 catchup sync aa bb
+has "two new skills" "New: /genos:aa, /genos:bb."
+# A session still running the older plugin (Claude Code keeps its path until reload) says nothing, and
+# does not make the newer one announce itself again.
+plugin_at 0.8.12 catchup; release v0.8.16; printf '%s\n' 0 > "$D/update-check"
+lacks "older plugin after a newer one was seen: no what's-new line" "updated"
+printf '%s\n' 0 > "$D/update-check"
+lacks "older plugin after a newer one was seen: no update line for that version" "is available"
+plugin_at 0.8.16 catchup sync aa bb
+lacks "back on the newest: not announced twice" "updated"
+fresh; plugin_at 0.8.13; start > /dev/null; plugin_at 0.8.14 sync; release v0.9.0
+printf '%s\n' 0 > "$D/update-check"
+has "updated and still behind: both lines" 'Genos plugin updated from 0.8.13 to 0.8.14. New: /genos:sync.\nGenos plugin 0.9.0 is available (you have 0.8.14).'
+printf '%s\n' 'garbage' > "$D/seen"; printf '%s\n' 'garbage' > "$D/update-check"; release v0.8.14
+lacks "damaged state files: silent" "systemMessage"
 # The shipped plugin itself is readable by the hook.
 fresh; release v99.0.0
 out=$(CLAUDE_PLUGIN_DATA="$D" run session-start.sh '{}')
