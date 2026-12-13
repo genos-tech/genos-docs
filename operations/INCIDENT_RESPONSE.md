@@ -203,9 +203,8 @@ inside the container, from the laptop with the `railway` CLI:
 **How a step below is marked.** *Run 2026-11-29* means it was run on a local
 database against genos-api `main` plus the pull requests named, not on
 production. *Untested* means read in the code or the docs only. *After PR n*
-means the command exists only once that pull request is merged and deployed
-(all four below were merged by 2026-11-29; whether they are deployed was not
-checked):
+means the command came with that pull request. All four are in production
+(checked 2026-12-14: the deployed commit contains them):
 
 | Mark | Pull request |
 | --- | --- |
@@ -404,9 +403,9 @@ A skill is text an agent follows. Genos cannot see or stop what a member's own
 AI app does with it, so act on the skill and tell the people who ran it.
 
 - **The queue** (*run 2026-11-29*): `python manage.py skills_moderate` lists
-  held, hidden and taken-down skills. After #1415 it also lists any skill
-  with an open report and prints how many staff accounts can decide, and a
-  report, hold or auto-hide mails an alert.
+  held, hidden and taken-down skills, and any skill with an open report, and
+  prints how many staff accounts can decide. A report, hold or auto-hide mails
+  an alert.
 - **Look** (*run 2026-11-29*): `skills_moderate --show <skill_id>` prints the
   text readers get, the scan result and the reports.
 - **Take it down** (*run 2026-11-29*, dry run then apply):
@@ -415,8 +414,7 @@ AI app does with it, so act on the skill and tell the people who ran it.
   `--harmful` also makes copies taken earlier ask their owner to confirm
   before they run; without it copies are untouched.
 - **A decision needs an active staff account.** Check one exists before you
-  need it (the queue prints the count
-  after #1415).
+  need it (the queue prints the count).
 - **Hide every public skill at once:** `GENOS_SKILLS_PUBLIC=false` on
   backend-django, then redeploy. It does **not** hide team skills or copies.
   *Untested here.*
@@ -429,8 +427,10 @@ AI app does with it, so act on the skill and tell the people who ran it.
   it down.
 - **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
   *Untested here.*
-- **Who ran it:** installs have rows; runs in a member's own AI app are not
-  recorded per skill ([MIP-2644](https://genosai.dev/workspace/tasks/project/1/task/3748)).
+- **Who ran it:** `skills_moderate --show <skill_id>` prints installs and runs
+  by surface, in Genos and from a member's own AI app (counts only). A harmful
+  takedown sends one inbox notice to each account that installed or ran it
+  ([MIP-2644](https://genosai.dev/workspace/tasks/project/1/task/3748)).
 
 ### 5.6 From a phone, or only from the laptop
 
@@ -452,13 +452,13 @@ targets, not measurements.
 1. **Notice.** The mail `[Genos alert] Unusual read volume …` names
    `key:<id>` or `oauth:<id>`. A member may write first. The daily plan limit
    resets at 00:00 UTC (09:00 in Japan): revoke, do not rely on the limit.
-2. **Look** (after #1414): `operator_cutoff api-key <id> --reason "<why>" --show`
+2. **Look:** `operator_cutoff api-key <id> --reason "<why>" --show`
    or `… mcp-connection <id> … --show`: owner, teams, last use, addresses.
 3. **Cut** (§5.1 or §5.1a), `--dry-run` first. If in doubt whether the whole
    account is taken, §5.2 instead.
 4. **Check** the cut: the security log shows `api_key.rejected` or
    `mcp.rejected` if it is tried again.
-5. **Preserve and scope** (after #1418; *run 2026-11-29*):
+5. **Preserve and scope** (*run 2026-11-29*):
 
    ```
    python manage.py operator_access_report api-key <id> --reason "<why>" --since 2026-11-28T15:00
@@ -468,8 +468,7 @@ targets, not measurements.
    Times are UTC; the default window is the last 7 days. It prints counts by
    hour, tool and outcome, the item ids recorded, the security-log rows and the
    addresses, and ends with what it cannot tell. Save the output with the
-   incident record. Before that pull request: `api_key.used` rows give
-   addresses and hours; the person's `AgentCall` rows give tools and some ids.
+   incident record.
 
    The records do not cover everything (open item, MIP-2640). Unless the rows
    show otherwise, **assume everything the key's owner could see was read.**
@@ -482,8 +481,8 @@ targets, not measurements.
 
 Scenario B of the drill.
 
-1. **Notice.** After #1415 a hold, report or auto-hide mails an alert.
-   Before it, only a member writing to support, or running the queue by hand.
+1. **Notice.** A hold, report or auto-hide mails an alert. A member may also
+   write to support.
 2. **Read it** (`skills_moderate --show <id>`). Treat its text as data: do not
    paste it into an AI agent that has tools.
 3. **Stop it** (§5.5): take it down with `--harmful`. If you do not yet know
@@ -492,8 +491,9 @@ Scenario B of the drill.
 5. **The destination it names:** if it is a Genos webhook, §5.3 step 3.
    Anything a member's own AI app sent from their machine is outside Genos's
    sight.
-6. **Scope:** who installed it; copies made before the takedown. Tell those
-   people what the text asked for (§7).
+6. **Scope:** who installed or ran it (`--show`, §5.5); copies made before the
+   takedown. The takedown notice goes out by itself; tell those people anything
+   more they need to know (§7).
 
 ---
 
