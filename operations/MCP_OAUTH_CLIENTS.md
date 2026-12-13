@@ -1,7 +1,7 @@
 # Connecting claude.ai, Claude Desktop and ChatGPT to Genos (per-client notes)
 
-**Status (2026-11-07): claude.ai is verified against the real server; ChatGPT is verified
-only by probe.** What each client really sends was recorded in three runs of the OAuth probe
+**Status (2026-12-14): claude.ai (2026-11-07) and Claude Code (2026-12-13) are verified against a
+real Genos server; ChatGPT is verified only by probe.** What each client really sends was recorded in three runs of the OAuth probe
 (MIP-1076, `tools/mcp_oauth_probe` in genos-platform, logs kept locally) and, for claude.ai,
 confirmed by a real connection to production. Every statement says where it comes from:
 
@@ -82,9 +82,31 @@ and Enterprise need an Owner. Documented path: Customize → Connectors → Add 
 address → Continue → Add. Some accounts still show Customize, so user-facing steps name both. Anthropic's
 traffic comes from `160.79.104.0/21`; no Genos rule depends on it.
 
-**Not verified:** Claude on mobile; Claude Code's own OAuth (it keeps working with an API
-key); a registered loopback redirect on a changing port (`ALLOW_LOCALHOST_LOOPBACK`, which no
-real client has exercised).
+**Not verified:** Claude on mobile.
+
+### Claude Code's own sign-in
+
+This is the sign-in from the terminal, with the `genos` plugin or `claude mcp add`. It is separate
+from the claude.ai connector above, and an API key still works.
+
+**Observed (2026-12-13, Claude Code 2.1.346, plugin `genos`, a local Genos running `main`):** a
+recorded session went through `/plugin install genos@genos`, `/mcp`, Authenticate, Allow on the
+consent page and the password step, and ended with "Signed in and connected to
+plugin:genos:genos." The steps are in genos-platform `video/terminal/shoot.mjs` (`connect`).
+
+- **Name.** The consent page shows "Claude Code (plugin:genos:genos)".
+- **Redirect.** `http://localhost:<port>/callback`; the port was 51050 in that run.
+- **Scopes.** `mcp:read`, `mcp:write`, `mcp:destructive` **and `offline_access`**. Genos accepted
+  them, and deleting started unticked on the consent page.
+- **PKCE** `S256`, `prompt=consent`, and `resource` equal to the plugin's address (`.../mcp/core`).
+
+**Observed in production (2026-12-14):** the plugin's connection to
+`https://api.genosai.dev/api/public/v1/mcp/core`, configured with an address and no API key, is
+connected and its tools answer.
+
+**Not verified:** a second sign-in from the same registration on another port
+(`ALLOW_LOCALHOST_LOOPBACK`, pinned by tests in `test_mcp_oauth_foundation.py`), and the refresh
+request itself, which was not recorded.
 
 ## 3. ChatGPT
 
