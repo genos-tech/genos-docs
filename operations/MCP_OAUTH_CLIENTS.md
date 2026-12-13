@@ -77,7 +77,9 @@ comment deleted through it, one `mcp.destructive` event with the tool and ids on
 automatic registration (DCR) and a custom client; the authentication settings of a custom
 connector cannot be edited (remove it and add it again); Free allows one custom connector, Team
 and Enterprise need an Owner. Documented path: Customize → Connectors → Add custom connector
-(Team and Enterprise: Organization settings → Connectors → Add → Custom → Web). Anthropic's
+(Team and Enterprise: Organization settings → Connectors → Add → Custom → Web). Seen on 2026-12-13
+(claude.ai web, Max): no Customize in the sidebar; Plugins → Add → Add custom connector → paste the
+address → Continue → Add. Some accounts still show Customize, so user-facing steps name both. Anthropic's
 traffic comes from `160.79.104.0/21`; no Genos rule depends on it.
 
 **Not verified:** Claude on mobile; Claude Code's own OAuth (it keeps working with an API

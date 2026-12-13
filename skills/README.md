@@ -22,7 +22,7 @@ The connector needs a Genos plan that includes it (Core or higher).
 2. Run `/genos:setup`, then start a new session. It checks the connection and your plan and, only after your yes,
    writes the Genos working rules to the memory file you choose.
 
-**claude.ai and Claude Desktop** (two steps): Customize, Connectors, **Add custom connector** with the address
+**claude.ai and Claude Desktop** (two steps): Plugins (or Customize, then Connectors), **Add**, **Add custom connector** with the address
 from Genos (Settings > Developer > Connect your AI), then sign in to Genos and press Allow.
 
 **Optional extras:** a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`,
@@ -211,7 +211,7 @@ after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace ne
   role pack if you want one. The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
   copies are generated from this folder.
 - **claude.ai or Claude Desktop:** upload a plugin zip from the public repo's latest release under
-  Customize, Plugins, then connect Genos. Each release carries one zip per plugin:
+  Plugins (or Customize, Plugins) with Add, Upload plugin, then connect Genos. Each release carries one zip per plugin:
   `genos-claude-plugin.zip` for the `genos` plugin (start here), and `<plugin name>-plugin.zip` for each role pack,
   for example `genos-engineering-plugin.zip` (optional, upload next to `genos`). The release tag follows the `genos`
   plugin's version; a role pack carries its own version inside its zip. There is no memory file there: the connector

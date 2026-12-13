@@ -43,9 +43,9 @@ connector.
 Without the plugin, run the `claude mcp add` command shown in Genos under Settings > Developer > Connect your AI,
 then `/mcp`. This gives the tools and no skills.
 
-**claude.ai and Claude Desktop.** Open Customize, then Connectors, choose **Add custom connector** and paste the
-address shown under Settings > Developer > Connect your AI, exactly: the whole path, no trailing slash, no query
-string. Sign in to Genos when asked, choose the team and what Claude may do, and press **Allow**.
+**claude.ai and Claude Desktop.** Open Plugins (or Customize, then Connectors, if your sidebar shows that). Press
+**Add**, then **Add custom connector**, and paste the address shown under Settings > Developer > Connect your AI,
+exactly: the whole path, no trailing slash, no query string. Press **Continue**, then **Add**. Sign in to Genos when asked, choose the team and what Claude may do, and press **Allow**.
 
 **ChatGPT:** see [`../operations/MCP_OAUTH_CLIENTS.md`](../operations/MCP_OAUTH_CLIENTS.md) (verified by probe
 only so far). These plugin skills are not installed in ChatGPT; it gets the core rules, the prompts `catch_me_up` and
@@ -116,8 +116,8 @@ the core block into the project instructions.
 
 ## 3. Optional extras
 
-- **The plugin zip on claude.ai or Claude Desktop:** download it from the public repo's latest release and upload
-  it under Customize > Plugins, for the skills. The connection works without it.
+- **The plugin zip on claude.ai or Claude Desktop:** download it from the public repo's latest release, open
+  Plugins (or Customize > Plugins), press Add, then Upload plugin, for the skills. The connection works without it.
 - **A role pack:** `/plugin install genos-engineering@genos` (start a task, file a bug, open a pull request, ready
   to merge, close out), `/plugin install genos-product@genos` (status report, spec, release notes, reprioritize), or
   the pack for another kind of work: `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,
