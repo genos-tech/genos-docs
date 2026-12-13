@@ -73,6 +73,11 @@ BODY_LIMIT = 50
 BODY_LIMITS = {"setup": 80}
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):(.*)$")
+# MIP-3229: a `task:` / `note:` chip opens only inside Genos, and a model follows the form it reads first.
+# So a line that teaches a chip names the answer's web address (`url_md`) before it, and a line about the
+# answer itself names no chip.
+CHIP_PATTERN_RE = re.compile(r"\]\((?:task|note:task|note:personal|milestone):[<{\d]")
+ANSWER_LINE_RE = re.compile(r"Say the link|what you saved|Answer in one line", re.IGNORECASE)
 
 
 class Skill:
@@ -155,6 +160,21 @@ def parse_skill_md(text: str) -> tuple[dict[str, str], list[str], list[str]]:
     return fm, body, problems
 
 
+def link_order_errors(skill: Skill) -> list[str]:
+    """MIP-3229: the answer's web address comes before the chip, in every skill file."""
+    errors: list[str] = []
+    for path in sorted(skill.path.rglob("*.md")):
+        where = f"skills/{path.relative_to(SKILLS).as_posix()}"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            chip = CHIP_PATTERN_RE.search(line)
+            if ANSWER_LINE_RE.search(line) and (chip or "link_md" in line):
+                errors.append(f"{where}: line {number} tells the answer to use a chip; use `url_md`")
+            elif chip and line.startswith("- ") and "url_md" not in line[: chip.start()]:
+                errors.append(f"{where}: line {number} shows a chip before `url_md`; name the answer's "
+                              "web address first")
+    return errors
+
+
 def validate_skill(skill: Skill, shared_names: set[str]) -> list[str]:
     where = f"skills/{skill.rel}/SKILL.md"
     fm, body, problems = parse_skill_md((skill.path / "SKILL.md").read_text(encoding="utf-8"))
@@ -185,7 +205,7 @@ def validate_skill(skill: Skill, shared_names: set[str]) -> list[str]:
         for p in own.iterdir():
             if p.name in shared_names:
                 errors.append(f"{where}: references/{p.name} shadows the shared file skills/_shared/{p.name}")
-    return errors
+    return errors + link_order_errors(skill)
 
 
 def validate() -> list[str]:

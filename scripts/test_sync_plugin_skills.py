@@ -32,6 +32,37 @@ def plugin_files(repo: Path) -> list[Path]:
     return [p for p in (repo / "plugins/genos-claude-plugin/skills").rglob("*") if p.is_file()]
 
 
+class LinkFormOrderTest(unittest.TestCase):
+    """MIP-3229: a skill names the answer's web address before the chip, so a terminal link opens."""
+
+    def validate_with(self, line: str) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = copy_repo(Path(tmp) / "repo")
+            skill = repo / "skills/genos/catchup/SKILL.md"
+            skill.write_text(skill.read_text(encoding="utf-8").rstrip("\n") + "\n" + line + "\n", encoding="utf-8")
+            return run(repo, "--validate")
+
+    def test_the_skills_as_they_are_pass(self) -> None:
+        result = run(REPO, "--validate")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_a_chip_before_the_web_address_fails(self) -> None:
+        result = self.validate_with("- Link a task as `[#<title>](task:<numeric id>)`; outside Genos use `url_md`.")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shows a chip before `url_md`", result.stdout)
+
+    def test_a_chip_with_a_real_id_counts_too(self) -> None:
+        result = self.validate_with("- Name it as `[#Plan](note:task:12)`.")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shows a chip before `url_md`", result.stdout)
+
+    def test_a_chip_for_the_answer_fails(self) -> None:
+        for line in ("Say the link as `[#Update](note:task:<id>)`.", "Start with what you saved, with the `link_md`."):
+            result = self.validate_with(line)
+            self.assertEqual(result.returncode, 1, line)
+            self.assertIn("use `url_md`", result.stdout)
+
+
 class DotFolderCheckoutTest(unittest.TestCase):
     def test_check_and_sync_work_under_a_dot_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
