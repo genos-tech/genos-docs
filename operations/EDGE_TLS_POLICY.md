@@ -29,7 +29,7 @@ checked 2026-08-13; re-check before relying on them; the proxy column is as of
 | `api.genosai.dev` | backend-django | CNAME to a Railway name | On |
 | `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | Off (DNS only) |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
-| `www.genosai.dev` | nothing the app knows about. Not in sockets' CORS list | See Genos | See Genos |
+| `www.genosai.dev` | a 301 redirect to `genosai.dev` at Cloudflare; no app service. Not in sockets' CORS list | Proxied CNAME | On (since 2026-12-13) |
 
 ## Decided in code (MIP-621)
 
