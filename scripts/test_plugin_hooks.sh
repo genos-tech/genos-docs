@@ -280,6 +280,22 @@ printf '%s\n' '{"type":"attachment","attachment":{"tools":[{"name":"mcp__plugin_
 expect_out "stop: a loaded write tool that was not called is silent" "" stop.sh "$(stop_in s1 "$T/schema.jsonl" false)"
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__plugin_genos_genos__update_task","input":{"status":"WIP"},"caller":{"type":"direct"}}]}}' > "$T/real.jsonl"
 expect_out "stop: a call as Claude Code writes it (with an id) -> reminder" '"systemMessage"' stop.sh "$(stop_in s2 "$T/real.jsonl" false)"
+# MIP-3235: a subagent's calls are in <session>/subagents/, not in the main transcript.
+sub_session() { # name subagent-file: a main transcript that only spawned an agent, plus that agent's file
+    mkdir -p "$T/$1/subagents/$(dirname "$2")"
+    tool_call Agent > "$T/$1.jsonl"
+    cat > "$T/$1/subagents/$2"
+}
+tool_call mcp__plugin_genos_genos__update_task | sub_session sub1 agent-a1.jsonl
+expect_out "stop: a subagent's Genos write -> reminder" '"systemMessage"' stop.sh "$(stop_in sa1 "$T/sub1.jsonl" false)"
+bash_call 'git commit -m x' 'commit' | sub_session sub2 agent-a2.jsonl
+expect_out "stop: a subagent's commit -> reminder" '"systemMessage"' stop.sh "$(stop_in sa2 "$T/sub2.jsonl" false)"
+tool_call mcp__plugin_genos_genos__add_comment | sub_session sub3 workflows/wf_1/agent-a3.jsonl
+expect_out "stop: a workflow agent's Genos write -> reminder" '"systemMessage"' stop.sh "$(stop_in sa3 "$T/sub3.jsonl" false)"
+tool_call mcp__plugin_genos_genos__get_task | sub_session sub4 agent-a4.jsonl
+expect_out "stop: a subagent that only read Genos is silent" "" stop.sh "$(stop_in sa4 "$T/sub4.jsonl" false)"
+tool_call mcp__plugin_genos_genos__update_task | sub_session "sub 5" agent-a5.jsonl
+expect_out "stop: a transcript path with a space" '"systemMessage"' stop.sh "$(stop_in sa5 "$T/sub 5.jsonl" false)"
 expect_out "stop_hook_active true is silent (no loop)" "" stop.sh "$(stop_in c9 "$T/commit.jsonl" true)"
 expect_out "stop: missing transcript is silent" "" stop.sh "$(stop_in m1 "$T/nope.jsonl" false)"
 expect_out "stop: empty input is silent" "" stop.sh ''
