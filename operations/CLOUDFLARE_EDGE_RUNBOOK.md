@@ -29,6 +29,7 @@ Cloudflare's docs on 2026-12-11 and may change.
 | --- | --- | --- |
 | Real client address | genos-api `origin/middleware/real_client_ip.py` | Behind Cloudflare, Railway sees a Cloudflare edge address as the peer. The middleware trusts `CF-Connecting-IP` **only when the last `X-Forwarded-For` entry (written by Railway, unforgeable by a client) is inside a published Cloudflare range**, and then rewrites `X-Forwarded-For` to that one address. `NUM_PROXIES = 1`, every throttle, `SecurityEvent.ip` and the alerts keep working with no other change. A request that bypasses Cloudflare and sends `CF-Connecting-IP` itself is ignored. |
 | Kill switch | env `TRUST_CLOUDFLARE_IP=0` on `backend-django` | Turns the middleware off (default on). Only needed if the range list is wrong. |
+| Edge header check (MIP-3088) | genos-api `origin/middleware/edge_secret.py` | **Off** until `EDGE_SHARED_SECRET` is set on `backend-django`: see §10. |
 | Sockets, same rule | genos-sockets `utils/cloudflare.py` | The same check for the sockets per-address limits. Does nothing while `app.genosai.dev` is unproxied. |
 | Range check | genos-api and genos-sockets, each `scripts/check_cloudflare_ranges.py` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
 
@@ -170,6 +171,11 @@ On `genosai.dev` the default is fine (the build files are fingerprinted).
 
 ## 7. Rollback (one minute, no deploy)
 
+**First, if the edge header check is enforcing (§10): unset `EDGE_ENFORCE` on `backend-django`
+and wait until that deploy is live.** Only then change the proxy or the header rule: until it is
+live, a request without the header is still refused. This needs a deploy, so while deploys cannot
+go out, leave the proxy and the header rule as they are.
+
 **Keep the cache rule `api: never cache` (§5) whatever else is rolled back**, whether that is the
 proxy, another rule or the app. Do not disable or delete it: it has to be in place whenever
 `api.genosai.dev` is proxied.
@@ -238,3 +244,47 @@ rebuild the frontend only if the widget itself is the problem.
 load the widget at all sends no token and **is refused**: switch `TURNSTILE_ENFORCE` off. Neither log
 line carries the token or an address.
 
+## 10. Edge header check on the API (MIP-3088, off until switched on)
+
+A hardening switch: Cloudflare adds a header to each request it forwards to `api.genosai.dev`,
+and the API requires it.
+
+| Variable on `backend-django` | What it does |
+| --- | --- |
+| `EDGE_SHARED_SECRET` | The expected value (header `X-Genos-Edge-Secret`). Unset: the check is off. A comma-separated list accepts any of its values |
+| `EDGE_ENFORCE` | `1` refuses requests without the value (403, `edge_required`). Off: nothing is refused, and every answer carries `X-Genos-Edge: ok` or `missing` |
+
+Both are listed as `preserve()` in genos-platform `.railway/railway.ts`. Never needed by: the
+liveness probe `/api/v2/health/`, and calls over Railway's private network. On 2026-12-14 sockets,
+collab, the orphan sweep and the file purge all called `https://api.genosai.dev`, so Cloudflare
+adds the header for them. Step 5 confirms it for every caller.
+
+**Switch on, in this order:**
+
+1. Make a value on your own machine: `openssl rand -hex 32`. Never put it in a repo, task or chat.
+2. Cloudflare → the `genosai.dev` zone → **Rules → Overview → Create rule → Request Header
+   Transform Rule** ([docs](https://developers.cloudflare.com/rules/transform/request-header-modification/create-dashboard/);
+   the free plan allows 10 Transform Rules). Name `api: edge header`. Custom filter expression
+   `(http.host eq "api.genosai.dev")`. **Set static**, header name `X-Genos-Edge-Secret`, value
+   the one from step 1. **Deploy**.
+3. Set `EDGE_SHARED_SECRET` to the same value on `backend-django` and wait for the deploy. Leave
+   `EDGE_ENFORCE` unset.
+4. Check: `curl -sI https://api.genosai.dev/api/v2/health/ | grep -i x-genos-edge` must say
+   `ok`. If it says `missing`, the rule or the value is wrong: fix it before going on.
+5. Wait a day, then search the `backend-django` log for `edge.missing`. Each line is a request
+   that would be refused (method, route and host name). Use the app, sign in, and send a Stripe
+   test webhook in that day. Move any caller of yours that shows up to
+   `https://api.genosai.dev` first; lines from unknown callers are expected.
+6. Set `EDGE_ENFORCE=1` on `backend-django`.
+7. Check: the web app loads and signs in, a note opens and saves, a chat message arrives, and the
+   next `uptime` run is green.
+
+**Switch off:** unset `EDGE_ENFORCE` and wait for the deploy to be live (nothing is refused
+from then on). Do this first if the site stops answering. **Before** turning the Cloudflare
+proxy off (§7) or deleting the rule, do the same: without the header every request is refused.
+
+**Change the value:** set `EDGE_SHARED_SECRET` to `new,old` and **wait for the deploy to be
+live** (Cloudflare applies a rule change at once). Then change the rule to `new`, and then set
+the variable to `new`.
+
+**When sockets or collab are proxied**, they need their own check; this one covers the API only.
