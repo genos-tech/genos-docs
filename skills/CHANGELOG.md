@@ -2,6 +2,12 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## The completion reminder sees a subagent's work (2026-12-13, MIP-3235; `genos` 0.8.20, not published yet)
+
+The `Stop` hook read only the main session's transcript, so a session whose Genos writes or commits were made by a
+subagent or a workflow agent got no "leave a completion comment" reminder. It now reads the session's subagent
+transcripts too. It reminds as before: once, and again only after a new commit or pull request. Core rules changed: no.
+
 ## claude.ai connect steps name the current menu (2026-12-13, MIP-3236; `genos` 0.8.19, not published yet)
 
 claude.ai shows **Plugins** in the sidebar where some accounts still show **Customize**. The setup skill and the READMEs
