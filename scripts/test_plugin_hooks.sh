@@ -26,7 +26,9 @@ bad() { failn=$((failn+1)); echo "FAIL $1"; shift; for l in "$@"; do echo "     
 # expect_out <name> <want-substring-or-empty> <script> <stdin>: exit 0 always; output holds the substring
 # (or is empty when the substring is empty).
 run() { # script stdin
-    printf '%s' "$2" | bash "$H/$1" 2>"$T/err"; echo $? > "$T/rc"
+    # Not a pipe: a hook that is turned off exits without reading, and under load the writer's SIGPIPE
+    # (141, with pipefail) would read as the hook's exit code.
+    bash "$H/$1" 2>"$T/err" < <(printf '%s' "$2"); echo $? > "$T/rc"
 }
 expect_out() {
     local name=$1 want=$2 out rc
