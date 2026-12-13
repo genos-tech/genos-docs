@@ -66,7 +66,7 @@ The steps below are the same for every install.
    your yes, and gives a first catch-up. Then ask for something: "Catch me up", `/genos:catchup`, or "Create a task
    in project PRJ for the login bug, after checking that no duplicate exists."
 
-**claude.ai and Claude Desktop:** the connection alone is enough (Customize, Connectors, Add custom connector, with
+**claude.ai and Claude Desktop:** the connection alone is enough (Plugins, or Customize then Connectors; Add, then Add custom connector, with
 the address under Genos **Settings → Developer → Connect your AI**). With the zip uploaded, open the plugin's
 **Connectors** tab, choose **Genos** and sign in; "set up Genos" then checks the connection and suggests a
 one-line preference.

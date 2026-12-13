@@ -2,6 +2,11 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## claude.ai connect steps name the current menu (2026-12-13, MIP-3236; `genos` 0.8.19, not published yet)
+
+claude.ai shows **Plugins** in the sidebar where some accounts still show **Customize**. The setup skill and the READMEs
+now name both for connecting Genos and for uploading a plugin zip.
+
 ## An answer links with the web address, so a link opens from the terminal (2026-12-13, MIP-3229; `genos` 0.8.18, `genos-engineering` 0.1.12, `genos-product` 0.1.10, `genos-designer` 0.1.6, `genos-sales` 0.1.5, `genos-marketing` 0.1.7, `genos-support` 0.1.6, `genos-research` 0.1.7, `genos-teaching` 0.1.6, `genos-student` 0.1.6, `genos-founder` 0.1.7, not published yet)
 Changed: every skill's link rule and the block `/genos:setup` writes (now `v13`; `/genos:sync` offers it) name the answer's form first: in an answer the result's `url_md`, and no `task:` or `note:` link; the chip only in text saved in Genos. With no `url_md` the item is named without a link (before: the chip). The steps of `status-report`, `release-notes`, `campaign-recap`, `research-update`, `support-digest`, `investor-update` and `weekly-priorities` that reported a saved note with a chip now use `url_md`. `sync_plugin_skills.py --validate` (CI) fails when a skill shows a chip before `url_md`. Core rules changed: no. Real situation: in real Claude Code sessions after `catchup`, `plan-project` and `setup`, titles were blue links to `task:<id>`, which a terminal cannot open. **Not verified:** no fresh-session run with this text. Publishing waits for the owner: manual run of `publish-plugin`.
 
