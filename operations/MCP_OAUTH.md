@@ -11,11 +11,11 @@ switched on and `API_PUBLIC_BASE_URL` is set (§5.10; see
 **What was verified live (MIP-1080, per [`MCP_OAUTH_CLIENTS.md`](MCP_OAUTH_CLIENTS.md)).** On
 2026-11-07 a real claude.ai connection to production registered by DCR, showed the consent page,
 was approved, made tool calls and refreshed; that one connector serves the web app, Cowork and
-Claude Code surfaces of the same account. **Not verified against the real server:** ChatGPT (what
+Claude Code surfaces of the same account. Claude Code's own sign-in from the terminal was seen to
+work on 2026-12-13. **Not verified against the real server:** ChatGPT (what
 it sends was recorded by a probe, passes 2 and 3, 2026-11-07; the real check is MIP-1116, which
-waits for the directory listing), Claude on mobile, and Claude Code's own OAuth. Whether the
-switch is on in production **now** is not recorded here: it was on when claude.ai connected on
-2026-11-07.
+waits for the directory listing) and Claude on mobile. The switch was on in production when last
+read, on 2026-12-14.
 
 **Where a member connects:** Settings, Developer, Connected apps has a "Connect an AI app" panel
 (genos-frontend #960) and the public Developers page leads with it (#961); a new account's "Start
@@ -27,8 +27,8 @@ Companion to [`MCP_SERVER.md`](MCP_SERVER.md) (the tools) and
 
 ## 1. Why this exists
 
-An API key is right for Claude Code and scripts: a developer makes it, pastes it
-once, and it is theirs. claude.ai, Claude Desktop and ChatGPT cannot ask a person
+An API key is right for scripts: a developer makes it, pastes it
+once, and it is theirs. (Claude Code takes a key too, and can also sign in.) claude.ai, Claude Desktop and ChatGPT cannot ask a person
 to paste a secret. They add a **connector** by URL and sign the person in. The MCP
 authorization spec says how: the server is an OAuth 2.1 resource, the client finds
 the authorization server from metadata, registers itself, and the person approves
