@@ -258,8 +258,28 @@ bash_call 'cd /x\ngit -C /x commit -am y' 'commit' > "$T/chain.jsonl"
 expect_out "stop: commit on a second line -> reminder" '"systemMessage"' stop.sh "$(stop_in n2 "$T/chain.jsonl" false)"
 bash_call 'url=$(gh pr create --fill)' 'open the PR' > "$T/sub.jsonl"
 expect_out "stop: gh pr create in a substitution -> reminder" '"systemMessage"' stop.sh "$(stop_in n3 "$T/sub.jsonl" false)"
-expect_out "stop: Genos tool use -> reminder" '"systemMessage"' stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
-expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in g1 "$T/genos.jsonl" false)"
+# MIP-3230: only a Genos call that writes counts. A session that only read Genos has nothing to report.
+tool_call() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"%s","input":{}}]}}\n' "$1"; }
+expect_out "stop: one Genos read is silent" "" stop.sh "$(stop_in g0 "$T/genos.jsonl" false)"
+for t in get_current_user get_my_briefing list_my_tasks search_workspace fetch_note find_task_by_delivery run_skill get_skill list_my_skills; do
+    tool_call "mcp__plugin_genos_genos__$t"
+done > "$T/reads.jsonl"
+expect_out "stop: a session of Genos reads only is silent" "" stop.sh "$(stop_in r1 "$T/reads.jsonl" false)"
+n=0
+for t in mcp__plugin_genos_genos__update_task mcp__claude_ai_Genos_MCP__add_comment mcp__genos__create_task \
+    mcp__plugin_genos_genos__create_task_plan mcp__plugin_genos_genos__save_html_note mcp__plugin_genos_genos__edit_note_block \
+    mcp__plugin_genos_genos__manage_milestone mcp__plugin_genos_genos__comment_on_task_body; do
+    n=$((n+1)); { cat "$T/reads.jsonl"; tool_call "$t"; } > "$T/w$n.jsonl"
+    expect_out "stop: reads plus ${t##*__} -> reminder" '"systemMessage"' stop.sh "$(stop_in "w$n" "$T/w$n.jsonl" false)"
+done
+tool_call mcp__other__create_task > "$T/other.jsonl"
+expect_out "stop: another server's write is silent" "" stop.sh "$(stop_in x1 "$T/other.jsonl" false)"
+expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in w1 "$T/w1.jsonl" false)"
+# Loading a tool's schema writes its name into the transcript without calling it.
+printf '%s\n' '{"type":"attachment","attachment":{"tools":[{"name":"mcp__plugin_genos_genos__create_task","description":"d"}]}}' > "$T/schema.jsonl"
+expect_out "stop: a loaded write tool that was not called is silent" "" stop.sh "$(stop_in s1 "$T/schema.jsonl" false)"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__plugin_genos_genos__update_task","input":{"status":"WIP"},"caller":{"type":"direct"}}]}}' > "$T/real.jsonl"
+expect_out "stop: a call as Claude Code writes it (with an id) -> reminder" '"systemMessage"' stop.sh "$(stop_in s2 "$T/real.jsonl" false)"
 expect_out "stop_hook_active true is silent (no loop)" "" stop.sh "$(stop_in c9 "$T/commit.jsonl" true)"
 expect_out "stop: missing transcript is silent" "" stop.sh "$(stop_in m1 "$T/nope.jsonl" false)"
 expect_out "stop: empty input is silent" "" stop.sh ''
