@@ -62,6 +62,11 @@ fails auth between services, not at boot.
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in and calendar connect | Ken | 2026-11-29 (`rotate`) | In-flight sign-ins |
 | `WEBPUSH_VAPID_PRIVATE_KEY` / `WEBPUSH_VAPID_PUBLIC_KEY` | Web Push. The frontend's `VITE_VAPID_PUBLIC_KEY` must be the same pair | Ken | 2026-11-29 (`rotate`) | **Every push subscription.** Browsers must resubscribe, and the frontend has to be rebuilt with the new public key. |
 
+**Keys at the vendors, confirmed 2026-12-13 (Ken):** only the current keys are
+active at Anthropic, Tavily, Giphy, Stripe, Resend and OpenAI. There is one
+Google Cloud project, and its only service-account key is the one behind
+`GEMINI_SA_BASE64` (created 2026-11-29).
+
 ## OpenSearch (the `opensearch` service and its clients)
 
 Set on the `opensearch` service. The genos-api services read them as
@@ -84,10 +89,7 @@ expiring*).
 
 ## genos-sockets (backend-flask)
 
-| Name | Protects | Owner | Last rotated | A rotation breaks |
-| --- | --- | --- | --- | --- |
-| `FLASK_SECRET_KEY` | Signs nothing: genos-sockets issues no session cookie since [genos-sockets #34](https://github.com/genos-tech/genos-sockets/pull/34) (MIP-856, checked in the code 2026-12-11). It can be removed from `backend-flask` | Ken | 2026-11-29 (`rotate`) | Nothing |
-
+No secret of its own: `SOCKETS_INTERNAL_SECRET` is under "Shared".
 genos-sockets reads no JWT key (MIP-621). The state of left-over variables and
 vendor-side keys is tracked in Genos.
 
@@ -123,6 +125,7 @@ name.
 
 | Name | What it was | Removed |
 | --- | --- | --- |
+| `FLASK_SECRET_KEY` | Signed nothing: genos-sockets issues no session cookie since [genos-sockets #34](https://github.com/genos-tech/genos-sockets/pull/34) (MIP-856). It was on `backend-flask` | 2026-12-13 |
 | `BETTERSTACK_SOURCE_TOKEN` | Wrote log lines into the Better Stack source (backend-django only, with `BETTERSTACK_INGEST_URL`) | 2026-12-11: the token went with its source, and it was never left set on a service ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)) |
 
 ## When a secret leaks
