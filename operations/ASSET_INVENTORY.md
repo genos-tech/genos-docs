@@ -82,11 +82,12 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 | `genosai.dev` | `frontend` | Cloudflare DNS. Record `A 69.46.46.71` when last recorded (2026-08-13) | Cloudflare, on since 2026-12-11 | Cloudflare Registrar, registered 2026-05-20, **expires 2027-05-20** ([`ALERTS.md`](ALERTS.md)) |
 | `api.genosai.dev` | `backend-django` | CNAME to a Railway name | Cloudflare, on since 2026-12-11 | same |
 | `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | DNS only | same |
-| `www.genosai.dev` | Nothing the app knows about | See Genos | See Genos | same |
+| `www.genosai.dev` | A 301 redirect to `genosai.dev` that keeps the path (checked 2026-12-14). No app service behind it | Cloudflare DNS, proxied CNAME | Cloudflare, on since 2026-12-13 | same |
 | `backend-collab-production.up.railway.app` | `backend-collab` | Railway's own domain | n/a | Railway |
 | Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev`, DKIM `resend._domainkey` and a DMARC record ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)). Added and checked by DNS lookup 2026-12-11 (MIP-2686). Remaining DNS policy items: tracked in Genos | n/a | same |
 
-Registrar lock and registrar account protection: open item, tracked in Genos.
+Registrar lock: on (the registry shows `client transfer prohibited`, recorded
+2026-12-13, MIP-3100). Registrar account protection: status kept in Genos.
 The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
 `ALERTS.md` says the registrar is Cloudflare.
 
