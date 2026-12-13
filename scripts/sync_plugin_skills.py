@@ -76,7 +76,7 @@ KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):(.*)$")
 # MIP-3229: a `task:` / `note:` chip opens only inside Genos, and a model follows the form it reads first.
 # So a line that teaches a chip names the answer's web address (`url_md`) before it, and a line about the
 # answer itself names no chip.
-CHIP_PATTERN_RE = re.compile(r"\]\((?:task|note:task|note:personal|milestone):<")
+CHIP_PATTERN_RE = re.compile(r"\]\((?:task|note:task|note:personal|milestone):[<{\d]")
 ANSWER_LINE_RE = re.compile(r"Say the link|what you saved|Answer in one line", re.IGNORECASE)
 
 
@@ -169,7 +169,7 @@ def link_order_errors(skill: Skill) -> list[str]:
             chip = CHIP_PATTERN_RE.search(line)
             if ANSWER_LINE_RE.search(line) and (chip or "link_md" in line):
                 errors.append(f"{where}: line {number} tells the answer to use a chip; use `url_md`")
-            elif chip and line.startswith("- Link") and "url_md" not in line[: chip.start()]:
+            elif chip and line.startswith("- ") and "url_md" not in line[: chip.start()]:
                 errors.append(f"{where}: line {number} shows a chip before `url_md`; name the answer's "
                               "web address first")
     return errors

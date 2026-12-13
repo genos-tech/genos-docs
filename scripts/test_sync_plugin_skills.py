@@ -51,6 +51,11 @@ class LinkFormOrderTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("shows a chip before `url_md`", result.stdout)
 
+    def test_a_chip_with_a_real_id_counts_too(self) -> None:
+        result = self.validate_with("- Name it as `[#Plan](note:task:12)`.")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shows a chip before `url_md`", result.stdout)
+
     def test_a_chip_for_the_answer_fails(self) -> None:
         for line in ("Say the link as `[#Update](note:task:<id>)`.", "Start with what you saved, with the `link_md`."):
             result = self.validate_with(line)
