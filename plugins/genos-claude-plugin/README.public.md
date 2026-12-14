@@ -39,8 +39,8 @@ Plugins; Add, then Upload plugin). Add one or the other, not both.
 
 1. Connect Genos and sign in. Genos shows its own approval page, which names the app and the permissions it asks for.
    In Claude Code, run `/mcp`, choose **genos** and sign in.
-2. Run `/genos:setup`. It checks the connection, shows you the Genos working rules, and writes them to the memory file
-   you choose, only after your yes.
+2. Run `/genos:setup`. It checks the connection. In Claude Code it also shows you the Genos working rules and writes
+   them to the memory file you choose, only after your yes.
 3. Ask for something: "Catch me up on my Genos tasks", or "Plan the website launch in Genos".
 
 ## What runs on your computer
