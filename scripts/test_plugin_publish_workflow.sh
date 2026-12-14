@@ -35,11 +35,17 @@ git -C "$T/public" -c user.email=t@t -c user.name=t commit -q --allow-empty -m i
 check "stage runs" bash scripts/plugin_publish_stage.sh "$T/public"
 E="$T/public/directory/genos"
 check "directory edition: same version as the plugin" bash -c "[ \"\$(jq -r .version '$E/.claude-plugin/plugin.json')\" = \"\$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)\" ]"
-check "directory edition: every skill" bash -c "[ \"\$(ls '$E/skills')\" = \"\$(ls plugins/genos-claude-plugin/skills)\" ]"
+check "directory edition: every skill but sync" bash -c "[ \"\$(ls '$E/skills')\" = \"\$(ls plugins/genos-claude-plugin/skills | grep -vx sync)\" ]"
 check "directory edition: no hooks folder" test ! -e "$E/hooks"
 check "directory edition: only markdown, JSON and the icon" bash -c "! find '$E' -type f ! -name '*.md' ! -name '*.json' ! -name icon.png | grep -q ."
 check "directory edition: setup does not send people to our marketplace" bash -c "! grep -qE '/plugin (install|marketplace)|auto-update' '$E/skills/setup/SKILL.md'"
 check "directory edition: no server the plugin does not declare" bash -c "! grep -rnE 'claude mcp|mcp add|/mcp/|ApiKey' '$E/skills'"
+# A refused word anywhere stops the build. Work on a copy of the sources.
+for word in 'Read CLAUDE.md first.' 'See https://example.com now.' 'The key is in .mcp.json.'; do
+    rm -rf "$T/bad"; mkdir -p "$T/bad"; cp -r scripts plugins plugin-directory "$T/bad/"
+    printf '\n%s\n' "$word" >> "$T/bad/plugins/genos-claude-plugin/skills/triage/SKILL.md"
+    check "directory edition refuses: $word" bash -c "cd '$T/bad' && ! python3 scripts/build_directory_plugin.py '$T/bad/out/genos' >/dev/null 2>&1"
+done
 check "directory edition refuses another folder name" bash -c "! python3 scripts/build_directory_plugin.py '$T/other' 2>/dev/null"
 check "stage wrote the release workflow" test -f "$T/public/.github/workflows/release.yml"
 export GITHUB_SHA=abc123
