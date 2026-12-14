@@ -94,6 +94,34 @@ class RulesHistoryTest(unittest.TestCase):
         self.assertIn(new, history)
         self.assertEqual(run(self.repo, "--validate").returncode, 0)
 
+    def test_a_refused_build_records_nothing(self) -> None:
+        template = self.repo / self.TEMPLATE
+        template.write_text(
+            template.read_text(encoding="utf-8").replace("Say what you checked", "Say all you checked"),
+            encoding="utf-8",
+        )
+        make_skill(self.repo, "genos", "broken", never=False)
+        before = (self.repo / self.HISTORY).read_bytes()
+        self.assertNotEqual(run(self.repo).returncode, 0)
+        self.assertEqual((self.repo / self.HISTORY).read_bytes(), before)
+
+    def test_a_lost_history_is_not_rebuilt_from_todays_template(self) -> None:
+        (self.repo / self.HISTORY).unlink()
+        refused = run(self.repo)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("restore it from git", refused.stdout + refused.stderr)
+        self.assertFalse((self.repo / self.HISTORY).exists())
+
+    def test_the_standalone_zip_paths_follow_the_renamed_setup_folder(self) -> None:
+        out = self.repo.parent / "standalone.zip"
+        built = run(self.repo, "--standalone", str(out))
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        with zipfile.ZipFile(out) as z:
+            sync = z.read("genos-sync/SKILL.md").decode("utf-8")
+            self.assertIn("../genos-setup/references/rules-history.md", sync)
+            self.assertNotIn("../setup/", sync)
+            self.assertIn("genos-setup/references/rules-history.md", z.namelist())
+
 
 class DotFolderCheckoutTest(unittest.TestCase):
     def test_check_and_sync_work_under_a_dot_folder(self) -> None:

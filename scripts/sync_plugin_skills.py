@@ -237,14 +237,14 @@ def unrecorded_rule_lines() -> list[str]:
 def record_rules() -> str | None:
     """Append the template's new lines to the history. Never removes one."""
     new = unrecorded_rule_lines()
-    if not new:
+    if not new or not fenced_lines(RULES_HISTORY):
         return None
     lines = fenced_lines(RULES_HISTORY) + new
     RULES_HISTORY.write_text(RULES_HISTORY_HEAD + "\n".join(lines) + "\n```\n", encoding="utf-8")
     return f"recorded {len(new)} new rules line(s) in {RULES_HISTORY.name}"
 
 
-def validate() -> list[str]:
+def validate(*, history_complete: bool = True) -> list[str]:
     errors: list[str] = []
     skills = all_skills()
     shared_names = {p.name for p in shared_files()}
@@ -259,7 +259,11 @@ def validate() -> list[str]:
     for d in stray_skill_folders():
         errors.append(f"skills/{d.name}/SKILL.md: a skill belongs in a pack folder (skills/<pack>/{d.name}/), "
                       f"one of: {', '.join(sorted(PACKS))}. Rule-book skills were retired (MIP-2035)")
-    unrecorded = unrecorded_rule_lines()
+    if RULES_TEMPLATE.is_file() and not fenced_lines(RULES_HISTORY):
+        errors.append(f"{RULES_HISTORY.relative_to(ROOT).as_posix()}: missing or unreadable; restore it from git "
+                      "(it holds old lines that today's template cannot give back)")
+        return errors
+    unrecorded = unrecorded_rule_lines() if history_complete else []
     if unrecorded:
         errors.append(f"{RULES_HISTORY.relative_to(ROOT).as_posix()}: {len(unrecorded)} line(s) of the rules template are not "
                       "recorded; run `python3 scripts/sync_plugin_skills.py`")
@@ -310,10 +314,10 @@ def differences(plugin: str, src: dict[str, Path]) -> tuple[list[str], list[str]
 
 def sync() -> list[str]:
     """Validate, copy and prune. Returns a human line per action taken."""
-    recorded = record_rules()
-    errors = validate()
+    errors = validate(history_complete=False)
     if errors:
         raise SystemExit("error: refusing to build, fix these first:\n  " + "\n  ".join(errors))
+    recorded = record_rules()
     src_all = source_files()
     if not any(src_all.values()):
         # An empty source set is never a real state: refuse to prune the plugins against it.
@@ -396,6 +400,7 @@ def build_standalone(out: Path) -> list[str]:
             if arc.endswith("/SKILL.md") and arc.count("/") == 1:
                 folder = arc.split("/", 1)[0]
                 data = re.sub(rb"(?m)^name:.*$", b"name: " + folder.encode(), data, count=1)
+                data = re.sub(rb"\.\./(?!genos-)([a-z0-9-]+)/", rb"../genos-\1/", data)
             info = zipfile.ZipInfo(arc, date_time=(2020, 1, 1, 0, 0, 0))  # fixed time: same input, same zip
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
