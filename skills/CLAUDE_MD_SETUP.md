@@ -7,7 +7,7 @@ minutes. Nothing here needs a name, an id or a team setting.
 | Your app | Steps |
 | --- | --- |
 | Claude Code | 1. [Install the plugin and sign in](#1-connect-once). 2. [Run `/genos:setup`](#2-run-genossetup) and start a new session. |
-| claude.ai, Claude Desktop | 1. Add Genos as a custom connector. 2. Sign in to Genos and press Allow. |
+| claude.ai, Claude Desktop | 1. Add Genos from Claude's connector directory (or, as a fallback, as a custom connector). 2. Sign in to Genos and press Allow. |
 | ChatGPT | [Add a custom MCP server](#1-connect-once) (on a ChatGPT plan that allows it; not tested end to end). |
 
 The same steps with pictures: [Quick start: Genos with Claude](https://genosai.dev/docs/quick-start).
@@ -43,9 +43,14 @@ connector.
 Without the plugin, run the `claude mcp add` command shown in Genos under Settings > Developer > Connect your AI,
 then `/mcp`. This gives the tools and no skills.
 
-**claude.ai and Claude Desktop.** Open Plugins (or Customize, then Connectors, if your sidebar shows that). Press
-**Add**, then **Add custom connector**, and paste the address shown under Settings > Developer > Connect your AI,
-exactly: the whole path, no trailing slash, no query string. Press **Continue**, then **Add**. Sign in to Genos when asked, choose the team and what Claude may do, and press **Allow**.
+**claude.ai and Claude Desktop.** Open [Genos in the Claude directory](https://claude.ai/directory/connectors/genos)
+(a Community connector) and press **Connect to Claude** or **Add**, whichever the page shows. Sign in to Genos when asked,
+choose the team and what Claude may do, and press **Allow**.
+
+If you cannot find Genos, or your organization limits the directory, add it by address instead. Open Plugins (or
+Customize, then Connectors, if your sidebar shows that). Press **Add**, then **Add custom connector**, and paste the
+address shown under Settings > Developer > Connect your AI, exactly: the whole path, no trailing slash, no query
+string. Press **Continue**, then **Add**, then sign in as above.
 
 **ChatGPT:** see [`../operations/MCP_OAUTH_CLIENTS.md`](../operations/MCP_OAUTH_CLIENTS.md) (verified by probe
 only so far). These plugin skills are not installed in ChatGPT; it gets the core rules, the prompts `catch_me_up` and
