@@ -63,6 +63,38 @@ class LinkFormOrderTest(unittest.TestCase):
             self.assertIn("use `url_md`", result.stdout)
 
 
+class RulesHistoryTest(unittest.TestCase):
+    """MIP-3272: `/genos:sync` tells the plugin's old lines from the member's own by this history."""
+
+    TEMPLATE = "skills/genos/setup/references/rules-template.md"
+    HISTORY = "skills/genos/setup/references/rules-history.md"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name) / "repo"
+        copy_repo(self.repo)
+
+    def test_a_changed_rule_fails_until_recorded_and_the_old_line_stays(self) -> None:
+        template = self.repo / self.TEMPLATE
+        old = "- Absolute dates (2026-03-04), not \"tomorrow\". Say what you checked and what you assume."
+        new = "- Absolute dates only. Say what you checked and what you assume."
+        text = template.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        template.write_text(text.replace(old, new), encoding="utf-8")
+
+        refused = run(self.repo, "--validate")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("are not recorded", refused.stdout + refused.stderr)
+
+        built = run(self.repo)
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        history = (self.repo / self.HISTORY).read_text(encoding="utf-8").splitlines()
+        self.assertIn(old, history)
+        self.assertIn(new, history)
+        self.assertEqual(run(self.repo, "--validate").returncode, 0)
+
+
 class DotFolderCheckoutTest(unittest.TestCase):
     def test_check_and_sync_work_under_a_dot_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -46,6 +46,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 PLUGINS = ROOT / "plugins"
 SHARED = SKILLS / "_shared"
+# The rules block `/genos:setup` writes into a member's memory file, and every line it has ever had.
+# `/genos:sync` reads the second to tell the plugin's old text from the member's own (MIP-3272).
+RULES_TEMPLATE = SKILLS / "genos" / "setup" / "references" / "rules-template.md"
+RULES_HISTORY = RULES_TEMPLATE.with_name("rules-history.md")
+RULES_HISTORY_HEAD = """# Every line the rules template has had
+
+Generated: `python3 scripts/sync_plugin_skills.py` adds new lines and never removes one. Do not edit by hand.
+A line in a person's rules block that is here is the plugin's text, current or old. Any other line is theirs.
+
+```text
+"""
 SKIP_NAMES = {"__pycache__", ".DS_Store"}
 
 GENERAL_PLUGIN = "genos-claude-plugin"  # the `genos` plugin: its folder keeps the old name
@@ -164,6 +175,8 @@ def link_order_errors(skill: Skill) -> list[str]:
     """MIP-3229: the answer's web address comes before the chip, in every skill file."""
     errors: list[str] = []
     for path in sorted(skill.path.rglob("*.md")):
+        if path == RULES_HISTORY:  # old wording, kept so that sync can recognise it; no skill follows it
+            continue
         where = f"skills/{path.relative_to(SKILLS).as_posix()}"
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             chip = CHIP_PATTERN_RE.search(line)
@@ -208,6 +221,29 @@ def validate_skill(skill: Skill, shared_names: set[str]) -> list[str]:
     return errors + link_order_errors(skill)
 
 
+def fenced_lines(path: Path) -> list[str]:
+    """The non-blank lines inside the file's ```text fences, without surrounding spaces."""
+    if not path.is_file():
+        return []
+    blocks = re.findall(r"^```text\n(.*?)^```", path.read_text(encoding="utf-8"), re.M | re.S)
+    return [line.strip() for block in blocks for line in block.splitlines() if line.strip()]
+
+
+def unrecorded_rule_lines() -> list[str]:
+    known = set(fenced_lines(RULES_HISTORY))
+    return [line for line in dict.fromkeys(fenced_lines(RULES_TEMPLATE)) if line not in known]
+
+
+def record_rules() -> str | None:
+    """Append the template's new lines to the history. Never removes one."""
+    new = unrecorded_rule_lines()
+    if not new:
+        return None
+    lines = fenced_lines(RULES_HISTORY) + new
+    RULES_HISTORY.write_text(RULES_HISTORY_HEAD + "\n".join(lines) + "\n```\n", encoding="utf-8")
+    return f"recorded {len(new)} new rules line(s) in {RULES_HISTORY.name}"
+
+
 def validate() -> list[str]:
     errors: list[str] = []
     skills = all_skills()
@@ -223,6 +259,10 @@ def validate() -> list[str]:
     for d in stray_skill_folders():
         errors.append(f"skills/{d.name}/SKILL.md: a skill belongs in a pack folder (skills/<pack>/{d.name}/), "
                       f"one of: {', '.join(sorted(PACKS))}. Rule-book skills were retired (MIP-2035)")
+    unrecorded = unrecorded_rule_lines()
+    if unrecorded:
+        errors.append(f"{RULES_HISTORY.relative_to(ROOT).as_posix()}: {len(unrecorded)} line(s) of the rules template are not "
+                      "recorded; run `python3 scripts/sync_plugin_skills.py`")
     for pack in PACKS:
         if (SKILLS / pack / "SKILL.md").is_file():
             errors.append(f"skills/{pack}/SKILL.md: a pack folder holds skills in sub-folders, not a SKILL.md")
@@ -270,6 +310,7 @@ def differences(plugin: str, src: dict[str, Path]) -> tuple[list[str], list[str]
 
 def sync() -> list[str]:
     """Validate, copy and prune. Returns a human line per action taken."""
+    recorded = record_rules()
     errors = validate()
     if errors:
         raise SystemExit("error: refusing to build, fix these first:\n  " + "\n  ".join(errors))
@@ -277,7 +318,7 @@ def sync() -> list[str]:
     if not any(src_all.values()):
         # An empty source set is never a real state: refuse to prune the plugins against it.
         raise SystemExit("error: no shareable skill files found under skills/; refusing to remove anything")
-    actions: list[str] = []
+    actions: list[str] = [recorded] if recorded else []
     for plugin in plugin_names(src_all):
         src = src_all.get(plugin, {})
         base = plugin_skills_dir(plugin)

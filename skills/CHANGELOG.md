@@ -2,6 +2,14 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## `/genos:sync` keeps the words you changed (2026-12-14, MIP-3272; `genos` 0.8.25, not published)
+
+A member had added "or as a standing rule" inside one of the plugin's rule lines, and a sync would have replaced it:
+`sync` kept added lines only. The plugin now ships every line the rules template has had (`rules-history.md`, written by
+the build script, which fails validation when a line is missing). A line that is not in the new template and not in the
+history is the member's: kept, shown beside the plugin's line, and replaced only on their word. `setup` does the same
+when it updates a block. Core rules changed: no.
+
 ## claude.ai and Claude Desktop get the skills from the plugin in Claude's directory (2026-12-14, MIP-3265; `genos` 0.8.24, not published)
 
 The plugin is listed in Claude's plugin directory, so nobody has to download a zip first. `setup` ("Without files") and
