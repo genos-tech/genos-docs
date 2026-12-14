@@ -63,6 +63,66 @@ class LinkFormOrderTest(unittest.TestCase):
             self.assertIn("use `url_md`", result.stdout)
 
 
+class RulesHistoryTest(unittest.TestCase):
+    """MIP-3272: `/genos:sync` tells the plugin's old lines from the member's own by this history."""
+
+    TEMPLATE = "skills/genos/setup/references/rules-template.md"
+    HISTORY = "skills/genos/setup/references/rules-history.md"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name) / "repo"
+        copy_repo(self.repo)
+
+    def test_a_changed_rule_fails_until_recorded_and_the_old_line_stays(self) -> None:
+        template = self.repo / self.TEMPLATE
+        old = "- Absolute dates (2026-03-04), not \"tomorrow\". Say what you checked and what you assume."
+        new = "- Absolute dates only. Say what you checked and what you assume."
+        text = template.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        template.write_text(text.replace(old, new), encoding="utf-8")
+
+        refused = run(self.repo, "--validate")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("are not recorded", refused.stdout + refused.stderr)
+
+        built = run(self.repo)
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        history = (self.repo / self.HISTORY).read_text(encoding="utf-8").splitlines()
+        self.assertIn(old, history)
+        self.assertIn(new, history)
+        self.assertEqual(run(self.repo, "--validate").returncode, 0)
+
+    def test_a_refused_build_records_nothing(self) -> None:
+        template = self.repo / self.TEMPLATE
+        template.write_text(
+            template.read_text(encoding="utf-8").replace("Say what you checked", "Say all you checked"),
+            encoding="utf-8",
+        )
+        make_skill(self.repo, "genos", "broken", never=False)
+        before = (self.repo / self.HISTORY).read_bytes()
+        self.assertNotEqual(run(self.repo).returncode, 0)
+        self.assertEqual((self.repo / self.HISTORY).read_bytes(), before)
+
+    def test_a_lost_history_is_not_rebuilt_from_todays_template(self) -> None:
+        (self.repo / self.HISTORY).unlink()
+        refused = run(self.repo)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("restore it from git", refused.stdout + refused.stderr)
+        self.assertFalse((self.repo / self.HISTORY).exists())
+
+    def test_the_standalone_zip_paths_follow_the_renamed_setup_folder(self) -> None:
+        out = self.repo.parent / "standalone.zip"
+        built = run(self.repo, "--standalone", str(out))
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        with zipfile.ZipFile(out) as z:
+            sync = z.read("genos-sync/SKILL.md").decode("utf-8")
+            self.assertIn("../genos-setup/references/rules-history.md", sync)
+            self.assertNotIn("../setup/", sync)
+            self.assertIn("genos-setup/references/rules-history.md", z.namelist())
+
+
 class DotFolderCheckoutTest(unittest.TestCase):
     def test_check_and_sync_work_under_a_dot_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -47,7 +47,7 @@ has it and is skipped.
 | Skill | Does | Writes |
 | --- | --- | --- |
 | `/genos:setup` | Connect check, plan check, plugin, the rules text written to the memory file the person picks, first catch-up | A rules file, after a yes |
-| `/genos:sync` | Finds the rules block, compares its version with the plugin's, shows what changed, replaces only that block | The rules block, after a yes |
+| `/genos:sync` | Finds the rules block, compares its version with the plugin's, shows what changed, replaces only that block, keeping your own lines and edits | The rules block, after a yes |
 | `/genos:catchup` | Today on one screen and three next steps | Nothing |
 | `/genos:wrapup` | What you did, true statuses, comments, tomorrow's first step | Status fixes, comments, to-dos, after a yes |
 | `/genos:weekly-review` | Done, slipped, stuck, next week's top five | A personal note, after a yes |
