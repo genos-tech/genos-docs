@@ -121,8 +121,9 @@ the core block into the project instructions.
 
 ## 3. Optional extras
 
-- **The plugin zip on claude.ai or Claude Desktop:** download it from the public repo's latest release, open
-  Plugins (or Customize > Plugins), press Add, then Upload plugin, for the skills. The connection works without it.
+- **The Genos plugin on claude.ai or Claude Desktop,** for the skills: add [it from Claude's directory](https://claude.ai/customize/plugins/id/b148d850-07a6-453e-9d75-ac961d86c1fa%40anthropic-plugin-directory?via=directory).
+  If you cannot add it from there, download the zip from the public repo's latest release instead, open Plugins (or
+  Customize > Plugins), press Add, then Upload plugin. The connection works without it.
 - **A role pack:** `/plugin install genos-engineering@genos` (start a task, file a bug, open a pull request, ready
   to merge, close out), `/plugin install genos-product@genos` (status report, spec, release notes, reprioritize), or
   the pack for another kind of work: `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`,

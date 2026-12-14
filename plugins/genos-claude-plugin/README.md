@@ -48,7 +48,9 @@ Install from there; this folder is the source, and `.github/workflows/publish-pl
 to that repo on each change to `skills/` or this plugin.
 
 - **Claude Code:** `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos`.
-- **claude.ai or Claude Desktop:** download `genos-claude-plugin.zip` from the public repo's latest release.
+- **claude.ai or Claude Desktop:** add [the Genos plugin from Claude's directory](https://claude.ai/customize/plugins/id/b148d850-07a6-453e-9d75-ac961d86c1fa%40anthropic-plugin-directory?via=directory).
+  If you cannot add it from there, download `genos-claude-plugin.zip` from the public repo's latest release instead and
+  upload it (Plugins, or Customize then Plugins; Add, then Upload plugin). One or the other, not both.
 
 The steps below are the same for every install.
 
@@ -69,9 +71,9 @@ The steps below are the same for every install.
 **claude.ai and Claude Desktop:** the connection alone is enough. Open [Genos in the Claude directory](https://claude.ai/directory/connectors/genos)
 (a Community connector) and press Connect to Claude or Add, whichever the page shows. If you cannot find it, or your
 organization limits the directory, add it by address instead (Plugins, or Customize then Connectors; Add, then Add
-custom connector, with the address under Genos **Settings → Developer → Connect your AI**). With the zip uploaded, open the plugin's
-**Connectors** tab, choose **Genos** and sign in; "set up Genos" then checks the connection and suggests a
-one-line preference.
+custom connector, with the address under Genos **Settings → Developer → Connect your AI**). With the plugin added, open its
+**Connectors** tab: **Connected** means there is nothing more to do; otherwise connect **Genos** there and sign in.
+"set up Genos" then checks the connection and suggests a one-line preference.
 
 To try a local copy of the plugin in Claude Code, load the folder with `claude --plugin-dir ./genos-claude-plugin`.
 
@@ -84,7 +86,8 @@ refuses to list its tools, and upgrading makes the same connection start working
 
 ## What you will see on first connect
 
-- After install, the plugin lists its eighteen skills. Claude loads a skill automatically when a request matches
+- After install, the plugin lists its eighteen skills (seventeen from Claude's directory: that edition has no
+  `sync`). Claude loads a skill automatically when a request matches
   its description. You can also name one directly.
 - When you connect, Genos asks you to sign in and approve access. This happens in Genos, in your browser. The
   plugin itself never sees your password, and it contains no API key or token.
