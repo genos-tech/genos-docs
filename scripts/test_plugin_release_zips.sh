@@ -31,7 +31,7 @@ repo() { # dir
 
 R="$T/r"; repo "$R"
 expect "all eleven zips build" 0 bash "$Z" "$R" v0.5.1 "$T/o1"
-[ "$(wc -l < "$T/out")" = 11 ] && { pass=$((pass+1)); echo "ok   prints eleven zip names"; } || { failn=$((failn+1)); echo "FAIL zip names"; }
+[ "$(wc -l < "$T/out")" -eq 11 ] && { pass=$((pass+1)); echo "ok   prints eleven zip names"; } || { failn=$((failn+1)); echo "FAIL zip names"; }
 for z in genos-claude-plugin genos-engineering-plugin genos-product-plugin genos-designer-plugin genos-founder-plugin genos-marketing-plugin genos-research-plugin genos-sales-plugin genos-student-plugin genos-support-plugin genos-teaching-plugin; do
     if unzip -p "$T/o1/$z.zip" .claude-plugin/plugin.json | python3 -m json.tool > /dev/null; then
         pass=$((pass+1)); echo "ok   $z.zip manifest at root"; else failn=$((failn+1)); echo "FAIL $z.zip root"; fi
