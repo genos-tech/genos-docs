@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Directory edition: no refused words, no sync, a short setup (2026-12-14, MIP-3127; `genos` 0.8.23)
+
+The directory refused 0.8.22 for text that names install steps, commands, settings, credential and memory files, hooks,
+other agents and web addresses. The edition now has its own `setup` (connection check and first catch-up, writes
+nothing), no `sync`, reworded link rules, and the build fails on any of those words. The marketplace plugin's skills are
+unchanged; only its version moves with it. Core rules changed: no.
+
 ## Setup connects Genos through the plugin or Claude's directory (2026-12-14, MIP-3127; `genos` 0.8.22)
 
 The directory refused 0.8.21 because the text told people to add a server the plugin does not declare. `setup` now says:

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build the edition of the `genos` plugin for Anthropic's plugin directory (MIP-3127).
 
-The directory takes hooks, scripts and programs only from Verified organizations. This edition has the same skills
-and connector as plugins/genos-claude-plugin, and nothing that runs: no hooks, and no text that sends people to our
-own marketplace (its update and role pack commands do not work for a copy from the directory).
+The directory takes hooks, scripts and programs only from Verified organizations, and it refuses text that names
+install steps, shell commands, settings, credential or agent files, hooks, other agents or web addresses. So this
+edition has the same connector and skills as plugins/genos-claude-plugin with that text reworded, a setup skill
+written for it (plugin-directory/skills/), and no sync skill: its only job is to edit memory files.
 
 Usage: python3 scripts/build_directory_plugin.py <out-dir>     (from the genos-docs root; <out-dir> is replaced)
-Fails, and leaves <out-dir> unfinished, when a skill text it must change has moved or a file is not allowed.
+Fails, listing every hit, when refused text is left, a skill text it must change has moved or a file is not allowed.
 """
 import json
 import re
@@ -15,53 +16,54 @@ import sys
 from pathlib import Path
 
 SRC = Path("plugins/genos-claude-plugin")
-README = Path("plugin-directory/README.md")
+OWN = Path("plugin-directory")
 MAX_TEXT = 500 * 1024
 # The directory refuses these names anywhere in a Community plugin.
 BAD_NAMES = {"claude.md", "claude.local.md", "agents.md", "hooks.json", "settings.json"}
-# Text that must not survive: hooks, and the commands for our own marketplace.
-# And nothing that names a Genos address the plugin does not declare: the directory refused that on 2026-12-14.
-BAD_TEXT = ("claude mcp", "mcp add", "/mcp/", "ApiKey", "API key", "Connect your AI", "GENOS_HOOKS", "genos-tech/genos-claude-plugin`", "/plugin install", "/plugin marketplace", "@genos`", "auto-update")
+# Skills that only make sense where the plugin may edit files.
+DROPPED = ("sync",)
+# The words of the directory's refusal of 2026-12-14. Checked line by line in every text file.
+REFUSED = {
+    "agent or memory file": r"(?i)claude(\.local)?\.md|agents\.md|~/\.claude|\.claude/|memory file",
+    "settings file": r"(?i)\.gitignore|\.mcp\.json|settings\.json|hooks\.json|\.env\b",
+    "hook": r"(?i)\bhooks?\b|sessionstart|posttooluse|pretooluse|userpromptsubmit",
+    "credential": r"(?i)api[ _-]?key|\btokens?\b|password|credential|authorization|\bsecrets?\b",
+    "command": r"(?i)/plugin\b|/mcp\b|claude mcp|\bnpm\b|\bnpx\b|\bpip\b|\bcurl\b|\bbash\b|\bshell\b|command line|\bterminal\b",
+    "install or download": r"(?i)\binstall|download",
+    "option or code": r"(?<![\w-])--[a-zA-Z]|\$\{|\$[A-Z_]{2,}|&#",
+    "another agent": r"(?i)sub-?agents?|background agents?|several agents|multiple agents|spawn",
+    "address": r"(?i)https?://|www\.|\b[a-z0-9-]+\.(com|dev|ai|io|org|net|app|top)\b|[\w.]+@[\w-]+\.\w+",
+    "code that looks like an address": r"\b(?!e\.g\b|i\.e\b)[a-z_]+\.(?!md\b)[a-z_]+\b",
+    "link that is not [text](target)": r"\]\([^)\s]*\s[^)]*\)|^\s*\[[^\]]+\]:\s",
+}
+# The top-level README and the link fields may carry web addresses.
+ADDRESS_RULES = ("address", "code that looks like an address")
+LINK_FIELDS = ("homepage", "repository", "url", "privacyPolicyUrl")
 
-# (from, to) in skills/setup/SKILL.md; each `from` must be there exactly once.
-SETUP = [
-    (" Any other app: the address is under Settings > Developer > Connect your AI in Genos.", ""),
-    (
-        "; any other Genos server (for example one added by hand as `genos` with an `Authorization: ApiKey` header) is a"
-        " separate connection.",
-        "; any other Genos connection was made separately.",
-    ),
-    (
-        "Genos is connected here with an API key. This plugin adds a second Genos connection that signs in with your"
-        " account, so every Genos tool would appear twice. Keep one: to use the plugin, remove the key connection with"
-        " `claude mcp remove genos`; to keep the key, turn off the plugin's server in `/mcp`. A key connection does not"
-        " include the `/genos:` skills.\" Ask which they want and wait for the answer; run `claude mcp remove` only after"
-        " a yes.",
-        "Genos is already connected here in another way, so every Genos tool would appear twice. Keep one and turn the"
-        " other off in `/mcp`.\" Ask which they want to keep and wait for the answer.",
-    ),
-    (
-        " If their work needs more tools (software: pull request tools on the `/mcp/github` address, one more connected"
-        " app), say so and run `claude mcp add` only after a yes.",
-        "",
-    ),
-    (
-        " Then, if no `/genos:` skills are present, give the commands `/plugin marketplace add"
-        " genos-tech/genos-claude-plugin` and `/plugin install genos@genos`; the person runs them.",
-        "",
-    ),
-    (
-        " in step 8 skip the `/plugin` commands (they work only in Claude Code): on claude.ai or Claude Desktop the skills"
-        " come from the plugin zip (Plugins, or Customize > Plugins);",
-        " on claude.ai or Claude Desktop the skills come from this plugin;",
-    ),
-    (" offers the Genos plugin,", ""),
-    (" personal facts to keep and the skill pack for their work,", " personal facts to keep,"),
+# The closing link rule of most skills has example links the directory reads as broken ones.
+LINK_RULE = (
+    "- In your answer, name each item with the link the tool result gave for it (`url_md`); if there is none, name it"
+    " without a link. The `task:` and `note:` forms work only inside Genos: use them only in text you save there, as the"
+    " chip the write's reply gives back (`link_md`). In saved text a chip's label starts with # and is the item's title,"
+    " and its target is the word task, milestone or note:task, a colon and the numeric id, with no space. A bare id or a"
+    " quoted title is not a link; link repeat mentions too. The display id (such as PRJ-123) and the numeric id are"
+    " different numbers: never turn one into the other. Never use an internal id such as \"note 669\" as a link's text."
+)
+# Phrases reworded in every skill that has them.
+EVERYWHERE = [
+    ("passwords, keys, tokens or other secrets", "private access details"),
+    ("secrets, keys or personal details", "private or personal details"),
+    ("secrets or personal details", "private or personal details"),
+    (" `save_html_note` is on the `core` address; if it is missing or refused,", " If `save_html_note` is missing or refused,"),
+    ("`save_html_note` is on the `core` address; if it is missing or refused,", "if `save_html_note` is missing or refused,"),
 ]
-# The same for other skills: file -> (from, to).
+# One skill each: skill -> (from, to); `from` must be there exactly once.
 OTHER = {
     "weekly-review": (" If the tool is not on this address (it is on `/mcp/analytics`), skip it and say so.", " If the tool is missing, skip it and say so."),
-    "html-page": ("`save_html_note` is on the `core`, `/mcp/notes` and full addresses and needs the HTML notes setting on.", "`save_html_note` needs the HTML notes setting on."),
+    "html-page": ("`save_html_note` is on the `core`, `/mcp/notes` and full addresses and needs the HTML notes setting on.", "`save_html_note` needs HTML notes turned on."),
+    "triage": ("A tool missing (they are on the `me` and `calendar-chat` addresses; the core address has them once it has 34 tools):", "A tool missing:"),
+    "handoff": ("pull requests by full address.", "pull requests with their full link."),
+    "write-summary": ("note and web address from the span", "note and page linked in the span"),
 }
 
 
@@ -69,24 +71,21 @@ def fail(msg: str) -> None:
     sys.exit(f"ERROR: {msg}")
 
 
-def swap(text: str, old: str, new: str, skill: str = "setup") -> str:
-    if text.count(old) != 1:
-        fail(f"skills/{skill}/SKILL.md: expected once, found {text.count(old)}: {old[:70]!r}")
-    return text.replace(old, new)
-
-
-def setup_skill(text: str) -> str:
-    for old, new in SETUP:
-        text = swap(text, old, new)
-    # Step 8 names the role packs and their install command: end the sentence after the general pack.
-    text, n = re.subn(r"(`/genos:handoff`\)) and the role pack for their work.*", r"\1.", text)
-    if n != 1:
-        fail(f"skills/setup/SKILL.md: the role pack sentence of step 8 matched {n} times")
-    # The last step turns on auto-update for our own marketplace.
-    text, n = re.subn(r"^12\. Claude Code with the plugin installed: .*\n", "", text, flags=re.M)
-    if n != 1:
-        fail(f"skills/setup/SKILL.md: step 12 matched {n} times")
-    return text
+def reword(text: str, skill: str) -> str:
+    text = re.sub(r"^- Put a `task:` or `note:` link in your answer.*$", lambda _: LINK_RULE, text, flags=re.M)
+    if skill in OTHER:
+        old, new = OTHER[skill]
+        if text.count(old) != 1:
+            fail(f"skills/{skill}/SKILL.md: expected once, found {text.count(old)}: {old[:70]!r}")
+        text = text.replace(old, new)
+    for old, new in EVERYWHERE:
+        text = text.replace(old, new)
+    # `agenda.overdue` reads as a web address to the directory.
+    return re.sub(
+        r"`([a-z_]+(?:\.[a-z_]+)+)`",
+        lambda m: m.group(0) if m.group(1).endswith(".md") else " under ".join(f"`{p}`" for p in reversed(m.group(1).split("."))),
+        text,
+    )
 
 
 def quote_description(text: str, where: str) -> str:
@@ -105,6 +104,28 @@ def quote_description(text: str, where: str) -> str:
     return f"---\n{head}\n---\n" + text[m.end() :]
 
 
+def refused(out: Path) -> list:
+    hits = []
+    for path in sorted(p for p in out.rglob("*") if p.is_file() and p.suffix != ".png"):
+        rel = path.relative_to(out).as_posix()
+        body = path.read_text(encoding="utf-8")
+        if path.suffix == ".json":
+            data = json.loads(body)
+            for key in LINK_FIELDS:
+                data.pop(key, None)
+            for server in data.get("mcpServers", {}).values():
+                server.pop("url", None)
+            body = json.dumps(data, indent=2, ensure_ascii=False)
+        for number, line in enumerate(body.splitlines(), 1):
+            for rule, pattern in REFUSED.items():
+                if rel == "README.md" and rule in ADDRESS_RULES:
+                    continue
+                found = re.search(pattern, line)
+                if found:
+                    hits.append(f"{rel}:{number}: {rule}: {found.group(0)!r}")
+    return hits
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         fail("usage: build_directory_plugin.py <out-dir>")
@@ -114,24 +135,28 @@ def main() -> None:
     shutil.rmtree(out, ignore_errors=True)
     (out / ".claude-plugin").mkdir(parents=True)
 
-    manifest = json.loads((SRC / ".claude-plugin/plugin.json").read_text())
-    text, n = re.subn(r" and small suggestion-only hooks \([^)]*\)", "", manifest["description"])
-    if n != 1:
-        fail("plugin.json: the hooks part of the description was not found")
-    manifest["description"] = text
-    (out / ".claude-plugin/plugin.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     shutil.copy(SRC / ".claude-plugin/icon.png", out / ".claude-plugin/icon.png")
     shutil.copy(SRC / ".mcp.json", out / ".mcp.json")
-    shutil.copy(README, out / "README.md")
+    shutil.copy(OWN / "README.md", out / "README.md")
     shutil.copytree(SRC / "skills", out / "skills", ignore=shutil.ignore_patterns(".DS_Store"))
+    for name in DROPPED + ("setup",):
+        shutil.rmtree(out / "skills" / name)
+    shutil.copytree(OWN / "skills", out / "skills", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
 
-    setup = out / "skills/setup/SKILL.md"
-    setup.write_text(setup_skill(setup.read_text()))
-    for name, (old, new) in OTHER.items():
-        path = out / f"skills/{name}/SKILL.md"
-        path.write_text(swap(path.read_text(), old, new, name))
     for skill in sorted(out.glob("skills/*/SKILL.md")):
-        skill.write_text(quote_description(skill.read_text(), str(skill)))
+        name = skill.parent.name
+        skill.write_text(quote_description(reword(skill.read_text(), name), str(skill)))
+    for ref in sorted(out.glob("skills/*/references/*.md")):
+        ref.write_text(reword(ref.read_text(), ""))
+
+    skills = sorted(p.parent.name for p in out.glob("skills/*/SKILL.md"))
+    manifest = json.loads((SRC / ".claude-plugin/plugin.json").read_text())
+    manifest["description"] = (
+        f"Genos workspace connector with {len(skills)} skills you call by name (setup, catch-up, wrap-up, weekly review,"
+        " create a task, plan a project, record a decision, meeting notes, triage, tidy the board, hand-off, HTML page,"
+        " dashboard page, unread summary, comments waiting on you, conversation summaries). Start with /genos:setup."
+    )
+    (out / ".claude-plugin/plugin.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
 
     total = 0
     for path in sorted(p for p in out.rglob("*") if p.is_file()):
@@ -144,13 +169,12 @@ def main() -> None:
         total += len(body.encode())
         if body.startswith("#!") or "\0" in body:
             fail(f"{rel}: looks like a program")
-        if rel.parts[0] == "skills":
-            for bad in BAD_TEXT:
-                if bad in body:
-                    fail(f"{rel}: still says {bad!r}")
     if total > MAX_TEXT:
         fail(f"{total} bytes of text; the directory allows {MAX_TEXT}")
-    print(f"directory edition {manifest['version']}: {len(list(out.glob('skills/*/SKILL.md')))} skills, {total} bytes of text")
+    hits = refused(out)
+    if hits:
+        fail("text the directory refuses:\n  " + "\n  ".join(hits))
+    print(f"directory edition {manifest['version']}: {len(skills)} skills, {total} bytes of text")
 
 
 if __name__ == "__main__":
