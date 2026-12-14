@@ -24,8 +24,8 @@ users. Sign up at <https://genosai.dev>.
 
 ## Install
 
-In claude.ai, Claude Desktop or Claude Code, add **Genos** from Claude's plugin directory when it is listed there. In
-Claude Code you can also install it from our own marketplace, in one step:
+If you are reading this in Claude's plugin directory, add the plugin there. In Claude Code you can also install it from
+our own marketplace, in one step:
 
 ```
 /plugin install genos --marketplace genos-tech/genos-claude-plugin
