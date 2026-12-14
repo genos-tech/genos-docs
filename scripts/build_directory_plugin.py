@@ -20,10 +20,31 @@ MAX_TEXT = 500 * 1024
 # The directory refuses these names anywhere in a Community plugin.
 BAD_NAMES = {"claude.md", "claude.local.md", "agents.md", "hooks.json", "settings.json"}
 # Text that must not survive: hooks, and the commands for our own marketplace.
-BAD_TEXT = ("GENOS_HOOKS", "genos-tech/genos-claude-plugin`", "/plugin install", "/plugin marketplace", "@genos`", "auto-update")
+# And nothing that names a Genos address the plugin does not declare: the directory refused that on 2026-12-14.
+BAD_TEXT = ("claude mcp", "mcp add", "/mcp/", "ApiKey", "API key", "Connect your AI", "GENOS_HOOKS", "genos-tech/genos-claude-plugin`", "/plugin install", "/plugin marketplace", "@genos`", "auto-update")
 
 # (from, to) in skills/setup/SKILL.md; each `from` must be there exactly once.
 SETUP = [
+    (" Any other app: the address is under Settings > Developer > Connect your AI in Genos.", ""),
+    (
+        "; any other Genos server (for example one added by hand as `genos` with an `Authorization: ApiKey` header) is a"
+        " separate connection.",
+        "; any other Genos connection was made separately.",
+    ),
+    (
+        "Genos is connected here with an API key. This plugin adds a second Genos connection that signs in with your"
+        " account, so every Genos tool would appear twice. Keep one: to use the plugin, remove the key connection with"
+        " `claude mcp remove genos`; to keep the key, turn off the plugin's server in `/mcp`. A key connection does not"
+        " include the `/genos:` skills.\" Ask which they want and wait for the answer; run `claude mcp remove` only after"
+        " a yes.",
+        "Genos is already connected here in another way, so every Genos tool would appear twice. Keep one and turn the"
+        " other off in `/mcp`.\" Ask which they want to keep and wait for the answer.",
+    ),
+    (
+        " If their work needs more tools (software: pull request tools on the `/mcp/github` address, one more connected"
+        " app), say so and run `claude mcp add` only after a yes.",
+        "",
+    ),
     (
         " Then, if no `/genos:` skills are present, give the commands `/plugin marketplace add"
         " genos-tech/genos-claude-plugin` and `/plugin install genos@genos`; the person runs them.",
@@ -37,15 +58,20 @@ SETUP = [
     (" offers the Genos plugin,", ""),
     (" personal facts to keep and the skill pack for their work,", " personal facts to keep,"),
 ]
+# The same for other skills: file -> (from, to).
+OTHER = {
+    "weekly-review": (" If the tool is not on this address (it is on `/mcp/analytics`), skip it and say so.", " If the tool is missing, skip it and say so."),
+    "html-page": ("`save_html_note` is on the `core`, `/mcp/notes` and full addresses and needs the HTML notes setting on.", "`save_html_note` needs the HTML notes setting on."),
+}
 
 
 def fail(msg: str) -> None:
     sys.exit(f"ERROR: {msg}")
 
 
-def swap(text: str, old: str, new: str) -> str:
+def swap(text: str, old: str, new: str, skill: str = "setup") -> str:
     if text.count(old) != 1:
-        fail(f"skills/setup/SKILL.md: expected once, found {text.count(old)}: {old[:70]!r}")
+        fail(f"skills/{skill}/SKILL.md: expected once, found {text.count(old)}: {old[:70]!r}")
     return text.replace(old, new)
 
 
@@ -101,6 +127,9 @@ def main() -> None:
 
     setup = out / "skills/setup/SKILL.md"
     setup.write_text(setup_skill(setup.read_text()))
+    for name, (old, new) in OTHER.items():
+        path = out / f"skills/{name}/SKILL.md"
+        path.write_text(swap(path.read_text(), old, new, name))
     for skill in sorted(out.glob("skills/*/SKILL.md")):
         skill.write_text(quote_description(skill.read_text(), str(skill)))
 

@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Setup connects Genos through the plugin or Claude's directory (2026-12-14, MIP-3127; `genos` 0.8.22)
+
+The directory refused 0.8.21 because the text told people to add a server the plugin does not declare. `setup` now says:
+sign in to the plugin's own connection, or add Genos from Claude's connector directory. The directory edition also drops
+`claude mcp add`, the API key connection and the extra addresses (`/mcp/github`, `/mcp/analytics`, `/mcp/notes`), and the
+build fails if one comes back. Core rules changed: no.
+
 ## An edition for Anthropic's plugin directory, without hooks (2026-12-14, MIP-3127; same version as `genos`)
 
 The directory's validation refused 0.8.21: hooks and scripts are accepted only from Verified organizations.
