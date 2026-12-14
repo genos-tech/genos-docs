@@ -39,6 +39,7 @@ check "directory edition: every skill" bash -c "[ \"\$(ls '$E/skills')\" = \"\$(
 check "directory edition: no hooks folder" test ! -e "$E/hooks"
 check "directory edition: only markdown, JSON and the icon" bash -c "! find '$E' -type f ! -name '*.md' ! -name '*.json' ! -name icon.png | grep -q ."
 check "directory edition: setup does not send people to our marketplace" bash -c "! grep -qE '/plugin (install|marketplace)|auto-update' '$E/skills/setup/SKILL.md'"
+check "directory edition: no server the plugin does not declare" bash -c "! grep -rnE 'claude mcp|mcp add|/mcp/|ApiKey' '$E/skills'"
 check "directory edition refuses another folder name" bash -c "! python3 scripts/build_directory_plugin.py '$T/other' 2>/dev/null"
 check "stage wrote the release workflow" test -f "$T/public/.github/workflows/release.yml"
 export GITHUB_SHA=abc123
