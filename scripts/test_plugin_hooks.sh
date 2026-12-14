@@ -107,7 +107,7 @@ expect_out "not-installed: still suggests /genos:setup" "run /genos:setup" sessi
 # Plugin update notices (MIP-3124): a newer release, and one "what's new" line after an update.
 RULES="$HOME/.claude/rules/genos.md"
 printf '%s\n' "<!-- genos-rules:begin v$CUR -->" 'x' '<!-- genos-rules:end -->' > "$RULES"
-P="$T/plugin"; D="$T/data"
+P="$T/cache/genos/genos/copy"; D="$T/data" # where a copy from our own marketplace lives
 plugin_at() { # version [skill...]: a throwaway plugin root with that version and those skills
     local v=$1 s; shift
     rm -rf "$P"; mkdir -p "$P/.claude-plugin" "$P/skills/setup/references"
@@ -167,6 +167,12 @@ check_calls "GENOS_HOOKS=off: no request" 0
 unset GENOS_HOOKS
 [ ! -d "$D" ] && ok "GENOS_HOOKS=off: nothing written" || bad "GENOS_HOOKS=off: nothing written"
 : > "$T/curl.log"
+mkdir -p "$T/cache/claude-directory/genos"; cp -R "$P" "$T/cache/claude-directory/genos/copy"
+fresh
+out=$(CLAUDE_PLUGIN_ROOT="$T/cache/claude-directory/genos/copy" CLAUDE_PLUGIN_DATA="$D" run session-start.sh '{}')
+case "$out" in *"is available"*) bad "another marketplace: no update line" "$out" ;; *) ok "another marketplace: no update line" ;; esac
+check_calls "another marketplace: no request" 0
+fresh
 out=$(CLAUDE_PLUGIN_ROOT="$P" run session-start.sh '{}')
 case "$out" in *systemMessage*) bad "no data directory: silent" "$out" ;; *) ok "no data directory: silent" ;; esac
 check_calls "no data directory: no request (it could not be limited to once a day)" 0
@@ -211,7 +217,8 @@ printf '%s\n' 'garbage' > "$D/seen"; printf '%s\n' 'garbage' > "$D/update-check"
 lacks "damaged state files: silent" "systemMessage"
 # The shipped plugin itself is readable by the hook.
 fresh; release v99.0.0
-out=$(CLAUDE_PLUGIN_DATA="$D" run session-start.sh '{}')
+rm -rf "$P"; cp -R "$H/.." "$P"
+out=$(start)
 case "$out" in *'Genos plugin 99.0.0 is available (you have '[0-9]*) ok "shipped plugin: its version is read" ;; *) bad "shipped plugin: its version is read" "$out" ;; esac
 rm -f "$RULES"
 

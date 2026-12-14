@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Ready for Anthropic's plugin directory (2026-12-14, MIP-3127; `genos` 0.8.21, not published yet)
+
+The plugin folder now has its own README (source: `README.public.md`): the directory needs one there, shows it as the
+listing text, and checks that everything the plugin runs, reads and sends is named in it. The once-a-day version check
+runs only for a copy from our own marketplace: the directory releases each version after its own review, so a newer
+version on our release list is one a directory user cannot install yet. Core rules changed: no.
+
 ## The completion reminder sees a subagent's work (2026-12-13, MIP-3235; `genos` 0.8.20, not published yet)
 
 The `Stop` hook read only the main session's transcript, so a session whose Genos writes or commits were made by a

@@ -15,8 +15,13 @@ python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; d
     mkdir -p "$public/plugins/$name"
     # --checksum: the default quick check (size + mtime) skips a same-size edit, such as a version bump,
     # when both checkouts carry the same timestamp (MIP-2669).
-    rsync -a --checksum --delete --exclude README.md --exclude '.DS_Store' \
+    rsync -a --checksum --delete --exclude README.md --exclude README.public.md --exclude '.DS_Store' \
         "plugins/$dir/" "$public/plugins/$name/"
+    # README.md here is for maintainers. README.public.md is the one people read in the public repo and in
+    # Anthropic's plugin directory, so it is published as README.md.
+    if [ -f "plugins/$dir/README.public.md" ]; then
+        cp "plugins/$dir/README.public.md" "$public/plugins/$name/README.md"
+    fi
     bash scripts/plugin_publish_gate.sh staged "plugins/$dir/.claude-plugin/plugin.json" \
         "$public/plugins/$name/.claude-plugin/plugin.json"
     # Keep the marketplace entry in step with plugin.json (single source of truth for the version).

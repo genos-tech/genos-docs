@@ -26,7 +26,7 @@ cmd_stale() {
 
 cmd_version() {
     local src=$1 pub=$2 new old
-    if diff -rq --exclude README.md --exclude '.DS_Store' "$src" "$pub" > /dev/null 2>&1; then
+    if diff -rq --exclude README.md --exclude README.public.md --exclude '.DS_Store' "$src" "$pub" > /dev/null 2>&1; then
         echo "The plugin content is unchanged; no version bump needed."
         return 0
     fi
