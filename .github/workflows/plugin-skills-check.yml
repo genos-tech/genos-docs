@@ -30,6 +30,8 @@ on:
       - scripts/plugin_release_upload.sh
       - scripts/test_plugin_release_zips.sh
       - plugin-release/**
+      - plugin-directory/**
+      - scripts/build_directory_plugin.py
       - .github/workflows/plugin-skills-check.yml
   push:
     branches: [main]
@@ -49,6 +51,8 @@ on:
       - scripts/plugin_release_upload.sh
       - scripts/test_plugin_release_zips.sh
       - plugin-release/**
+      - plugin-directory/**
+      - scripts/build_directory_plugin.py
       - .github/workflows/plugin-skills-check.yml
   workflow_dispatch:
 

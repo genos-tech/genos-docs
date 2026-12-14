@@ -30,6 +30,9 @@ python3 scripts/sync_plugin_skills.py --list-plugins | while read -r dir name; d
     fi
 done
 
+# The edition for Anthropic's plugin directory: the same skills and connector, no hooks or scripts (MIP-3127).
+python3 scripts/build_directory_plugin.py "$public/directory/genos"
+
 # The public repo's release workflow is generated from plugin-release/release.yml (MIP-2093).
 mkdir -p "$public/.github/workflows" "$public/scripts"
 cp plugin-release/release.yml "$public/.github/workflows/release.yml"

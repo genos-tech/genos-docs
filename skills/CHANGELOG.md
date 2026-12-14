@@ -2,6 +2,13 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## An edition for Anthropic's plugin directory, without hooks (2026-12-14, MIP-3127; same version as `genos`)
+
+The directory's validation refused 0.8.21: hooks and scripts are accepted only from Verified organizations.
+`scripts/build_directory_plugin.py` now builds `directory/genos` in the public repo from the same skills and connector,
+with no hooks, and without the commands for our own marketplace in `setup`. The marketplace plugin keeps its hooks.
+README: `plugin-directory/README.md`. Core rules changed: no.
+
 ## Ready for Anthropic's plugin directory (2026-12-14, MIP-3127; `genos` 0.8.21, not published yet)
 
 The plugin folder now has its own README (source: `README.public.md`): the directory needs one there, shows it as the
