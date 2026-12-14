@@ -29,7 +29,7 @@ the address from Genos (Settings > Developer > Connect your AI).
 
 **Optional extras:** a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`,
 or `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,
-`genos-student`, `genos-founder`), the plugin zip on claude.ai, and the pull request tools for engineers (the
+`genos-student`, `genos-founder`), the Genos plugin on claude.ai, and the pull request tools for engineers (the
 `github` address, one more connected app).
 
 The full walk-through, with sign-in on a machine without a browser, the rules block and a three-step check, is in
@@ -212,10 +212,12 @@ after that (`scripts/plugin_publish_gate.sh marketplace`), so the marketplace ne
 - **Claude Code (easiest):** the two steps under [Start here](#start-here-connect-once-and-you-are-done), plus a
   role pack if you want one. The public plugin is [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin); its
   copies are generated from this folder.
-- **claude.ai or Claude Desktop:** upload a plugin zip from the public repo's latest release under
-  Plugins (or Customize, Plugins) with Add, Upload plugin, then connect Genos. Each release carries one zip per plugin:
-  `genos-claude-plugin.zip` for the `genos` plugin (start here), and `<plugin name>-plugin.zip` for each role pack,
-  for example `genos-engineering-plugin.zip` (optional, upload next to `genos`). The release tag follows the `genos`
+- **claude.ai or Claude Desktop:** add [the Genos plugin from Claude's directory](https://claude.ai/customize/plugins/id/b148d850-07a6-453e-9d75-ac961d86c1fa%40anthropic-plugin-directory?via=directory),
+  then connect Genos. If you cannot add it from there, upload `genos-claude-plugin.zip` from the public repo's latest
+  release instead, under Plugins (or Customize, Plugins) with Add, Upload plugin: one or the other, not both. Role packs
+  are not in the directory: upload their zips the same way. Each release carries one zip per plugin:
+  `genos-claude-plugin.zip` for the `genos` plugin, and `<plugin name>-plugin.zip` for each role pack,
+  for example `genos-engineering-plugin.zip` (optional, next to `genos`). The release tag follows the `genos`
   plugin's version; a role pack carries its own version inside its zip. There is no memory file there: the connector
   already sends the core rules, and `/genos:setup` suggests a one-line personal preference instead.
 - **By hand:** the standalone zip (above) holds one folder per skill, each named `genos-<name>`, so they cannot

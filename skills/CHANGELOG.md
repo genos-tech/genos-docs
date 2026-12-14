@@ -2,6 +2,12 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## claude.ai and Claude Desktop get the skills from the plugin in Claude's directory (2026-12-14, MIP-3265; `genos` 0.8.24, not published)
+
+The plugin is listed in Claude's plugin directory, so nobody has to download a zip first. `setup` ("Without files") and
+the READMEs now name the directory plugin, with the zip only when it cannot be added from there, never both. Claude Code
+keeps our own marketplace. Core rules changed: no.
+
 ## Directory edition: no refused words, no sync, a short setup (2026-12-14, MIP-3127; `genos` 0.8.23)
 
 The directory refused 0.8.22 for text that names install steps, commands, settings, credential and memory files, hooks,
