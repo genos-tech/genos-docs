@@ -33,6 +33,8 @@ on:
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
       - plugin-release/**
+      - plugin-directory/**
+      - scripts/build_directory_plugin.py
       - .github/workflows/publish-plugin.yml
   workflow_dispatch:
 
@@ -131,7 +133,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A plugins .claude-plugin .github scripts
+          git add -A plugins directory .claude-plugin .github scripts
           if git diff --cached --quiet; then
             echo "The public plugin already matches genos-docs at ${GITHUB_SHA}."
             exit 0

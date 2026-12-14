@@ -10,7 +10,7 @@ public=${1:?usage: plugin_publish_summary.sh <public-dir> [max-diff-bytes]}
 cap=${2:-900000}   # GitHub caps a step summary at 1 MiB
 
 cd "$public"
-git add -A plugins .claude-plugin .github scripts
+git add -A plugins directory .claude-plugin .github scripts
 echo "## Outgoing change to genos-tech/genos-claude-plugin"
 echo
 echo "Built from genos-docs \`${GITHUB_SHA:-local}\`. Approving the \`plugin-publish\` environment pushes exactly this to the public repo's main branch."

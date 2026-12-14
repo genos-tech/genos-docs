@@ -33,6 +33,13 @@ mkdir -p "$T/public/.claude-plugin"
 git -C "$T/public" init -q
 git -C "$T/public" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 check "stage runs" bash scripts/plugin_publish_stage.sh "$T/public"
+E="$T/public/directory/genos"
+check "directory edition: same version as the plugin" bash -c "[ \"\$(jq -r .version '$E/.claude-plugin/plugin.json')\" = \"\$(jq -r .version plugins/genos-claude-plugin/.claude-plugin/plugin.json)\" ]"
+check "directory edition: every skill" bash -c "[ \"\$(ls '$E/skills')\" = \"\$(ls plugins/genos-claude-plugin/skills)\" ]"
+check "directory edition: no hooks folder" test ! -e "$E/hooks"
+check "directory edition: only markdown, JSON and the icon" bash -c "! find '$E' -type f ! -name '*.md' ! -name '*.json' ! -name icon.png | grep -q ."
+check "directory edition: setup does not send people to our marketplace" bash -c "! grep -qE '/plugin (install|marketplace)|auto-update' '$E/skills/setup/SKILL.md'"
+check "directory edition refuses another folder name" bash -c "! python3 scripts/build_directory_plugin.py '$T/other' 2>/dev/null"
 check "stage wrote the release workflow" test -f "$T/public/.github/workflows/release.yml"
 export GITHUB_SHA=abc123
 bash scripts/plugin_publish_summary.sh "$T/public" > "$T/summary.md" 2>&1
@@ -50,7 +57,7 @@ bash scripts/plugin_publish_summary.sh "$T/public" > "$T/same.md" 2>&1
 check "summary says no change when the public repo matches" grep -q 'No change' "$T/same.md"
 # A same-size edit with the same timestamp must still be copied (MIP-2669). Work on a copy of the sources.
 mkdir -p "$T/src" "$T/public2"
-cp -r scripts skills plugins plugin-release "$T/src/"
+cp -r scripts skills plugins plugin-release plugin-directory "$T/src/"
 cd "$T/src"
 bash scripts/plugin_publish_stage.sh "$T/public2"
 src_manifest=plugins/genos-claude-plugin/.claude-plugin/plugin.json
