@@ -174,7 +174,7 @@ this paragraph and the test's constants together.
 | `list_task_dependencies` | The whole blocker→blocked graph for a project or milestone, in one call |
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
-| `get_note` | A note's full body, and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies (with `via` on a comment an AI app wrote), and whether it is resolved |
+| `get_note` | A note's full body, its `tags` (**Note tags** below), and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies (with `via` on a comment an AI app wrote), and whether it is resolved |
 | `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
 | `list_note_access` | Who can open one note and with what role (owner, editor, viewer), whether you may change it, and for a note filed in a Team Notes folder, which folder (§3.2) |
 | `get_note_history` | A note's saved versions, newest first (who, when, a short preview), or one version in full with `version_no` — what `restore_note_version` takes (§3.2) |
@@ -287,6 +287,31 @@ because adding output there changes what the in-app model sees and so waits
 for the December eval. The catalog entry carries the extra argument
 (`mcp_only_args`) and the extra output (`augment`) instead
 (`origin/views/public/mcp/tools.py`).
+
+**Note tags** (MIP-3276, genos-api, genos-frontend). A note, of any family (personal, team, shared, task, chat,
+HTML page), can carry up to 10 tags, shown as chips in the note's header and as a filter under the sidebar's search
+field. The tags are the TEAM's: one vocabulary (`NoteTag`), with `Decision`, `Findings` and `Plan` in every team
+(`default_key`; recolour and rename, never delete). Anyone in the team can add a tag; renaming, recolouring or
+deleting one is for its creator or the team owner. They are not the folder tags of Team Notes.
+
+- **Write.** `create_note` takes `tags` (names) and `update_note` takes `tags` to REPLACE the note's set: read
+  `get_note`'s `tags` first to add one without dropping the rest; `[]` clears; leaving it out changes nothing. A name is
+  matched without regard to case ("decision" is "Decision"); a name the team does not have is created, which is how a
+  team grows its vocabulary from the agents that write to it. Over MCP only (`surface_args`), so the in-app agent's
+  declaration of both tools is unchanged. A bad `tags` value (not a list of names, more than 10, a name over 40
+  characters) is refused before anything is written. Tagging is best-effort on `create_note`: the note is made, and
+  the result says in `tags_error` if the tags could not be set.
+- **Read.** `get_note` carries `tags` (names). The note lists in the app carry them through
+  `GET /api/v2/note/tag/links/`, filtered to the notes the caller can read.
+- **REST.** `GET|POST|PUT|DELETE /api/v2/note/tag/` is the vocabulary (a POST on an existing name, in any case,
+  answers with that tag); `PUT /api/v2/note/tag/link/` sets one note's tags and takes the same write role as
+  editing the note (a viewer gets 403, a note in an archived project 409).
+- **Backfill.** `python manage.py backfill_note_tags` tags the notes whose title starts "Decision:", "Findings:" or
+  "Plan:" with the default tag of that name. A dry run by default (`--apply` writes, `--team <uuid>` narrows); it
+  only adds, so running it twice changes nothing, and it prints counts and ids, never titles.
+- **Not built.** Searching and filtering BY tag over MCP and Spotlight (the tags are not in the OpenSearch
+  documents yet), a tag argument on `save_html_note`, and tags on a note's row in the sidebar's folder tree (the
+  search results show them).
 
 **Stale-edit guard on a whole-body note write** (MIP-1647). `update_note`'s `content_text` replaces the
 whole body, and people type into a note while an agent works. Over MCP, `get_note` returns `body_hash`, a
@@ -507,8 +532,8 @@ all, and is refused with an actionable message if it asks for one anyway
 | `manage_project_labels` | One tool, an `action`: `create` a team label (`name` up to 30 characters, optional hex `color`), or `assign` / `unassign` labels (`label_ids`, from `list_project_tags`) on a project. Owner or editor of the project only; labels are team-wide, so a new one is visible to everyone (§3.2) |
 | `approve_join_request` | Approve someone's request to join a project: they are added and told. Needs the key's "can't be undone" opt-in because it changes who has access (§3.3) |
 | `decline_join_request` | Decline a project join request: it closes and the person is told. Refuses a request that was already answered (§3.2) |
-| `create_note` | A new personal, team, task or chat note — markdown body, structure preserved |
-| `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below) |
+| `create_note` | A new personal, team, task or chat note — markdown body, structure preserved. Pass `tags` (names, e.g. `["Decision"]`) to tag it (MIP-3276, **Note tags** below) |
+| `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below). `tags` REPLACES the note's tags (MIP-3276, **Note tags** below) |
 | `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor gets its document made from its stored text for the comment. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`, `document_created`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
