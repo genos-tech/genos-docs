@@ -296,8 +296,9 @@ deleting one is for its creator or the team owner. They are not the folder tags 
 
 - **Write.** `create_note` takes `tags` (names) and `update_note` takes `tags` to REPLACE the note's set: read
   `get_note`'s `tags` first to add one without dropping the rest; `[]` clears; leaving it out changes nothing. A name is
-  matched without regard to case ("decision" is "Decision"); a name the team does not have is created, which is how a
-  team grows its vocabulary from the agents that write to it. Over MCP only (`surface_args`), so the in-app agent's
+  matched without regard to case ("decision" is "Decision"); a name the team does not have is REFUSED, as task tags
+  are, with the team's tags listed in the error, and nothing is written (no note made, no tag changed): the
+  vocabulary grows in the app, not one agent spelling at a time. Over MCP only (`surface_args`), so the in-app agent's
   declaration of both tools is unchanged. A bad `tags` value (not a list of names, more than 10, a name over 40
   characters) is refused before anything is written. Tagging is best-effort on `create_note`: the note is made, and
   the result says in `tags_error` if the tags could not be set.
