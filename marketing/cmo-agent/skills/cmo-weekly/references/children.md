@@ -8,6 +8,7 @@ The root calls each child as a skill, in this order, one at a time. A child is "
 | 2 | `cmo-visitors` | MIP-3325 | `range` (the 7 days before the run date), `previous` (last note's Visitors table), `dry_run` | built (draft genos-docs PR, stacked on #675); PostHog read-only key in place, Search Console access pending (reports "no search data" until then) |
 | 3 | `cmo-users` | MIP-3326 | `range`, `previous` (last note's Users table), `dry_run` | built (draft PR, stacked on the root); PostHog aggregates only, production counts are run by the master |
 | 4 | `cmo-market` | MIP-3327 | `previous_snapshots` (the dated folders under `$CMO_DRAFTS/market-watch/raw/<slug>/`, see `scripts/watch.sh prev`), `previous_market` (last note's Market section), `dry_run` | built (genos-docs, stacked on #675) |
+| 6 | `cmo-replies` | MIP-3341 | `date`, `threads` (Ken's links from his comments on the last note, or the root's posted list), `dry_run` | built (draft PR); reads public threads only, writes drafts to `$CMO_DRAFTS/replies/<date>/`, posts nothing |
 
 Order note: now that cmo-visitors exists, run it **before** cmo-articles so its Search Console rows reach the ranking as `search_data`. Until then the order above stands and cmo-articles writes "no search data".
 

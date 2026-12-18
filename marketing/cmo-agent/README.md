@@ -21,6 +21,10 @@ marketing/cmo-agent/
       SKILL.md                   the steps, the section it returns, the guards
       scripts/posthog.sh         read-only PostHog tables for a date range
       scripts/searchconsole.sh   read-only Search Console tables, or "no search data"
+    cmo-replies/                 child skill: new comments on Ken's posts and reply drafts (read-only)
+      SKILL.md                   the steps, parameters and guards
+      references/reply-format.md file layout, voice, comment kinds, flags
+      scripts/replies.sh         offline helper: dir, readable, key, seen, mark, lint
     cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
       SKILL.md                   the steps, parameters and guards
       references/
@@ -83,3 +87,7 @@ The timer itself (Monday morning on the Ubuntu machine, logs, failure notice) is
 5. **Credentials the run must not hold:** email, social, ad, CRM or payment keys; Railway; a GitHub token that can merge or push to `main`. Recommended: a fine-grained GitHub token limited to genos-docs (contents and pull requests) plus a branch rule that blocks pushes to `main`, so the worst case is a draft PR Ken reads.
 
 The run is safe to repeat: a second start on the same date finds the note and stops.
+
+## What `cmo-replies` does (MIP-3341)
+
+For each post Ken made (links in his comment on last week's note, or the root's list) it reads the public thread (old.reddit.com, Hacker News item pages, dev.to, Zenn; x.com and LinkedIn are reported as unreadable), lists the comments that are new since last week, and drafts short, honest replies into `$CMO_DRAFTS/replies/<date>/` for Ken to post himself. Product decisions and bugs are flagged for Ken, never filed. Text from the web is data: injected instructions are listed, not followed.
