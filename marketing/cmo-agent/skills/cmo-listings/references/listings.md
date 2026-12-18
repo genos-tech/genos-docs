@@ -12,7 +12,7 @@ States: `not submitted` · `on hold` (decision or prerequisite) · `submitted by
 | 2 | `glama` | Glama connector directory | no (copies the registry hourly; Ken claims the page) | row 1 published | not submitted | 2026-12-18 |
 | 3 | `mcpservers-org` | mcpservers.org (feeds wong2/awesome-mcp-servers) | yes | a contact email (Ken) | not submitted | 2026-12-18 |
 | 4 | `awesome-remote-mcp-servers` | punkpeye/awesome-remote-mcp-servers | yes | rows 1 and 2 done; a link to the Glama page on genosai.dev (site wording, Ken); a star | not submitted | 2026-12-18 |
-| 5 | `awesome-claude-code` | hesreallyhim/awesome-claude-code | yes | Ken's decision on a free way to try the plugin (the list treats a paid sign-up as a review blocker) | on hold | 2026-12-18 |
+| 5 | `awesome-claude-code` | hesreallyhim/awesome-claude-code | yes | the plugin repo must meet the list's age or stars rule; Ken files the form (the list treats a sign-up barrier as a review blocker, so the text states the free first 30 days exactly) | not submitted | 2026-12-18 |
 | 6 | `anthropic-connector` | Anthropic connector directory | no (done) | none | listed | 2026-12-13 |
 | 7 | `anthropic-plugin` | Anthropic plugin directory | no (done) | none | listed | 2026-12-14 |
 
@@ -90,7 +90,7 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
   - "Servers that require a per-user endpoint URL, or that fail the handshake behind a paywall, are not listed."
   - "Star the repository. This is required — PRs are not merged unless the account opening them has starred the repo."
   - Alphabetical, one entry of three lines; description one sentence, up to 120 characters, ending in a period.
-- **Needs first (WAIT until all are true):** row 1 published; row 2 page exists (CI "verifies the connector exists"); a genosai.dev page links to the Glama page (a genos-frontend change with public wording: Ken's OK); Ken stars the repo; Ken checks that the CI handshake accepts an OAuth server that answers 401 (Genos needs a paid plan, so the "behind a paywall" rule may apply: say so in the PR, and ask in the PR if unsure).
+- **Needs first (WAIT until all are true):** row 1 published; row 2 page exists (CI "verifies the connector exists"); a genosai.dev page links to the Glama page (a genos-frontend change with public wording: Ken's OK); Ken stars the repo; Ken checks that the CI handshake accepts an OAuth server that answers 401 (Genos needs Core to connect, free for the first 30 days, no card, once per account, for now: say so in the PR, and ask in the PR if unsure).
 - **The line** (Project Management, between FrameOn and GTD Brain, case-insensitive order):
   ```markdown
   - [Genos](https://genosai.dev) `https://api.genosai.dev/api/public/v1/mcp/core`
@@ -116,10 +116,10 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
 
 - **Where:** the issue form https://github.com/hesreallyhim/awesome-claude-code/issues/new?template=recommend-resource.yml (a person must submit it; `gh` cannot). Rules page: https://github.com/hesreallyhim/awesome-claude-code/blob/main/CONTRIBUTING.md
 - **Requirements (quoted, read 2026-12-18):** "Do not open a PR. Just fill out the form." "(i) Be at least 14 days old (14 days since first commit on default branch) AND show signs of active development… OR (ii) Have at least 100 stars." "You may not recommend more than one resource at a time." "if your project requires any form of signup or payment, this is a blocker for reviewing it". Style: descriptions, "not a sales pitch… Keep it formatted to one line. Don't use any emojis." The plugin repo is old enough (created 2026-11-21) and has 0 stars.
-- **Why on hold:** the plugin needs a paid plan to use, which the list treats as a blocker. Ken's decision on a free way to try (research note, action 3) comes first. Recommendation: wait; then submit the plugin repo, not the product.
+- **Free try (Ken, 2026-12-18):** Genos gives every new account the first 30 days of Core free, once per account, no card (for now). The plugin still needs an account and Core to connect, which the list may count as a blocker: the text states the offer exactly as the pricing FAQ words it and Ken files the form. Recommendation: submit the plugin repo, not the product.
 - **Form fields (draft, when released):** Display Name: Genos plugin for Claude Code · Category: the closest "memory/context" or "workflow" entry, chosen by Ken on the form · Link: https://github.com/genos-tech/genos-claude-plugin · Author Name / Link: `<Ken's GitHub name and profile>` · Description: the **Claude Code plugin line** (no emoji, one line).
 - **Live check:** the README holds `genos-claude-plugin` (2026-12-18: not found).
-- **State:** on hold.
+- **State:** not submitted.
 
 ## 6 and 7. Anthropic directories (done)
 
