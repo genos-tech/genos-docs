@@ -157,6 +157,8 @@ Genos自体も、一人で開発している開発途中のプロダクトで、
 
 **https://genosai.dev**
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/decisions-lost-in-chat-ja
+
 皆さんは、「あとで返そう」と思ったメッセージを、どうやって自分のところへ
 戻していますか。
 
