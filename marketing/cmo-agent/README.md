@@ -17,6 +17,10 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+    cmo-visitors/                child skill: site visitors from PostHog and Search Console (read-only)
+      SKILL.md                   the steps, the section it returns, the guards
+      scripts/posthog.sh         read-only PostHog tables for a date range
+      scripts/searchconsole.sh   read-only Search Console tables, or "no search data"
     cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
       SKILL.md                   the steps, parameters and guards
       references/
