@@ -234,6 +234,8 @@ Genosはチャット・タスク・ノートをつなげて保存するワーク
 個人開発しています。ログイン不要のデモは
 [genosai.dev](https://genosai.dev)で公開中です。
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/claude-mcp-task-management-ja
+
 まだ開発途中で、現在自動展開するedgeはtask dependencyだけです。さらに、注入した
 neighborはLLM rerankerを再通過せず、target taskの本文freshnessはOpenSearchの
 最終index時点に依存します。dependency edgeはDBから最新を読めても、本文まで
