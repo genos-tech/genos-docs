@@ -1,0 +1,28 @@
+# cmo-market watchlist. EDIT THIS FILE to add or remove items (one row per page, TAB separated).
+# group: ai-tracker | mcp-task | claude-code | sits-next-to | standards
+# slug: short stable key (snapshot folder name). Official pages only: the company's own site, docs, changelog, or the project's own GitHub releases.
+# kind: changelog | pricing | blog | docs | releases
+# Facts about other companies come ONLY from these pages. Add a row only after opening the URL once by hand.
+# group	slug	name	kind	url
+sits-next-to	linear	Linear	changelog	https://linear.app/changelog
+sits-next-to	linear	Linear	pricing	https://linear.app/pricing
+sits-next-to	notion	Notion	changelog	https://www.notion.com/releases
+sits-next-to	notion	Notion	pricing	https://www.notion.com/pricing
+sits-next-to	slack	Slack	changelog	https://slack.com/release-notes
+sits-next-to	slack	Slack	pricing	https://slack.com/pricing
+sits-next-to	jira	Jira	pricing	https://www.atlassian.com/software/jira/pricing
+sits-next-to	jira	Jira	changelog	https://www.atlassian.com/roadmap/cloud
+sits-next-to	asana	Asana	pricing	https://asana.com/pricing
+ai-tracker	clickup	ClickUp	changelog	https://feedback.clickup.com/announcements
+mcp-task	linear-mcp	Linear MCP	docs	https://linear.app/docs/mcp
+mcp-task	notion-mcp	Notion MCP	docs	https://developers.notion.com/guides/mcp/overview
+mcp-task	atlassian-mcp	Atlassian MCP server	docs	https://www.atlassian.com/platform/mcp
+mcp-task	asana-mcp	Asana MCP server	docs	https://developers.asana.com/docs/using-asanas-mcp-server
+standards	mcp-spec	Model Context Protocol spec	changelog	https://modelcontextprotocol.io/specification/draft/changelog
+standards	mcp-roadmap	Model Context Protocol roadmap	docs	https://modelcontextprotocol.io/development/roadmap
+claude-code	claude-code-changelog	Claude Code	changelog	https://code.claude.com/docs/en/changelog
+claude-code	claude-code-plugins	Claude Code plugins	docs	https://code.claude.com/docs/en/plugins
+claude-code	anthropic-news	Anthropic news	blog	https://www.anthropic.com/news
+claude-code	task-master	Task Master (Claude Code task plugin)	releases	https://github.com/eyaltoledano/claude-task-master/releases
+claude-code	claude-mem	claude-mem (Claude Code memory plugin)	releases	https://github.com/thedotmack/claude-mem/releases
+claude-code	beads	Beads (agent task tracker)	releases	https://github.com/gastownhall/beads/releases
