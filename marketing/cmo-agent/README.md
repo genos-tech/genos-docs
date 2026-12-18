@@ -17,6 +17,14 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+    cmo-listings/                child skill: where Genos is listed (registries, directories, awesome lists), state, and the next three submissions as drafts
+      SKILL.md                   the steps, the section it returns, the guards
+      references/
+        listings.md              one row per listing: rules (quoted), approved text, state
+        registry-publish.md      official MCP Registry: what Ken runs (DNS record, publish), nothing run yet
+        server.json              the registry file for dev.genosai/genos (schema-valid)
+        checks.tsv               the public pages the read-only check reads
+      scripts/listings.sh        read-only: check the pages; make the drafts folder
     cmo-visitors/                child skill: site visitors from PostHog and Search Console (read-only)
       SKILL.md                   the steps, the section it returns, the guards
       scripts/posthog.sh         read-only PostHog tables for a date range
