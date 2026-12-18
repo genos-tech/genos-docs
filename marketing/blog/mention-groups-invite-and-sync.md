@@ -2,6 +2,8 @@
 
 ## Article body
 
+![Settings, Mention groups: the groups @design, @engineering, @product and @quality, with the two members of @design listed](/lp/guide/en/blog-mention-groups.webp)
+
 ```flow
 One @design group
 Mention it in chat

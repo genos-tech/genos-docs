@@ -2,6 +2,8 @@
 
 ## Article body
 
+![設定のメンショングループ:@design、@engineering、@product、@quality の各グループと、@design の2人のメンバー](/lp/guide/ja/blog-mention-groups.webp)
+
 ```flow
 @design を一つ作る
 チャットでメンション
