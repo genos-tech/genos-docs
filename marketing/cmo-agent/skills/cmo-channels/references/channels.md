@@ -6,7 +6,7 @@ Fields: **key** (used in the plan and the file name) · **audience** · **rules*
 
 A channel's `status` decides what the weekly step writes:
 - `draft`: a full post draft.
-- `hold: needs the free-try decision`: write the draft, put the hold line at its top, never list it as ready. Connected AI apps need the Core plan, which clashes with the rule quoted for the channel. Ken lifts the hold by deciding the free-try question (a Core trial, a small free MCP allowance, or launching as is); until a decision note says so, the hold stays.
+- `hold: needs the free-try decision`: the mechanism stays for any channel whose rule the offer cannot meet. **No channel is held since 2026-12-18**: Ken's comment on MIP-3339 lifted it, because every new account gets the first 30 days of Core free (see `product-facts.md`). A held draft carries the hold line at its top and is never listed as ready.
 - `outline`: talking points only, no sentences meant to be pasted (the channel forbids machine-written text).
 - `plan`: a launch plan file (date, assets, checklist), no post text yet.
 - `listing`: owned by the listings child (MIP-3340); this skill does not draft it.
@@ -20,7 +20,7 @@ A channel's `status` decides what the weekly step writes:
 - **Format:** title `Show HN: <name> – <what it is>`; the URL goes to something people can try; a first comment from the maker that says who built it, why, and answers "why not CLAUDE.md or a markdown file?" with fair mention of the alternatives people already use.
 - **Cadence:** one shot; Ken posts on a weekday 08:00-10:00 US Eastern (22:00-24:00 JST) and answers for 4 to 6 hours.
 - **Landed:** Claude-memory tools: [Recall, Claude memory](https://news.ycombinator.com/item?id=45516584) 171 points; [Recall, local memory for Claude Code](https://news.ycombinator.com/item?id=48622590) 138; [Total Recall](https://news.ycombinator.com/item?id=46907183) 67. MCP task boards: [GSD Task Manager MCP](https://news.ycombinator.com/item?id=50039633) 7, [Cueit](https://news.ycombinator.com/item?id=45416156) 4, [Buildable](https://news.ycombinator.com/item?id=44332103) 2.
-- **Status:** `hold: needs the free-try decision` ("without barriers such as signups": the Claude connection needs Core).
+- **Status:** `draft`. The demo needs no sign-up; connecting Claude needs an account and Core, free for the first 30 days (the offer is stated exactly as the pricing FAQ words it, in the first comment). The rule says "ideally" without barriers: the draft says plainly where the barrier is.
 - **Genos listed?** no.
 
 ## reddit-claudecode, reddit-claudeai: r/ClaudeCode and r/ClaudeAI
@@ -43,7 +43,7 @@ A channel's `status` decides what the weekly step writes:
 - **Format:** tagline, description, gallery, maker comment.
 - **Cadence:** once. Planned for January 2027, after the first listings and posts exist.
 - **Landed:** [OpenMemory MCP](https://www.producthunt.com/posts/openmemory-mcp-2) 368 points; [PMB](https://www.producthunt.com/products/pmb-local-first-memory-for-ai/awards) 202; [Kangentic, Kanban for Claude Code](https://www.producthunt.com/products/kangentic-kanban-for-claude-code) 0; [Arcade for Claude Code](https://www.producthunt.com/posts/arcade-for-claude-code) 2.
-- **Status:** `plan` (a launch checklist with the day, the assets and the maker comment outline; no launch text before the free-try decision, because visitors will try the product).
+- **Status:** `plan` (a launch checklist with the day, the assets and the maker comment outline; no launch text yet: visitors will try the product, so the offer and the demo must be settled first).
 - **Genos listed?** no.
 
 ## x-en, x-ja: X (English and Japanese)
@@ -96,7 +96,7 @@ A channel's `status` decides what the weekly step writes:
 - **Rules:** issue form only, "Do not open a PR"; "if your project requires any form of signup or payment, this is a blocker for reviewing it"; "not a sales pitch… one line… no emojis" ([CONTRIBUTING](https://github.com/hesreallyhim/awesome-claude-code/blob/main/CONTRIBUTING.md), read 2026-12-18).
 - **Format:** the issue form's fields; one plain line, no emoji.
 - **Cadence:** once.
-- **Status:** `hold: needs the free-try decision` (a paid plan is a review blocker).
+- **Status:** `draft`, with an unchecked line for Ken: the rule calls "any form of signup or payment" a blocker, and the plugin needs an account (Core, first 30 days free, no card). Ken decides whether to file it; the draft states the offer exactly.
 - **Genos listed?** no.
 
 ## ja-events: Japanese lightning talks and meetups

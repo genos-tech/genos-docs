@@ -68,6 +68,9 @@ case "$cmd" in
       grep -q "$demo" "$f" || bad "no-sign-up demo link $demo not in the draft"
       grep -Eqi 'Core plan|Core or above' "$f" || bad "the Core-plan limit is not stated"
     fi
+    if grep -Eqi '30 days|30-day|free trial|first month' "$f" || [ "$key" = "show-hn" ] || [ "$key" = "awesome-claude-code" ]; then
+      grep -Fqi 'for now' "$f" && grep -Fqi 'first 30 days of the Core plan are free, once per account, and no card is needed to start' "$f" || bad "the free offer is missing or not worded as the pricing FAQ does ('for now', 'first 30 days of the Core plan are free, once per account, and no card is needed to start')"
+    fi
     grep -Eqi 'AI memory|remembers everything|always written down|Secretary|MCP-native|pick up where you left off|game.?chang|revolutioni|10x' "$f" && bad "a word the landing page forbids or a hype word"
     printf '%s\n' "$body" | grep -Eqi 'upvote|please star|please share|retweet this|smash|let me know what you think' && bad "asks for votes, stars or shares"
     grep -E '^- \[ \]' "$f" | grep -Evq 'Ken (reads|checks)|NOT fully kept' && bad "an unchecked rule line that is not 'Ken reads/checks ...' or 'NOT fully kept': write [x] with the quote, or change the draft"
