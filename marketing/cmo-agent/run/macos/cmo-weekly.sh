@@ -4,6 +4,7 @@
 #   ~/genos-cmo/bin/cmo-weekly.sh              real run (writes ONE note in Genos, may open draft docs PRs)
 #   ~/genos-cmo/bin/cmo-weekly.sh --dry-run    the root skill's dry run: no Genos write, no PR, no task;
 #                                              note goes to $CMO_DRAFTS/cmo-weekly-<date>.md (uses one Claude session)
+# Tool list also has report.py and save_html_note (the visual weekly report, guards.md since PR 692).
 # Written for macOS bash 3.2 and BSD tools (also runs on Linux). Tool list below = skills/cmo-weekly/references/guards.md.
 # Never prints or logs key contents; only the key FILE PATHS are set.
 set -uo pipefail
@@ -100,7 +101,7 @@ ALLOW=(
   "Write(/${D}/**)" "Edit(/${D}/**)" "Write(/${W}/**)" "Edit(/${W}/**)"
   "Bash(*/preflight.sh*)" "Bash(*collect.sh*)" "Bash(python3 -I *users.py*)"
   "Bash(*/phase.sh*)" "Bash(*/retro.sh*)" "Bash(*/channels.sh*)" "Bash(*/listings.sh*)"
-  "Bash(*/replies.sh*)" "Bash(*/watch.sh*)" "Bash(*/demand.sh*)" "Bash(python3 -I *crosspost.py*)"
+  "Bash(*/replies.sh*)" "Bash(*/watch.sh*)" "Bash(*/demand.sh*)" "Bash(python3 -I *crosspost.py*)" "Bash(python3 -I *report.py*)"
   "Bash(bash *scripts/*.sh*)" "Bash(mkdir -p *)"
   "Bash(*cmo-visitors/scripts/posthog.sh*)" "Bash(*cmo-visitors/scripts/searchconsole.sh*)"
   "Bash(git fetch*)" "Bash(git worktree add*)" "Bash(git add*)" "Bash(git commit*)"
@@ -110,9 +111,9 @@ ALLOW=(
   "Bash(date*)" "Bash(jq *)" "Bash(cd *)"
   WebFetch WebSearch
   "${G}search_workspace" "${G}get_note" "${G}get_task" "${G}get_task_history" "${G}list_tasks"
-  "${G}get_current_user" "${G}create_note" "${G}create_task"
+  "${G}get_current_user" "${G}create_note" "${G}create_task" "${G}save_html_note"
   "${G2}search_workspace" "${G2}get_note" "${G2}get_task" "${G2}get_task_history" "${G2}list_tasks"
-  "${G2}get_current_user" "${G2}create_note" "${G2}create_task"
+  "${G2}get_current_user" "${G2}create_note" "${G2}create_task" "${G2}save_html_note"
   "Bash(pwd)" "Bash(ls*)"
 )
 DENY=(
