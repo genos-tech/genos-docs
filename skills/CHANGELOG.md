@@ -2,6 +2,16 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## Unreleased
+
+## Decision, plan and findings notes carry their default tag (2026-12-18, MIP-3292; not published, no version bump)
+
+Notes now have tags, and every team has Decision, Findings and Plan. `record-decision` and `meeting-notes` pass
+`tags: ["Decision"]` when they save a decision note, `plan-project` passes `["Plan"]` for its plan note, and
+`experiment-log` and `file-bug` pass `["Findings"]` for a findings note, so search with `note_tags` finds them. If the
+team has no such tag, the skill retries once without tags and says so. Minutes, summaries and hand-off notes get no
+tag. Core rules changed: no.
+
 ## After `/compact` or `/clear`, Claude gets your tasks in progress again (2026-12-18, MIP-3263; `genos` 0.8.26, not published)
 
 A compacted chat summary often loses task ids, statuses and links. A `SessionStart` hook of type `mcp_tool`
