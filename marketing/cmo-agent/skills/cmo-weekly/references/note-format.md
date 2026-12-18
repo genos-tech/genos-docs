@@ -1,8 +1,40 @@
-# The CMO weekly note
+# The CMO weekly report (a visual HTML note)
 
-One task note on the CMO milestone task, titled `CMO weekly: <YYYY-MM-DD>`, tag `Findings`. Written in plain short English, absolute dates, every item a link. Ken reads it in five minutes: numbers in small tables, one line per point, no paragraphs.
+Since 2026-12-18 the weekly report is **one HTML note** on the CMO milestone task, titled `CMO weekly: <YYYY-MM-DD>`, made from `references/report-template.html` and saved with `save_html_note` (see `SKILL.md` step 10). Ken's rule: he does not read text; the page explains itself by tiles, gauges, bars, state chips and cards, in tabs, in light and dark, from 360 to 1200 px. The markdown templates below stay as the **content spec**: the sections, the order, and the rules for what may be written. They are no longer the layout: each section lands in the JSON block as the table says. Words on the page stay short (a label of one or two words, one short line); longer explanation goes in the data as a tooltip field (`src`, `range`) or in the note's comments, never in paragraphs.
 
-Links inside the note (it is saved in Genos): tasks as `[#MIP-123](task:<numeric id from a tool result>)`, notes as `[#Title](note:task:<id>)`, PRs as `[genos-docs #674](https://github.com/genos-tech/genos-docs/pull/674)`, web pages as `[label](https://...)`. Never a bare id.
+## The visual report: how the JSON is filled
+
+The template holds one placeholder, `{{CMO_REPORT_JSON}}`, inside `<script type="application/json" id="data">`. Everything else (look, tabs, filters, preview buttons) is fixed code; the run changes **only the JSON**, and `scripts/report.py render` puts it in (escaping `<`). Do not edit the template's HTML in a run; a layout change is a PR to the template.
+
+| JSON key | Page | Filled from | Rule |
+|---|---|---|---|
+| `meta` | header, pill, footer | the run | `date`, `phase` (`launch`/`grow`), `strategy` (e.g. "against the CMO strategy of <date>"), `run` ("by hand", "headless", "dry run", "first run"), `growRule` (the threshold text from `children.md`), `sources` (list of the sources used, one line), `next` (next run date) |
+| `kpis[]` | Overview tiles with delta and sparkline | cmo-visitors, cmo-users | `{label, val, prev, src, range}`: `src` and `range` are required (shown as the tile tooltip). `val` or `prev` **`null` when unknown or not comparable** (different source or range): the tile then shows "unknown" and no delta. |
+| `gauges[]` | "Road to the grow phase" bars | cmo-visitors, cmo-users, `phase.sh check` | `{label, val, goal, src, range, note}`; `goal` is the threshold written in `children.md`; `val: null` plus a `note` saying why |
+| `funnel[]` | Overview funnel | cmo-visitors, cmo-users | `[{k, v}]` top to bottom, `v: null` when unknown |
+| `plan[]` | This week: filterable day cards | cmo-channels, cmo-crosspost, cmo-listings | `{d: "Tue 12-22" or "Any day", ch, w (one line), s: draft/wait/posted/todo, url}`; up to 7; also "Posted last week" items as `s: posted` with the URL and where the fact came from |
+| `drafts[]` | This week: drafts table | cmo-articles (draft PRs), cmo-crosspost, cmo-channels | `{t, f (for), n (needs from Ken), s, url}`; `url` is the draft PR; a path under `$CMO_DRAFTS` is written in `n`, not as `url` |
+| `exps[]` | Retro: expandable experiments | the retro | `{n, exp (expected, the threshold quoted from the strategy), got (happened: number + source + range, or "not measured yet: why"), v: yes/no/too early/unknown, src, range}` |
+| `wrong[]` | Retro: what was wrong | the retro | one short string each; empty array means "nothing found" |
+| `change` | Retro: strategy change, old/new | the retro | `{sec, old, new, ev}` or `null`; never claims approval |
+| `listings[]` | Listings cards | cmo-listings | `{n, s: live/wait/draft/todo, since, url}` |
+| `props[]` | Decide: option buttons | step 8 | `{t, why, opts[], rec}` (`rec` = index of the recommendation); at most three. The buttons are a local preview only: the real decision is Ken's comment on the note. Proposal keys (`P-<slug>`) go at the start of `t`. |
+
+Rules for the data:
+
+- **Every number has its source and range** (`src`, `range`); no source, no number. "Unknown" is `null`, never 0 and never an estimate. The page prints "unknown".
+- **A real run never marks a value as sample.** `"sample": true` exists only for hand-made test pages (the page then shows its SAMPLE banner and chips: the banner appears only when some value carries the mark). `scripts/report.py check <file> --real` fails on it.
+- Private numbers stay in the note (Genos is private); nothing of it goes into a PR, commit or repo file. The links (`url`) are public URLs only (`http`/`https`; the page drops anything else).
+- Next week's run reads this data block as "last week" (`SKILL.md` step 3); keep keys stable.
+- Content that has no home in the table (Questions for Ken, Not checked / failed, draft tasks, injection attempts): a failed or missing child becomes a gauge or tile with `val: null` and a `note`, or a line in `wrong[]`; a question for Ken is a `props[]` card with options and a recommendation; filed draft tasks go in the note's `summary` and the final printout.
+- Check before saving: `python3 -I scripts/report.py check <html> --real` (doctype, lang, viewport, title, no `script src`, no network or storage APIs, every `svg` has a `viewBox`, under 200 KB, data is valid JSON), then the `warnings` of `save_html_note`.
+- Saved page rules (from the tool): one self-contained file, no network, no web fonts, no storage, light and dark, `svg` with title and desc, no fixed widths, `prefers-reduced-motion` respected. The template already meets them.
+
+The summary passed to `save_html_note` is what search finds (1 to 3 sentences: the main numbers with their range, and the top proposal). Last week's note is found by title; an older text note with the same title is read as before.
+
+The rest of this file is the content spec behind each section.
+
+Written in plain short English, absolute dates, every item a link where the page has a `url`. In an optional text twin or a comment saved in Genos: tasks as `[#MIP-123](task:<numeric id from a tool result>)`, notes as `[#Title](note:task:<id>)`, PRs as `[genos-docs #674](https://github.com/genos-tech/genos-docs/pull/674)`, web pages as `[label](https://...)`. Never a bare id.
 
 ## Retro section (first section of every note, in every phase)
 
