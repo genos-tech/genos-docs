@@ -150,6 +150,8 @@ Genosはまだ、一人で開発している開発途中のプロダクトです
 
 **https://genosai.dev**
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/slack-and-email-to-tasks-ja
+
 皆さんのチームでは、長いスレッドのあと、誰が決定を残し、
 誰がタスクへ移していますか。
 
