@@ -17,6 +17,7 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+      scripts/demand.sh          read-only: what people search and ask (autocomplete, HN, dev.to, Zenn, Qiita)
     cmo-channels/                child skill: weekly community and social post drafts, each obeying the channel's quoted rules
       SKILL.md                   the steps, parameters and guards
       references/
@@ -64,6 +65,7 @@ The root skill `cmo-weekly` (MIP-3324) runs the week: it passes `N`, the recent 
 
 ## What `cmo-articles` does each week
 
+0. Researches demand (`scripts/demand.sh`, `references/demand.md`): topics come from questions people already ask, not from what shipped.
 1. Reads the last publish date from `articles.json` and lists what shipped since: merged pull requests (genos-frontend, genos-api), closed Genos tasks, plugin releases.
 2. Drops topics that already have a post or an open draft.
 3. Ranks the rest: unique to Genos, live and checkable, search interest (Search Console data when given, otherwise "no search data").

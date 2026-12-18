@@ -1,0 +1,48 @@
+# Seed searches for demand.sh. Columns (tab-separated): lang  kind  query
+# kind: suggest = Google autocomplete; hn = Hacker News stories (Algolia); devto = dev.to tag (top of the year);
+#       zenn = Zenn search (most liked); qiita = Qiita search (query syntax, sorted by likes in the output)
+# Edit freely: the weekly retro adds the phrases that worked and drops the dead ones.
+en	suggest	claude code memory
+en	suggest	claude code context
+en	suggest	claude code forgets
+en	suggest	claude code compact
+en	suggest	claude.md
+en	suggest	claude code multiple sessions
+en	suggest	claude code subagents
+en	suggest	claude code task
+en	suggest	mcp server for project management
+en	suggest	mcp server for notes
+en	suggest	claude project management
+en	suggest	ai agent memory
+en	suggest	ai meeting notes to tasks
+en	suggest	decision log
+en	suggest	how to keep track of decisions
+en	suggest	slack decisions lost
+ja	suggest	claude code 記憶
+ja	suggest	claude code コンテキスト
+ja	suggest	claude code compact
+ja	suggest	claude.md 書き方
+ja	suggest	claude code 複数
+ja	suggest	mcp タスク管理
+ja	suggest	議事録 タスク化
+ja	suggest	ai 議事録 タスク
+ja	suggest	意思決定 記録
+en	hn	claude code memory
+en	hn	claude code context
+en	hn	CLAUDE.md
+en	hn	mcp task
+en	hn	agent memory
+en	hn	decision log
+en	devto	claudecode
+en	devto	claude
+en	devto	mcp
+en	devto	productivity
+ja	zenn	Claude Code 記憶
+ja	zenn	Claude Code コンテキスト
+ja	zenn	CLAUDE.md
+ja	zenn	MCP タスク管理
+ja	zenn	議事録
+ja	qiita	tag:claudecode stocks:>100
+ja	qiita	tag:mcp stocks:>50
+ja	qiita	CLAUDE.md stocks:>30
+ja	qiita	議事録 AI stocks:>30

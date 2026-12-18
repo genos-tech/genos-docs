@@ -1,13 +1,15 @@
 ---
 name: cmo-articles
-description: Weekly blog work for the CMO agent. Finds what Genos shipped since the last blog publish date, drops topics that already have a post or an open draft, ranks the rest (unique to Genos, live and checkable, search interest), returns a short ranked list, and for the top N topics (default 2) writes English and Japanese drafts and opens DRAFT genos-docs pull requests marked "needs Ken's read" with a claims table. Never publishes, never marks a PR ready, never merges, never touches genos-frontend. Use when the root CMO skill asks for the weekly articles step, or when someone says "what should we blog about this week", "draft this week's posts", or types /cmo-articles.
+description: Weekly blog work for the CMO agent. Starts from demand (what people search for and ask in public, scripts/demand.sh), then checks what Genos shipped since the last blog publish date, drops topics that already have a post or an open draft, ranks the rest (unique to Genos, live and checkable, search interest), returns a short ranked list, and for the top N topics (default 2) writes English and Japanese drafts and opens DRAFT genos-docs pull requests marked "needs Ken's read" with a claims table. Never publishes, never marks a PR ready, never merges, never touches genos-frontend. Use when the root CMO skill asks for the weekly articles step, or when someone says "what should we blog about this week", "draft this week's posts", or types /cmo-articles.
 ---
 
 # cmo-articles: weekly topic ranking and draft posts
 
 You get: a ranked list of blog topics from what shipped since the last post, and EN + JA drafts of the top N as draft pull requests in genos-docs. Nothing is published: Ken reads every word first.
 
-Read next to this file: `references/ranking.md`, `references/post-format.md`, `references/claims-table.md`. Helper: `scripts/collect.sh`.
+Read next to this file: `references/demand.md` (first), `references/ranking.md`, `references/post-format.md`, `references/claims-table.md`. Helpers: `scripts/demand.sh` (what people ask), `scripts/collect.sh` (what shipped).
+
+Topics come from demand, not from what shipped (Ken, 2026-12-18: "Boring introducing-Genos articles are not needed"). What shipped only decides whether Genos can honestly appear in the answer.
 
 ## Parameters
 - `N`: how many topics to draft. Default 2. Hard cap: never write more than N, whatever else looks good.
@@ -18,6 +20,7 @@ Read next to this file: `references/ranking.md`, `references/post-format.md`, `r
 - `dry_run`: when true, write drafts to a temp directory, open no pull request, return the paths.
 
 ## Steps
+0. **Demand.** Run `scripts/demand.sh > "$CMO_DRAFTS/demand/<date>.tsv"` (read-only, free public sources) and compare it with last week's file: new autocomplete rows are rising questions. Cluster and score as `references/demand.md` says. The clusters are the candidate topics; steps 1 and 2 then tell which ones Genos can honestly appear in and which are already written.
 1. **Collect.** Run `scripts/collect.sh [since]`. It prints the last publish date, every published slug, the blog sources on main, the open genos-docs PRs that carry blog files, merged PRs of genos-frontend and genos-api since the date, and plugin releases. It reads only. Add closed Genos tasks since the date (`list_tasks`, closed, with `get_task` for the ones that matter; search_workspace with `updated_after`). Group PRs by feature, not one line per PR: a topic is a feature a user can use, not a refactor.
 2. **Drop what has a post.** Compare each candidate with the published slugs, the sources on main and the open draft PRs. A topic with an open draft PR is taken. A feature that only extends a published post is not a new topic: say "extends <slug>" and skip it.
 3. **Rank.** Follow `references/ranking.md`. Keep at most 10 candidates.
