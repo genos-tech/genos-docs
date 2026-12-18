@@ -17,6 +17,14 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+    cmo-channels/                child skill: weekly community and social post drafts, each obeying the channel's quoted rules
+      SKILL.md                   the steps, parameters and guards
+      references/
+        channels.md              one block per channel: audience, rules quoted with URL and read date, format, cadence, what landed
+        channels.tsv             status (draft / hold / outline / plan) and cadence per channel
+        product-facts.md         the only facts a draft may use, with evidence and the words never used
+        draft-format.md          Ken's voice, assets, exact draft layout, claims and rules checklist
+      scripts/channels.sh        read-only: list, recent, due (cadence), dir, lint (rules a draft must pass)
     cmo-listings/                child skill: where Genos is listed (registries, directories, awesome lists), state, and the next three submissions as drafts
       SKILL.md                   the steps, the section it returns, the guards
       references/
