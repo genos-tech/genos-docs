@@ -31,6 +31,7 @@ Read next to this file: `references/ranking.md`, `references/post-format.md`, `r
 
 ## Guards (all of them, every run)
 - **Recent proposal guard.** Skip a topic that appeared in the last 4 weekly notes, unless `ask_topic` names it. It stays in the list, marked "proposed recently".
+- **Nothing ready, nothing drafted.** If every topic left after the guards is "wait for" or "not yet", draft nothing, open no PR, and say "none: only 'wait for' topics" in the output.
 - **Stop after N drafts.** Count PRs you opened this run. At N, stop writing, even if more topics rank high.
 - **Doubt means out.** If you cannot confirm a claim in the code or the manual, leave the claim out of the post and list it under "Left out, and why". If the whole topic rests on it, skip the topic and say why.
 - **Drafts only.** Open pull requests as draft. Never click or run "ready for review", never merge, never push to main.

@@ -17,9 +17,19 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+    cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
+      SKILL.md                   the steps, parameters and guards
+      references/
+        note-format.md           the "CMO weekly: <date>" note, section by section
+        children.md              child order, inputs and what each returns
+        guards.md                allowed tools, untrusted input, stop rule, privacy
+      scripts/preflight.sh       checks gh, jq and that the drafts folder is outside every repo
+  vendor/                        pinned copies of published marketing skills (see vendor/VENDORED.md)
+    marketingskills/mkt-*        MIT, Corey Haines
+    anthropic-marketing/akw-*    Apache-2.0, Anthropic
 ```
 
-The root skill that runs the week and calls its children (articles, visitors and others) comes later (MIP-3324). It will pass `N`, the recent topics, and search data to `cmo-articles`, and save the ranked list in the weekly note.
+The root skill `cmo-weekly` (MIP-3324) runs the week: it passes `N`, the recent topics and search data to `cmo-articles`, and saves the ranked list in the weekly note.
 
 ## What `cmo-articles` does each week
 
@@ -43,3 +53,29 @@ Headless, from a Claude Code session in a genos-docs worktree: invoke the skill 
 ## Where the flow comes from
 
 The five December 2026 posts (genos-docs #669 to #673) were made by hand in this way; the skill writes that flow down. Post rules: `marketing/blog/README.md` here and `genos-frontend/src/lp/blog/README.md`.
+
+## The weekly run (`cmo-weekly`)
+
+Once a week the root skill reads last week's "CMO weekly" note in Genos, lists what shipped (`cmo-articles/scripts/collect.sh`), calls the children in order (`cmo-articles`, then `cmo-visitors`, `cmo-users`, `cmo-market` once they exist; a missing child shows as "not yet available"), and writes **one** task note "CMO weekly: <YYYY-MM-DD>" on the CMO milestone task: numbers with source and date range, what changed, at most three proposals, at most three Open draft tasks for Ken, and the article draft PR links. It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
+
+### How the headless run calls it
+
+The timer itself (Monday morning on the Ubuntu machine, logs, failure notice) is MIP-3328. What it has to do:
+
+1. **A run folder outside every repo**, for example `~/cmo-run/`, with a fresh genos-docs worktree at `~/cmo-run/genos-docs` (fetched `origin/main` each week) and the skills linked where Claude Code finds them:
+   ```bash
+   mkdir -p ~/cmo-run/.claude/skills
+   for d in ~/cmo-run/genos-docs/marketing/cmo-agent/skills/* ~/cmo-run/genos-docs/marketing/cmo-agent/vendor/*/*/; do
+     ln -sfn "$d" ~/cmo-run/.claude/skills/"$(basename "$d")"
+   done
+   ```
+2. **Environment:** `CMO_DRAFTS` (default `~/.local/share/genos-cmo/drafts`), `CMO_CONTEXT` (product marketing context, outside every repo), `CMO_PROPOSALS_PARENT` (the Genos task the draft tasks go under; unset = tasks are listed in the note, not filed).
+3. **Tools:** only the ones in `skills/cmo-weekly/references/guards.md`, set as the run's permission allowlist (`.claude/settings.json` in the run folder) with the "Never" column as deny rules. The Genos connection is Ken's, read and write limited to the calls listed there.
+4. **Start it:**
+   ```bash
+   cd ~/cmo-run && claude -p "/cmo-weekly" --output-format json > "$CMO_DRAFTS/run-$(date +%F).json"
+   ```
+   A dry run is `/cmo-weekly dry_run=true articles_n=0`: no Genos write, no PR, the note goes to `$CMO_DRAFTS/cmo-weekly-<date>.md`.
+5. **Credentials the run must not hold:** email, social, ad, CRM or payment keys; Railway; a GitHub token that can merge or push to `main`. Recommended: a fine-grained GitHub token limited to genos-docs (contents and pull requests) plus a branch rule that blocks pushes to `main`, so the worst case is a draft PR Ken reads.
+
+The run is safe to repeat: a second start on the same date finds the note and stops.
