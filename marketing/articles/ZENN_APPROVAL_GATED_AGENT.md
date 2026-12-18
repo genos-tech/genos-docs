@@ -299,6 +299,8 @@ transaction、idempotencyの代替ではありません。
 Genosはまだ個人開発の開発途中のプロダクトで、Webブラウザ専用です。ログイン不要のデモは
 [genosai.dev](https://genosai.dev)で試せます。
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/ai-task-management-ja
+
 Agentのapproval flowや、external APIを含むidempotencyを実装した経験があれば、
 設計上の抜けをぜひコメントで教えてください。
 

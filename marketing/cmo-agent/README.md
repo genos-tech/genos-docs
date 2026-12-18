@@ -29,6 +29,10 @@ marketing/cmo-agent/
       SKILL.md                   the steps, the section it returns, the guards
       scripts/posthog.sh         read-only PostHog tables for a date range
       scripts/searchconsole.sh   read-only Search Console tables, or "no search data"
+    cmo-crosspost/               child skill: blog posts as drafts for dev.to, Hashnode, Medium, Zenn, note
+      SKILL.md                   the steps, parameters and guards
+      references/                platforms.md (rules and sources), older-drafts.tsv (note/Zenn drafts linked to JA posts)
+      scripts/crosspost.py       pending / build / mark; writes only under $CMO_DRAFTS/crosspost
     cmo/                         interactive skill: talk to the CMO any time (/cmo), drafts only
       SKILL.md                   what it loads, how it talks, the guards, the end-of-talk offers
     cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
@@ -55,6 +59,10 @@ The root skill `cmo-weekly` (MIP-3324) runs the week: it passes `N`, the recent 
 5. Writes EN and JA drafts for the top N (default 2) and opens one **draft** genos-docs pull request per topic, titled "... needs Ken's read", with a claims table.
 
 Guards: skips topics proposed in the last 4 weekly notes unless Ken asked; stops after N drafts; leaves out any claim it cannot confirm and lists it; never touches genos-frontend (`articles.json` is a later, human step).
+
+## What `cmo-crosspost` does
+
+For each blog post not yet cross-posted (live in `articles.json`, or merged in `marketing/blog/` and waiting to go live), it writes one draft per platform into `$CMO_DRAFTS/crosspost/<slug>/`: dev.to, Hashnode and Medium for English posts, Zenn and note for Japanese posts, each in the platform's format with the canonical link back to genosai.dev where the platform has one. A state file in the same folder records what was drafted, posted or skipped. It never posts: Ken copies each draft. Rules and sources per platform: `skills/cmo-crosspost/references/platforms.md`.
 
 ## Run it by hand
 

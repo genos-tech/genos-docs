@@ -8,7 +8,8 @@ The root calls each child as a skill, one at a time, in the order of the phase (
 | 2 | `cmo-visitors` | MIP-3325 | `range` (the 7 days before the run date), `previous` (last note's Visitors table), `dry_run` | built (draft genos-docs PR, stacked on #675); PostHog read-only key in place, Search Console access pending (reports "no search data" until then) |
 | 3 | `cmo-users` | MIP-3326 | `range`, `previous` (last note's Users table), `dry_run` | built (draft PR, stacked on the root); PostHog aggregates only, production counts are run by the master |
 | 4 | `cmo-market` | MIP-3327 | `previous_snapshots` (the dated folders under `$CMO_DRAFTS/market-watch/raw/<slug>/`, see `scripts/watch.sh prev`), `previous_market` (last note's Market section), `dry_run` | built (genos-docs, stacked on #675) |
-| 5 | `cmo-listings` | MIP-3340 | `date`, `previous` (last note's Listings table), `n` (default 3), `dry_run` | built (draft genos-docs PR): the state table is `references/listings.md`; writes drafts to `$CMO_DRAFTS/listings/<date>/` |
+| 5 | `cmo-crosspost` | MIP-3338 | `slug` (optional), `max_posts` (default 3), `dry_run` | built (draft genos-docs PR); drafts only in `$CMO_DRAFTS/crosspost/<slug>/`; returns a table of posts, platforms and files |
+| 6 | `cmo-listings` | MIP-3340 | `date`, `previous` (last note's Listings table), `n` (default 3), `dry_run` | built (draft genos-docs PR): the state table is `references/listings.md`; writes drafts to `$CMO_DRAFTS/listings/<date>/` |
 
 Order note (grow): cmo-visitors runs **before** cmo-articles so its Search Console rows reach the ranking as `search_data`. The table lists the original numbering; the real grow order is cmo-visitors, cmo-articles, cmo-users, cmo-market.
 
@@ -20,9 +21,9 @@ The phase (`launch` default, or `grow`) decides the order and which section lead
 
 | Order | Child | Task | Feeds note section | Status on 2026-12-18 |
 |---|---|---|---|---|
-| 1 | `cmo-crosspost` | [#MIP-3338](task:5370) | 2 Drafts ready | being built: call it if its `SKILL.md` exists, else "not yet available" |
+| 1 | `cmo-crosspost` | [#MIP-3338](task:5370) | 2 Drafts ready | built (genos-docs): call it if its `SKILL.md` exists, else "not yet available" |
 | 2 | `cmo-channels` | [#MIP-3339](task:5371) | 1 Plan, 2 Drafts ready | being built: same rule |
-| 3 | `cmo-listings` | [#MIP-3340](task:5372) | 5 Listings | being built: same rule |
+| 3 | `cmo-listings` | [#MIP-3340](task:5372) | 5 Listings | built: call it if its `SKILL.md` exists |
 | 4 | `cmo-replies` | [#MIP-3341](task:5373) | 4 Replies waiting | being built: same rule |
 | 5 | `cmo-articles` | [#MIP-3323](task:5355) | 2 Drafts ready (blog draft PRs) | built |
 | 6 | `cmo-visitors`, then `cmo-users` | [#MIP-3325](task:5357), [#MIP-3326](task:5358) | 6 Numbers | built |
