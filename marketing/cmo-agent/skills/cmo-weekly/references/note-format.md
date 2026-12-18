@@ -89,6 +89,9 @@ Launch sections are always all six, in this order, even when empty: an empty one
 ## Market (cmo-market)
 <dated observations, each with its URL and fetch date, observed vs inferred kept apart, or "Not yet available: [#MIP-3327](task:5359).">
 
+## Listings (cmo-listings)
+<the child's table (state of each directory, registry and list, live check, next step), the three draft file paths, "Rules changed", "State differs", or "Not yet available: [#MIP-3340](task:5372).">
+
 ## Since last week
 | What | Last week | This week | Change |
 |---|---|---|---|

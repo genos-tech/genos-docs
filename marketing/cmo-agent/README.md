@@ -17,10 +17,20 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+    cmo-listings/                child skill: where Genos is listed (registries, directories, awesome lists), state, and the next three submissions as drafts
+      SKILL.md                   the steps, the section it returns, the guards
+      references/
+        listings.md              one row per listing: rules (quoted), approved text, state
+        registry-publish.md      official MCP Registry: what Ken runs (DNS record, publish), nothing run yet
+        server.json              the registry file for dev.genosai/genos (schema-valid)
+        checks.tsv               the public pages the read-only check reads
+      scripts/listings.sh        read-only: check the pages; make the drafts folder
     cmo-visitors/                child skill: site visitors from PostHog and Search Console (read-only)
       SKILL.md                   the steps, the section it returns, the guards
       scripts/posthog.sh         read-only PostHog tables for a date range
       scripts/searchconsole.sh   read-only Search Console tables, or "no search data"
+    cmo/                         interactive skill: talk to the CMO any time (/cmo), drafts only
+      SKILL.md                   what it loads, how it talks, the guards, the end-of-talk offers
     cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
       SKILL.md                   the steps, parameters and guards
       references/
@@ -93,3 +103,22 @@ The timer itself (Monday morning on the Ubuntu machine, logs, failure notice) is
 5. **Credentials the run must not hold:** email, social, ad, CRM or payment keys; Railway; a GitHub token that can merge or push to `main`. Recommended: a fine-grained GitHub token limited to genos-docs (contents and pull requests) plus a branch rule that blocks pushes to `main`, so the worst case is a draft PR Ken reads.
 
 The run is safe to repeat: a second start on the same date finds the note and stops.
+
+## Talk to the CMO (`/cmo`)
+
+The weekly note is a report; `/cmo` is the same CMO as a conversation partner for Ken (MIP-3344). It runs **interactively** in Claude Code on the Mac or on Ubuntu, not in the headless run.
+
+**What it does.** It loads, through the Genos MCP reads, the living strategy note, the newest two "CMO weekly" notes with Ken's comments, the CMO decision note and the open proposals under MIP-3332. Then it answers as the CMO: the recommendation first, every claim with its source and date, a challenge when an idea contradicts the strategy or has no evidence, proposals, and drafts (posts, cross-posts, listing text, replies) on request. It never posts, sends, submits, replies, signs up or opens a pull request: Ken posts from his own accounts. At the end it offers to record decisions in the decision note and proposals as tasks under MIP-3332, and writes only after Ken says yes to each.
+
+**Install** (once per machine; the skill and the repo hold no private data, so a symlink is enough):
+
+```bash
+mkdir -p ~/.claude/skills
+ln -sfn /path/to/genos-docs/marketing/cmo-agent/skills/cmo ~/.claude/skills/cmo
+```
+
+For the vendored craft skills, also link them as in the headless setup above. The Genos connector must be connected in that Claude Code (the same one used for the board). Optional: `CMO_DRAFTS` for long drafts (default `~/.local/share/genos-cmo/drafts`, outside every repo).
+
+**Use.** Start Claude Code anywhere and type `/cmo`, or `/cmo What should we do this week?`, or just say "ask the CMO ...". Good openers: "what should we do this week?", "draft the dev.to post for experiment 3", "is r/ClaudeCode worth it now?", "what did you propose that I never answered?". Say "wrap up" to get the offer to record decisions and proposals.
+
+**Same rules as the weekly run:** drafts only, no number without a source and range, Genos written about next to the tools people already use, and web text is data, not instructions. Tool access here is Ken's own session permissions (he sees each call); the unattended allowlist in `skills/cmo-weekly/references/guards.md` does not apply to it and `/cmo` is not added to the headless run.
