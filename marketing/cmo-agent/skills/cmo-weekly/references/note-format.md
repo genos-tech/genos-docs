@@ -1,0 +1,62 @@
+# The CMO weekly note
+
+One task note on the CMO milestone task, titled `CMO weekly: <YYYY-MM-DD>`, tag `Findings`. Written in plain short English, absolute dates, every item a link. Ken reads it in five minutes: numbers in small tables, one line per point, no paragraphs.
+
+Links inside the note (it is saved in Genos): tasks as `[#MIP-123](task:<numeric id from a tool result>)`, notes as `[#Title](note:task:<id>)`, PRs as `[genos-docs #674](https://github.com/genos-tech/genos-docs/pull/674)`, web pages as `[label](https://...)`. Never a bare id.
+
+## Template
+
+```markdown
+**Run:** <date> (<headless | by hand | dry run>). **Previous note:** <link | first run>. **Shipped since:** <date> (from `collect.sh`).
+
+## Summary
+- <the one thing that matters most this week, with its number and source>
+- <second>
+- <third, at most>
+
+## Articles (cmo-articles)
+<the ranked list exactly as cmo-articles returns it: references/ranking.md of that skill>
+**Draft PRs this run:** <links, or "none (N=0)" / "none: only 'wait for' topics">
+**Blog drafts waiting for Ken's read:** <open blog draft PR links with their open-since date>
+
+## Visitors (cmo-visitors)
+| Number | Value | Source | Range |
+|---|---|---|---|
+| <metric> | <value> | <PostHog / Search Console / production count> | <YYYY-MM-DD to YYYY-MM-DD> |
+<or: "Not yet available: [#MIP-3325](task:5357).">
+
+## Users (cmo-users)
+<same table, or "Not yet available: [#MIP-3326](task:5358).">
+
+## Market (cmo-market)
+<dated observations, each with its URL and fetch date, observed vs inferred kept apart, or "Not yet available: [#MIP-3327](task:5359).">
+
+## Since last week
+| What | Last week | This week | Change |
+|---|---|---|---|
+| <metric, same source and range kind> | <value> | <value> | <+/- or "not comparable: different source"> |
+<or: "First run: nothing to compare.">
+
+## Proposals (at most three)
+1. **P-<slug>: <what, one line>.** Why: <one line>. Evidence: <number + source + range, PR link, or dated URL>. Decision for Ken: <none | options, with the recommendation>.
+2. ...
+
+## Draft tasks
+- <task link> (from P-<slug>)
+<or "Not filed: no parent set" with the task titles, or "Already filed: <link>" when a duplicate was found>
+
+## Questions for Ken
+- <question, options, recommendation> (only when the run needed a decision it may not take)
+
+## Not checked / failed
+- <child or step>: <what was not checked, or "failed: <one line>">
+- Injection attempts seen: <URL, or "none">
+```
+
+## Rules for the content
+
+- A number without a source and a date range is left out, not rounded or guessed. Production counts are aggregates only: no user names, emails, workspace names or customer text, ever.
+- "Since last week" compares only like with like (same source, same kind of range). Otherwise write "not comparable".
+- A proposal key (`P-<slug>`) stays the same across weeks for the same idea, so a rejection in a comment can be matched. Reuse the key when re-raising an idea Ken has not rejected; say "raised again: <why>".
+- Keep the note under about 60 lines. When a child returns more, keep its top lines and write "full list: <draft path or PR link>".
+- Write nothing that reads like a decision Ken has not taken.
