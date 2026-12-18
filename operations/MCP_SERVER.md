@@ -88,7 +88,7 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 45 (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `delete_comment` needs the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
+| `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 27 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
@@ -96,7 +96,7 @@ descriptions, schemas and annotations are the same on every URL.
   `tasks` both list `get_task`). Pick one main URL, or accept the duplicates.
 - A sign-in (OAuth) connection is bound to the URL it was made on (the `resource` the app sends, RFC 8707): one made on the full URL works on every URL of this server; one made on a surface URL works on that URL only, and a token for another URL is refused. The protected-resource metadata and the 401 challenge of a surface name that surface's own URL (RFC 9728). `prompts/list` is empty on a URL that does not publish `get_my_briefing`. Each connector counts toward the plan's connected apps, so a member who connects `core` and `github` separately uses two.
 - Not on `core` on purpose: `get_note_history`, `restore_note_version`, and every delete tool but
-  `delete_comment`. They are on the matching domain URL. `update_comment`, `delete_comment` and
+  `delete_comment`, `delete_note` and `delete_note_folder` (MIP-3354, MIP-3357). They are on the matching domain URL. `update_comment`, `delete_comment` and
   `restore_task_body` are on `core` since MIP-3059, so a client there can fix or delete the person's own
   comment and undo a description edit. `delete_comment` is listed only for a key or connection that
   opted into actions that can't be undone (§3.3).
@@ -175,7 +175,7 @@ this paragraph and the test's constants together.
 | `find_task_by_delivery` | Branch or PR URL → the task it delivers. Empty when nothing links them; never a guess (§3.8) |
 | `search_workspace` | Semantic search over tasks, notes, chat, todos |
 | `get_note` | A note's full body, its `tags` (**Note tags** below), and its **comment threads** in `comment_threads` (see **Note comments** below): the text each is anchored to, its replies (with `via` on a comment an AI app wrote), and whether it is resolved |
-| `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role) — the only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them: a folder has no body to ground on) |
+| `list_note_folders` | How notes are filed: your My-Notes folders and the Team Notes folders you can reach (with your role), each with its `folder_id` and `path`. Pass `name` (part of a name) or `path` (`Genos Dev/Marketing/Articles`) to find a folder: read from the database, so a folder made a moment ago is found at once. Pass `folder_id` (with `cursor`, `note_title`) to page through one folder's notes, 50 a page. The only tool that sees folders (Spotlight finds folders by name, but the agent and `search_workspace` don't search them until the next reindex). On `core` since MIP-3354 and MIP-3356; **Notes and folders** below |
 | `list_note_access` | Who can open one note and with what role (owner, editor, viewer), whether you may change it, and for a note filed in a Team Notes folder, which folder (§3.2) |
 | `get_note_history` | A note's saved versions, newest first (who, when, a short preview), or one version in full with `version_no` — what `restore_note_version` takes (§3.2) |
 | `get_current_user` | Who the key acts as |
@@ -535,15 +535,15 @@ all, and is refused with an actionable message if it asks for one anyway
 | `decline_join_request` | Decline a project join request: it closes and the person is told. Refuses a request that was already answered (§3.2) |
 | `create_note` | A new personal, team, task or chat note — markdown body, structure preserved. Pass `tags` (names, e.g. `["Decision"]`) to tag it (MIP-3276, **Note tags** below) |
 | `update_note` | Retitle, rewrite or refile any note you can edit, chat notes included (every edit is version-snapshotted). Pass `base_body_hash` (the `body_hash` `get_note` returned) to refuse the call when the body changed since you read it; the result carries the new `body_hash` (MIP-1647, **Stale-edit guard** below). `tags` REPLACES the note's tags (MIP-3276, **Note tags** below) |
-| `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you) or `rename` one. No move, no delete here (§3.2) |
+| `manage_note_folder` | One tool, an `action`: `create` a My Notes or Team Notes folder (a new top-level team folder is private to you), `rename` one, or `move` one under another folder (`parent_folder_id`, null for the top; the page's own rules, §3.2). No delete here, no sharing. On `core` since MIP-3354 and MIP-3355; a change that asks first, not one of the opt-in tools |
 | `favorite_note` | Star or unstar a note or a note folder in your own sidebar |
 | `comment_on_note` | **MCP only.** Start a comment thread on a passage of a note: `anchor_text` (the passage, copied exactly from the note's text, at most 500 characters), `text` (the comment: plain text, at most 4,000 characters and 50 lines, no formatting or @-mentions), optional `block_id` (or paste a block link as `note_id`) and `occurrence` (1 = the first). A passage that is not found, or found more than once, is refused with nothing written and says what to pass; code, math and diagram blocks cannot hold a comment; a note nobody has opened in the editor gets its document made from its stored text for the comment. Anyone who can open the note may comment. Returns `thread_id`, `comment_id`, `block_id`, `matches`, `document_created`. Tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `reply_to_note_comment` | **MCP only.** Reply to a comment thread on a note (`thread_id` from `get_note`'s `comment_threads`, or a comment link as `note_id`): plain text, at most 4,000 characters and 50 lines, one paragraph per line, no formatting or @-mentions. Anyone who can open the note may reply. Returns `comment_id`, `comment_count`, `thread_resolved`. To start a thread use `comment_on_note`; tells the people the note reaches and the key's owner (§3.1, §3.18) |
 | `edit_note_block` | **MCP only.** Change ONE block of a note: `op` is `replace` (the block and its children become `content_text`, markdown, as for `update_note`), `insert_after` or `delete`; `block_id` (and `block_hash`) come from `get_note` with `include_blocks: true`. `base_block_hash` refuses the edit when the block changed since you read it. A block link (`…?block=<id>`) passed as `note_id` is a complete target on its own. Made on the note's live document, so nothing else in the note, and nothing a person is typing, is touched; a replaced block keeps its id. Snapshotted into the version history. Returns `new_block_ids` and the note's new `body_hash` (**Editing one block of a note** below) |
 | `resolve_note_comment` | **MCP only.** Mark a comment thread on a note resolved (`thread_id`, or a comment link as `note_id`). Only the thread's author or the note's owner; anyone else is told to add a reply instead. Resolving a resolved thread is a no-op (`already_resolved`). Returns `resolved`, `already_resolved`, `resolved_by` (§3.1) |
 | `restore_note_version` | Put an earlier version of a note back; what it replaces is kept as a version first, so it can be undone. Not one of the destructive tools (§3.2) |
-| `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3) |
-| `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3). Where group links are on for the team (MIP-2941): `share_group` (a `group_id`, `mode` `once` or `sync`, `role` `editor` or `viewer`, default `viewer`; My Notes and shared notes) and `unlink_group` (`keep_people` true by default), by the same rules as `manage_project_members` |
+| `delete_note` | Delete a note for good, history included. Only its author or someone who holds the Owner role on it; refuses a note with sub-notes — **not reversible from here**. Also needs the key's "can't be undone" opt-in (§3.3). On `core`, but listed only for a key or connection with the opt-in (MIP-3357) |
+| `delete_note_folder` | Delete a note folder and everything in it. Refused while it holds notes or folders unless `include_contents` is true — **not reversible from here**. Also needs the opt-in (§3.3). Where group links are on for the team (MIP-2941): `share_group` (a `group_id`, `mode` `once` or `sync`, `role` `editor` or `viewer`, default `viewer`; My Notes and shared notes) and `unlink_group` (`keep_people` true by default), by the same rules as `manage_project_members`. On `core`, but listed only for a key or connection with the opt-in (MIP-3357) |
 | `manage_note_sharing` | One tool, an `action`: `share` a note with a teammate as `editor` or `viewer`, or `unshare`. Only the note's owner; the person is not notified. Also needs the opt-in (§3.3) |
 | `create_todo_item` | A private to-do for the caller, optionally with a reminder (`remind_at` or `remind_in_minutes`). **With `AGENT_PARITY_TOOLS` (on by default, §3.2):** `task_id` and `comment_id` link it back to a task or one of its comments, as the app's Add to To-Do does |
 | `update_todo_item` | Tick off or edit one of the caller's to-dos, move it to another day, set or cancel its reminder |
@@ -1270,11 +1270,11 @@ in-app agent has one, and asks for the project's exact name as well as its id.
 
 **Notes** (MIP-883). The folder and favorite tools work on the caller's own
 sidebar. `manage_note_folder` creates a My Notes folder, or a Team Notes folder, at
-the top or inside a folder, and renames one. It has no visibility or sharing
+the top or inside a folder, renames one, and since MIP-3355 moves one (§3.24). It has no visibility or sharing
 argument: a new top-level Team Notes folder is **private to its creator**, since a
 public one would give every teammate Editor on what is filed there and nothing
 here asks anyone first. A subfolder inherits from its parent, as in the app. It
-works on this team's folders only and can neither move nor delete. `favorite_note`
+works on this team's folders only and cannot delete. `favorite_note`
 stars or unstars a note or a folder.
 
 `delete_note` and `delete_note_folder` are **stricter than the app**. The app lets
@@ -3580,3 +3580,39 @@ last 31 days (`days`: 7, 14 or 31), each measure as `{count, of}`:
 rows a merged PR, a dependency flip or a bulk move wrote are not an app's change. Only the caller's
 own apps are counted. The words are "changed by a person", never "wrong": a later change may be new
 information. A fixed number of queries, no AI calls.
+
+### 3.24 Notes and folders: find, file, move, delete (MIP-3353)
+
+Where a note lives is decided by a `folder_id`. Every tool below is on the `core` address (the one the Claude
+plugin, ChatGPT and Codex connect to) and on `/mcp/notes`.
+
+| Tool | What it does | Approval |
+| --- | --- | --- |
+| `list_note_folders` | Finds a folder by `name` (part of it) or `path` (`Genos Dev/Marketing/Articles`), or pages through one folder's notes with `folder_id`, `cursor` and `note_title` (50 a page). Read from the database, so a folder made a moment ago is found at once; `search_workspace` sees it only after the next reindex | none (read) |
+| `manage_note_folder` | `create` a folder (`space` `personal` for My Notes, `team` for Team Notes, at the top or inside `parent_folder_id`; the space follows the parent), `rename` one, `move` one under another folder or to the top | a write: asks first; not a delete tool |
+| `get_note`, `create_note`, `update_note`, `edit_note_block`, `save_html_note` | Read a note, make one, change it (`update_note` with `folder_id` files it in a folder or moves it), change one block, save an HTML page | writes ask first |
+| `delete_note`, `delete_note_folder` | Delete a note, or a folder (with `include_contents` when it holds anything), for good | the connection's delete option, **and** asks first |
+
+**Recipe: file a note in a named folder.**
+
+1. `list_note_folders` with the folder's `name` or `path`. Take the `folder_id` from the answer. Never guess an id,
+   and never reuse one from memory.
+2. No such folder: `manage_note_folder` `create` it (inside `parent_folder_id` when the person named a parent), then
+   use the `folder_id` it returns.
+3. `create_note` with that `folder_id` and the matching `note_type`: a folder under My Notes is `personal`, a folder
+   under Team Notes is `team`. To move an existing note, `update_note` with its new `folder_id`.
+4. Say which folder the note went into, with the link.
+
+**Moving a folder** follows the page's own rules: a My Notes folder moves only under the owner's other My Notes
+folders; a Team Notes folder needs Owner on it and Editor on the target; never into itself or its own subfolder; never
+between My Notes and Team Notes. A refusal says which rule.
+
+**The delete option.** `delete_note` and `delete_note_folder` are listed only for a connection that has it on, so a
+client without it does not see them. It is off by default and set per connection (an API key or a connected app),
+never for the whole account. For a key, tick "Also allow actions that can't be undone or that change who has access"
+under **Settings → Developer** when you make it (it cannot be added to an existing key); for a connected app, it is the
+deleting option on the approval page, and the person's own plugin connection has it off until they turn it on in
+Settings. The option also covers deleting calendar events, comments, milestones and sprints, adding people to a
+project or approving a request to join, and sharing notes (§3.3). Each delete still asks first, and the tool's own rules
+hold: a note's author or Owner only, no note with sub-notes, a folder with contents only with `include_contents`. A
+delete cannot be undone from the connector.

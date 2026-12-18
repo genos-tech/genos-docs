@@ -88,6 +88,10 @@ before a change that cannot be undone or that touches other people, so check wha
 each change with the app it came through. Review or disconnect an app at any time in Genos, under
 **Settings → Developer → Connected apps**.
 
+Claude can find or create a note folder and file a note in it. Deleting a note or a folder is available only if you
+turn on "Also allow actions that can't be undone or that change who has access" for this connection (off by default;
+it also covers deleting calendar events, milestones and sprints, and sharing notes), and each delete still asks you first.
+
 ## Privacy, help and source
 
 - Privacy policy: <https://genosai.dev/privacy>

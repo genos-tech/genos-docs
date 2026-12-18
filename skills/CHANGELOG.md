@@ -4,6 +4,16 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## Agents find or create the folder, then file the note; the delete option is explained (2026-12-19, MIP-3359; `genos` 0.8.28, not published)
+
+The `core` address now lists `list_note_folders` (find a folder by name or path), `manage_note_folder` (create, rename,
+move) and, for a connection with the delete option on, `delete_note` and `delete_note_folder`. Rules template v15 has one
+line: look the folder up for its `folder_id`, create it if missing, then `create_note` with it; never guess an id.
+`write-summary` and `meeting-notes` say the same when the person names a folder. The plugin README says how to turn the
+delete option on. The MCP manual has a "Notes and folders" section (§3.24). Real situation: an agent could not file a
+note in a folder a person had just made, because no tool on `core` found or created folders. Core rules changed: no
+(the template line is not in `skills/rules/genos.md`). A plugin release is the owner's decision.
+
 ## Agents treat another session's work as a hint, and answers can come from anywhere (2026-12-18, MIP-3288; `genos` 0.8.27, not published)
 
 Genos now tells an AI app when another AI session touched a task in the last 30 minutes, and what changed since the
