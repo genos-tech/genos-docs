@@ -2,6 +2,15 @@
 
 Newest first. One line per change: what changed, and the real situation that caused it.
 
+## After `/compact` or `/clear`, Claude gets your tasks in progress again (2026-12-18, MIP-3263; `genos` 0.8.26, not published)
+
+A compacted chat summary often loses task ids, statuses and links. A `SessionStart` hook of type `mcp_tool`
+(matcher `compact,clear`, server `plugin:genos:genos`, tool `hook_wip_tasks`, 4 second timeout) now asks Genos for the
+person's WIP tasks and hands them to Claude. It sends only the session id and the source. The tool is read-only,
+callable on the `core` address but not in its tool list, and does not move the catch-up window (genos-api change, same
+task). `GENOS_HOOKS=off` cannot stop this kind of hook; the README says so and names `disableAllHooks`, signing out and
+uninstalling. Not tested yet with a real sign-in in Claude Code. Core rules changed: no.
+
 ## `/genos:sync` keeps the words you changed (2026-12-14, MIP-3272; `genos` 0.8.25, not published)
 
 A member had added "or as a standing rule" inside one of the plugin's rule lines, and a sync would have replaced it:

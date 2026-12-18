@@ -47,6 +47,21 @@ expect_out() {
 if command -v python3 > /dev/null 2>&1; then
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert set(d["hooks"])=={"SessionStart","PostToolUse","Stop"}' "$H/hooks.json" > "$T/hj" 2>&1 && ok "hooks.json parses" || bad "hooks.json parses" "$(cat "$T/hj")"
 fi
+# The after-compact read (MIP-3263): an mcp_tool hook on the plugin's own server, only the session id and source sent.
+if command -v python3 > /dev/null 2>&1; then
+    python3 - "$H/hooks.json" > "$T/hj2" 2>&1 <<'PY' && ok "hooks.json: after-compact mcp_tool hook" || bad "hooks.json: after-compact mcp_tool hook" "$(cat "$T/hj2")"
+import json, sys
+d = json.load(open(sys.argv[1]))
+g = [e for e in d["hooks"]["SessionStart"] if e.get("matcher") == "compact,clear"]
+assert len(g) == 1, g
+h = g[0]["hooks"]
+assert len(h) == 1 and h[0]["type"] == "mcp_tool", h
+h = h[0]
+assert h["server"] == "plugin:genos:genos" and h["tool"] == "hook_wip_tasks", h
+assert h["input"] == {"session_id": "${session_id}", "source": "${source}"}, h["input"]
+assert 0 < h["timeout"] <= 5, h
+PY
+fi
 for s in lib.sh session-start.sh post-bash.sh stop.sh; do
     [ -f "$H/$s" ] && bash -n "$H/$s" && ok "syntax $s" || bad "syntax $s"
 done
