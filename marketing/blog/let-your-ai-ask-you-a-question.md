@@ -2,6 +2,8 @@
 
 ## Article body
 
+![The Inbox Requests tab: a question with the recommended choice as a filled button, a question with a text box, and an answered question with where it was answered](/lp/guide/en/blog-agent-questions.webp)
+
 ```flow
 Your AI asks on a task
 A card waits in your Inbox

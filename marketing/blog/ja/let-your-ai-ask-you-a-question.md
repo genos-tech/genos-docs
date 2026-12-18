@@ -2,6 +2,8 @@
 
 ## Article body
 
+![受信箱のリクエストタブ:おすすめの選択肢が塗りのボタンの質問、入力欄のある質問、答えた場所つきで回答済みの質問](/lp/guide/ja/blog-agent-questions.webp)
+
 ```flow
 AI がタスクで質問する
 受信箱にカードが届く
