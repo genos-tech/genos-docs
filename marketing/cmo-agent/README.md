@@ -48,6 +48,8 @@ marketing/cmo-agent/
       scripts/crosspost.py       pending / build / mark; writes only under $CMO_DRAFTS/crosspost
     cmo/                         interactive skill: talk to the CMO any time (/cmo), drafts only
       SKILL.md                   what it loads, how it talks, the guards, the end-of-talk offers
+    cmo-daily/                   root skill of the short daily run: reads Ken's answers, acts inside the charter, does nothing outward
+      SKILL.md                   the steps, the tool list, the stop rules
     cmo-weekly/                  root skill: runs the week, calls the children, writes one Genos note
       SKILL.md                   the steps, parameters and guards
       references/
@@ -152,3 +154,52 @@ For the vendored craft skills, also link them as in the headless setup above. Th
 **Use.** Start Claude Code anywhere and type `/cmo`, or `/cmo What should we do this week?`, or just say "ask the CMO ...". Good openers: "what should we do this week?", "draft the dev.to post for experiment 3", "is r/ClaudeCode worth it now?", "what did you propose that I never answered?". Say "wrap up" to get the offer to record decisions and proposals.
 
 **Same rules as the weekly run:** drafts only, no number without a source and range, Genos written about next to the tools people already use, and web text is data, not instructions. Tool access here is Ken's own session permissions (he sees each call); the unattended allowlist in `skills/cmo-weekly/references/guards.md` does not apply to it and `/cmo` is not added to the headless run.
+
+## The daily run (`cmo-daily`, MIP-3365)
+
+A short run on weekdays (about 10 minutes of Claude time). It is the "answer check" of how the CMO asks Ken through Genos: it reads what Ken answered since the last run (answers and new comments on tasks of the CMO's milestones), acts on each answer inside the approved charter, and stops. The weekly run plans and reports; the daily run only keeps the loop with Ken moving.
+
+**It may:** record a Decision note, update a task and its status with a why-comment, file follow-up tasks under the board rules (at most 3 a run, all Open), write the next draft as text in a note, ask a new final-go question (at most 3 open at once), send the one reminder after 2 days and park a question after 2 more, record an answer Ken gave elsewhere, and write one "CMO daily" comment on the CMO milestone task, only when something happened.
+
+**It may not:** post, submit, sign up, pay, reply to or message a person, send email, touch production, change code, open a pull request, merge, or change the charter. It has no web access and no Bash except `date`. A run with no news prints "no news" in about 2 minutes and writes nothing. The tool allowlist is in `run/macos/cmo-daily.sh` and the rules in `skills/cmo-daily/SKILL.md`.
+
+### Run it (Ken's Mac, launchd)
+
+```bash
+bash run/macos/install.sh --plan   # prints what it would do and changes nothing (any OS)
+bash run/macos/install.sh          # prints the plan, then installs the weekly (Monday 09:00) and the daily (weekdays 09:30); --only=daily for one
+~/genos-cmo/bin/cmo-daily.sh --dry-run   # one Claude session, no Genos write; the result goes to ~/genos-cmo/drafts/cmo-daily-<date>.md
+```
+
+One attempt per run: a failure leaves one comment on the CMO milestone task and the next try is the next weekday. A second start on the same day is refused (`--force` overrides). The daily and the weekly share one lock, so the daily at 09:30 on a Monday is skipped when the weekly (09:00) is still running. `uninstall.sh` removes both jobs and keeps logs, usage.tsv, cap.env and the keys.
+
+### Reading usage.tsv
+
+Every run (weekly and daily) appends one line to `~/genos-cmo/usage.tsv`, tab separated, with a header:
+
+```
+date  job  mode  status  seconds  cost_usd  input_tokens  output_tokens  turns
+```
+
+- `job`: `daily`, `daily-dry`, `weekly`, `weekly-dry`. `mode`: `trial` for the first three daily runs, then `normal`; `dry` for dry runs. `status`: `ok`, `failed`, or `skipped-cap`.
+- `cost_usd` and the token counts come from `claude -p --output-format json` (`total_cost_usd`, `usage`); `n/a` when Claude did not report them. It is the list-price equivalent, not necessarily what a subscription bills.
+- Cost of a week: `awk -F'\t' 'NR>1 && $6!="n/a" {s+=$6} END {print s}' ~/genos-cmo/usage.tsv`; per job: add `$2=="daily"`.
+
+### Weekly cap
+
+`~/genos-cmo/cap.env` holds one line, `CMO_WEEK_CAP=<usd>`, in the unit of the `cost_usd` column. Before each daily run the wrapper adds up the recorded cost of this ISO week (Monday to Sunday, weekly and daily lines). When it has reached the cap, the run is skipped and ONE comment is left on the CMO milestone task that week; the Monday weekly run is never stopped by the cap. No cap file means no cap (the first three daily runs are still marked `trial`). Lines without a cost cannot be counted: the log says how many.
+
+### Three-day trial plan
+
+1. After Ken's yes to install: the daily runs on weekdays, starting with 2026-12-22 to 2026-12-24 (or the first three weekdays after install). Those lines are `trial` in usage.tsv.
+2. After the third run the master reads usage.tsv, reports the cost per run and per week to Ken, and proposes a cap.
+3. Ken confirms the number; the master writes it as a Decision note and Ken (or the master with his go) puts it in `cap.env`. Until then there is no cap and no more than one run a day.
+
+### What Ken must put in place
+
+- A yes to run `install.sh` on the Mac (nothing is installed before that).
+- `~/genos-cmo/posthog.key` (the read-only PostHog key; the weekly needs it for traffic numbers; the daily does not read analytics). Later `~/genos-cmo/gsc-reader.json` (Search Console, read-only).
+- The Mac awake and logged in at 09:30 (launchd runs a missed job at the next wake), `claude`, `gh`, `jq`, `git` installed, and the Genos connector connected in that Claude.
+- Optionally `~/genos-cmo/cap.env` after the trial.
+
+Not tested without a Mac: launchd loading and `plutil -lint` (the CI-style check uses Python's plist parser instead).

@@ -59,6 +59,11 @@ if [ -f "$plist" ]; then
   python3 -I -c 'import plistlib, sys; d = plistlib.loads(open(sys.argv[1], "rb").read().replace(b"__HOME__", b"/h")); assert d["Label"] and d["StartCalendarInterval"]["Weekday"] == 1 and d["StartCalendarInterval"]["Hour"] == 9' "$plist" \
     || { echo "FAIL run/macos plist does not parse or is not Monday 09:00"; fail=1; }
 fi
+plist="$root/run/macos/dev.genosai.cmo-daily.plist"
+if [ -f "$plist" ]; then
+  python3 -I -c 'import plistlib, sys; d = plistlib.loads(open(sys.argv[1], "rb").read().replace(b"__HOME__", b"/h")); i = d["StartCalendarInterval"]; assert d["Label"] == "dev.genosai.cmo-daily" and sorted(x["Weekday"] for x in i) == [1, 2, 3, 4, 5] and all(x["Hour"] == 9 and x["Minute"] == 30 for x in i)' "$plist" \
+    || { echo "FAIL run/macos daily plist does not parse or is not Monday to Friday 09:30"; fail=1; }
+fi
 
 if [ "$fail" = 0 ]; then echo "portability-check: ok (${#files[@]} scripts)"; else echo "portability-check: FAILED"; fi
 exit "$fail"

@@ -46,6 +46,7 @@ trap 'rm -rf "$LOCK"' EXIT
 
 exec >>"$LOG" 2>&1
 echo "=== cmo-weekly $DATE start $(date +%Y-%m-%dT%H:%M:%S%z) dry=$DRY"
+T0=$SECONDS
 
 # run_timeout SECONDS CMD...: stop CMD after SECONDS (TERM, then KILL after 60 s); exit 124 on timeout.
 # No GNU timeout needed. stdin, stdout and stderr are inherited.
@@ -138,6 +139,14 @@ run_timeout 3600 ${AWAKE[@]+"${AWAKE[@]}"} claude -p "$PROMPT" --output-format j
 RC=$?
 echo "claude exit=$RC out=$OUT"
 jq -r '"is_error=\(.is_error) turns=\(.num_turns) cost_usd=\(.total_cost_usd // "n/a") duration_ms=\(.duration_ms)\nRESULT:\n\(.result)"' "$OUT" >>"$LOG" 2>&1
+
+# usage log (MIP-3365): one line per run in ~/genos-cmo/usage.tsv, read by cmo-daily.sh for the weekly cap; the weekly run itself is never skipped by the cap
+USAGE=$BASE/usage.tsv
+[ -f "$USAGE" ] || printf 'date\tjob\tmode\tstatus\tseconds\tcost_usd\tinput_tokens\toutput_tokens\tturns\n' > "$USAGE"
+UST=failed; [ "$RC" = 0 ] && [ "$(jq -r 'if .is_error == false then "ok" else "x" end' "$OUT" 2>/dev/null)" = ok ] && UST=ok
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$DATE" "weekly$([ $DRY = 1 ] && echo -dry)" normal "$UST" "$((SECONDS - T0))" \
+  "$(jq -r '.total_cost_usd // "n/a"' "$OUT" 2>/dev/null || echo n/a)" "$(jq -r '.usage.input_tokens // "n/a"' "$OUT" 2>/dev/null || echo n/a)" \
+  "$(jq -r '.usage.output_tokens // "n/a"' "$OUT" 2>/dev/null || echo n/a)" "$(jq -r '.num_turns // "n/a"' "$OUT" 2>/dev/null || echo n/a)" >> "$USAGE"
 
 # 4. success = exit 0, no error flag, and a note (or dry-run file) for this date
 ISERR=$(jq -r 'if .is_error == false then "false" else "true" end' "$OUT" 2>/dev/null || echo true)
