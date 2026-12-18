@@ -2,6 +2,8 @@
 
 ## Article body
 
+![The task graph's Runway view of a milestone: open tasks ranked by spare working days, with one task shown in red as two days over its due date](/lp/guide/en/runway.webp)
+
 ```flow
 Link what blocks what
 See which tasks can slip
