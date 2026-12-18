@@ -99,6 +99,11 @@ refuses to list its tools, and upgrading makes the same connection start working
   adding comments and creating notes. Over this connector Genos does not pause a write for a confirmation
   card: the skills tell Claude to ask you before any change that cannot be undone, so check what Claude
   is about to do.
+- Notes and folders: Claude can find or create a folder (`list_note_folders`, `manage_note_folder`) and file a note in it.
+  Deleting a note or a folder (`delete_note`, `delete_note_folder`) is shown only when you tick,
+  on the approval page when you connect the app, "Also allow actions that can't be undone or that change who has access"
+  (off by default; to add it later, disconnect the app and connect it again; it also covers deleting
+  calendar events, milestones and sprints, and sharing notes). Each delete still asks you first.
 
 ## Data and permissions
 
