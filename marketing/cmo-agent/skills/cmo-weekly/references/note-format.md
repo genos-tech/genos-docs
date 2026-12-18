@@ -31,6 +31,12 @@ Links inside the note (it is saved in Genos): tasks as `[#MIP-123](task:<numeric
 ## Market (cmo-market)
 <dated observations, each with its URL and fetch date, observed vs inferred kept apart, or "Not yet available: [#MIP-3327](task:5359).">
 
+## Channels (cmo-channels)
+| Channel | Status | Draft file | Hold / Ken must |
+|---|---|---|---|
+| <key> | <draft / hold / outline / plan> | <path under $CMO_DRAFTS/channels/<date>/> | <"hold: needs the free-try decision" / what Ken does> |
+<or: "Not yet available: [#MIP-3339](task:5371).">
+
 ## Since last week
 | What | Last week | This week | Change |
 |---|---|---|---|
