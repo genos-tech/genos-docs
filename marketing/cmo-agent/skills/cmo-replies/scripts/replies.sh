@@ -13,7 +13,7 @@ root="$drafts/replies"
 
 safe_url() { case "$1" in https://*) ;; *) echo "only https urls" >&2; exit 2;; esac
   case "$1" in *[[:space:]\'\"\`\;\|\&\<\>\$\(\)]*) echo "bad characters in url" >&2; exit 2;; esac; }
-host_of() { printf '%s' "$1" | sed -E 's#^https://([^/:?\#]+).*#\1#' | tr 'A-Z' 'a-z'; }
+host_of() { printf '%s' "$1" | sed -E 's,^https://([^/:?#]+).*,\1,' | tr 'A-Z' 'a-z'; }
 
 readable() {
   safe_url "$1"; h="$(host_of "$1")"
@@ -30,7 +30,7 @@ readable() {
     *) echo "host not on the list: $h" >&2; exit 2 ;;
   esac
 }
-key() { safe_url "$1"; printf '%s' "${1#https://}" | sed -E 's#\#.*$##; s#/+$##; s#[^A-Za-z0-9]+#-#g' | cut -c1-90; }
+key() { safe_url "$1"; printf '%s' "${1#https://}" | sed -E 's,#.*$,,; s,/+$,,; s,[^A-Za-z0-9]+,-,g' | cut -c1-90; }
 
 case "${1:-}" in
   dir) [ $# -eq 2 ] || { echo "usage: replies.sh dir <date>" >&2; exit 2; }

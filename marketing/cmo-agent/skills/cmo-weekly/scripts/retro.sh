@@ -55,8 +55,8 @@ check)
   need 'Strategy changes' 'part "Strategy changes"'
   need 'Skill change' 'part "Skill change"'
   # every strategy diff line needs evidence
-  if grep -E '^\s*[-+] \*\*§' "$f" >/dev/null; then
-    if grep -E '^\s*\+ \*\*§' "$f" | grep -v -i 'evidence:' >/dev/null; then
+  if grep -E '^[[:space:]]*[-+] \*\*§' "$f" >/dev/null; then
+    if grep -E '^[[:space:]]*\+ \*\*§' "$f" | grep -v -i 'evidence:' >/dev/null; then
       echo "MISSING: a proposed strategy line has no 'Evidence:'"; bad=1
     fi
   fi
