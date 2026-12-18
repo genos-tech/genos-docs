@@ -5,11 +5,11 @@ The root calls each child as a skill, in this order, one at a time. A child is "
 | Order | Child | Task | Inputs from the root | Status on 2026-12-18 |
 |---|---|---|---|---|
 | 1 | `cmo-articles` | MIP-3323 | `N` (= `articles_n`), `since` (last note's date, else its default), `recent_topics`, `search_data` (from cmo-visitors when it ran before; otherwise none), `dry_run` | built (genos-docs #674) |
-| 2 | `cmo-visitors` | MIP-3325 | `range` (the 7 days before the run date), `previous` (last note's Visitors table), `dry_run` | not built; waits for Ken's read-only PostHog key and Search Console account (MIP-3322) |
+| 2 | `cmo-visitors` | MIP-3325 | `range` (the 7 days before the run date), `previous` (last note's Visitors table), `dry_run` | built (draft genos-docs PR, stacked on #675); PostHog read-only key in place, Search Console access pending (reports "no search data" until then) |
 | 3 | `cmo-users` | MIP-3326 | `range`, `previous` (last note's Users table), `dry_run` | built (draft PR, stacked on the root); PostHog aggregates only, production counts are run by the master |
 | 4 | `cmo-market` | MIP-3327 | `previous_snapshots` (the dated folders under `$CMO_DRAFTS/competitor-profiles/raw/`), `dry_run` | not built |
 
-Order note: once cmo-visitors exists, run it **before** cmo-articles so its Search Console rows reach the ranking as `search_data`. Until then the order above stands and cmo-articles writes "no search data".
+Order note: now that cmo-visitors exists, run it **before** cmo-articles so its Search Console rows reach the ranking as `search_data`. Until then the order above stands and cmo-articles writes "no search data".
 
 ## What every child returns (its contract)
 
