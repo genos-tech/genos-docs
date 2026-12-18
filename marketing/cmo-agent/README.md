@@ -87,7 +87,7 @@ The five December 2026 posts (genos-docs #669 to #673) were made by hand in this
 
 ## The weekly run (`cmo-weekly`)
 
-Once a week the root skill reads last week's "CMO weekly" note in Genos, lists what shipped (`cmo-articles/scripts/collect.sh`), calls the children in the order of its **phase**, and writes **one** task note "CMO weekly: <YYYY-MM-DD>" on the CMO milestone task (a missing child shows as "not yet available"): at most three proposals, at most three Open draft tasks for Ken, and the draft links.
+Once a week the root skill reads last week's "CMO weekly" note in Genos, lists what shipped (`cmo-articles/scripts/collect.sh`), calls the children in the order of its **phase**, and writes **one** task note "CMO weekly: <YYYY-MM-DD>" on the CMO milestone task (a missing child shows as "not yet available"): at most three proposals, at most three Open draft tasks for Ken, and the draft links. **Every note opens with a retro** (MIP-3343): last week's actions and experiments against the living strategy note in Genos, what happened, what was wrong, what to do next, a short diff of proposed strategy changes for Ken to approve (the run never edits the strategy note), and, when one of the CMO's own skills should change, one draft `CMO self-change:` PR (never merged by the run, never touching `guards.md` or `vendor/`; `scripts/retro.sh scope` enforces it).
 
 ### Phase: launch (default now) or grow
 
