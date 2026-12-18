@@ -3613,6 +3613,6 @@ never for the whole account. For a key, tick "Also allow actions that can't be u
 under **Settings → Developer** when you make it (it cannot be added to an existing key); for a connected app, it is the
 deleting option on the approval page, set when the app is connected: a connection made without it has it off until the
 person disconnects the app and connects it again with the box ticked (it is not changed on a connection that exists). The option also covers deleting calendar events, comments, milestones and sprints, adding people to a
-project or approving a request to join, and sharing notes (§3.3). Each delete still asks first, and the tool's own rules
+project or approving a request to join, and sharing notes (§3.3). Genos does not ask a second time before a delete, and the tool's own rules
 hold: a note's author or Owner only, no note with sub-notes, a folder with contents only with `include_contents`. A
 delete cannot be undone from the connector.

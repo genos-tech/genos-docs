@@ -103,7 +103,7 @@ refuses to list its tools, and upgrading makes the same connection start working
   Deleting a note or a folder (`delete_note`, `delete_note_folder`) is shown only when you tick,
   on the approval page when you connect the app, "Also allow actions that can't be undone or that change who has access"
   (off by default; to add it later, disconnect the app and connect it again; it also covers deleting
-  calendar events, milestones and sprints, and sharing notes). Each delete still asks you first.
+  calendar events, milestones and sprints, and sharing notes). A delete takes effect at once and cannot be undone: Genos does not ask a second time, so tick the box only on a connection you want to allow it for.
 
 ## Data and permissions
 
