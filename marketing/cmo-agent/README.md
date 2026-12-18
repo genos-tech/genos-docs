@@ -28,6 +28,7 @@ marketing/cmo-agent/
         children.md              child order, inputs and what each returns
         guards.md                allowed tools, untrusted input, stop rule, privacy
       scripts/preflight.sh       checks gh, jq and that the drafts folder is outside every repo
+      scripts/phase.sh           resolves the phase (launch | grow) and checks the grow threshold; local only
   vendor/                        pinned copies of published marketing skills (see vendor/VENDORED.md)
     marketingskills/mkt-*        MIT, Corey Haines
     anthropic-marketing/akw-*    Apache-2.0, Anthropic
@@ -60,7 +61,16 @@ The five December 2026 posts (genos-docs #669 to #673) were made by hand in this
 
 ## The weekly run (`cmo-weekly`)
 
-Once a week the root skill reads last week's "CMO weekly" note in Genos, lists what shipped (`cmo-articles/scripts/collect.sh`), calls the children in order (`cmo-articles`, then `cmo-visitors`, `cmo-users`, `cmo-market` once they exist; a missing child shows as "not yet available"), and writes **one** task note "CMO weekly: <YYYY-MM-DD>" on the CMO milestone task: numbers with source and date range, what changed, at most three proposals, at most three Open draft tasks for Ken, and the article draft PR links. It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
+Once a week the root skill reads last week's "CMO weekly" note in Genos, lists what shipped (`cmo-articles/scripts/collect.sh`), calls the children in the order of its **phase**, and writes **one** task note "CMO weekly: <YYYY-MM-DD>" on the CMO milestone task (a missing child shows as "not yet available"): at most three proposals, at most three Open draft tasks for Ken, and the draft links.
+
+### Phase: launch (default now) or grow
+
+Set by the `phase` parameter, else env `CMO_PHASE`, else `launch`. The run never switches it: it proposes `P-switch-to-grow` with the numbers when two weeks in a row show at least 200 weekly visitors and 10 sign-ups (a starting proposal for Ken, in `skills/cmo-weekly/references/children.md`).
+
+- **launch**: Genos as it is now, little traffic. The note leads with the plan: 1 what to post where and in which order, 2 drafts ready for Ken (with their paths or PR links), 3 what Ken posted last week (his comment on the last note, else a read-only search of his public channels), 4 replies waiting for an answer, 5 listings and their state, 6 the few numbers (visitors, sign-ups). Children: `cmo-crosspost`, `cmo-channels`, `cmo-listings`, `cmo-replies` (being built; "not yet available" until then), `cmo-articles`, then `cmo-visitors`, `cmo-users`.
+- **grow**: the numbers lead: visitors, users, market, what changed, then proposals. Children: `cmo-visitors`, `cmo-articles`, `cmo-users`, `cmo-market`.
+
+Both phases are drafts only: Ken posts, submits and replies from his own accounts. It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
 
 ### How the headless run calls it
 
@@ -79,7 +89,7 @@ The timer itself (Monday morning on the Ubuntu machine, logs, failure notice) is
    ```bash
    cd ~/cmo-run && claude -p "/cmo-weekly" --output-format json > "$CMO_DRAFTS/run-$(date +%F).json"
    ```
-   A dry run is `/cmo-weekly dry_run=true articles_n=0`: no Genos write, no PR, the note goes to `$CMO_DRAFTS/cmo-weekly-<date>.md`.
+   Add `phase=grow` (or `CMO_PHASE=grow`) for the grow note. A dry run is `/cmo-weekly dry_run=true articles_n=0`: no Genos write, no PR, the note goes to `$CMO_DRAFTS/cmo-weekly-<date>.md`.
 5. **Credentials the run must not hold:** email, social, ad, CRM or payment keys; Railway; a GitHub token that can merge or push to `main`. Recommended: a fine-grained GitHub token limited to genos-docs (contents and pull requests) plus a branch rule that blocks pushes to `main`, so the worst case is a draft PR Ken reads.
 
 The run is safe to repeat: a second start on the same date finds the note and stops.
