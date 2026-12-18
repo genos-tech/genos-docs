@@ -1,0 +1,14 @@
+{
+    "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+    "name": "dev.genosai/genos",
+    "title": "Genos",
+    "description": "Tasks, notes and decisions that you and your AI agents share, read and written over MCP.",
+    "version": "1.0.0",
+    "websiteUrl": "https://genosai.dev",
+    "remotes": [
+        {
+            "type": "streamable-http",
+            "url": "https://api.genosai.dev/api/public/v1/mcp/core"
+        }
+    ]
+}
