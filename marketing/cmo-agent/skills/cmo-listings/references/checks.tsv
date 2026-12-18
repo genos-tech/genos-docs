@@ -1,0 +1,7 @@
+# id<TAB>kind<TAB>url<TAB>needle   (kind: json = GET, count needle in body; text = GET, case-insensitive count; status = HTTP code only)
+# Read-only GETs of public pages. Add a row only for a page Ken named. 403/401/timeouts print as "unchecked".
+mcp-registry	json	https://registry.modelcontextprotocol.io/v0/servers?search=genos&limit=50	"name":"dev.genosai/
+glama	status	https://glama.ai/mcp/connectors/dev.genosai/genos	200
+awesome-remote-mcp-servers	text	https://raw.githubusercontent.com/punkpeye/awesome-remote-mcp-servers/main/README.md	genosai.dev
+awesome-mcp-servers-wong2	text	https://raw.githubusercontent.com/wong2/awesome-mcp-servers/main/README.md	genosai.dev
+awesome-claude-code	text	https://raw.githubusercontent.com/hesreallyhim/awesome-claude-code/main/README.md	genos-claude-plugin
