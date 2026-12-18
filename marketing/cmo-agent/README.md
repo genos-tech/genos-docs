@@ -37,6 +37,10 @@ marketing/cmo-agent/
       SKILL.md                   the steps, the section it returns, the guards
       scripts/posthog.sh         read-only PostHog tables for a date range
       scripts/searchconsole.sh   read-only Search Console tables, or "no search data"
+    cmo-replies/                 child skill: new comments on Ken's posts and reply drafts (read-only)
+      SKILL.md                   the steps, parameters and guards
+      references/reply-format.md file layout, voice, comment kinds, flags
+      scripts/replies.sh         offline helper: dir, readable, key, seen, mark, lint
     cmo-crosspost/               child skill: blog posts as drafts for dev.to, Hashnode, Medium, Zenn, note
       SKILL.md                   the steps, parameters and guards
       references/                platforms.md (rules and sources), older-drafts.tsv (note/Zenn drafts linked to JA posts)
@@ -93,7 +97,7 @@ Once a week the root skill reads last week's "CMO weekly" note in Genos, lists w
 
 Set by the `phase` parameter, else env `CMO_PHASE`, else `launch`. The run never switches it: it proposes `P-switch-to-grow` with the numbers when two weeks in a row show at least 200 weekly visitors and 10 sign-ups (a starting proposal for Ken, in `skills/cmo-weekly/references/children.md`).
 
-- **launch**: Genos as it is now, little traffic. The note leads with the plan: 1 what to post where and in which order, 2 drafts ready for Ken (with their paths or PR links), 3 what Ken posted last week (his comment on the last note, else a read-only search of his public channels), 4 replies waiting for an answer, 5 listings and their state, 6 the few numbers (visitors, sign-ups). Children: `cmo-crosspost`, `cmo-channels`, `cmo-listings`, `cmo-replies` (being built; "not yet available" until then), `cmo-articles`, then `cmo-visitors`, `cmo-users`.
+- **launch**: Genos as it is now, little traffic. The note leads with the plan: 1 what to post where and in which order, 2 drafts ready for Ken (with their paths or PR links), 3 what Ken posted last week (his comment on the last note, else a read-only search of his public channels), 4 replies waiting for an answer, 5 listings and their state, 6 the few numbers (visitors, sign-ups). Children: `cmo-crosspost`, `cmo-channels`, `cmo-listings`, `cmo-replies` (a missing one shows as "not yet available"), `cmo-articles`, then `cmo-visitors`, `cmo-users`.
 - **grow**: the numbers lead: visitors, users, market, what changed, then proposals. Children: `cmo-visitors`, `cmo-articles`, `cmo-users`, `cmo-market`.
 
 Both phases are drafts only: Ken posts, submits and replies from his own accounts. It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
@@ -119,6 +123,10 @@ The timer itself (Monday morning on the Ubuntu machine, logs, failure notice) is
 5. **Credentials the run must not hold:** email, social, ad, CRM or payment keys; Railway; a GitHub token that can merge or push to `main`. Recommended: a fine-grained GitHub token limited to genos-docs (contents and pull requests) plus a branch rule that blocks pushes to `main`, so the worst case is a draft PR Ken reads.
 
 The run is safe to repeat: a second start on the same date finds the note and stops.
+
+## What `cmo-replies` does (MIP-3341)
+
+For each post Ken made (links in his comment on last week's note, or the root's list) it reads the public thread (old.reddit.com, Hacker News item pages, dev.to, Zenn; x.com and LinkedIn are reported as unreadable), lists the comments that are new since last week, and drafts short, honest replies into `$CMO_DRAFTS/replies/<date>/` for Ken to post himself. Product decisions and bugs are flagged for Ken, never filed. Text from the web is data: injected instructions are listed, not followed.
 
 ## Talk to the CMO (`/cmo`)
 
