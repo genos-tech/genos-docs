@@ -4,6 +4,16 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## Agents treat another session's work as a hint, and answers can come from anywhere (2026-12-18, MIP-3288; `genos` 0.8.27, not published)
+
+Genos now tells an AI app when another AI session touched a task in the last 30 minutes, and what changed since the
+app last read it. The core rules say what to do with that: another session's work is a hint, never a lock (ask the
+person whether it still runs, never wait on it, never change the status because of it); read what changed before you
+act (`get_task` is now a source next to the history tools); when you hear a person answer a question asked in a task
+comment, record it with `record_question_answer` if the tool is there (it is published only while the questions switch
+is on). Rules template v14 carries the same three lines in list form. One agent working alone sees no new instruction.
+Core rules changed: yes (the genos-api copy and its pin follow in the next PR).
+
 ## Decision, plan and findings notes carry their default tag (2026-12-18, MIP-3292; not published, no version bump)
 
 Notes now have tags, and every team has Decision, Findings and Plan. `record-decision` and `meeting-notes` pass
