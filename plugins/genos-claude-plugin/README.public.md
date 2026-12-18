@@ -89,7 +89,7 @@ each change with the app it came through. Review or disconnect an app at any tim
 **Settings → Developer → Connected apps**.
 
 Claude can find or create a note folder and file a note in it. Deleting a note or a folder is available only if you
-turn on "Also allow actions that can't be undone or that change who has access" for this connection (off by default;
+tick "Also allow actions that can't be undone or that change who has access" on the approval page when you connect the app (off by default; to add it later, disconnect the app and connect it again;
 it also covers deleting calendar events, milestones and sprints, and sharing notes), and each delete still asks you first.
 
 ## Privacy, help and source
