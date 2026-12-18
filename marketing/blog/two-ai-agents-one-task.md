@@ -2,12 +2,7 @@
 
 ## Article body
 
-```flow
-Two AI sessions touch one task
-A small mark shows who was here
-The agent reads what changed
-You or the agent decide
-```
+![A task table in Genos: one task shows two Claude marks, and the hover lists both sessions as just now, with the note that it is a hint and not a lock](/lp/guide/en/blog-two-agents.webp)
 
 You ask Claude to tidy this week's tasks. A teammate has ChatGPT drafting comments on some of the same tasks. Your Claude Code session from this morning is still open in another window. Nobody knows about anybody else.
 
