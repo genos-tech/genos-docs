@@ -195,7 +195,7 @@ DENY=(
   "${G2}add_task_delivery" "${G2}update_task_dependencies" "${G2}create_task_plan" "${G2}save_html_note" "${G2}delete_note"
 )
 HINT="Unattended run, about 10 minutes at most. Genos tools on this machine are mcp__plugin_genos_genos__* (or mcp__claude_ai_Genos_MCP__*): use those. The CMO skills are symlinked in .claude/skills/<name>/SKILL.md: read them with the Read tool (Glob does not follow symlinks). This is macOS. You do nothing outward: no post, no reply, no submission, no payment. If nothing is new, say so in one line and stop."
-PROMPT="/cmo-daily task=$DAILY_TASK mode=$MODE"; [ $DRY = 1 ] && PROMPT="/cmo-daily task=$DAILY_TASK dry_run=true mode=dry"
+PROMPT="/cmo-daily task=$DAILY_TASK date=$DATE mode=$MODE"; [ $DRY = 1 ] && PROMPT="/cmo-daily task=$DAILY_TASK date=$DATE dry_run=true mode=dry"
 OUT=$CMO_DRAFTS/run-daily-$DATE$([ $DRY = 1 ] && echo -dry).json
 cd "$RUN" || exit 1
 run_timeout 1500 ${AWAKE[@]+"${AWAKE[@]}"} claude -p "$PROMPT" --output-format json \
@@ -217,7 +217,8 @@ echo "is_error=$ISERR turns=$TURNS cost_usd=$COST tokens_in=$TIN tokens_out=$TOU
 echo "RESULT: $RES"
 OK=0
 if [ "$RC" = 0 ] && [ "$ISERR" = false ] && grep -q "^CMO daily: $DATE" <<<"$RES" && ! grep -q "Genos unreachable" <<<"$RES"; then
-  if [ $DRY = 1 ]; then [ -s "$CMO_DRAFTS/cmo-daily-$DATE.md" ] && OK=1; else OK=1; fi
+  # a dry run is fine with a draft file or with a plain "no news" result (nothing to draft)
+  if [ $DRY = 1 ]; then { [ -s "$CMO_DRAFTS/cmo-daily-$DATE.md" ] || grep -q "^CMO daily: $DATE: no news" <<<"$RES"; } && OK=1; else OK=1; fi
 fi
 if [ $OK = 1 ]; then
   usage_line "$MODE" ok "$COST" "$TIN" "$TOUT" "$TURNS"

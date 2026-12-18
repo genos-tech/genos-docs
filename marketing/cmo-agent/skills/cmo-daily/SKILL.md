@@ -9,6 +9,7 @@ This is the "answer check" of the protocol in Genos ("how the CMO asks Ken and h
 
 ## Parameters (in the prompt)
 
+- `date=<YYYY-MM-DD>`: today in Asia/Tokyo, given by the wrapper. Use it as the date everywhere. (A headless run may not be allowed to call `date`; if the parameter is missing, try a plain `date` once and otherwise use the date in your context.)
 - `task=<id>`: the CMO milestone task (the one that gets the daily log comment). Required; if it is missing, stop and print `CMO daily: <date>: no task id given`.
 - `dry_run=true`: no Genos write of any kind. Write what you would have done to `$CMO_DRAFTS/cmo-daily-<date>.md` (Write is allowed there only) and print the result line.
 - `mode=trial|normal`: only text for the log line ("trial" = one of the first three runs, whose cost is being measured). It changes nothing you do.
@@ -21,7 +22,7 @@ Never: WebFetch, WebSearch, any other Bash, git, gh, `curl`. No file in a repo i
 
 ## Steps
 
-0. **Date.** `date` once. Use Asia/Tokyo dates in comments.
+0. **Date.** Use the `date=` parameter (Asia/Tokyo) in every comment and in the result line. No Bash is needed.
 1. **Find the work, cheaply.** `list_milestones` (titles starting `CMO:`), then `list_tasks` for each, open statuses only (not Closed, not Rejected). Add the CMO milestone task itself. Read the latest "CMO daily" comment on it (the waiting list it holds is your memory). Call `get_task` only on tasks that (a) have an open question (the waiting list, or the tasks `list_tasks` shows as Pending), (b) changed since the last daily log, or (c) are WIP. At most 25 `get_task` calls. For each: `changed_since_your_last_read` and `questions`. Read only what a new entry points to; for a task you are about to change, read its latest `get_task_history` entries first (people and other agents change the same work).
 2. **No news?** If no question was answered, no new comment by a person arrived, and no question is due for a reminder or parking (step 4), print `CMO daily: <date>: no news` and stop. Write nothing in Genos. This should take about 2 minutes.
 3. **Act on each answer, one at a time.**
