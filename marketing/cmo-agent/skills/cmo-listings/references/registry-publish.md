@@ -1,4 +1,4 @@
-# Official MCP Registry: what Ken runs (nothing here has been run)
+# Official MCP Registry: what Ken ran (published 2026-12-18; kept as the record, do not propose again)
 
 Sources, read 2026-12-18: [remote servers](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/remote-servers.mdx), [authentication](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/authentication.mdx), [quickstart](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Registry in preview; `mcp-publisher` v1.8.36 was the latest release that day. Publishing is by the `mcp-publisher` CLI, never a pull request.
 

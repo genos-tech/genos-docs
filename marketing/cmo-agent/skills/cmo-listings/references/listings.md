@@ -8,10 +8,10 @@ States: `not submitted` · `on hold` (decision or prerequisite) · `submitted by
 
 | Order | Id | Listing | Own submission | Needs first | State | Date |
 |---|---|---|---|---|---|---|
-| 1 | `mcp-registry` | Official MCP Registry | yes | one DNS TXT record (Ken) | not submitted | 2026-12-18 |
-| 2 | `glama` | Glama connector directory | no (copies the registry hourly; Ken claims the page) | row 1 published | not submitted | 2026-12-18 |
+| 1 | `mcp-registry` | Official MCP Registry | yes | none (done) | listed ([registry entry](https://registry.modelcontextprotocol.io/v0.1/servers?search=dev.genosai/genos), `dev.genosai/genos`, status active) | 2026-12-18 |
+| 2 | `glama` | Glama connector directory | no (done: copied from the registry, claimed by Ken, test connection green) | none (done) | listed ([Glama page](https://glama.ai/mcp/connectors/dev.genosai/genos); Ken claimed it, MIP-3346) | 2026-12-18 |
 | 3 | `mcpservers-org` | mcpservers.org (feeds wong2/awesome-mcp-servers) | yes | a contact email (Ken) | not submitted | 2026-12-18 |
-| 4 | `awesome-remote-mcp-servers` | punkpeye/awesome-remote-mcp-servers | yes | rows 1 and 2 done; a link to the Glama page on genosai.dev (site wording, Ken); a star | not submitted | 2026-12-18 |
+| 4 | `awesome-remote-mcp-servers` | punkpeye/awesome-remote-mcp-servers | yes | rows 1 and 2 done (2026-12-18); a link to the Glama page on genosai.dev (site wording, Ken); a star | not submitted | 2026-12-18 |
 | 5 | `awesome-claude-code` | hesreallyhim/awesome-claude-code | yes | the plugin repo must meet the list's age or stars rule; Ken files the form (the list treats a sign-up barrier as a review blocker, so the text states the free first 30 days exactly) | not submitted | 2026-12-18 |
 | 6 | `anthropic-connector` | Anthropic connector directory | no (done) | none | listed | 2026-12-13 |
 | 7 | `anthropic-plugin` | Anthropic plugin directory | no (done) | none | listed | 2026-12-14 |
@@ -50,8 +50,8 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
 - **Requirements (quoted):** "A remote server MUST be publicly accessible at its specified URL." Name form with domain login: `com.example.*/*` (for `genosai.dev`: `dev.genosai/genos`). Registry is "currently in preview".
 - **Text:** Short block, in `server.json` (`description` max 100 characters).
 - **Needs from Ken:** the TXT record on `genosai.dev`, a machine with OpenSSL 3, about 1 hour. Decision to publish (public wording: the Short block).
-- **Live check:** registry search `genos` for names starting `dev.genosai/` (2026-12-18: only an unrelated skincare shop, `ae.genosys/genosys`).
-- **State:** not submitted.
+- **Live check:** registry search `genos` for names starting `dev.genosai/` (2026-12-18, after publishing: `dev.genosai/genos` is there, status active).
+- **State:** listed, 2026-12-18. Ken published it with `mcp-publisher` that day. Nothing left to submit: never propose this row again.
 
 ## 2. `glama`: Glama connector directory
 
@@ -60,8 +60,8 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
 - **Requirements (quoted, from the research note):** for OAuth servers "give Glama a test account… unhealthy connectors rank below healthy ones."
 - **Needs from Ken:** a Glama sign-in; a Core test account for the reviewer (like the ChatGPT reviewer account), never posted in public.
 - **Why it matters:** the awesome-remote-mcp-servers entry needs this page ("every entry carries the connector badge").
-- **Live check:** the page returns 200. 2026-12-18: 404.
-- **State:** not submitted (follows row 1).
+- **Live check:** the page returns 200 (2026-12-18: 404 before the registry entry, 200 the same night).
+- **State:** listed, 2026-12-18. Glama copied the registry entry that night; Ken claimed the page and the test connection is green (task MIP-3346, Closed). Nothing left to submit: never propose this row again.
 
 ## 3. `mcpservers-org`: mcpservers.org
 
@@ -72,7 +72,7 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
   - Category: Productivity
   - Description: the **Short** block
   - URL: https://genosai.dev
-  - Registry name: `dev.genosai/genos` **only after row 1 is published**, else empty
+  - Registry name: `dev.genosai/genos` (row 1 is published)
   - Remote: yes; if a field asks, `https://api.genosai.dev/api/public/v1/mcp/core`
   - Contact email: `<Ken's contact email>`
   - Plan: free
@@ -90,7 +90,7 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
   - "Servers that require a per-user endpoint URL, or that fail the handshake behind a paywall, are not listed."
   - "Star the repository. This is required — PRs are not merged unless the account opening them has starred the repo."
   - Alphabetical, one entry of three lines; description one sentence, up to 120 characters, ending in a period.
-- **Needs first (WAIT until all are true):** row 1 published; row 2 page exists (CI "verifies the connector exists"); a genosai.dev page links to the Glama page (a genos-frontend change with public wording: Ken's OK); Ken stars the repo; Ken checks that the CI handshake accepts an OAuth server that answers 401 (Genos needs Core to connect, free for the first 30 days, no card, once per account, for now: say so in the PR, and ask in the PR if unsure).
+- **Needs first (WAIT until all are true):** row 1 published (done 2026-12-18); row 2 page exists (done 2026-12-18; CI "verifies the connector exists"); a genosai.dev page links to the Glama page (a genos-frontend change with public wording: Ken's OK); Ken stars the repo; Ken checks that the CI handshake accepts an OAuth server that answers 401 (Genos needs Core to connect, free for the first 30 days, no card, once per account, for now: say so in the PR, and ask in the PR if unsure).
 - **The line** (Project Management, between FrameOn and GTD Brain, case-insensitive order):
   ```markdown
   - [Genos](https://genosai.dev) `https://api.genosai.dev/api/public/v1/mcp/core`
