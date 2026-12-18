@@ -78,10 +78,14 @@ Guards: skips topics proposed in the last 4 weekly notes unless Ken asked; stops
 
 For each blog post not yet cross-posted (live in `articles.json`, or merged in `marketing/blog/` and waiting to go live), it writes one draft per platform into `$CMO_DRAFTS/crosspost/<slug>/`: dev.to, Hashnode and Medium for English posts, Zenn and note for Japanese posts, each in the platform's format with the canonical link back to genosai.dev where the platform has one. A state file in the same folder records what was drafted, posted or skipped. It never posts: Ken copies each draft. Rules and sources per platform: `skills/cmo-crosspost/references/platforms.md`.
 
+## Runtimes
+
+`CMO_RUNTIME=local` (default) is the Mac or Ubuntu timer with `gh` logged in. `CMO_RUNTIME=cloud` is a Claude cloud scheduled task: no `gh`, no push, no PR. What shipped is read from `git log --since` of the clones attached next to genos-docs (or the public REST API by `curl`), and every draft goes into the report data. Details: `skills/cmo-weekly/references/guards.md` ("Cloud runtime").
+
 ## Run it by hand
 
 ```bash
-# 1. what shipped and what already has a post (read-only; needs gh and jq)
+# 1. what shipped and what already has a post (read-only; needs gh and jq; CMO_RUNTIME=cloud needs git, curl and jq, no gh)
 marketing/cmo-agent/skills/cmo-articles/scripts/collect.sh [since-date]
 ```
 

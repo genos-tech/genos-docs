@@ -8,12 +8,12 @@ The template holds one placeholder, `{{CMO_REPORT_JSON}}`, inside `<script type=
 
 | JSON key | Page | Filled from | Rule |
 |---|---|---|---|
-| `meta` | header, pill, footer | the run | `date`, `phase` (`launch`/`grow`), `strategy` (e.g. "against the CMO strategy of <date>"), `run` ("by hand", "headless", "dry run", "first run"), `growRule` (the threshold text from `children.md`), `sources` (list of the sources used, one line), `next` (next run date) |
+| `meta` | header, pill, footer | the run | `date`, `phase` (`launch`/`grow`), `strategy` (e.g. "against the CMO strategy of <date>"), `run` ("by hand", "headless", "dry run", "first run"; always end with "· cloud runtime" or "· local runtime"), `growRule` (the threshold text from `children.md`), `sources` (list of the sources used, one line), `next` (next run date) |
 | `kpis[]` | Overview tiles with delta and sparkline | cmo-visitors, cmo-users | `{label, val, prev, src, range}`: `src` and `range` are required (shown as the tile tooltip). `val` or `prev` **`null` when unknown or not comparable** (different source or range): the tile then shows "unknown" and no delta. |
 | `gauges[]` | "Road to the grow phase" bars | cmo-visitors, cmo-users, `phase.sh check` | `{label, val, goal, src, range, note}`; `goal` is the threshold written in `children.md`; `val: null` plus a `note` saying why |
 | `funnel[]` | Overview funnel | cmo-visitors, cmo-users | `[{k, v}]` top to bottom, `v: null` when unknown |
 | `plan[]` | This week: filterable day cards | cmo-channels, cmo-crosspost, cmo-listings | `{d: "Tue 12-22" or "Any day", ch, w (one line), s: draft/wait/posted/todo, url}`; up to 7; also "Posted last week" items as `s: posted` with the URL and where the fact came from |
-| `drafts[]` | This week: drafts table | cmo-articles (draft PRs), cmo-crosspost, cmo-channels | `{t, f (for), n (needs from Ken), s, url}`; `url` is the draft PR; a path under `$CMO_DRAFTS` is written in `n`, not as `url` |
+| `drafts[]` | This week: drafts table | cmo-articles (draft PRs), cmo-crosspost, cmo-channels | `{t, f (for), n (needs from Ken), s, url}`; `url` is the draft PR; a path under `$CMO_DRAFTS` is written in `n`, not as `url`. Optional `body`: the full draft text, always set in the cloud runtime (no file survives, no PR exists; `url` is then empty), shown under a "Text" fold in the row |
 | `exps[]` | Retro: expandable experiments | the retro | `{n, exp (expected, the threshold quoted from the strategy), got (happened: number + source + range, or "not measured yet: why"), v: yes/no/too early/unknown, src, range}` |
 | `wrong[]` | Retro: what was wrong | the retro | one short string each; empty array means "nothing found" |
 | `change` | Retro: strategy change, old/new | the retro | `{sec, old, new, ev}` or `null`; never claims approval |

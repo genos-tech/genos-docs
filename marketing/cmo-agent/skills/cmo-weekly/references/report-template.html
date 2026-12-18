@@ -178,7 +178,7 @@ function renderPlan(){const box=$('#planCards');box.innerHTML='';(D.plan||[]).fi
 states.forEach(s=>{const b=el('button',null,s==='all'?'All':s==='wait'?'Waiting':s[0].toUpperCase()+s.slice(1));b.setAttribute('aria-pressed',s===cur);
  b.onclick=()=>{cur=s;document.querySelectorAll('#planFilters button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPlan();};$('#planFilters').appendChild(b);});
 renderPlan();
-(D.drafts||[]).forEach(d=>{const tr=el('tr',null,'<td data-h="Draft">'+lnk(esc(d.t),d.url)+S(d.sample)+'</td><td data-h="For">'+esc(d.f)+'</td><td data-h="Needs">'+esc(d.n)+'</td><td data-h="State">'+stateChip(d.s)+'</td>');$('#drafts tbody').appendChild(tr);});
+(D.drafts||[]).forEach(d=>{const tr=el('tr',null,'<td data-h="Draft">'+lnk(esc(d.t),d.url)+S(d.sample)+(d.body?'<details><summary>Text</summary><pre style="white-space:pre-wrap">'+esc(d.body)+'</pre></details>':'')+'</td><td data-h="For">'+esc(d.f)+'</td><td data-h="Needs">'+esc(d.n)+'</td><td data-h="State">'+stateChip(d.s)+'</td>');$('#drafts tbody').appendChild(tr);});
 // retro
 (D.exps||[]).forEach(x=>{const col=x.v==='yes'?'var(--ok)':x.v==='no'?'var(--bad)':'var(--warn)';
  $('#exps').appendChild(el('details',null,'<summary>'+esc(x.n)+' · <span class="verdict" style="color:'+col+'">'+esc(x.v)+'</span>'+S(x.sample)+'</summary><div class="hint">Expected: '+esc(x.exp)+'</div><div>Happened: '+esc(x.got)+'</div>'+(tip(x)?'<div class="hint">'+esc(tip(x))+'</div>':'')));});
