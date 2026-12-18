@@ -4,10 +4,57 @@ One task note on the CMO milestone task, titled `CMO weekly: <YYYY-MM-DD>`, tag 
 
 Links inside the note (it is saved in Genos): tasks as `[#MIP-123](task:<numeric id from a tool result>)`, notes as `[#Title](note:task:<id>)`, PRs as `[genos-docs #674](https://github.com/genos-tech/genos-docs/pull/674)`, web pages as `[label](https://...)`. Never a bare id.
 
+## Retro section (first section of every note, in every phase)
+
+The note opens with the retro, before any other section (in the launch template, before section 1; in the grow template, before "Summary"). It measures last week against the strategy note, then proposes. It decides nothing. Statuses use the launch marks: `[ ]` to do, `[draft]`, `[posted]`, `[wait]`, `[none]`. Check a draft of it with `scripts/retro.sh check <file>`.
+
+```markdown
+## Retro against [#CMO strategy (living)](note:task:<id>) (<date of its last change>)
+
+**Last week we did**
+- <action or experiment, as the strategy names it> · <mark> · <link: PR, post, listing, note>
+<or "First run: nothing planned before this note. Built instead: <PR links merged since the strategy note>.">
+
+**What happened** (every number: source and range; "unknown" stays "unknown")
+| Experiment or action | Expected (from the strategy) | Happened | Worked? |
+|---|---|---|---|
+| <name> | <the "Know by" and threshold> | <number + source + range, or "not measured yet: why"> | <yes | no | too early | unknown> |
+
+**What was wrong** (a miss, a wrong assumption, a data gap, a failed child; one line each, with the cause when known)
+- <line>
+<or "nothing found; checked: <what>">
+
+**Next week**
+1. <one concrete action, who does it (the run, Ken), by which day>
+2. ...
+(at most three; each is an item of the plan below or a proposal, never a new unlisted task)
+
+**Strategy changes** (proposed; the strategy note stays as it is until Ken says yes)
+- **§<section number> <heading>**
+  - old text, short
+  + **§<n>** new text, short. Evidence: <number + source + range, link, or dated page>.
+<at most five lines; or "none: <why>". A line with no evidence is not written.>
+
+**Skill change** (proposed; the draft PR is never merged by the run)
+- <skill and file> · <what changes, one line> · why: <the retro finding that asks for it> · [CMO self-change: <title>](<draft PR URL>) · merge now: no
+<or "none: <why>". In a dry run: the patch file path instead of a PR URL.>
+```
+
+Rules for the retro:
+
+- The retro reads the strategy note as it is **now** (fetch it every run), and quotes a threshold exactly as written there. It never invents a goal, number or experiment the strategy does not hold; a missing one is "strategy has no target for this".
+- "Worked?" is judged only against the threshold written in the strategy. Without one, write "unknown", not a guess. "Too early" is allowed while the "Know by" date has not come.
+- A strategy change is a proposal Ken approves line by line. The run never edits the strategy note, never writes "approved", and never treats silence as a yes. A line Ken turned down (a comment on the note) is not proposed again; the rejected list of step 4 also covers retro lines.
+- A skill change is real only if the PR exists (or, in a dry run, the patch). Wording changes that widen what the run may do (tools, scopes, caps) are never PRs: they are a "Decision for Ken" under Proposals.
+- Public-repo rule: the PR title and body carry no private numbers, names or customer text; evidence is "what the run saw" in neutral words, and the numbers stay in the Genos note.
+
 ## Template
 
 ```markdown
 **Run:** <date> (<headless | by hand | dry run>). **Previous note:** <link | first run>. **Shipped since:** <date> (from `collect.sh`).
+
+## Retro
+<the Retro section above, first>
 
 ## Summary
 - <the one thing that matters most this week, with its number and source>
