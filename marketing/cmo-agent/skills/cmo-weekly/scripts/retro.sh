@@ -10,6 +10,10 @@ repo="genos-tech/genos-docs"
 case "$cmd" in
 prs)
   since="${1:-}"
+  if [ "${CMO_RUNTIME:-local}" = "cloud" ]; then
+    echo "(cloud runtime: no gh, no PRs. Take what shipped from collect.sh and last week's note)"
+    exit 0
+  fi
   # open PRs, then merged/closed ones created since the date (all of them when no date)
   for state in open merged closed; do
     gh pr list -R "$repo" --state "$state" --limit 100 \

@@ -17,6 +17,17 @@ The weekly run is unattended. Prose rules do not stop a tool that the run holds,
 
 Credentials the run must **not** hold: email, social posting, ad accounts, CRM, payments, Railway, a GitHub token that can merge or push to `main` (see the README for the token recommendation).
 
+## Cloud runtime (`CMO_RUNTIME=cloud`)
+
+The weekly can run as a Claude cloud scheduled task: Anthropic's Linux sandbox, fresh on every run, no `gh` login (`gh api` answers 403), plain `git clone`/`fetch` of the repos attached to the routine works, WebFetch and WebSearch work. The guards above hold, with these changes. The run checks `CMO_RUNTIME` first (step 0 of `SKILL.md`).
+
+- **Allowed tools (the whole list in the cloud):** Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch, and the Genos tools under any of the prefixes `mcp__Genos_MCP__`, `mcp__plugin_genos_genos__`, `mcp__claude_ai_Genos_MCP__` (the same tool names and the same allowed/never lists as in the Genos MCP row).
+- **Bash in the cloud:** the scripts of the Bash row that need no `gh` (`preflight.sh`, `collect.sh`, `demand.sh`, `phase.sh`, `report.py`, `crosspost.py`, the child scripts) and, besides them, read-only `git -C <clone> fetch|log|show|ls-tree` of the clones next to genos-docs, and `curl` GET (no token, no method other than GET) to `api.github.com` and `raw.githubusercontent.com` for the PUBLIC repos genos-frontend, genos-api and genos-claude-plugin, only inside `collect.sh` and `crosspost.py`.
+- **Never in the cloud:** `git push` of any branch, `git commit` anywhere but a scratch folder, `git worktree add` for a PR, `gh` of any kind, any PR (draft or not), `git push` to main; posting, sending or signing in anywhere. The self-change PR and the blog draft PRs do not exist in the cloud: they become draft text in the report.
+- **Drafts live in the report.** `$CMO_DRAFTS` is scratch space that vanishes with the sandbox. Every blog, listing, channel, reply and cross-post draft is also put in the report data as `drafts[].body` (full text; a long one is cut at 4,000 characters with "(cut)") so Ken can copy it from the note.
+- **Keys:** the PostHog read-only key and the Search Console service account are not set in the cloud yet. The run says "not set up in the cloud" for those numbers and writes no number (no guess).
+- **Public repo, still:** nothing private from the report goes into a file in a repo; the cloud run has no repo it may write to anyway.
+
 ## cmo-replies (reading Ken's threads)
 
 - **Fetch:** WebFetch of the public thread page Ken listed (old.reddit.com, news.ycombinator.com item pages, dev.to, Zenn, Qiita). x.com and LinkedIn are not readable and are reported as such; no login, no `curl`, no proxy, no archive or scraping service.

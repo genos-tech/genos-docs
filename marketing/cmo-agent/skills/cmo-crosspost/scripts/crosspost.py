@@ -6,7 +6,8 @@
   python3 -I crosspost.py mark <slug> <platform> <drafted|posted|skipped> [url]
 
 Never posts, never calls a platform API, never touches a git repo. The only network
-call is `gh api` (GET) for articles.json when --articles is not given.
+call is `gh api` (GET) for articles.json when --articles is not given (CMO_RUNTIME=cloud: the
+genos-frontend clone next to genos-docs, else a public raw GET; no gh).
 """
 import argparse, datetime, json, os, re, subprocess, sys
 from pathlib import Path
@@ -27,6 +28,15 @@ def drafts_root():
 def load_articles(path):
     if path:
         return json.loads(Path(path).read_text())
+    if os.environ.get("CMO_RUNTIME", "local") == "cloud":
+        # Cloud runtime: no gh. Use the genos-frontend clone next to genos-docs, else a public raw GET.
+        clone = HERE.parents[5] / "genos-frontend" / "src" / "lp" / "blog" / "articles.json"
+        if clone.exists():
+            return json.loads(clone.read_text())
+        import urllib.request
+        url = "https://raw.githubusercontent.com/genos-tech/genos-frontend/main/src/lp/blog/articles.json"
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
     out = subprocess.run(
         ["gh", "api", "repos/genos-tech/genos-frontend/contents/src/lp/blog/articles.json",
          "-H", "Accept: application/vnd.github.raw"], check=True, capture_output=True, text=True).stdout

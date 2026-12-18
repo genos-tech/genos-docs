@@ -4,9 +4,21 @@
 set -euo pipefail
 fail() { echo "preflight: STOP: $*" >&2; exit 1; }
 
-command -v gh >/dev/null || fail "gh is not installed"
+runtime="${CMO_RUNTIME:-local}"
+case "$runtime" in local|cloud) ;; *) fail "CMO_RUNTIME must be local or cloud (got: $runtime)" ;; esac
+
 command -v jq >/dev/null || fail "jq is not installed"
-gh auth status >/dev/null 2>&1 || fail "gh is not logged in"
+if [ "$runtime" = "cloud" ]; then
+  # Cloud sandbox: gh api answers 403 there, so gh is optional and never used (collect.sh reads git clones and public REST GETs).
+  command -v curl >/dev/null || fail "curl is not installed"
+  command -v git >/dev/null || fail "git is not installed"
+  if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
+    echo "preflight: warn: gh is not usable here; fine in the cloud runtime (no gh is used)" >&2
+  fi
+else
+  command -v gh >/dev/null || fail "gh is not installed"
+  gh auth status >/dev/null 2>&1 || fail "gh is not logged in"
+fi
 
 drafts="${CMO_DRAFTS:-$HOME/.local/share/genos-cmo/drafts}"
 mkdir -p "$drafts"
@@ -20,6 +32,7 @@ if [ -e "$ctx" ] && git -C "$(dirname "$ctx")" rev-parse --is-inside-work-tree >
 fi
 
 echo "ok"
+echo "runtime: $runtime"
 echo "date: $(TZ=Asia/Tokyo date +%F)"
 echo "drafts: $drafts"
 echo "context: $ctx ($( [ -e "$ctx" ] && echo present || echo 'missing: skills run without it' ))"
