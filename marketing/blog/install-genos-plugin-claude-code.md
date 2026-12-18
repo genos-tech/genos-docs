@@ -2,6 +2,8 @@
 
 ## Article body
 
+![Settings, Connected apps, Connect your AI: the Claude Code tab with the two commands that add and install the Genos plugin](/lp/guide/en/connect.webp)
+
 You want Claude Code to work from your real tasks, not from what you paste in. You heard Genos has a plugin with ready-made commands. You also know how plugins go: you install one, it works for a month, and then you are three versions behind without knowing it.
 
 ## Why it is hard
