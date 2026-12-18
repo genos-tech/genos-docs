@@ -173,6 +173,8 @@ graph融合、event順序の理解、長い会話の完全な記憶などは未�
 ログイン不要のデモは[genosai.dev](https://genosai.dev)で公開しています。
 無料プランもクレジットカードなしで使えます。
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/one-note-for-scattered-links-ja
+
 「関係を明示的に保存する」という方向性は正しくても、どのrelationを
 product actionとして自然に記録できるかは別問題です。手入力を要求しすぎれば
 graphは育ちません。この設計で詰まりそうな点があれば、ぜひコメントで

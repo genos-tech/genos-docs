@@ -177,6 +177,8 @@ Genosは、仕事のすべてを自動化する完成されたサービスでは
 
 **[genosai.dev](https://genosai.dev)**
 
+関連記事(同じテーマをブログで短くまとめています): https://genosai.dev/blog/use-genos-with-your-tools-ja
+
 使ってみて、「ここはもっとつながっていてほしい」「ここは別々のままの方が使いやすい」と感じたことがあれば、ぜひ教えてください。
 
 Genosは、完成した成功談ではありません。
