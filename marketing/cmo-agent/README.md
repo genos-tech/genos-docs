@@ -17,6 +17,7 @@ marketing/cmo-agent/
         post-format.md           how a post is written (picture first, JA rules)
         claims-table.md          how claims are checked, and the PR body template
       scripts/collect.sh         read-only: last publish date, shipped PRs, existing posts
+      scripts/demand.sh          read-only: what people search and ask (autocomplete, HN, dev.to, Zenn, Qiita)
     cmo-listings/                child skill: where Genos is listed (registries, directories, awesome lists), state, and the next three submissions as drafts
       SKILL.md                   the steps, the section it returns, the guards
       references/
