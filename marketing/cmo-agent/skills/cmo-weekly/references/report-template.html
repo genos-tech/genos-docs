@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMO weekly</title>
+<style>
+:root{--bg:#f7f7fb;--card:#fff;--ink:#16161d;--mute:#5d5d6e;--line:#e4e4ee;--brand:#6d4aff;--brand2:#9b7bff;--ok:#1f9d61;--warn:#c27a00;--bad:#c0392b;--info:#2b6fd6;--chip:#efeafe;--shadow:0 1px 2px rgba(20,20,40,.06),0 4px 16px rgba(20,20,40,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f14;--card:#17171f;--ink:#ececf3;--mute:#a3a3b5;--line:#2a2a36;--brand:#9b7bff;--brand2:#7a5cff;--ok:#3ccf8e;--warn:#f0a531;--bad:#ff6b5e;--info:#6aa6ff;--chip:#2a2440;--shadow:none}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--chip);color:var(--brand)}
+.banner{border:1px dashed var(--warn);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+nav.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+nav.tabs button[aria-selected=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.kpi .label{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-size:30px;font-weight:700;line-height:1.1;margin:4px 0}
+.kpi .delta{font-size:13px;font-weight:600}
+.up{color:var(--ok)}.down{color:var(--bad)}.flat{color:var(--mute)}
+.sample{font-size:10px;font-weight:700;color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:middle}
+h2{font-size:16px;margin:18px 0 10px;display:flex;align-items:center;gap:8px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar>span{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:6px;transition:width .8s ease}
+.gauge-row{display:grid;grid-template-columns:1fr;gap:10px}
+.g{display:grid;grid-template-columns:minmax(120px,1fr) 2fr auto;gap:10px;align-items:center;font-size:13px}
+.g .num{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+@media (max-width:600px){.g{grid-template-columns:1fr;gap:4px}.g .num{white-space:normal}}
+.plan{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.day{border-left:4px solid var(--brand);padding:10px 12px}
+.day .d{font-size:12px;color:var(--mute);font-weight:600}
+.day .w{font-weight:600;margin:2px 0 6px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:4px}
+.s-draft{background:rgba(43,111,214,.13);color:var(--info)}.s-posted{background:rgba(31,157,97,.14);color:var(--ok)}
+.s-wait{background:rgba(194,122,0,.14);color:var(--warn)}.s-todo{background:var(--line);color:var(--mute)}.s-live{background:rgba(31,157,97,.14);color:var(--ok)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.filters button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer}
+.filters button[aria-pressed=true]{border-color:var(--brand);color:var(--brand);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px}
+@media (max-width:600px){table.cards thead{display:none}table.cards tr{display:block;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:6px}table.cards td{display:flex;justify-content:space-between;gap:10px;border:0;padding:4px 6px}table.cards td::before{content:attr(data-h);color:var(--mute);font-size:12px}}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}
+.verdict{font-weight:700}
+.prop{display:grid;gap:6px}
+.prop .t{font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btns button{font:inherit;font-size:12px;border-radius:8px;border:1px solid var(--line);padding:5px 10px;background:var(--card);color:var(--ink);cursor:pointer}
+.btns button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.hint{font-size:12px;color:var(--mute)}
+a{color:var(--info)}
+svg text{fill:var(--mute);font-size:12px}
+.panel{display:none}.panel.active{display:block}
+.funnel{max-width:560px;width:100%;height:auto;display:block}
+footer{color:var(--mute);font-size:12px;margin:24px 0 8px}
+@media (prefers-reduced-motion:reduce){.bar>span{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1 id="title">CMO weekly</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+  <span class="pill" id="sumPill"></span>
+</header>
+<div class="banner" role="note" id="banner" hidden>Values tagged <span class="sample">SAMPLE</span> are invented; the others are real.</div>
+
+<nav class="tabs" role="tablist" aria-label="Report sections">
+  <button role="tab" aria-selected="true" data-tab="overview">Overview</button>
+  <button role="tab" aria-selected="false" data-tab="plan">This week</button>
+  <button role="tab" aria-selected="false" data-tab="retro">Retro</button>
+  <button role="tab" aria-selected="false" data-tab="listings">Listings</button>
+  <button role="tab" aria-selected="false" data-tab="decide">Decide</button>
+</nav>
+
+<section class="panel active" id="overview" role="tabpanel" aria-label="Overview">
+  <div class="grid" id="kpis"></div>
+  <h2>Road to the grow phase <span class="hint" id="growRule"></span></h2>
+  <div class="card gauge-row" id="gauges"></div>
+  <h2>Funnel this week</h2>
+  <div class="card">
+    <svg class="funnel" viewBox="0 0 400 190" role="img" aria-labelledby="fT fD" id="funnel">
+      <title id="fT">Funnel</title><desc id="fD">Bars from top to bottom: public pageviews, visitors, demo starts, sign-ups.</desc>
+    </svg>
+  </div>
+</section>
+
+<section class="panel" id="plan" role="tabpanel" aria-label="This week's plan">
+  <div class="filters" id="planFilters" aria-label="Filter by state"></div>
+  <div class="plan" id="planCards"></div>
+  <h2>Drafts waiting for Ken</h2>
+  <table class="cards" id="drafts"><thead><tr><th>Draft</th><th>For</th><th>Needs from Ken</th><th>State</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="panel" id="retro" role="tabpanel" aria-label="Retro">
+  <h2>What we tried and what happened</h2>
+  <div id="exps"></div>
+  <h2>What was wrong</h2>
+  <div class="card" id="wrong"></div>
+  <h2>Proposed strategy change</h2>
+  <div class="card" id="change"></div>
+</section>
+
+<section class="panel" id="listings" role="tabpanel" aria-label="Listings">
+  <div class="grid" id="listCards"></div>
+</section>
+
+<section class="panel" id="decide" role="tabpanel" aria-label="Decisions for Ken">
+  <p class="hint">Your picks here are only a preview on this page; tell the CMO (or reply on the note) to make them real.</p>
+  <div class="grid" id="props"></div>
+</section>
+
+<footer id="foot"></footer>
+</div>
+
+<script type="application/json" id="data">
+{{CMO_REPORT_JSON}}
+</script>
+<script>
+(function(){
+const D=JSON.parse(document.getElementById('data').textContent);
+const M=D.meta||{};
+const $=s=>document.querySelector(s);const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const S=x=>x?'<span class="sample" title="invented value">SAMPLE</span>':'';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const lnk=(label,u)=>safeUrl(u)?'<a href="'+esc(safeUrl(u))+'" target="_blank" rel="noopener">'+label+'</a>':label;
+const tip=o=>[o.src?'Source: '+o.src:'',o.range?'Range: '+o.range:''].filter(Boolean).join(' · ');
+const num=v=>v==null?'unknown':v;
+const stateChip=s=>'<span class="chip s-'+esc(s)+'">'+esc({draft:'draft',posted:'posted',wait:'waiting',todo:'to do',live:'live'}[s]||s)+'</span>';
+// header, banner (only when a value is marked sample), footer
+document.title=(M.title||'CMO weekly')+(M.date?': '+M.date:'');
+$('#title').textContent='CMO weekly'+(M.date?' · '+M.date:'');
+$('#subtitle').textContent=['Genos','phase '+(M.phase||'launch'),M.strategy||'',M.run||''].filter(Boolean).join(' · ');
+const anySample=JSON.stringify(D).indexOf('"sample":true')>-1;
+if(anySample){$('#banner').hidden=false;if(M.banner)$('#banner').innerHTML=esc(M.banner)+' Values tagged <span class="sample">SAMPLE</span> are invented.';}
+$('#foot').textContent=(M.sources?'Sources: '+M.sources+'. ':'')+(M.next?'Next run: '+M.next+'.':'');
+$('#growRule').textContent=M.growRule?'('+M.growRule+')':'';
+// tabs
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.tab));
+}));
+// kpis (val or prev null = unknown, no delta, no guess)
+(D.kpis||[]).forEach(k=>{const known=k.val!=null&&k.prev!=null;const d=known?k.val-k.prev:0;const cls=d>0?'up':d<0?'down':'flat';
+  let spark='';
+  if(known){const pts=[k.prev,Math.round((k.prev+k.val)/2),k.val];const max=Math.max(...pts,1);
+    const path=pts.map((v,i)=>(i*50+5)+','+(34-v/max*28)).join(' ');
+    spark='<svg viewBox="0 0 110 40" style="width:100%;height:auto;max-width:180px" role="img" aria-label="'+esc(k.label)+' from '+k.prev+' to '+k.val+'"><polyline fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" points="'+path+'"/><circle cx="105" cy="'+(34-k.val/max*28)+'" r="4" fill="var(--brand)"/></svg>';}
+  const delta=known?'<div class="delta '+cls+'">'+(d>0?'▲ +':d<0?'▼ ':'● ')+d+' vs last week ('+k.prev+')</div>':'<div class="delta flat">'+(k.val==null?'no data':'not comparable')+'</div>';
+  const c=el('div','card kpi','<div class="label" title="'+esc(tip(k))+'">'+esc(k.label)+S(k.sample)+'</div><div class="val">'+num(k.val)+'</div>'+delta+spark);
+  $('#kpis').appendChild(c);});
+// gauges
+let met=0;
+(D.gauges||[]).forEach(g=>{if(g.val!=null&&g.val>=g.goal)met++;const pct=g.val==null?0:Math.min(100,Math.round(g.val/g.goal*100));
+  const r=el('div','g','<div title="'+esc(tip(g))+'">'+esc(g.label)+S(g.sample)+'</div><div class="bar" role="img" aria-label="'+esc(g.label)+' '+(g.val==null?'unknown':g.val+' of '+g.goal)+'"><span style="width:0%"></span></div><div class="num">'+(g.val==null?'n/a'+(g.note?' · '+esc(g.note):''):g.val+' / '+g.goal)+'</div>');
+  $('#gauges').appendChild(r);requestAnimationFrame(()=>r.querySelector('span').style.width=pct+'%');});
+$('#sumPill').textContent=(M.phase==='grow'?'Grow':'Launch')+' · '+met+'/'+(D.gauges||[]).length+' grow signals met';
+// funnel (unknown steps are drawn minimal and labelled unknown)
+(function(){const svg=$('#funnel');const F=D.funnel||[];const first=F.length&&F[0].v!=null?F[0].v:0;const max=Math.max(first,1);
+ F.forEach((f,i)=>{const w=f.v==null?30:Math.max(30,f.v/max*360);const y=8+i*45;const inside=w>=190;
+ const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+ g.innerHTML='<rect x="0" y="'+y+'" width="'+w+'" height="34" rx="8" fill="var(--brand)" opacity="'+(f.v==null?0.25:1-i*0.18)+'"><title>'+esc(f.k)+': '+num(f.v)+'</title></rect><text x="'+(inside?12:w+8)+'" y="'+(y+22)+'" style="'+(inside?'fill:#fff;':'')+'font-weight:700">'+esc(f.k)+' · '+num(f.v)+'</text>';
+ svg.appendChild(g);});})();
+// plan with filters
+const states=['all','draft','wait','posted'];let cur='all';
+function renderPlan(){const box=$('#planCards');box.innerHTML='';(D.plan||[]).filter(p=>cur==='all'||p.s===cur).forEach(p=>{
+ box.appendChild(el('div','card day','<div class="d">'+esc(p.d)+' · '+esc(p.ch)+S(p.sample)+'</div><div class="w">'+lnk(esc(p.w),p.url)+'</div>'+stateChip(p.s)));});}
+states.forEach(s=>{const b=el('button',null,s==='all'?'All':s==='wait'?'Waiting':s[0].toUpperCase()+s.slice(1));b.setAttribute('aria-pressed',s===cur);
+ b.onclick=()=>{cur=s;document.querySelectorAll('#planFilters button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPlan();};$('#planFilters').appendChild(b);});
+renderPlan();
+(D.drafts||[]).forEach(d=>{const tr=el('tr',null,'<td data-h="Draft">'+lnk(esc(d.t),d.url)+S(d.sample)+'</td><td data-h="For">'+esc(d.f)+'</td><td data-h="Needs">'+esc(d.n)+'</td><td data-h="State">'+stateChip(d.s)+'</td>');$('#drafts tbody').appendChild(tr);});
+// retro
+(D.exps||[]).forEach(x=>{const col=x.v==='yes'?'var(--ok)':x.v==='no'?'var(--bad)':'var(--warn)';
+ $('#exps').appendChild(el('details',null,'<summary>'+esc(x.n)+' · <span class="verdict" style="color:'+col+'">'+esc(x.v)+'</span>'+S(x.sample)+'</summary><div class="hint">Expected: '+esc(x.exp)+'</div><div>Happened: '+esc(x.got)+'</div>'+(tip(x)?'<div class="hint">'+esc(tip(x))+'</div>':'')));});
+$('#wrong').innerHTML=(D.wrong&&D.wrong.length)?'<ul>'+D.wrong.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<div class="hint">Nothing found.</div>';
+const c=D.change;$('#change').innerHTML=c?'<div class="hint">'+esc(c.sec)+'</div><div style="text-decoration:line-through;color:var(--bad)">'+esc(c.old)+'</div><div style="color:var(--ok);font-weight:600">'+esc(c.new)+'</div><div class="hint">Evidence: '+esc(c.ev)+'</div>':'<div class="hint">No change proposed.</div>';
+// listings
+(D.listings||[]).forEach(l=>$('#listCards').appendChild(el('div','card','<div style="font-weight:700">'+lnk(esc(l.n),l.url)+S(l.sample)+'</div><div style="margin:6px 0">'+stateChip(l.s)+'</div><div class="hint">since '+esc(l.since)+'</div>')));
+// proposals (local preview only)
+(D.props||[]).forEach((p,i)=>{const card=el('div','card prop','<div class="t">'+esc(p.t)+'</div><div class="hint">'+esc(p.why)+'</div><div class="btns"></div><div class="hint pick">Recommended: '+esc(p.opts[p.rec])+'</div>');
+ p.opts.forEach((o,j)=>{const b=el('button',j===p.rec?'':null,esc(o));b.onclick=()=>{card.querySelectorAll('.btns button').forEach(x=>x.classList.toggle('on',x===b));card.querySelector('.pick').textContent='Your pick (preview): '+o;};card.querySelector('.btns').appendChild(b);});
+ $('#props').appendChild(card);});
+})();
+</script>
+</body>
+</html>
