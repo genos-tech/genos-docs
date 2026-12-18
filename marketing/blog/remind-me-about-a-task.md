@@ -2,6 +2,8 @@
 
 ## Article body
 
+![The Remind me about this dialog on a task: In 20 minutes, In 1 hour, In 3 hours, Tomorrow morning, Next week, or a date and time of your own](/lp/guide/en/blog-reminder.webp)
+
 ```flow
 Open the ⋮ menu
 Remind me…
