@@ -6,8 +6,10 @@
 #   channels.sh due <key> <date>         exit 0 if the channel's cadence allows a new draft on <date>, else 1 (prints why)
 #   channels.sh dir <date>               print $CMO_DRAFTS/channels/<date> (creating nothing)
 #   channels.sh lint <file>              check one draft file against the rules; exit 1 on a failure
-# Needs: bash, awk, grep, date. No network, no writes.
+# Needs: bash (3.2 is enough), awk, grep, date, python3 (date maths; works the same on macOS and Linux). No network, no writes.
 set -u
+# whole days between two YYYY-MM-DD dates (first minus second); no GNU date -d, so it runs on macOS too
+days_between() { python3 -I -c 'import sys, datetime as d; a, b = [d.date.fromisoformat(x) for x in sys.argv[1:3]]; print((a - b).days)' "$1" "$2"; }
 here="$(cd "$(dirname "$0")" && pwd)"
 tsv="$here/../references/channels.tsv"
 drafts="${CMO_DRAFTS:-$HOME/.local/share/genos-cmo/drafts}"
@@ -27,7 +29,7 @@ case "$cmd" in
         d="$(basename "$(dirname "$f")")"
         [ -z "$last" ] || [ "$d" \> "$last" ] && last="$d"
       done
-      if [ -n "$last" ] && [ "$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 86400 ))" -le "$win" ]; then
+      if [ -n "$last" ] && [ "$(days_between "$(date +%Y-%m-%d)" "$last")" -le "$win" ]; then
         printf '%s\t%s\n' "$k" "$last"
       fi
     done ;;
@@ -42,7 +44,7 @@ case "$cmd" in
       [ "$d" \< "$day" ] && { [ -z "$last" ] || [ "$d" \> "$last" ]; } && last="$d"
     done
     if [ -n "$last" ] && [ "$cad" -gt 0 ]; then
-      age=$(( ( $(date -d "$day" +%s) - $(date -d "$last" +%s) ) / 86400 ))
+      age="$(days_between "$day" "$last")"
       [ "$age" -lt "$cad" ] && { echo "not due: last draft $last, cadence $cad days"; exit 1; }
     fi
     echo "due" ;;
@@ -83,7 +85,7 @@ case "$cmd" in
       case "$t" in "Show HN: "*) ;; *) bad "title must start with 'Show HN: '";; esac
     fi
     if [ "$key" = "awesome-claude-code" ]; then
-      grep -Pq '[\x{1F300}-\x{1FAFF}]' "$f" 2>/dev/null && bad "emoji in an awesome-claude-code issue (rule: no emojis)"
+      python3 -I -c 'import re, sys; sys.exit(0 if re.search("[\U0001F300-\U0001FAFF]", open(sys.argv[1], encoding="utf-8", errors="ignore").read()) else 1)' "$f" && bad "emoji in an awesome-claude-code issue (rule: no emojis)"
     fi
     [ "$fail" = 0 ] && echo "OK: $f" || exit 1 ;;
   *) sed -n '2,10p' "$0"; exit 2 ;;

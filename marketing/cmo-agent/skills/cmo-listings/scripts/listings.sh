@@ -23,7 +23,7 @@ case "${1:-}" in
         printf '%s\t%s\t%s\t%s\n' "$id" "$code" "$h" "$note"
       else
         case "$code" in 2*) ;; *) printf '%s\t%s\t-\tunchecked: HTTP %s\n' "$id" "$code" "$code"; rm -f "$body"; continue ;; esac
-        if [ "$kind" = json ]; then n="$(grep -o -F -- "$needle" "$body" | wc -l || true)"; else n="$(grep -o -i -F -- "$needle" "$body" | wc -l || true)"; fi
+        if [ "$kind" = json ]; then n="$(grep -o -F -- "$needle" "$body" | wc -l | tr -d "[:space:]" || true)"; else n="$(grep -o -i -F -- "$needle" "$body" | wc -l | tr -d "[:space:]" || true)"; fi
         if [ "$n" -gt 0 ]; then note=FOUND; else note='not found'; fi
         printf '%s\t%s\t%s\t%s\n' "$id" "$code" "$n" "$note"
       fi
