@@ -4,6 +4,18 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## A page made for a person goes into Genos, not into a local file (2026-12-19, MIP-3407; `genos` 0.8.29, not published)
+
+Rules template v16: the "Anything visual" line now also covers any page a person opens or works from (a checklist, texts
+to copy, a form, a report), and says never to hand over a local file path instead, unless the person asks for a file or
+the page is part of a code project. `html-page` names the same cases. Both name the viewer's limits, tried in Chrome with
+the viewer's sandbox: the clipboard API is refused and storage throws, `document.execCommand('copy')` works. A new hook (`post-write.sh`, and a branch in
+`post-bash.sh` for `cat > page.html <<EOF`) suggests `save_html_note` after a whole HTML page is written outside a git
+repository, once per file and session. A page written by a script is not noticed. Real situation: a session built a page
+of texts with Copy buttons as a file on the owner's Mac and gave a path; the rule and the skill only spoke of explaining
+something visual. That page was written by a Python script, so the new hook would have missed it: the rule and the skill
+are what cover that case. The effect on fresh sessions is not measured. Core rules changed: no.
+
 ## Agents find or create the folder, then file the note; the delete option is explained (2026-12-19, MIP-3359; `genos` 0.8.28, not published)
 
 The `core` address now lists `list_note_folders` (find a folder by name or path), `manage_note_folder` (create, rename,
