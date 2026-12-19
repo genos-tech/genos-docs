@@ -48,8 +48,9 @@ A channel's `status` decides what the weekly step writes:
 
 ## x-en, x-ja: X (English and Japanese)
 - **Audience:** Claude Code and MCP builders.
+- **Account:** [@genosaidev](https://x.com/genosaidev), the Genos brand account (created 2026-12-19). Ken posts by hand as this account; no agent holds the login. If an agent ever posts for it, X's rules on automated accounts are read first (not read yet).
 - **Rules:** x.com is not readable by our tools; the platform's general spam rules apply, nothing channel-specific was read. Never reply to strangers with a link; never mention an account to get attention.
-- **Format:** a short post with the clip (muted autoplay works) and one link; a thread of at most four posts; the Japanese post is its own text, not a translation.
+- **Format:** a short post with the clip (muted autoplay works) and one link; a thread of at most four posts; the Japanese post is its own text, not a translation. Paste-ready layout (code block, Post as, Length, Image): `draft-format.md`, "X and LinkedIn: paste-ready posts". Limit 280, counted by `scripts/channels.sh count x`.
 - **Cadence:** at most three posts a week per language.
 - **Landed:** unverified. Do not quote a number.
 - **Status:** `draft` for x-en; `outline` for x-ja only if Ken wants the Japanese post in his own voice (default: a Japanese draft marked "Ken edits in his own voice"). X has no machine-text ban we read, so a Japanese draft is allowed.
@@ -57,8 +58,9 @@ A channel's `status` decides what the weekly step writes:
 
 ## linkedin: LinkedIn
 - **Audience:** B2B, team leads.
+- **Account:** the [Genos Company Page](https://www.linkedin.com/company/genosaidev/) (created 2026-12-19), managed from Ken's own profile. Ken posts by hand from the Page's admin view; a post made from his own feed goes out as Ken, not as Genos. No agent holds a login.
 - **Rules:** no official rule read. Vendor blogs say external links cut reach by 30 to 60 percent: unverified, so the draft keeps the link in the first comment as a choice Ken makes, not as a claim.
-- **Format:** a founder post with a native clip; plain words; one idea.
+- **Format:** a founder post with a native clip; plain words; one idea. Paste-ready layout (code block, Post as, Length, Image): `draft-format.md`, "X and LinkedIn: paste-ready posts". Limit 3,000, counted by `scripts/channels.sh count linkedin`.
 - **Cadence:** at most one post a week.
 - **Status:** `draft`.
 - **Genos listed?** not checked.

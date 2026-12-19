@@ -46,7 +46,7 @@ generated_by: cmo-replies (drafts only: Ken posts from his own account)
 - <what could not be read and why: blocked page, comments cut off, login wall, host not on the list>   <- or "none"
 
 ## Ken does
-- Read each reply, edit it, post it himself from his own account, then mark nothing: the next run treats listed comments as handled.
+- Read each reply, edit it, post it himself from his own account (on a thread under the Genos X or LinkedIn account: as that account), then mark nothing: the next run treats listed comments as handled.
 - <each [Ken: ...] placeholder, each flag decision>
 ```
 
