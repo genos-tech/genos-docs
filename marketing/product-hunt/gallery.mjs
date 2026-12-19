@@ -4,7 +4,7 @@ const S="/private/tmp/claude-501/s/381655482917/scratchpad/",O="/Users/kamikenpr
 const G=[
  ["1-headline","Just work with your AI as usual.<br>It keeps the record in <b>Genos</b>.","Chat, tasks and notes for your team. Works with Claude.","shots-en-record",0],
  ["2-next-session","A new session reads<br>what was <b>saved</b>.","Claude answers from a decision note written earlier.","clips-next-session",1270,64],
- ["3-reason","A decision keeps<br>its <b>reason</b>.","Open the note and read why, not only what.","clips-decision-reason",1260,45],
+ ["3-reason","A decision keeps<br>its <b>reason</b>.","Open the note and read why, not only what.","clips-decision-reason",1260,28],
  ["4-two-sessions","Two Claude sessions,<br>one <b>task</b>.","The task shows who was just working on it.","clips-two-agents",1660,500],
  ["5-you-choose","<b>You</b> choose what<br>your AI may do.","Pick the teams it can use. Deleting starts off.","clips-you-choose",1335,97],
 ];
