@@ -26,7 +26,7 @@ One file per channel per week: `$CMO_DRAFTS/channels/<YYYY-MM-DD>/<channel-key>.
 channel: <key>
 week: <YYYY-MM-DD>
 status: draft | hold | outline | plan
-generated_by: cmo-channels (drafts only: Ken posts from his own account)
+generated_by: cmo-channels (drafts only: Ken posts it himself; X and LinkedIn as the Genos accounts)
 ---
 > hold: needs the free-try decision        <- only for hold channels, in the first 12 lines
 > outline only: Ken writes this in his own voice   <- only for outline channels
@@ -35,7 +35,7 @@ generated_by: cmo-channels (drafts only: Ken posts from his own account)
 
 ## Post            (or "## Outline" / "## Plan" / "## Issue")
 Title: ...                                   <- Show HN: must start "Show HN: ", at most 80 characters
-<the text, paste-ready, in Ken's voice>
+<the text, paste-ready, in Ken's voice>      <- X and LinkedIn: see "X and LinkedIn: paste-ready posts" below (text in a code block, then Post as / Length / Image)
 
 ## First comment / replies prepared      <- Show HN, Reddit: the maker comment and answers to the 3 likeliest objections
 ...
@@ -54,12 +54,30 @@ Title: ...                                   <- Show HN: must start "Show HN: ",
 | --- | --- |
 
 ## Ken does
-- Post it himself from <his account>, on <suggested day and time, with the time zone>.
+- Post it himself from <his account; X: @genosaidev, LinkedIn: the Genos Company Page>, on <suggested day and time, with the time zone>.
 - <each placeholder to fill, each decision pending>
 
 ## Not checked
 - <what this draft did not verify>
 ```
+
+## X and LinkedIn: paste-ready posts
+
+Ken posts to X and LinkedIn **by hand, as the Genos accounts** and not from his own: X [@genosaidev](https://x.com/genosaidev), LinkedIn the [Genos Company Page](https://www.linkedin.com/company/genosaidev/) (both created 2026-12-19; no agent holds a login). He copies the text and pastes it, so it must paste cleanly. For `x-en`, `x-ja` and `linkedin` with status `draft`, `## Post` holds the text and three lines, and nothing else:
+
+- **The text is in one fenced code block with no language** (an X thread: one block per post, at most four, in order). No `Title:` line.
+- **Under the block(s), exactly these lines:**
+  - `Post as: @genosaidev` (X) or `Post as: Genos Company Page` (LinkedIn).
+  - `Length: <n> of <limit>`; for a thread the numbers separated by commas (`Length: 210, 180 of 280`). Limits: X 280, LinkedIn 3,000. **Run `scripts/channels.sh count x|linkedin <draft file>`: it prints one `<n> of <limit>` line per code block under `## Post`; copy the numbers into the line, and never count by eye.** The line always ends `of 280` (X) or `of 3000` (LinkedIn). X counts every link as 23 and each Japanese character or emoji as 2 (the twitter-text rules, config v3); LinkedIn counts characters.
+  - `Image: <path under genos-frontend/public/lp/clips/ or a picture>, alt: <alt text>`, or `Image: none`.
+- **Plain text only.** X and LinkedIn print Markdown as typed: no `**`, no `[text](url)`, no `#` heading, no backtick. Line breaks and bare links only.
+- **Every link starts with `https://`**, so the count is exact. The first mention "Genos (genosai.dev)" (voice rule above) may stay bare; X counts it as a link of 23 as well.
+- **First comment or replies** go under `## First comment / replies prepared`, each text in its own fenced block (LinkedIn: whether the link goes in the first comment is Ken's choice, see `channels.md`).
+- **Voice: first person singular, "I"**, as for every channel above.
+- **`## Ken does` names the account** to post as and never says "his own account".
+- `scripts/channels.sh lint` fails a draft that breaks any line of this.
+
+In the cloud weekly run no file survives: the same text goes into the report's draft entry (`body` is the first block's text only, plain; see `note-format.md`).
 
 ## Claims
 

@@ -6,7 +6,8 @@
 #   channels.sh due <key> <date>         exit 0 if the channel's cadence allows a new draft on <date>, else 1 (prints why)
 #   channels.sh dir <date>               print $CMO_DRAFTS/channels/<date> (creating nothing)
 #   channels.sh lint <file>              check one draft file against the rules; exit 1 on a failure
-# Needs: bash (3.2 is enough), awk, grep, date, python3 (date maths; works the same on macOS and Linux). No network, no writes.
+#   channels.sh count x|linkedin [file]  length of a post text as the platform counts it ("187 of 280"); reads stdin without a file
+# Needs: bash (3.2 is enough), awk, grep, date, python3 (date maths and the post length; works the same on macOS and Linux). No network, no writes.
 set -u
 # whole days between two YYYY-MM-DD dates (first minus second); no GNU date -d, so it runs on macOS too
 days_between() { python3 -I -c 'import sys, datetime as d; a, b = [d.date.fromisoformat(x) for x in sys.argv[1:3]]; print((a - b).days)' "$1" "$2"; }
@@ -20,6 +21,7 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
   list) column -t -s "$(printf '\t')" "$tsv" ;;
   dir)  echo "$root/${1:?date YYYY-MM-DD}" ;;
+  count) python3 -I "$here/social_post.py" count "${1:?x or linkedin}" "${2:--}" ;;
   recent)
     win="${1:-28}"
     awk -F'\t' 'NR>1{print $1}' "$tsv" | while read -r k; do
@@ -78,6 +80,14 @@ case "$cmd" in
     grep -E '^- \[ \]' "$f" | grep -Evq 'Ken (reads|checks)|NOT fully kept' && bad "an unchecked rule line that is not 'Ken reads/checks ...' or 'NOT fully kept': write [x] with the quote, or change the draft"
     grep -Eqi 'sk-[A-Za-z0-9]{20}|api[_-]?key *[:=]|@gmail\.com|password *[:=]' "$f" && bad "looks like a secret or private address"
     grep -Eq '^## Claims' "$f" && ! grep -Eq '\| *(src/|genos-|https://)' "$f" && bad "claims table has no evidence column entries"
+    # X and LinkedIn are pasted by hand as the Genos accounts: text in a code block, plain, counted, account named
+    if [ "$status" = "draft" ]; then
+      case "$key" in x-en|x-ja|linkedin)
+        # a crash of the checker must fail the draft, never pass it
+        social_out="$(python3 -I "$here/social_post.py" lint "$key" "$f" 2>&1)" || bad "the X/LinkedIn check could not run: $social_out"
+        [ -z "$social_out" ] || { echo "$social_out"; fail=1; } ;;
+      esac
+    fi
     if [ "$key" = "show-hn" ]; then
       t="$(grep -m1 '^Title: ' "$f" | sed 's/^Title: //')"
       [ -n "$t" ] || bad "no 'Title:' line"

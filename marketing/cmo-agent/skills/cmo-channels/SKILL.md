@@ -5,7 +5,7 @@ description: Weekly community and social post drafts for the CMO agent (Genos's 
 
 # cmo-channels: this week's community and social drafts
 
-You get: one draft file per channel in this week's plan, each obeying that community's quoted rules, ready for Ken to read, edit and post **himself** from his own account. Nothing is posted, submitted, signed up for, sent or replied to.
+You get: one draft file per channel in this week's plan, each obeying that community's quoted rules, ready for Ken to read, edit and post **himself**: from his own account, except X and LinkedIn, which he posts by hand as the Genos accounts from paste-ready text (`references/draft-format.md`). Nothing is posted, submitted, signed up for, sent or replied to.
 
 Read next to this file: `references/channels.md` (the channels and their quoted rules), `references/channels.tsv` (status and cadence, machine-readable), `references/product-facts.md` (the only facts a draft may use), `references/draft-format.md` (voice, assets, exact file layout). Helper: `scripts/channels.sh`.
 
@@ -31,7 +31,7 @@ Environment: `CMO_DRAFTS` (outside every repo; default `~/.local/share/genos-cmo
    - `hold` channels (none since 2026-12-18; Ken lifted the free-try hold on MIP-3339): write the full draft with `> hold: needs the free-try decision` in its first lines and never call it ready. Show HN and awesome-claude-code are normal drafts that state the offer exactly as the pricing FAQ does (`product-facts.md`) and say plainly where the barrier is.
    - `outline` channels (Zenn, Qiita, note, and a Japanese X post): an outline for Ken, no pasteable prose. Never write Japanese article text.
    - `plan` channels: a short plan file (day, assets, checklist), no post text.
-6. **Lint.** `scripts/channels.sh lint <file>` for every file. Fix a FAIL and re-run; a draft that still fails is deleted and reported under "Not checked / failed".
+6. **Lint.** For `x-en`, `x-ja` and `linkedin`, first run `scripts/channels.sh count x|linkedin <draft file>` and copy its numbers (one line per post block) into the `Length:` line. Then `scripts/channels.sh lint <file>` for every file. Fix a FAIL and re-run; a draft that still fails is deleted and reported under "Not checked / failed".
 7. **Return** (the root skill puts it in the weekly note):
    - **Section body:** a table `Channel | Status | File | Hold / Ken must | Cadence next due`, plus "Skipped: <channel>: <why>".
    - **Proposal candidates:** at most one `P-<slug>: <what> | why | evidence` (for example "check the free 30 days of Core is on in production before Show HN: the draft promises it | evidence: the pricing FAQ id first-month"). A decision for Ken names the options and a recommendation.
@@ -39,7 +39,7 @@ Environment: `CMO_DRAFTS` (outside every repo; default `~/.local/share/genos-cmo
    - **Links:** the draft file paths. Nothing is written to Genos or any repo by this skill.
 
 ## Guards (every run)
-- **Drafts only.** No post, submission, sign-up, comment, reply, vote, star, follow, message or email, ever; no scheduling tool; no login. Ken posts from his own accounts. A draft that suggests asking anyone to vote or share is a failure.
+- **Drafts only.** No post, submission, sign-up, comment, reply, vote, star, follow, message or email, ever; no scheduling tool; no login. Ken posts from his own accounts (X and LinkedIn: as the Genos accounts). A draft that suggests asking anyone to vote or share is a failure.
 - **Never break a quoted rule.** If a draft cannot keep a rule, do not write it. When two rules clash and the draft cannot keep both, the draft is held, not softened.
 - **Honest.** The free offer is stated only in the pricing FAQ's words ("for now", 30 days, once per account, no card). Only facts from `product-facts.md` re-checked this run; no invented user, number, quote, customer, price or plan name; no Genos metric of any kind. A feature behind an off switch is "not yet".
 - **Words.** The landing page's forbidden words (`product-facts.md`) and hype words fail the lint.

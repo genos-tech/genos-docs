@@ -108,7 +108,7 @@ Set by the `phase` parameter, else env `CMO_PHASE`, else `launch`. The run never
 - **launch**: Genos as it is now, little traffic. The note leads with the plan: 1 what to post where and in which order, 2 drafts ready for Ken (with their paths or PR links), 3 what Ken posted last week (his comment on the last note, else a read-only search of his public channels), 4 replies waiting for an answer, 5 listings and their state, 6 the few numbers (visitors, sign-ups). Children: `cmo-crosspost`, `cmo-channels`, `cmo-listings`, `cmo-replies` (a missing one shows as "not yet available"), `cmo-articles`, then `cmo-visitors`, `cmo-users`.
 - **grow**: the numbers lead: visitors, users, market, what changed, then proposals. Children: `cmo-visitors`, `cmo-articles`, `cmo-users`, `cmo-market`.
 
-Both phases are drafts only: Ken posts, submits and replies from his own accounts. It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
+Both phases are drafts only: Ken posts, submits and replies from his own accounts (X and LinkedIn: by hand as the Genos accounts, from paste-ready text). It never publishes, posts, sends or merges, and it stops after the note. The note's shape is `skills/cmo-weekly/references/note-format.md`.
 
 ### How the headless run calls it
 

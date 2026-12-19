@@ -45,9 +45,10 @@ h2{font-size:16px;margin:18px 0 10px;display:flex;align-items:center;gap:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mute);font-weight:600;font-size:12px}
-@media (max-width:600px){table.cards thead{display:none}table.cards tr{display:block;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:6px}table.cards td{display:flex;justify-content:space-between;gap:10px;border:0;padding:4px 6px}table.cards td::before{content:attr(data-h);color:var(--mute);font-size:12px}}
+@media (max-width:600px){table.cards thead{display:none}table.cards tr{display:block;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:6px}table.cards td{display:flex;justify-content:space-between;gap:10px;border:0;padding:4px 6px}table.cards td::before{content:attr(data-h);color:var(--mute);font-size:12px}table.cards td>*{min-width:0;overflow-wrap:anywhere}table.cards td:first-child{flex-wrap:wrap}table.cards td>details{flex:1 1 100%}}
 details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);margin-bottom:8px}
 summary{cursor:pointer;font-weight:600}
+details pre{overflow-wrap:anywhere}
 .verdict{font-weight:700}
 .prop{display:grid;gap:6px}
 .prop .t{font-weight:700}
@@ -55,6 +56,9 @@ summary{cursor:pointer;font-weight:600}
 .btns button{font:inherit;font-size:12px;border-radius:8px;border:1px solid var(--line);padding:5px 10px;background:var(--card);color:var(--ink);cursor:pointer}
 .btns button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .hint{font-size:12px;color:var(--mute)}
+.copybtn{font:inherit;font-size:12px;border-radius:8px;border:1px solid var(--line);padding:4px 10px;margin:8px 0 4px;background:var(--card);color:var(--ink);cursor:pointer}
+.copybtn.ok{border-color:var(--ok);color:var(--ok)}
+.copybtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 a{color:var(--info)}
 svg text{fill:var(--mute);font-size:12px}
 .panel{display:none}.panel.active{display:block}
@@ -132,6 +136,14 @@ const M=D.meta||{};
 const $=s=>document.querySelector(s);const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
 const S=x=>x?'<span class="sample" title="invented value">SAMPLE</span>':'';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* The note viewer runs this page in a sandboxed frame (allow-scripts only), where navigator.clipboard is usually refused:
+   copy the old way first (works inside the click), then the clipboard API, then select the text for Ctrl+C. */
+const copyText=(text,btn)=>{const label=btn.dataset.label||(btn.dataset.label=btn.textContent);clearTimeout(btn._t);const done=(msg,ok)=>{btn.textContent=msg;btn.classList.toggle('ok',ok);btn._t=setTimeout(()=>{btn.textContent=label;btn.classList.remove('ok');},1800);};
+const manual=()=>{const pre=btn.parentNode.querySelector('pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const s=window.getSelection();s.removeAllRanges();s.addRange(r);}done('Selected: press Ctrl+C or \u2318C',false);};
+let ok=false;try{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');document.body.removeChild(ta);}catch(e){ok=false;}
+btn.focus();
+if(ok){done('Copied!',true);return;}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>done('Copied!',true),manual);}else manual();};
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
 const lnk=(label,u)=>safeUrl(u)?'<a href="'+esc(safeUrl(u))+'" target="_blank" rel="noopener">'+label+'</a>':label;
 const tip=o=>[o.src?'Source: '+o.src:'',o.range?'Range: '+o.range:''].filter(Boolean).join(' · ');
@@ -178,7 +190,7 @@ function renderPlan(){const box=$('#planCards');box.innerHTML='';(D.plan||[]).fi
 states.forEach(s=>{const b=el('button',null,s==='all'?'All':s==='wait'?'Waiting':s[0].toUpperCase()+s.slice(1));b.setAttribute('aria-pressed',s===cur);
  b.onclick=()=>{cur=s;document.querySelectorAll('#planFilters button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPlan();};$('#planFilters').appendChild(b);});
 renderPlan();
-(D.drafts||[]).forEach(d=>{const tr=el('tr',null,'<td data-h="Draft">'+lnk(esc(d.t),d.url)+S(d.sample)+(d.body?'<details><summary>Text</summary><pre style="white-space:pre-wrap">'+esc(d.body)+'</pre></details>':'')+'</td><td data-h="For">'+esc(d.f)+'</td><td data-h="Needs">'+esc(d.n)+'</td><td data-h="State">'+stateChip(d.s)+'</td>');$('#drafts tbody').appendChild(tr);});
+(D.drafts||[]).forEach(d=>{const tr=el('tr',null,'<td data-h="Draft">'+lnk(esc(d.t),d.url)+S(d.sample)+(d.body?'<details><summary>Text</summary><button type="button" class="copybtn" aria-live="polite">Copy text</button><pre style="white-space:pre-wrap">'+esc(d.body)+'</pre></details>':'')+'</td><td data-h="For">'+esc(d.f)+'</td><td data-h="Needs">'+esc(d.n)+'</td><td data-h="State">'+stateChip(d.s)+'</td>');const cb=tr.querySelector('.copybtn');if(cb)cb.onclick=()=>copyText(d.body,cb);$('#drafts tbody').appendChild(tr);});
 // retro
 (D.exps||[]).forEach(x=>{const col=x.v==='yes'?'var(--ok)':x.v==='no'?'var(--bad)':'var(--warn)';
  $('#exps').appendChild(el('details',null,'<summary>'+esc(x.n)+' · <span class="verdict" style="color:'+col+'">'+esc(x.v)+'</span>'+S(x.sample)+'</summary><div class="hint">Expected: '+esc(x.exp)+'</div><div>Happened: '+esc(x.got)+'</div>'+(tip(x)?'<div class="hint">'+esc(tip(x))+'</div>':'')));});
