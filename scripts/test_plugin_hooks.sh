@@ -62,7 +62,7 @@ assert h["input"] == {"session_id": "${session_id}", "source": "${source}"}, h["
 assert 0 < h["timeout"] <= 5, h
 PY
 fi
-for s in lib.sh session-start.sh post-bash.sh stop.sh; do
+for s in lib.sh session-start.sh post-bash.sh post-write.sh stop.sh; do
     [ -f "$H/$s" ] && bash -n "$H/$s" && ok "syntax $s" || bad "syntax $s"
 done
 
@@ -257,6 +257,64 @@ expect_out "commit on a second line -> suggestion" "this commit" post-bash.sh "$
 expect_out "env prefix gh pr create -> suggestion" "this PR" post-bash.sh "$(bash_in 'GH_TOKEN=x timeout 60 gh pr create --title t')"
 expect_out "gh pr create in a substitution -> suggestion" "this PR" post-bash.sh "$(bash_in 'url=$(gh pr create --fill)')"
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences post-bash" "" post-bash.sh "$(bash_in 'git commit -m x')"
+
+# A page written to disk (MIP-3407): a page for a person speaks, source code and everything else is silent.
+if command -v python3 > /dev/null 2>&1; then
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert [(g["matcher"], g["hooks"][0]["command"].split("/")[-1].strip("\"")) for g in d["hooks"]["PostToolUse"]]==[("Bash","post-bash.sh"),("Write","post-write.sh")]' "$H/hooks.json" > "$T/hj3" 2>&1 && ok "hooks.json: Bash and Write each run their script" || bad "hooks.json: Bash and Write each run their script" "$(cat "$T/hj3")"
+fi
+PAGE='<!DOCTYPE html>\n<html lang=\"en\"><body><button>Copy</button> \"file_path\": \"/x/y.html\"</body></html>'
+put() { mkdir -p "$(dirname "$1")"; printf '%b' "${2:-$PAGE}" > "$1"; } # file [text]
+write_in() { printf '{"session_id":"%s","cwd":"/","tool_name":"Write","tool_input":{"file_path":"%s","content":"%s"},"tool_response":{"type":"create","filePath":"%s"}}' "$1" "$2" "${3:-$PAGE}" "$2"; }
+W="$T/work" # a workspace folder that is not a repository, with a repository inside it
+put "$W/kit/index.html"
+expect_out "write: a page for a person -> save_html_note" '"hookEventName":"PostToolUse","additionalContext":"Genos: if a person will open this page' post-write.sh "$(write_in p1 "$W/kit/index.html")"
+expect_out "write: the same page again in the session is silent" "" post-write.sh "$(write_in p1 "$W/kit/index.html")"
+expect_out "write: the same page by another spelling of its path is silent" "" post-write.sh "$(write_in p1 "$W/kit/../kit/index.html")"
+put "$W/kit/two words.htm"
+expect_out "write: a second page in the session -> suggestion" "save_html_note" post-write.sh "$(write_in p1 "$W/kit/two words.htm")"
+expect_out "write: the first page in another session -> suggestion" "save_html_note" post-write.sh "$(write_in p2 "$W/kit/index.html")"
+out=$(run post-write.sh "$(write_in p3 "$W/kit/index.html")")
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && ok "write: one line" || bad "write: one line" "$out"
+case "$out" in *'"decision"'* | *'"permissionDecision"'*) bad "write never blocks" "$out" ;; *) ok "write never blocks" ;; esac
+if command -v python3 > /dev/null 2>&1; then
+    printf '%s' "$out" | python3 -I -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null && ok "write: valid JSON" || bad "write: valid JSON" "$out"
+fi
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences post-write" "" post-write.sh "$(write_in p4 "$W/kit/index.html")"
+mkdir -p "$W/repo/.git"; put "$W/repo/src/pages/index.html"
+expect_out "write: inside a git repository is silent" "" post-write.sh "$(write_in p5 "$W/repo/src/pages/index.html")"
+put "$W/tree/index.html"; echo 'gitdir: /x' > "$W/tree/.git"
+expect_out "write: inside a git worktree (.git is a file) is silent" "" post-write.sh "$(write_in p5 "$W/tree/index.html")"
+ln -s "$W/repo/src" "$W/link"
+expect_out "write: through a link into a repository is silent" "" post-write.sh "$(write_in p5 "$W/link/pages/index.html")"
+put "$W/kit/part.html" '<li>{{ name }}</li>'
+expect_out "write: a fragment, not a whole page, is silent" "" post-write.sh "$(write_in p5 "$W/kit/part.html" '<li>{{ name }}</li>')"
+put "$W/kit/notes.md"
+expect_out "write: another file type is silent" "" post-write.sh "$(write_in p5 "$W/kit/notes.md")"
+expect_out "write: a file that is not there is silent" "" post-write.sh "$(write_in p5 "$W/kit/nope.html")"
+expect_out "write: no session id is silent (once per session could not be kept)" "" post-write.sh "$(write_in '' "$W/kit/index.html")"
+expect_out "write: empty input is silent" "" post-write.sh ''
+big=$(head -c 250000 /dev/zero | tr '\0' 'x')
+put "$W/kit/big.html"
+expect_out "write: a page over the input cap -> suggestion" "save_html_note" post-write.sh "$(write_in p6 "$W/kit/big.html" "é$big")"
+
+# The same from Bash, only where the command itself names the page it wrote.
+in_bash() { printf '{"session_id":"%s","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" "$2"; }
+DOC="<<'EOF'\\n<!doctype html>\\nEOF"
+expect_out "bash: cat > page.html <<EOF -> suggestion" "save_html_note" post-bash.sh "$(in_bash b1 "mkdir -p $W/kit && cat > $W/kit/index.html $DOC")"
+expect_out "bash: the same page again is silent" "" post-bash.sh "$(in_bash b1 "cat > $W/kit/index.html $DOC")"
+expect_out "write after bash: the same page is silent" "" post-write.sh "$(write_in b1 "$W/kit/index.html")"
+expect_out "bash: quoted path -> suggestion" "save_html_note" post-bash.sh "$(in_bash b2 "cat > \\\"$W/kit/index.html\\\" $DOC")"
+expect_out "bash: cat <<EOF > page.html -> suggestion" "save_html_note" post-bash.sh "$(in_bash b3 "cat <<'EOF' > $W/kit/index.html\\n<html>\\nEOF")"
+put "$HOME/kit.html"
+expect_out "bash: a path from ~ -> suggestion" "save_html_note" post-bash.sh "$(in_bash b4 "cat > ~/kit.html $DOC")"
+expect_out "bash: inside a git repository is silent" "" post-bash.sh "$(in_bash b5 "cat > $W/repo/src/pages/index.html $DOC")"
+GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences a page from bash" "" post-bash.sh "$(in_bash b5 "cat > $W/kit/index.html $DOC")"
+for c in "cat $W/kit/index.html" "curl -s https://example.com > $W/kit/index.html" "python3 make_page.py $W/kit/index.html" \
+    "grep -c x $W/kit/index.html > $W/kit/n.txt" "echo \\\"cat > $W/kit/index.html <<EOF\\\"" "cat > \$D/index.html $DOC"; do
+    expect_out "bash is silent: $(printf '%s' "$c" | sed "s#$W/##g" | cut -c1-50)" "" post-bash.sh "$(in_bash b5 "$c")"
+done
+touch -t 202001010000 "$W/kit/index.html"
+expect_out "bash: a page that is not fresh is silent" "" post-bash.sh "$(in_bash b5 "cat > $W/kit/index.html $DOC")"
 
 # Stop
 printf '%s\n' '{"type":"user","message":{"content":"hello"}}' '{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}' > "$T/quiet.jsonl"

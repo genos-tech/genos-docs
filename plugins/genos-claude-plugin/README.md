@@ -18,10 +18,10 @@ of earlier versions are retired; if you copied them by hand, delete them. Detail
 
 ## Hooks (on by default, suggestions only)
 
-The plugin also ships four small hooks (`hooks/hooks.json`), so Genos gets used without anyone calling a
-skill. Three run on your machine, read no Genos data and never block you or Claude: each script ends with exit 0.
+The plugin also ships five small hooks (`hooks/hooks.json`), so Genos gets used without anyone calling a
+skill. Four run on your machine, read no Genos data and never block you or Claude: each script ends with exit 0.
 One of them makes one network request a day, to see whether a newer plugin version is published (below); everything
-else is local. The fourth is the one hook that reads Genos, with your own sign-in, and only after `/compact` or `/clear`
+else is local. The fifth is the one hook that reads Genos, with your own sign-in, and only after `/compact` or `/clear`
 (the last row below).
 
 | When | What it does |
@@ -30,12 +30,13 @@ else is local. The fourth is the one hook that reads Genos, with your own sign-i
 | Session start, at most once a day (new version), only for a copy installed from our own marketplace | Reads the latest release of [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin/releases) from `api.github.com` (1.5 second limit, without your `curl` settings). When it is higher than your installed version, shows you one line: "Genos plugin X is available (you have Y). Update: /plugin -> Installed -> genos -> Update now (or turn on auto-update), then run /genos:sync." Offline, blocked or the same version: nothing. No Genos data, account or version of yours is sent; GitHub sees your IP address, as for any web request. It needs `curl`. `GENOS_HOOKS=off` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` turns it off. |
 | Session start, once after an update | Shows you one line: "Genos plugin updated from X to Y. New: /genos:…" (the skills that were not there before). Local only. |
 | After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). It reads the command only, never its output, so a command that merely mentions them is silent, as is every other command. |
+| After a page is written to disk (`PostToolUse`, `Write`; and `cat > page.html <<EOF` in `Bash`) | When the file is a whole HTML page (`.html`, `.htm`) outside a git repository, adds one line: if a person will open the page, save it with `save_html_note` and give the Genos link, not the file path. Once per file and session. Silent for a page inside a git repository (that is source code), for a fragment and for any other file. It looks at the file on your machine only. A page written by a script (Python, Node), by `curl` or to a path in a variable is not noticed. |
 | When Claude finishes a turn (`Stop`) | If the session, its subagents included, made commits or PRs, or changed something in Genos (reading it does not count), shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
 | After `/compact` or `/clear` (`SessionStart`, an MCP tool hook) | Asks Genos, through this plugin's own Genos connection and your own sign-in, for **your tasks in progress** (status WIP, assigned to you, in projects you belong to): up to eight, each with its id, title, link and the newest comment cut to one line, under about 1,000 tokens. Claude gets it as context, so after a long chat is compacted it works from the true statuses instead of an old summary. **Sent to Genos:** the session id and the word `compact` or `clear`, nothing you typed and nothing from your files. It changes nothing in Genos, does not move your `/genos:catchup` window, and uses no AI credits. It says "your tasks in progress" because Genos cannot know which tasks this chat worked on. Not signed in, Genos down or slow (it gives up after 4 seconds): the hook is skipped and the chat goes on as usual. It does not run when a session starts, only after those two. |
 
 **Turn them off**
 
-- The three local hooks: set `GENOS_HOOKS=off`, in your shell or in the `env` block of `~/.claude/settings.json`
+- The four local hooks: set `GENOS_HOOKS=off`, in your shell or in the `env` block of `~/.claude/settings.json`
   (`{"env": {"GENOS_HOOKS": "off"}}`).
 - **`GENOS_HOOKS=off` does not stop the after-`/compact` read**: Claude Code starts that kind of hook itself, and a
   plugin cannot give it an off switch. To stop it, set `"disableAllHooks": true` in your Claude Code settings (this
