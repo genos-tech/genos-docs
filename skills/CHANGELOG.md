@@ -8,7 +8,8 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 Rules template v16: the "Anything visual" line now also covers any page a person opens or works from (a checklist, texts
 to copy, a form, a report), and says never to hand over a local file path instead, unless the person asks for a file or
-the page is part of a code project. `html-page` names the same cases. A new hook (`post-write.sh`, and a branch in
+the page is part of a code project. `html-page` names the same cases. Both name the viewer's limits, tried in Chrome with
+the viewer's sandbox: the clipboard API is refused and storage throws, `document.execCommand('copy')` works. A new hook (`post-write.sh`, and a branch in
 `post-bash.sh` for `cat > page.html <<EOF`) suggests `save_html_note` after a whole HTML page is written outside a git
 repository, once per file and session. A page written by a script is not noticed. Real situation: a session built a page
 of texts with Copy buttons as a file on the owner's Mac and gave a path; the rule and the skill only spoke of explaining
