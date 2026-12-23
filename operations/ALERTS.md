@@ -14,6 +14,7 @@ alert go dead.
 | `10+ server errors in 60 s` | [Server errors](#server-errors) |
 | `OpenSearch … certificate expires in …`, `… no longer verifies` | [Certificate expiring](#certificate-expiring) |
 | `OpenSearch disk is N% full`, `OpenSearch heap has been over N%`, `OpenSearch index holds N documents` | [OpenSearch capacity](#opensearch-capacity) |
+| `Huddles have used N% of this month's minutes of all teams` | [Huddle minutes](#huddle-minutes) |
 | A failed `uptime` run in genos-frontend | [Uptime](#uptime) |
 
 ---
@@ -547,6 +548,36 @@ time. Each alert resolves by itself once the reading is back under its limit.
 
 If the tick says `Not checked: OpenSearch capacity`, it can't reach the node
 (the reindexer's failures say so too) or the node reported no stats.
+
+---
+
+## Huddle minutes
+
+**`Huddles have used N% of this month's minutes of all teams (used of
+total)`** (MIP-3553). All teams' huddles together have used
+`HUDDLES_WARN_AT_PERCENT` (default 80) of `HUDDLES_TOTAL_MONTHLY_MINUTES`
+(default 5000) for this calendar month (UTC). Minutes are added up per person:
+four people for ten minutes is 40.
+
+- **At the total:** nobody new gets into a huddle, also when their team has
+  minutes left.
+- **At `HUDDLES_END_CALLS_AT_PERCENT` of it** (default 110): the running calls
+  end.
+
+The numbers are settings, listed in
+[genos-api's README](https://github.com/genos-tech/genos-api#readme).
+`reminder-tick` checks the total about once a minute, ends the calls and raises
+this alert, so it needs the same values as `backend-django`.
+
+Choose one:
+
+- **More minutes:** raise `HUDDLES_TOTAL_MONTHLY_MINUTES` on `backend-django`,
+  together with the LiveKit plan.
+- **Leave it:** joins stop at the total and calls end as above. The count starts
+  again on the 1st.
+
+The alert goes out once a month for one value of the total: a new total warns
+again when that share of it is used. It resolves by itself.
 
 ---
 
