@@ -46,9 +46,18 @@ The root already has the contract below ("What every child returns"). In additio
 
 Until a child is built, the root writes its `Not yet available` line and asks nothing of the missing child.
 
-## Phase switch: the threshold (a proposal for Ken, not a decision)
+## Phase switch (the run proposes, Ken decides)
 
-The root never changes the phase. It proposes `P-switch-to-grow` when, in **both** of the last two weeks, weekly visitors are at least **200** (PostHog, the same range kind) and weekly sign-ups at least **10** (cmo-users or production count). Two weeks, so one launch-day spike does not switch it. `scripts/phase.sh check` holds the rule; its defaults are `GROW_MIN_VISITORS=200` and `GROW_MIN_SIGNUPS=10`. The numbers are a starting guess for Ken to change: they are not based on any measured baseline yet. When Ken accepts the proposal he sets `CMO_PHASE=grow` for the run.
+The root never changes the phase. It proposes `P-switch-to-grow` when any **two** of four signals held in **both** of the last two weeks (two weeks, so one launch-day spike does not switch it). `scripts/phase.sh check` holds the rule. The four thresholds are **not** written here: read them from the strategy note (`strategy_note`, "What success is") on every run, so there is one copy.
+
+| Signal | Arguments | Where the number comes from |
+|---|---|---|
+| Public visitors a week | `visitors` `prev_visitors` `min_visitors` | cmo-visitors (PostHog: too low, cookie consent only) |
+| Sign-ups a week from people we don't know | `signups` `prev_signups` `min_signups`, plus `signups_from` | a production count of strangers where the run has one (`signups_from=production`); else cmo-users (PostHog: too low, and not checked for people we know) |
+| Search clicks a week | `clicks` `prev_clicks` `min_clicks` | cmo-visitors (Search Console; not connected means not available) |
+| Paying workspaces outside our network | `paying` `prev_paying` `min_paying` | a production count; the cloud run has none, so not available |
+
+Example: `scripts/phase.sh check min_visitors=<from the note> visitors=<n> prev_visitors=<n> ...`. A number that is not available counts as not met and is named in the output. When Ken accepts the proposal he sets `CMO_PHASE=grow` for the run.
 
 ## What every child returns (its contract)
 
