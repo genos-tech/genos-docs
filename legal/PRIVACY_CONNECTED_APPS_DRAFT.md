@@ -114,7 +114,9 @@ with it:
 > **How others see what the app did.** What an app creates or changes appears under your
 > name, as your own change. On a task's history and its comments it is marked "via MCP", so
 > people can tell it came through a connected app. Only you see which app it was; other
-> people see only the mark.
+> people see only the mark. The one exception: for 30 minutes after your app changes a task,
+> teammates who can open the task see which kind of app it was, that it was yours and how long
+> ago. [Changed 2026-12-23 to match the product (MIP-3466): counsel to review.]
 >
 > **What your team's managers see.** The owner and the editors of a team can see which
 > connected apps can work in that team: who connected each one (name), the app's name, what
@@ -188,8 +190,9 @@ with it:
 > called, the ids of the items it touched, whether the call succeeded or was refused, when, and
 > which app made it. It never keeps what the app sent or received: no arguments, no search text
 > and no results. Only you can see your records; a team owner sees only counts per member per
-> app. Records are kept for 90 days and then deleted, are included if you export your data, and
-> are deleted if you delete your account. [Proposed wording, **not approved**: Ken and counsel
+> app. When your AI app changes a task, teammates who can open the task see for 30 minutes that
+> it was yours. What it only read stays private. Records are kept for 90 days and then deleted,
+> are included if you export your data, and are deleted if you delete your account. [Proposed wording, **not approved**: Ken and counsel
 > to decide (decision D2 of MIP-1998). The log is designed but not built or switched on; this
 > text must be approved and live before it is switched on. The same sentence is drafted on the
 > live page (genos-frontend, a draft PR) in English and Japanese; the Japanese needs a native
