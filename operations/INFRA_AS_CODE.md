@@ -206,7 +206,8 @@ A price amount never changes: a new amount is a new price.
 genos-platform pull requests that touch `.railway/` or `infra/stripe/` are
 planned. Every day at 07:40 Japan time a Claude cloud scheduled task also runs
 the `railway-plan` and `stripe-plan` workflows on `main`, and files a task if a
-result is not `clean`. To run them yourself:
+result is not `clean`. A genos-api pull request is not planned: the daily run
+checks its crons after the merge. To run them yourself:
 
 ```bash
 gh workflow run railway-plan.yml -R genos-tech/genos-platform --ref main
@@ -222,6 +223,9 @@ Read the `RESULT` lines in the log: a green pull request check does not mean
 
 - **Variable values and secrets**: kept in Railway, so none is in git.
 - **Removing a custom domain**: the Railway CLI does not compare domains.
+- **The address Railway gave `backend-collab`** (`*.up.railway.app`): other
+  services refer to it, but no file declares it. If the service is ever
+  recreated, check its address by hand.
 - **Applying the databases, and the data in them**: a file that owns a database
   can delete it by leaving it out. For the data see [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md).
 - **Some Stripe settings** (the provider cannot or does not manage them), and
