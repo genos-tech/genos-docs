@@ -284,8 +284,10 @@ for counsel to edit; each row says what the company receives.
 >   directly. Deleting your account does not delete your customer record at Stripe.
 > - **Resend**: email (verification, password reset, invitations, notifications, digests).
 >   The address, subject and body are sent; notification emails can include excerpts.
-> - **PostHog**: product analytics (user ID, team ID, role, page paths, demo events), on by
->   default, and you can stop it for that browser in Settings.
+> - **PostHog**: product analytics, only if you accept it (user ID, team ID, role, page
+>   paths, demo events, and in the app that you created a task or note, sent a message, asked
+>   Genos, answered an AI agent's question or connected an AI app, never titles or text). You
+>   can stop it for that browser in Settings.
 > - **GIPHY**: the GIF picker. Your search term is sent; your browser loads the GIFs from
 >   GIPHY directly.
 > - **Google (sign-in, calendar)** and **GitHub (sign-in, repositories)**: only if you use
