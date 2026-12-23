@@ -203,14 +203,20 @@ A price amount never changes: a new amount is a new price.
 
 ## What checks by itself
 
-genos-platform pull requests that touch `.railway/` are planned, and every day at
-07:40 Japan time a Claude cloud scheduled task runs the `railway-plan` workflow
-and files a task if a result is not `clean`. **Stripe is not in the daily
-check.** Its pull request plan
-([genos-platform #163](https://github.com/genos-tech/genos-platform/pull/163)) is
-merged but **not set up**: it has no keys or Google login yet (MIP-3456, waits
-for Ken), so it checks nothing. Plan by hand.
-[Setup](https://github.com/genos-tech/genos-platform/blob/main/tools/stripe-plan-guard/README.md).
+genos-platform pull requests that touch `.railway/` or `infra/stripe/` are
+planned. Every day at 07:40 Japan time a Claude cloud scheduled task also runs
+the `railway-plan` and `stripe-plan` workflows on `main`, and files a task if a
+result is not `clean`. To run them yourself:
+
+```bash
+gh workflow run railway-plan.yml -R genos-tech/genos-platform --ref main
+gh workflow run stripe-plan.yml -R genos-tech/genos-platform --ref main
+```
+
+Read the `RESULT` lines in the log: a green pull request check does not mean
+"no drift". Setup and what each result means:
+[Railway](https://github.com/genos-tech/genos-platform/blob/main/tools/railway-plan-guard/README.md),
+[Stripe](https://github.com/genos-tech/genos-platform/blob/main/tools/stripe-plan-guard/README.md).
 
 ## Not in code, and why
 
