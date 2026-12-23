@@ -170,18 +170,16 @@ out is [not checked at all](https://github.com/genos-tech/genos-platform/blob/ma
 
 A price amount never changes: a new amount is a new price.
 
-1. In `envs/test/values.tf` add an entry under a new key, **with `id = null`
-   written out** (without it the plan fails with `Unsupported attribute`;
-   MIP-3467):
+1. In `envs/test/values.tf` add an entry under a new key, without an `id`:
 
    ```hcl
-   pro_jpy_next = { id = null, product = "pro", currency = "jpy", unit_amount = 2600, interval = "month" }
+   pro_jpy_next = { product = "pro", currency = "jpy", unit_amount = 2600, interval = "month" }
    ```
 
 2. Plan: `1 to add, 0 to change, 0 to destroy`. Ken's go, apply.
 3. Read the id with
    `terraform state show 'module.billing.stripe_price.this["pro_jpy_next"]'`,
-   write it over `null`, plan (`No changes`), commit.
+   add it to the entry as `id`, plan (`No changes`), commit.
 4. Repeat in `envs/live`.
 5. Switch the app to it: [Repricing and grandfathering](SUBSCRIPTION_TIERS.md#82-repricing--grandfathering-how-the-priceplan-map-works).
    The portal's plan list is `portal.plans` in `values.tf`, so change it there
