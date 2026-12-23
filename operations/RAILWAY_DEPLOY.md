@@ -932,6 +932,43 @@ railway ssh --service backend-django "python manage.py mark_internal_account <us
 The run writes a `SecurityEvent` (`operator.internal_mark_changed`) and raises no
 unlisted-command alert. The account sees that row in its own security log.
 
+#### 4.6.9 The lowest supported app version (MIP-3562)
+
+The Genos apps ask `GET /api/v2/app/versions/` (no sign-in) for the lowest version that still works,
+and show **Update Genos** when they are older. One variable per app on `backend-django`, all empty
+by default, which limits nobody.
+
+| Variable                  | App     | Reads the list                                                                  |
+| ------------------------- | ------- | ------------------------------------------------------------------------------- |
+| `MIN_APP_VERSION_DESKTOP` | Desktop | Yes: at start, every 6 hours, and from the button on its Update Genos screen    |
+| `MIN_APP_VERSION_IPHONE`  | iPhone  | Not yet (MIP-3485): setting it changes nothing until a build that asks is out   |
+| `MIN_APP_VERSION_ANDROID` | Android | Not yet (MIP-3485)                                                              |
+
+**Before raising one, check that the newer version can really be downloaded** by the people who
+have the old one: released, at the place they get it from, and installable (for a phone app, live
+in the store, not in review). An app below the limit cannot be used until it is updated.
+
+1. Download the newer version the way a user would, and read its version number.
+2. In the Railway dashboard, set the variable on `backend-django` to that number or an older one:
+   `major.minor.patch`, 1 to 4 digits each, such as `0.2.0`. An app **below** it has to update; the
+   same version or a newer one carries on. Railway redeploys the service.
+3. Check the answer:
+
+   ```bash
+   curl -s https://api.genosai.dev/api/v2/app/versions/
+   # {"desktop":{"minimum":"0.2.0"}}      nothing set: {}
+   ```
+
+An app with no limit is missing from the answer. A value in any other form (`v0.2.0`, `0.2`) sets
+no limit, so a typing mistake stops nobody; the service logs one warning per process that names the
+variable (`MIN_APP_VERSION_DESKTOP is not major.minor.patch`). The answer in step 3 is how to tell
+that a value was taken.
+
+**To undo,** empty the variable (or set the earlier number) and let the service redeploy. The answer
+may be cached for a minute. An open desktop app sees the change at its next check: at once from the
+button on the Update Genos screen (after that minute), otherwise within 6 hours or at the next start.
+If a request fails, the app goes on as it was, so an outage never stops one that was working.
+
 ### 4.7 opensearch-reindexer (cron service)
 
 The `backend-django` web service writes to Postgres only — it does not push to OpenSearch synchronously. A separate cron service handles incremental indexing every 10 minutes.
