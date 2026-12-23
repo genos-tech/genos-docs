@@ -148,8 +148,8 @@ deletion of hooks at GitHub), so it needs Ken's go.
    **The deletion does not repair itself.** Whether a team is covered is decided per delivery, but
    deleting the hook is permanent: if the installation is later suspended or unlinked, the registrar
    joins another team the App does not serve, or the App is switched off, a team that relied on the
-   App stops receiving events until the hook is back (`--restore --apply`; a task save does not
-   recreate it, because the row stays). So run step 3 only when the installation is settled, and
+   App stops receiving events until the hook is back (a PR link save or **Register** by a
+   repository admin adds it again; `--restore --apply` does it for all). So run step 3 only when the installation is settled, and
    check `migrate_github_hooks_to_app` again (it says `partly_covered` or `not_covered` for a
    changed situation) before relying on it.
 4. **Check:** repo → Settings → Webhooks no longer lists the Genos hook for the covered repos
