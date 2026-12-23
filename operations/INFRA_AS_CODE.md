@@ -17,12 +17,20 @@ Clone genos-platform and genos-api side by side; work on an up-to-date `main`
 (`git pull`), or your branch when you are changing something.
 
 - Railway: `npm install -g @railway/cli@5.91.2` (an older CLI cannot read
-  `data.ts`), then `railway login` and `railway link` (project `genos`,
-  environment `production`). Login and link were not tried for this page.
-- Stripe: Terraform 1.11 or later, and `gcloud` signed in to an account that can
-  use the state bucket.
+  `data.ts`; `railway --version` tells you), then `railway login`, and
+  `railway link` (project `genos`, environment `production`) once **in the folder
+  that holds both clones**: without a link every plan says `failed`. Login and
+  link were not tried for this page.
+- Stripe: Terraform 1.11 or later, `gcloud` signed in to an account that can use
+  the state bucket, and a **test** key: `STRIPE_SECRET_KEY` in
+  `genos-platform/docker/.env` (the local stack's file, not in git, so a fresh
+  clone has none). Without that file, make a restricted read-only key in the
+  [Stripe dashboard, test mode](https://dashboard.stripe.com/test/apikeys), with
+  the same read rights as [the live key](https://github.com/genos-tech/genos-platform/blob/main/infra/stripe/README.md#the-live-key).
 
 ## Plan Railway
+
+Start in the folder that holds both clones.
 
 ```bash
 cd genos-platform
@@ -39,6 +47,7 @@ RESULT genos-platform-data: clean
 RESULT genos-api: clean
 ```
 
+`failed` means that plan did not run: check the link and the CLI version.
 `changes` or `destructive` lists what differs ([what each means](https://github.com/genos-tech/genos-platform/blob/main/tools/railway-plan-guard/README.md)).
 For the full plan of one file, run `railway config plan` in that repo's root
 (add `--file .railway/data.ts` for the databases). Good:
@@ -73,9 +82,9 @@ Never apply `data.ts`, never apply a trimmed copy of a file, and do not use
 ## Plan Stripe (test mode)
 
 ```bash
-cd genos-platform/infra/stripe/envs/test
+cd infra/stripe/envs/test   # from the genos-platform folder, where Plan Railway leaves you
 export STRIPE_API_KEY="$(grep '^STRIPE_SECRET_KEY=' ../../../../docker/.env | cut -d= -f2- | tr -d '"\r')"
-case "$STRIPE_API_KEY" in sk_test_*) echo "test key";; *) unset STRIPE_API_KEY; echo "STOP: not a test key";; esac
+case "$STRIPE_API_KEY" in sk_test_*|rk_test_*) echo "test key";; *) unset STRIPE_API_KEY; echo "STOP: not a test key";; esac
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
 terraform init -backend-config=backend.gcs.tfbackend
 terraform plan
@@ -83,12 +92,14 @@ terraform plan
 
 Good output ends with `No changes. Your infrastructure matches the
 configuration.` Never print the key. The Google token lasts about an hour.
+Without `docker/.env`, run `read -rs STRIPE_API_KEY && export STRIPE_API_KEY` on
+its own line, paste the test key, and leave out the `export STRIPE_API_KEY=` line.
 
 **Live** (`envs/live`): the same, but the key does not come from `docker/.env`.
 Ken provides a
 [restricted, read-only key](https://github.com/genos-tech/genos-platform/blob/main/infra/stripe/README.md#the-live-key);
-enter it with `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, so it stays out
-of your shell history. With only read access to the state bucket, plan with
+enter it with `read -rs STRIPE_API_KEY && export STRIPE_API_KEY` (run on its own
+line), so it stays out of your shell history. With only read access to the state bucket, plan with
 `terraform plan -lock=false`. A live apply needs a new restricted key that can
 write and write access to the live state bucket, both Ken's steps, taken back
 afterwards.
