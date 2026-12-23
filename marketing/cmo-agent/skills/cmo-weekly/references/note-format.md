@@ -8,9 +8,9 @@ The template holds one placeholder, `{{CMO_REPORT_JSON}}`, inside `<script type=
 
 | JSON key | Page | Filled from | Rule |
 |---|---|---|---|
-| `meta` | header, pill, footer | the run | `date`, `phase` (`launch`/`grow`), `strategy` (e.g. "against the CMO strategy of <date>"), `run` ("by hand", "headless", "dry run", "first run"; always end with "· cloud runtime" or "· local runtime"), `growRule` (the threshold text from `children.md`), `sources` (list of the sources used, one line), `next` (next run date) |
+| `meta` | header, pill, footer | the run | `date`, `phase` (`launch`/`grow`), `strategy` (e.g. "against the CMO strategy of <date>"), `run` ("by hand", "headless", "dry run", "first run"; always end with "· cloud runtime" or "· local runtime"), `growRule` (the switch rule as the strategy note states it), `sources` (list of the sources used, one line), `next` (next run date) |
 | `kpis[]` | Overview tiles with delta and sparkline | cmo-visitors, cmo-users | `{label, val, prev, src, range}`: `src` and `range` are required (shown as the tile tooltip). `val` or `prev` **`null` when unknown or not comparable** (different source or range): the tile then shows "unknown" and no delta. |
-| `gauges[]` | "Road to the grow phase" bars | cmo-visitors, cmo-users, `phase.sh check` | `{label, val, goal, src, range, note}`; `goal` is the threshold written in `children.md`; `val: null` plus a `note` saying why |
+| `gauges[]` | "Road to the grow phase" bars | cmo-visitors, cmo-users, `phase.sh check` | `{label, val, goal, src, range, note}`; one gauge for each of the four signals in `children.md`; `goal` is the threshold quoted from the strategy note; `val: null` plus a `note` saying why |
 | `funnel[]` | Overview funnel | cmo-visitors, cmo-users | `[{k, v}]` top to bottom, `v: null` when unknown |
 | `plan[]` | This week: filterable day cards | cmo-channels, cmo-crosspost, cmo-listings | `{d: "Tue 12-22" or "Any day", ch, w (one line), s: draft/wait/posted/todo, url}`; up to 7; also "Posted last week" items as `s: posted` with the URL and where the fact came from |
 | `drafts[]` | This week: drafts table | cmo-articles (draft PRs), cmo-crosspost, cmo-channels | `{t, f (for), n (needs from Ken), s, url}`; `url` is the draft PR; a path under `$CMO_DRAFTS` is written in `n`, not as `url`. Optional `body`: the full draft text, always set in the cloud runtime (no file survives, no PR exists; `url` is then empty), shown under a "Text" fold in the row, with a "Copy text" button. **X and LinkedIn drafts** (Ken pastes them by hand as the Genos accounts): one entry per platform; `body` is the post text only (the first fenced block of the draft; plain text, no Markdown, links with `https://`); `f` is `X · @genosaidev` or `LinkedIn · Genos Company Page`; `n` starts with `Post as <account>. Length: <n> of <limit>. Image: <path and alt text, or none>.` where `<n>` is the number printed by `cmo-channels/scripts/channels.sh count x\|linkedin <a file holding only the body text>` (or `-` to read it from stdin). See `cmo-channels/references/draft-format.md` |
@@ -126,7 +126,7 @@ Visual first: one short line per item, each starting with a state mark so Ken ca
 
 ## Proposals (at most three)
 1. **P-<slug>: <what>.** Why: ... Evidence: ... Decision for Ken: ...
-<the phase check comes first when `phase.sh check` printed `propose-grow`: **P-switch-to-grow: switch the weekly run to the grow template.** Why: <the rule and the threshold from children.md>. Evidence: <the four numbers with source and range>. Decision for Ken: set `CMO_PHASE=grow` (recommended) or keep launch.>
+<the phase check comes first when `phase.sh check` printed `propose-grow`: **P-switch-to-grow: switch the weekly run to the grow template.** Why: <the switch rule as the strategy note states it>. Evidence: <each signal `phase.sh check` printed, with source and range>. Decision for Ken: set `CMO_PHASE=grow` (recommended) or keep launch.>
 
 ## Draft tasks
 <as in the grow template>

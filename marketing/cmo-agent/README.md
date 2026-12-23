@@ -103,7 +103,7 @@ Once a week the root skill reads last week's "CMO weekly" note in Genos, lists w
 
 ### Phase: launch (default now) or grow
 
-Set by the `phase` parameter, else env `CMO_PHASE`, else `launch`. The run never switches it: it proposes `P-switch-to-grow` with the numbers when two weeks in a row show at least 200 weekly visitors and 10 sign-ups (a starting proposal for Ken, in `skills/cmo-weekly/references/children.md`).
+Set by the `phase` parameter, else env `CMO_PHASE`, else `launch`. The run never switches it: it proposes `P-switch-to-grow` when any two of four signals (visitors, sign-ups from people we don't know, search clicks, paying workspaces) held for two weeks in a row. The thresholds are in the strategy note; the rule is in `skills/cmo-weekly/references/children.md`.
 
 - **launch**: Genos as it is now, little traffic. The note leads with the plan: 1 what to post where and in which order, 2 drafts ready for Ken (with their paths or PR links), 3 what Ken posted last week (his comment on the last note, else a read-only search of his public channels), 4 replies waiting for an answer, 5 listings and their state, 6 the few numbers (visitors, sign-ups). Children: `cmo-crosspost`, `cmo-channels`, `cmo-listings`, `cmo-replies` (a missing one shows as "not yet available"), `cmo-articles`, then `cmo-visitors`, `cmo-users`.
 - **grow**: the numbers lead: visitors, users, market, what changed, then proposals. Children: `cmo-visitors`, `cmo-articles`, `cmo-users`, `cmo-market`.

@@ -4,14 +4,19 @@
 #
 #   phase.sh                      print the phase: $CMO_PHASE or "launch". Stops (exit 1) on any other value.
 #   phase.sh <phase>              same, for an explicit `phase` parameter.
-#   phase.sh check V S [PV PS]    V/S = this week's visitors/sign-ups, PV/PS = the week before.
-#                                 Prints "propose-grow: <why>" or "stay-launch: <why>".
-#                                 A missing or non-numeric argument counts as "unavailable".
+#   phase.sh check name=number...  checks whether to propose "grow". Prints "propose-grow: ..." or
+#                                 "stay-launch: ...", naming all four signals.
 #
-# THRESHOLD (a PROPOSAL for Ken, not a decision; he sets it by editing here or by the env below):
-#   propose grow when, in BOTH of the last two weeks,
-#     weekly visitors >= GROW_MIN_VISITORS (default 200) AND weekly sign-ups >= GROW_MIN_SIGNUPS (default 10).
-#   Two weeks in a row, so one spike (a launch-day post) does not switch the phase.
+# RULE: propose grow when any TWO of these four signals held in BOTH of the last two weeks, so one
+# spike (a launch-day post) does not switch the phase.
+#   signal                                     this week   the week before   threshold
+#   public visitors a week                     visitors=   prev_visitors=    min_visitors=
+#   sign-ups a week from people we don't know  signups=    prev_signups=     min_signups=
+#   search clicks a week                       clicks=     prev_clicks=      min_clicks=
+#   paying workspaces outside our network      paying=     prev_paying=      min_paying=
+# The thresholds have no default here: the run reads them from the strategy note, so there is one copy.
+# A value or threshold that is missing or not a number counts as not met and is named in the output.
+# signups_from=production|posthog (default posthog, the count that is too low).
 set -euo pipefail
 fail() { echo "phase: STOP: $*" >&2; exit 1; }
 
@@ -19,16 +24,44 @@ num() { [[ "${1:-}" =~ ^[0-9]+$ ]] && echo "$1" || echo ""; }
 
 if [ "${1:-}" = "check" ]; then
   shift
-  minv="${GROW_MIN_VISITORS:-200}"; mins="${GROW_MIN_SIGNUPS:-10}"
-  v=$(num "${1:-}"); s=$(num "${2:-}"); pv=$(num "${3:-}"); ps=$(num "${4:-}")
-  if [ -z "$v" ] || [ -z "$s" ] || [ -z "$pv" ] || [ -z "$ps" ]; then
-    echo "stay-launch: not enough numbers to judge (need visitors and sign-ups for this week and the week before; unavailable: $( [ -z "$v" ] && echo -n 'visitors ' ; [ -z "$s" ] && echo -n 'sign-ups ' ; [ -z "$pv" ] && echo -n 'previous-visitors ' ; [ -z "$ps" ] && echo -n 'previous-sign-ups' ))"
-    exit 0
-  fi
-  if [ "$v" -ge "$minv" ] && [ "$s" -ge "$mins" ] && [ "$pv" -ge "$minv" ] && [ "$ps" -ge "$mins" ]; then
-    echo "propose-grow: two weeks in a row at or above $minv visitors and $mins sign-ups (this week $v / $s, week before $pv / $ps)"
-  else
-    echo "stay-launch: below $minv visitors or $mins sign-ups in at least one of the last two weeks (this week $v / $s, week before $pv / $ps)"
+  min_visitors="" min_signups="" min_clicks="" min_paying=""
+  visitors="" signups="" clicks="" paying=""
+  prev_visitors="" prev_signups="" prev_clicks="" prev_paying=""
+  signups_from=posthog
+  for a in "$@"; do
+    case "$a" in
+      min_visitors=*|min_signups=*|min_clicks=*|min_paying=*|visitors=*|signups=*|clicks=*|paying=*|prev_visitors=*|prev_signups=*|prev_clicks=*|prev_paying=*)
+        printf -v "${a%%=*}" '%s' "$(num "${a#*=}")" ;;
+      signups_from=production|signups_from=posthog) signups_from="${a#*=}" ;;
+      *) fail "unknown argument '$a' (check takes name=number, see the top of this script)" ;;
+    esac
+  done
+
+  met=0 detail=""
+  signal() { # name, this week, week before, threshold
+    local state
+    if [ -z "$4" ]; then
+      state="no threshold given, counts as not met"
+    elif [ -z "$2" ] || [ -z "$3" ]; then
+      state="not available, counts as not met"
+    elif [ "$2" -ge "$4" ] && [ "$3" -ge "$4" ]; then
+      state="met ($3 then $2, needs $4)"
+      met=$((met + 1))
+    else
+      state="below ($3 then $2, needs $4)"
+    fi
+    detail="$detail; $1: $state"
+  }
+  signal "visitors" "$visitors" "$prev_visitors" "$min_visitors"
+  signal "sign-ups" "$signups" "$prev_signups" "$min_signups"
+  signal "search clicks" "$clicks" "$prev_clicks" "$min_clicks"
+  signal "paying workspaces" "$paying" "$prev_paying" "$min_paying"
+
+  if [ "$met" -ge 2 ]; then verdict="propose-grow"; else verdict="stay-launch"; fi
+  echo "$verdict: $met of 4 signals held in both of the last two weeks (needs 2)$detail"
+  echo "note: PostHog counts only people who accept cookies, so its visitors are too low"
+  if [ "$signups_from" = "posthog" ]; then
+    echo "note: these sign-ups are PostHog's: too low, and not checked for people we know"
   fi
   exit 0
 fi
