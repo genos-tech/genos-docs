@@ -75,7 +75,7 @@ Never apply `data.ts`, never apply a trimmed copy of a file, and do not use
 ```bash
 cd genos-platform/infra/stripe/envs/test
 export STRIPE_API_KEY="$(grep '^STRIPE_SECRET_KEY=' ../../../../docker/.env | cut -d= -f2- | tr -d '"\r')"
-case "$STRIPE_API_KEY" in sk_test_*) echo "test key";; *) echo "STOP: not a test key";; esac
+case "$STRIPE_API_KEY" in sk_test_*) echo "test key";; *) unset STRIPE_API_KEY; echo "STOP: not a test key";; esac
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
 terraform init -backend-config=backend.gcs.tfbackend
 terraform plan
@@ -84,17 +84,27 @@ terraform plan
 Good output ends with `No changes. Your infrastructure matches the
 configuration.` Never print the key. The Google token lasts about an hour.
 
-**Live** (`envs/live`) is the same commands with a live key. Ken provides it: a
-[restricted, read-only key](https://github.com/genos-tech/genos-platform/blob/main/infra/stripe/README.md#the-live-key)
-is enough to plan. A live apply needs a new restricted key that can write and
-write access to the live state bucket, both Ken's steps, taken back afterwards.
+**Live** (`envs/live`): the same, but the key does not come from `docker/.env`.
+Ken provides a
+[restricted, read-only key](https://github.com/genos-tech/genos-platform/blob/main/infra/stripe/README.md#the-live-key);
+enter it with `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, so it stays out
+of your shell history. With only read access to the state bucket, plan with
+`terraform plan -lock=false`. A live apply needs a new restricted key that can
+write and write access to the live state bucket, both Ken's steps, taken back
+afterwards.
 
 ## Apply Stripe (not tried for this page)
 
-After Ken's go, in the env folder, apply the saved plan Ken saw, test before live:
+In the env folder, test before live. Save the plan and show Ken its output:
 
 ```bash
 terraform plan -out=change.tfplan
+```
+
+**Stop here and wait for Ken's yes.** Applying a saved plan asks no question.
+Without a yes, delete `change.tfplan`. With it:
+
+```bash
 terraform apply change.tfplan
 rm change.tfplan            # plan files hold values; git ignores *.tfplan
 terraform plan              # No changes
@@ -113,8 +123,12 @@ an approved apply.
 | Value of a `preserve()` variable | nothing | nothing: the file keeps the live value |
 | New variable | do not count on the plan; `apply` can delete it | the same day add `NAME: preserve(),` to that service (never the value) |
 | Volume backup schedule | a `backupSchedules` line | copy it onto the volume's mount line |
-| Custom domain added or removed | **nothing** | edit the `domains:` line yourself. To remove one, remove it in the dashboard; a line alone removes nothing |
+| Custom domain added | **nothing** | add it to the `domains:` line |
+| Custom domain removed, still in the file | the plan **fails**: `Custom-domain registration is not supported` (read in the CLI's source, not tried) | take it off the `domains:` line |
 | Database setting | `genos-platform-data: changes`, [for some settings only](https://github.com/genos-tech/genos-platform/blob/main/.railway/README.md#datats-postgres-redis-and-opensearch-plan-only-mip-3451) | copy it into `data.ts`; never apply |
+
+Deleting a `domains:` line removes nothing in Railway: remove the domain in the
+dashboard first.
 
 A new variable on a web service may also need an entry in
 `tools/railway-env-allowlist`, and a new secret in
