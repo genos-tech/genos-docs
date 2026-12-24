@@ -48,6 +48,7 @@ fails auth between services, not at boot.
 | `GEMINI_SA_BASE64` | The Vertex service-account JSON (option B), decoded to `GEMINI_SERVICE_ACCOUNT_FILE` at boot. It's a long-lived private key: rotate it by creating a new key on the service account, then deleting the old one | Ken | 2026-11-29 (`rotate`) | Nothing, if the old key is deleted after the deploy |
 | `CLAUDE_API_KEY` | Optional alternate LLM provider | Ken | 2026-11-29 (`rotate`) | As above |
 | `COHERE_API_KEY` | Reranking | Ken | Not set (2026-11-29) | As above |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | Huddles (MIP-3530): signs the token that lets a member into one call, the api's calls to LiveKit, and verifies LiveKit's webhooks. On `backend-django`; `reminder-tick` reads them as references. **Not set yet:** huddles are off. These two and `LIVEKIT_URL` (the address, not a secret) must all be set when `HUDDLES_ENABLED` is on, or the api does not start | Operator | n/a (not set: huddles are off) | Make a second key in LiveKit, set both variables, point LiveKit's webhook signing at the new key, redeploy `backend-django`, then delete the old key. Events signed with the other key are refused until both sides match |
 | `TAVILY_API_KEY` | Agent web search | Ken | 2026-11-29 (`rotate`) | As above |
 | `GIPHY_API_KEY` | GIF picker | Ken | 2026-11-29 (`rotate`) | As above |
 | `RESEND_API_KEY` | Outbound email, including the alerts `ops-alert-tick` sends Ken (MIP-772). Set it there too | Ken | 2026-11-29 (`rotate`) | As above. While `ops-alert-tick` has a revoked key, alerts wait unsent and the `uptime` workflow fails with `unsent for over 15 minutes` |
@@ -109,6 +110,7 @@ name.
 | `VITE_POSTHOG_KEY` | PostHog project key. Public by design: it can only send events. |
 | `VITE_TURNSTILE_SITE_KEY` | Turnstile site key. Public by design. Set on `frontend` since 2026-11-29 (MIP-2294) |
 | `VITE_VAPID_PUBLIC_KEY` | Public half of the VAPID pair above |
+| `VITE_LIVEKIT_URL` | The LiveKit address the web app may connect to (huddles). Public. Set on `frontend` at switch-on |
 
 ## Outside Railway
 
