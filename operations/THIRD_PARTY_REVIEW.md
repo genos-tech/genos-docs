@@ -50,6 +50,7 @@ Related: [`THREAT_MODEL.md`](THREAT_MODEL.md) §6,
 | Cloudflare | DNS and registration; proxy for the web app and API (all their traffic, since 2026-12-11); Turnstile on the password forms (browser signals, including the IP address) | Yes | Turnstile switched on 2026-11-29 |
 | Google Cloud Storage | AI cost dashboards | Probably not | GCP paused; see §3.12 |
 | WarpStream | Nothing now | **No** | Old keys revoked 2026-11-29; account clean-up tracked in Genos |
+| LiveKit | Huddle voice, camera and shared screen; IP address; random ids | Yes (feature) | **Switched off** (`HUDDLES_ENABLED`): nothing is sent yet (§3.16) |
 | Customers' webhook URLs | Chat and task payloads, by their choice | By design | Not a vendor |
 
 ---
@@ -332,6 +333,33 @@ chat, task and other event payloads, signed per endpoint
 addresses before every request (`origin/services/outbound_url.py`,
 `webhook_delivery.py`). Genos is not responsible for the destination, but it
 should be named in the privacy notes as a customer-directed transfer.
+
+### 3.16 LiveKit (huddles)
+
+Checked in the code on `main`, 2026-12-24. **Switched off** (`HUDDLES_ENABLED`):
+every huddle route answers 404 and nothing calls LiveKit.
+
+- **Receives from the browser** (`genos-frontend/src/features/huddle/huddleRoom.ts`,
+  the only user of `livekit-client`): the microphone, and the camera and shared
+  screen when turned on (a shared screen without its sound). The connection
+  also carries the IP address and the client library's technical details
+  (browser, operating system, device model). No track names, metadata or data
+  messages are set.
+- **Receives from the API** (`origin/services/livekit.py`): the room name
+  `huddle-<random id>`, the room's limits, and in the join token a random id per
+  participant and call. No name, email address, chat name or user id. The token
+  allows microphone, camera and screen only, and no data messages.
+- **Sends back:** signed events (room and participant ids) to
+  `api/v3/huddles/webhook/`.
+- **Not done:** no recording, egress or transcription is called. The media is
+  encrypted in transit and LiveKit's servers can decrypt it to relay it (not end
+  to end).
+- **Kept by Genos:** who was in which huddle and when
+  ([`DATA_MAP.md`](DATA_MAP.md)).
+- **Needed:** yes, while huddles ship. **DPA / security page:** see
+  [`SUBPROCESSORS.md`](SUBPROCESSORS.md).
+- **At switch-on:** the privacy page row and the retention variable go live with
+  it (MIP-3535).
 
 ---
 
