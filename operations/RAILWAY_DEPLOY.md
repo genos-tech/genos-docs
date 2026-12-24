@@ -2332,6 +2332,31 @@ task(s).` (`would add` / `would move` with `--dry-run`). A second real run print
 
 ---
 
+### 4.24 backend-django — huddles (calls in a chat)
+
+Off until `HUDDLES_ENABLED`. The names are declared in genos-platform
+`.railway/railway.ts`; the values are set by hand. The full list and what each one
+does is in the genos-api README.
+
+| Variable | Service | What |
+| --- | --- | --- |
+| `HUDDLES_ONLY_TEAMS` | `backend-django` | A pilot (MIP-3703): team ids (UUIDs), comma separated. Set, only those teams have huddles, and only their members and owners; everyone else is answered as if huddles were off. Empty or unset: **every team**. Any other value refuses the start, so the old deployment keeps serving |
+| `HUDDLES_ENABLED`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | `backend-django`; `reminder-tick` refers to them | All four or none: with the switch on and one missing, no Django process starts. `LIVEKIT_URL` is the `wss://` address |
+| `HUDDLES_*_MINUTES*`, `HUDDLES_WARN_AT_PERCENT`, `HUDDLES_END_CALLS_AT_PERCENT`, `HUDDLES_MAX_CALL_HOURS` | `backend-django`; `reminder-tick` refers to them | The limits. Empty is the default |
+| `VITE_LIVEKIT_URL` | `frontend` | The same address as `LIVEKIT_URL`. Read at **build** time, for the page's Content-Security-Policy: rebuild the web app after setting it |
+
+In LiveKit, set the webhook address to
+`https://api.genosai.dev/api/v3/huddles/webhook/`, signed with the same API key.
+
+**Switching on for a pilot.** Set `HUDDLES_ONLY_TEAMS` first, or in the same change
+as `HUDDLES_ENABLED`, and only on a deployment that has the setting. Then redeploy
+`reminder-tick` and check that it records a successful run.
+
+**Switching off.** End every call first (everyone leaves, or close the rooms in
+LiveKit and wait a minute or two for them to close in Genos). Only then set
+`HUDDLES_ENABLED=false` on `backend-django` and redeploy it and `reminder-tick`:
+while it is off, LiveKit's events are not read and no call is ended by Genos.
+
 ## 5. Point each service at its Root Directory (one-time, dashboard)
 
 `railway open` → each service → **Settings → Source**:
