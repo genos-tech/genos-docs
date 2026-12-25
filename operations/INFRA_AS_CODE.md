@@ -203,8 +203,9 @@ A price amount never changes: a new amount is a new price.
 
 ## What checks by itself
 
-genos-platform pull requests that touch `.railway/` or `infra/stripe/` are
-planned. Every day at 07:40 Japan time a Claude cloud scheduled task also runs
+genos-platform pull requests that touch `infra/stripe/` are planned; those that
+touch `.railway/` are not (the token is for `main` only), so plan them on your
+machine. Every day at 07:40 Japan time a Claude cloud scheduled task also runs
 the `railway-plan` and `stripe-plan` workflows on `main`, and files a task if a
 result is not `clean`. A genos-api pull request is not planned: the daily run
 checks its crons after the merge. To run them yourself:
