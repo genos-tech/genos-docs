@@ -1,5 +1,11 @@
 # GitHub Sync — Current State
 
+> **Events come through the GitHub App only since 2026-12-25.** What this page says about per-repo
+> webhooks (sections 2 to 4 and the limitations: registering, adopting and re-keying a hook, its
+> receiver at `/api/v2/github/webhook/`, `GITHUB_WEBHOOK_SECRET`) describes code that was removed.
+> The App's receiver is `/api/v2/github/app/webhook/`; a repo's events reach the teams its
+> installation is linked to. What an event does to a task is unchanged.
+
 Reference for the GitHub integration as it stands. Written to capture the architecture, behavior, caching layers, webhook flows, and known limitations after the run of work covering display IDs (Phase 1), the PR column (Phase 2), PR-comment activity (Phase 3), branch auto-linking, persistence after branch deletion, auto-close-on-merge, and cache invalidation.
 
 If you change behavior on either side of this contract, update this doc.

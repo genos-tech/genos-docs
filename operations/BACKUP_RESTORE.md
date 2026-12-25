@@ -389,8 +389,10 @@ the open connections and fails every reconnect after it, until each service
 has the new value. That's a partial outage, not zero downtime.
 
 Each service reads the password through a reference variable
-(`${{Postgres.DATABASE_URL}}`, collab's `${{Postgres.PGPASSWORD}}`,
-`${{Redis.REDIS_URL}}`; [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)).
+(`${{Postgres.DATABASE_URL}}`, `${{Redis.REDIS_URL}}`;
+[`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)). Collab is the exception: it has a login of its
+own, `genos_collab`, and is not touched by a change of the owner's password. A restore into a new
+Postgres has no such login: run `ownLogin.js` there (genos-collab README) before collab starts.
 A new value reaches a service at its next deploy, never at runtime. A
 service set to a pasted copy instead of a reference keeps the old value
 forever. Check every service's variables for a pasted URL before you start.
