@@ -63,6 +63,7 @@ fails auth between services, not at boot.
 | `GITHUB_APP_WEBHOOK_SECRET` | Verifies the GitHub App's webhooks | Ken | 2026-11-29 (`rotate`) | App deliveries for about a minute, until both sides match; redeliver them from the App's Advanced page |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in and calendar connect | Ken | 2026-11-29 (`rotate`) | In-flight sign-ins |
 | `WEBPUSH_VAPID_PRIVATE_KEY` / `WEBPUSH_VAPID_PUBLIC_KEY` | Web Push. The frontend's `VITE_VAPID_PUBLIC_KEY` must be the same pair | Ken | 2026-11-29 (`rotate`) | **Every push subscription.** Browsers must resubscribe, and the frontend has to be rebuilt with the new public key. |
+| `APNS_PRIVATE_KEY` | Push to the iPhone app (MIP-3487): the `.p8` key from the Apple developer account that signs what the api sends to Apple. With `APNS_KEY_ID` and `APNS_TEAM_ID` (not secrets) on `backend-django`; `reminder-tick` and `schedule-tick` read all three as references. **Not set yet:** no push to iPhones until then | Ken | n/a (not set yet) | Nothing: make a second key, set it with its key id, redeploy the three services, then revoke the old one |
 
 **Keys at the vendors, confirmed 2026-12-13 (Ken):** only the current keys are
 active at Anthropic, Tavily, Giphy, Stripe, Resend and OpenAI. There is one
