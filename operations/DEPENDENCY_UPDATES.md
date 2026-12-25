@@ -16,8 +16,9 @@ how fast a finding must be fixed is
 | genos-platform | Monthly | Actions, Docker (7 folders), npm (`.railway/`) | 3 |
 | genos-docs | Monthly | Actions | 1 |
 
-The four private repos are monthly because their CI uses the 2,000 included
-Actions minutes (MIP-2655).
+The four monthly repos are so because their CI used the included Actions minutes of
+private repos when this was set (MIP-2655). genos-sockets and genos-collab are
+still private.
 
 - **Version updates** are patch and minor releases, one grouped PR per
   ecosystem. Major versions of pip, npm and Docker images are not proposed.
