@@ -134,6 +134,28 @@ accounts without a password:
 [access control](../compliance/02-access-control.md)). Nothing is deleted or
 revoked. To go back to logging only, set the variable to `shadow`.
 
+### A signed-in session reads very much
+
+**`Unusual read volume: <n> calls in the last <hour or day>, <n> MB, by a signed-in session
+(user:<id>)`**: one person's own apps (web, desktop, phone) read far more than an ordinary day
+needs. It is counted per person, whatever the browser. It is a call to look, like the alerts below.
+Possible causes: a stolen session, a script, or a very large team opened again and again.
+
+1. Look at the person's last sign-ins and places in the security events.
+2. Ask them. If it was not them, end their sessions (`manage.py operator_cutoff`, or they reset
+   their password), then follow [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.7.
+3. If it was ordinary use, raise the number on backend-django: `SECURITY_SESSION_CALLS_PER_HOUR`,
+   `SECURITY_SESSION_CALLS_PER_DAY`, `SECURITY_SESSION_MB_PER_HOUR` or
+   `SECURITY_SESSION_MB_PER_DAY` (0 turns one off). The `security.session_volume` log lines show how
+   high ordinary hours go.
+
+### A daily total is used up
+
+**`Demo sign-ins: the total of <n> a day is used up`** or **`Contact form mails: ...`**: all callers
+together reached the day's total, and new ones are asked to try again later. If it is a script,
+leave it: the total did its work. If it is real interest (a launch day), raise
+`DEMO_SIGNINS_PER_DAY` or `CONTACT_MAILS_PER_DAY` on backend-django (0 turns one off).
+
 ### Unusual read volume
 
 **`Unusual read volume (<caller>)`**: one API key, connected app
