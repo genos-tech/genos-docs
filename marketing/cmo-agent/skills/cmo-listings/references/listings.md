@@ -10,7 +10,7 @@ States: `not submitted` · `on hold` (decision or prerequisite) · `submitted by
 |---|---|---|---|---|---|---|
 | 1 | `mcp-registry` | Official MCP Registry | yes | none (done) | listed ([registry entry](https://registry.modelcontextprotocol.io/v0.1/servers?search=dev.genosai/genos), `dev.genosai/genos`, status active) | 2026-12-18 |
 | 2 | `glama` | Glama connector directory | no (done: copied from the registry, claimed by Ken, test connection green) | none (done) | listed ([Glama page](https://glama.ai/mcp/connectors/dev.genosai/genos); Ken claimed it, MIP-3346) | 2026-12-18 |
-| 3 | `mcpservers-org` | mcpservers.org (feeds wong2/awesome-mcp-servers) | yes | a contact email (Ken) | not submitted | 2026-12-18 |
+| 3 | `mcpservers-org` | mcpservers.org (feeds wong2/awesome-mcp-servers) | yes | none (done) | listed ([mcpservers.org page](https://mcpservers.org/servers/genosai-dev)) | 2026-12-25 |
 | 4 | `awesome-remote-mcp-servers` | punkpeye/awesome-remote-mcp-servers | yes | rows 1 and 2 done (2026-12-18); a link to the Glama page on genosai.dev (site wording, Ken); a star | not submitted | 2026-12-18 |
 | 5 | `awesome-claude-code` | hesreallyhim/awesome-claude-code | yes | the plugin repo must meet the list's age or stars rule; Ken files the form (the list treats a sign-up barrier as a review blocker, so the text states the free first 30 days exactly) | not submitted | 2026-12-18 |
 | 6 | `anthropic-connector` | Anthropic connector directory | no (done) | none | listed | 2026-12-13 |
@@ -77,8 +77,8 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
   - Contact email: `<Ken's contact email>`
   - Plan: free
 - **Needs from Ken:** the email; 10 minutes. Cloudflare may challenge a script: Ken fills it in a browser.
-- **Live check:** the site's search answers 403 to scripts, so the check reads the wong2 list on GitHub for `genosai.dev` (2026-12-18: not found).
-- **State:** not submitted.
+- **Live check:** the listing page answers 403 to scripts: open it in a browser, or find it by web search. The wong2 list on GitHub is a separate thing (2026-12-25: no `genos` in its README), so its absence there does not mean the listing is gone.
+- **State:** listed, 2026-12-25 (Ken confirmed; web search finds the page as "Genos MCP Server"). The page text is not yet compared with the approved wording. Nothing left to submit: never propose this row again.
 
 ## 4. `awesome-remote-mcp-servers`: punkpeye/awesome-remote-mcp-servers
 
