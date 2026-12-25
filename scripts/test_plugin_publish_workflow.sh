@@ -15,7 +15,7 @@ check() { # name cmd...
 job() { awk -v j="  $1:" '$0==j{p=1;next} p&&/^  [a-z_-]+:/{exit} p' "$W"; }
 
 check "two jobs: preview and publish" bash -c "grep -qx '  preview:' '$W' && grep -qx '  publish:' '$W'"
-check "no environment line anywhere (not available on the Free plan)" bash -c "! grep -qE '^\s+environment:' '$W'"
+check "publish runs in the environment plugin-publish (only main may use it)" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -qx '    environment: plugin-publish'"
 check "publish runs only on workflow_dispatch" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -E '^    if:' | grep -q \"github.event_name == 'workflow_dispatch'\""
 check "publish is guarded to main" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -E '^    if:' | grep -q \"github.ref == 'refs/heads/main'\""
 check "publish is guarded to the owner" bash -c "awk '/^  publish:/{p=1;next} p' '$W' | grep -E '^    if:' | grep -q \"github.actor == 'kentarokamiyajp'\""
