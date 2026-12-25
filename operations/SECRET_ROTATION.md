@@ -24,7 +24,7 @@ revocation. Enter means no. Afterwards commit the changed `SECRETS_INVENTORY.md`
 | **A** ours, automatic | `JWT`, `FIELD_ENCRYPTION_KEYS`, `BLIND_INDEX_KEYS`, `DJANGO_SECRET_KEY`, `COLLAB_INTERNAL_SECRET`, `SOCKETS_INTERNAL_SECRET`, `FLASK_SECRET_KEY`, `OPS_HEALTH_TOKEN`, `EXTERNAL_CRON_HEARTBEAT_TOKEN`, `FILE_PURGE_TRIGGER_TOKEN`, `OPENSEARCH_APP_PASSWORD`, `OPENSEARCH_TLS`, `WEBPUSH_VAPID` | Say yes |
 | **B** vendor API, your login | `GEMINI_SA_BASE64` (gcloud), `OPENAI_API_KEY` (OpenAI admin key), `RESEND_API_KEY` and `ANYMAIL_RESEND_SIGNING_SECRET` (a full-access Resend key), `GITHUB_APP_WEBHOOK_SECRET` (the App's own key) | Sign in, say yes. For OpenAI and Resend, Enter instead of the admin key means: make the key in the dashboard and paste it |
 | **C** guided | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CLAUDE_API_KEY`, `TAVILY_API_KEY`, `GIPHY_API_KEY`, `GEMINI_API_KEY`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CLIENT_SECRET`, `PLUGIN_REPO_TOKEN` | Make the new one on the page the tool names, paste it (hidden), revoke the old one |
-| **C** steps only (no value passes the tool) | `DATABASE_URL`, `REDIS_URL`, `GITHUB_WEBHOOK_SECRET` (retired), `RAILWAY_CLI_LOGIN`, `GENOS_API_KEYS`, `WARPSTREAM_KEYS` | Follow the steps; the tool records the date |
+| **C** steps only (no value passes the tool) | `DATABASE_URL`, `PG_PASSWORD`, `REDIS_URL`, `RAILWAY_CLI_LOGIN`, `GENOS_API_KEYS`, `WARPSTREAM_KEYS` | Follow the steps; the tool records the date |
 
 Checked on 2026-11-29 against the vendors' documentation: Stripe rolls keys in the Dashboard only;
 Anthropic's Admin API lists and disables keys but cannot create one; OpenAI's admin API creates a
@@ -107,7 +107,7 @@ Every step: run the dry run (without `--apply`), read it, then run it with `--ap
 | 6 | `JWT DJANGO_SECRET_KEY --leaked` | **Everyone signs in again.** Then open a note and type in it, send a chat message | 10 |
 | 7 | `OPENSEARCH_APP_PASSWORD OPENSEARCH_TLS` | Search is down for a few minutes. Search once afterwards | 8 |
 | 8 | `WEBPUSH_VAPID` | Push stops until each browser allows it again | 4 |
-| 9 | `REDIS_URL GITHUB_WEBHOOK_SECRET GENOS_API_KEYS WARPSTREAM_KEYS PLUGIN_REPO_TOKEN` | Steps on screen. `DATABASE_URL` was done on 2026-11-21: again only if you want it (+20) | 24 |
+| 9 | `REDIS_URL GENOS_API_KEYS WARPSTREAM_KEYS PLUGIN_REPO_TOKEN` | Steps on screen. `DATABASE_URL` was done on 2026-11-21: again only if you want it (+20) | 24 |
 | 10 | `RAILWAY_CLI_LOGIN` | Last: it can sign this machine out of Railway (then its row in the app's audit log is missing, and the tool says so) | 5 |
 
 About **2 hours** of Ken in all (the old plan was 2½ to 3), of which **about an hour is tier C**:
