@@ -110,14 +110,17 @@ The closeout §1.1 lists "the `genosai.dev` registrar" as its own row;
 
 ## 4. Repositories (`github.com/genos-tech`)
 
-| Repo | Visibility (2026-11-01) | Holds | Owner |
+| Repo | Visibility (2026-12-25) | Holds | Owner |
 | --- | --- | --- | --- |
 | `genos-api` | **Public** | Django backend, `.railway/railway.ts`. No secrets (blocking `gitleaks` scan, MIP-720) | Ken |
 | `genos-frontend` | **Public** | Web client; the `uptime` workflow and its **public Actions logs**; Actions secret `OPS_HEALTH_TOKEN` | Ken |
 | `genos-sockets` | Private | Socket.IO backend | Ken |
 | `genos-collab` | Private | Hocuspocus server | Ken |
-| `genos-platform` | Private | docker-compose, Terraform (GCP, paused), OpenSearch Dockerfile. Old WarpStream and agent keys in its git history were revoked 2026-11-29 (MIP-733) | Ken |
-| `genos-docs` | Private | This documentation | Ken |
+| `genos-platform` | **Public** | docker-compose, Terraform (GCP, paused), OpenSearch Dockerfile. Old WarpStream and agent keys in its git history were revoked 2026-11-29 (MIP-733) | Ken |
+| `genos-docs` | **Public** | This documentation | Ken |
+| `genos-mobile` | **Public** | Phone app (React Native, Expo) | Ken |
+| `genos-desktop` | **Public** | Desktop app (Electron) | Ken |
+| `genos-claude-plugin` | **Public** | The published Claude plugin; written by the publish job of genos-docs | Ken |
 
 Per-repo hardening state (secret scanning, push protection, Dependabot,
 CodeQL) is console settings; open items are tracked in Genos.
@@ -125,19 +128,26 @@ Dependabot alerts and security updates were read as on for all six repos on
 2026-11-29 ([`DEPENDENCY_UPDATES.md`](DEPENDENCY_UPDATES.md)). Organisation
 sign-in requirements: tracked in Genos.
 
-**Branch rulesets (read from the GitHub API on 2026-11-15).** The two public
-repos each have one ruleset, `genos-branch-rule`, **enforcement `active`** on the
-default branch (the older notes that call it `evaluate` mode, MIP-898, are out
-of date). It forbids deleting the branch and force-pushing, requires a pull
-request and requires these status checks to pass:
+**Branch rulesets (read from the GitHub API on 2026-12-25).** The organisation
+is on the GitHub Team plan, so private repos can have rulesets too. The eight
+repos below each have one ruleset, `genos-branch-rule`, **enforcement `active`**
+on the default branch (the older notes that call it `evaluate` mode, MIP-898,
+are out of date). It forbids deleting the branch and force-pushing, requires a
+pull request and requires these status checks to pass:
 
 | Repo | Required checks |
 | --- | --- |
-| `genos-api` | `backend-django (required-first)`, `pip-audit (required)`, `gitleaks (required)`, `migration-leaf` |
-| `genos-frontend` | `frontend-test (required-first)`, `npm audit (required)`, `gitleaks (required)`, `frontend-build (required)` |
+| `genos-api` | `backend-django (required-first)`, `pip-audit (required)`, `gitleaks (required)`, `migration-leaf`, `CodeQL` |
+| `genos-frontend` | `frontend-test (required-first)`, `npm audit (required)`, `gitleaks (required)`, `frontend-build (required)`, `CodeQL` |
+| `genos-sockets` | `backend-flask (required-first)`, `pip-audit (required)`, `bandit (required)`, `gitleaks (required)` |
+| `genos-collab` | `collab (smoke)`, `gitleaks (required)` |
+| `genos-mobile` | `format, lint, types, tests`, `gitleaks`, `CodeQL` |
+| `genos-desktop` | `test`, `gitleaks`, `CodeQL` |
+| `genos-platform`, `genos-docs` | `gitleaks (required)` |
 
-Open items on branch protection and the other repos are tracked in Genos
-(MIP-2272). The CI-side details of the evals are in
+`genos-claude-plugin` forbids deleting the branch and force-pushing; the publish
+job writes to it. A required check is matched by its job name: renaming a job
+needs the same change in the ruleset. The CI-side details of the evals are in
 [`MCP_SERVER.md` §6.2](MCP_SERVER.md) and
 [`../spotlight/SPOTLIGHT_EVALS_CI.md`](../spotlight/SPOTLIGHT_EVALS_CI.md).
 

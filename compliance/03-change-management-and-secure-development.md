@@ -28,8 +28,8 @@ pressed merge.
    before the PR. Lint and format run on the changed files.
 4. The PR is **draft** until CI is green, then marked ready. Draft means "do
    not merge yet". The body says what was wrong, the fix, how it was verified,
-   what was not verified, and merge advice. In the four private repos (sockets,
-   collab, platform, docs) a draft starts no CI job, to stay inside the
+   what was not verified, and merge advice. In sockets, collab,
+   platform and docs a draft starts no CI job, to stay inside the
    included Actions minutes: finish and test locally, mark ready to start CI,
    and merge only when it is green; a red PR goes back to draft.
 5. Before it is marked ready, `main` is merged into the branch and CI runs on
@@ -44,22 +44,27 @@ pressed merge.
 
 ## 3. Required checks (what blocks a merge)
 
-Read from the GitHub API on 2026-11-29 (earlier record:
+Read from the GitHub API on 2026-12-25 (exact check names:
 [`../operations/ASSET_INVENTORY.md`](../operations/ASSET_INVENTORY.md) §4):
 
 | Repo | Required |
 | --- | --- |
-| genos-api | backend-django tests, `pip-audit`, `gitleaks`, `migration-leaf` |
-| genos-frontend | frontend-test, `npm audit`, `gitleaks`, frontend-build |
+| genos-api | backend-django tests, `pip-audit`, `gitleaks`, `migration-leaf`, CodeQL |
+| genos-frontend | frontend-test, `npm audit`, `gitleaks`, frontend-build, CodeQL |
+| genos-sockets | backend-flask tests, `pip-audit`, `bandit`, `gitleaks` |
+| genos-collab | collab tests and image check, `gitleaks` |
+| genos-mobile | format, lint, types and tests, `gitleaks`, CodeQL |
+| genos-desktop | tests, `gitleaks`, CodeQL |
+| genos-platform, genos-docs | `gitleaks` |
 
-Also run, not blocking: CodeQL, frontend-quality, the agent-evals gate (billed,
+Also run, not blocking: frontend-quality, the agent-evals gate (billed,
 cancelled unless the change can move retrieval or agent quality). Every repo
 runs the `gitleaks` scan; the four services' CI publishes a dependency SBOM and
 their Dockerfiles pin base images by digest (production uses the Dockerfile for
 the API only). Every third-party GitHub Action is pinned to
 a commit SHA; there is no `pull_request_target`; cloud access uses workload
-identity, not long-lived keys. The rules on genos-api and genos-frontend forbid force-push and
-branch deletion and require a pull request. Open items on repository rules are tracked in Genos (MIP-2272);
+identity, not long-lived keys. The rules on all eight repos forbid force-push and
+branch deletion and require a pull request;
 compensating controls are in policy 01 §5.
 
 ## 4. AI coding agents
