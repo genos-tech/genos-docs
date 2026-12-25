@@ -343,16 +343,27 @@ endpoint carries two filters, and **they deliberately mean opposite
 things when empty**:
 
 ```
-project_ids: []          → every project      (a filter, left unset)
+project_ids: []          → every project its maker is in   (a filter, left unset)
 project_ids: [12, 15]    → only those projects
 
 channel_ids: []          → NO channel         (an allow-list, left empty)
 channel_ids: ["<uuid>"]  → only those channels
 ```
 
-Task events default to the whole team because task metadata to a
-team-wide subscriber is the ordinary case, and it is what this endpoint
-did before scope existed. **Chat does not, and cannot.** A chat payload
+**An endpoint sends what the person who made it may see.** Task and
+comment events come from the projects that person is a member of, messages
+from the group chats they are in. It is asked at every event, so leaving a
+project or chat stops its events. Naming one they are not in is answered
+like an id that does not exist.
+
+**It sends only while that person manages the team.** When they leave it,
+or are no longer its owner or an editor, their endpoints are paused
+(`is_active: false`, `disabled_at` set, `webhook.paused` in the security
+log) and the team owner gets a mail. A paused endpoint stays off: someone
+who manages the team adds it again.
+
+Task events default to all of those projects. **Chat does not, and
+cannot.** A chat payload
 carries what people actually wrote, and a webhook is configured by one
 admin on behalf of everyone who talks in that channel — "every
 conversation in the team, including ones created after you subscribed"
@@ -367,8 +378,8 @@ subscribe time, and refused again at emit time — the two guard different
 mistakes: one keeps a DM out of the outbox, the other keeps its text out
 of the code path at all.
 
-A task with no project (project deletion is `SET_NULL`) still reaches an
-**unfiltered** endpoint, and does not reach a project-filtered one.
+A task with no project (project deletion is `SET_NULL`) reaches no
+endpoint: nobody is a member of its project.
 
 #### Chat payload
 
