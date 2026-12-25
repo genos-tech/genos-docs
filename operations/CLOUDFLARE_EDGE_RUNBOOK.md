@@ -31,7 +31,8 @@ Cloudflare's docs on 2026-12-11 and may change.
 | Kill switch | env `TRUST_CLOUDFLARE_IP=0` on `backend-django` | Turns the middleware off (default on). Only needed if the range list is wrong. |
 | Edge header check (MIP-3088) | genos-api `origin/middleware/edge_secret.py` | **Off** until `GENOS_EDGE_SECRET` is set on `backend-django`: see §10. |
 | Sockets, same rule | genos-sockets `utils/cloudflare.py` | The same check for the sockets per-address limits. Does nothing while `app.genosai.dev` is unproxied. |
-| Range check | genos-api and genos-sockets, each `scripts/check_cloudflare_ranges.py` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
+| Collab, same rule | genos-collab `cloudflare.js` | The same check for the collab connect limit. Off unless `TRUST_CLOUDFLARE_IP=1` is set on the collab service. |
+| Range check | genos-api and genos-sockets, each `scripts/check_cloudflare_ranges.py`; genos-collab `scripts/check-cloudflare-ranges.mjs` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
 
 Without the middleware, turning the proxy on would make **every visitor behind one Cloudflare
 edge share one throttle bucket** (20 sign-ins a minute for all of them) and every security event
@@ -197,8 +198,9 @@ proxy, another rule or the app. Do not disable or delete it: it has to be in pla
 ## 8. Keeping it right
 
 * Monthly (or when Cloudflare announces a change): run `python scripts/check_cloudflare_ranges.py`
-  in **both** genos-api and genos-sockets (each repo keeps its own copy of the list). Exit 1 = open a
-  PR in that repo updating `CLOUDFLARE_RANGES`.
+  in genos-api and in genos-sockets, and `node scripts/check-cloudflare-ranges.mjs` in genos-collab
+  (each repo keeps its own copy of the list). Exit 1 = open a PR in that repo updating
+  `CLOUDFLARE_RANGES`.
 * A change to the proxied hosts, the TLS settings, the rules or the cache rule updates this page,
   [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2, [`THREAT_MODEL.md`](THREAT_MODEL.md)
   (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
