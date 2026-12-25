@@ -12,10 +12,10 @@ name: publish-plugin
 #
 # Two jobs (MIP-2270). "preview" has NO secret: on every push to main (and on a manual run) it runs the gates,
 # stages the outgoing tree and writes the diff to the run summary. "publish" runs ONLY on a manual run
-# (workflow_dispatch) of main started by the repository owner (job-level guard on github.actor): required-reviewer
-# environments are not available for private repos on the Free plan, so the human gate is "Ken reads the preview
-# summary, then runs this workflow by hand". A push never publishes.
-# The token, PLUGIN_REPO_TOKEN, is a repository secret: a fine-grained PAT with Contents: read and write
+# (workflow_dispatch) of main started by the repository owner (job-level guard on github.actor), in the environment
+# `plugin-publish`, which only main may use. The human gate is "Ken reads the preview summary, then runs this
+# workflow by hand". A push never publishes.
+# The token, PLUGIN_REPO_TOKEN, is a secret of that environment (MIP-3844): a fine-grained PAT with Contents: read and write
 # (+ Workflows) on genos-tech/genos-claude-plugin ONLY, with an expiry of 90 days at most (scope and expiry are
 # recorded in operations/SECRETS_INVENTORY.md). Until the secret exists the job logs a warning and exits green.
 # Publishing a release (a tag) is a separate, manual step in the public repo.
@@ -96,6 +96,7 @@ jobs:
     needs: preview
     # Manual run only, on main, by the owner. A push event never reaches the token (MIP-2270).
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'kentarokamiyajp'
+    environment: plugin-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
