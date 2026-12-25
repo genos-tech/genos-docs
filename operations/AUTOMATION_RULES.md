@@ -135,5 +135,5 @@ last 50 runs). Only the project owner or an editor.
 
 `AutomationRule` goes with its project; `AutomationRun` goes with its task (a milestone's, with its backing task).
 Finished runs older than 90 days are in the `automation_runs` set of
-`prune_housekeeping`, which deletes only with `--apply` and is not scheduled
-yet. See [`DATA_MAP.md`](DATA_MAP.md).
+`prune_housekeeping`, which the `housekeeping-prune` cron runs every day with
+`--apply`. See [`DATA_MAP.md`](DATA_MAP.md).
