@@ -1,5 +1,11 @@
 # Moving GitHub access from the OAuth `repo` scope to the GitHub App (runbook)
 
+> **Done, kept for the record (2026-12-25).** Every hook was moved, and the per-repo webhooks are
+> gone from the code: their address, `migrate_github_hooks_to_app`, `rekey_github_webhooks`, the
+> "register a repository" page and `GITHUB_WEBHOOK_SECRET` no longer exist. Steps below that name
+> them cannot be run any more, and there is no way back to the old hooks. The parts on registering
+> the App, on installations and on `revoke_legacy_github_grants` still hold.
+
 How to register the Genos GitHub App, switch it on, move the legacy per-repo webhooks to it,
 revoke the old broad grants, check each step, and roll back. Why it is built this way: the design
 note "Design: GitHub App for repository access, OAuth App kept for sign-in" on

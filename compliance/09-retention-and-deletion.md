@@ -48,6 +48,7 @@ job should check the values, not only the heartbeat (MIP-2276).
 | Note versions | 90 days | `retention-purge` | yes |
 | Task activity history | 365 days; old bodies blanked at 30 | `retention-purge` | yes |
 | Expired tokens, invites, verification, push subscriptions | Expiry plus a margin; a push subscription also at the end of its sign-in | `housekeeping-prune` | yes |
+| Browsers a person signed in from (a hash) | 400 days after the last sign-in | `housekeeping-prune` | yes |
 | Deletion tombstones; member activity rows | Per the job | `tombstone-prune`, `member-memory-sweep` | yes |
 | Closed teams; demo accounts | Per the job | `closed-team-purge`, `demo-user-cleanup` | scheduled |
 | Orphaned collaborative documents | Idle 30 days | `collab-orphan-sweep` | scheduled; open item, tracked in Genos                         |
