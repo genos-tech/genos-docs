@@ -366,6 +366,9 @@ sequenceDiagram
   entrypoint decodes `GEMINI_SA_BASE64` into the file `GEMINI_SERVICE_ACCOUNT_FILE` names (a Railway
   variable cannot hold a file) and then `exec`s `manage.py schedule_tick`. It runs no migrations and no
   OpenSearch setup. The heartbeat is registered in `CRON_SCHEDULES` at 20 minutes.
+- **Also in the tick (MIP-3981):** Sign in with Apple grants of deleted accounts that Apple has not taken
+  yet are sent again, at most five a run (`apple_signin.retry_revocations`), with growing pauses up to a
+  day. An ERROR once one has waited more than a day.
 - **Variables declared in `railway.ts` (all `preserve()`):** every variable a member's job reads
   (MIP-2460), since a skill run or a skill dashboard on this service uses the web service's agent loop and
   search. Each value is a reference to `backend-django`'s (`${{backend-django.NAME}}`). By what breaks
@@ -387,6 +390,7 @@ sequenceDiagram
   | `FRONTEND_BASE_URL` | links in a chat report point at `localhost` |
   | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | no calendar section |
   | `WEBPUSH_*` (four) | no web push |
+  | `APNS_TEAM_ID`, `APPLE_SIGNIN_KEY`, `APPLE_SIGNIN_KEY_ID` | Sign in with Apple grants of deleted accounts are not ended at Apple: they wait in `apple_revocation` and the run turns red |
 
   **The GitHub App variables (`GITHUB_APP_*`) are left out on purpose** (MIP-2460, 2026-11-27), so the
   App's private key is not copied to this service and the App stays off here. A scheduled skill run's
