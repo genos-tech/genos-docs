@@ -4,6 +4,13 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## A page that is a file is sent as a file (2026-12-25, MIP-3440; `genos` 0.8.30, not published)
+
+`html-page` names `upload_html_note`: for a page that is already a file, in an app that can run a command, the agent
+sends the file instead of copying it into the tool call. The tool is listed only where `HTML_NOTE_UPLOAD` is on. Real
+situation: a page of 204 KB, and a page with screenshots as data URIs, could not practically be typed into
+`save_html_note`. The effect on fresh sessions is not measured. Core rules changed: no.
+
 ## A page made for a person goes into Genos, not into a local file (2026-12-19, MIP-3407; `genos` 0.8.29, not published)
 
 Rules template v16: the "Anything visual" line now also covers any page a person opens or works from (a checklist, texts

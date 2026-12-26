@@ -88,7 +88,7 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
+| `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `upload_html_note` needs `HTML_NOTE_UPLOAD` (§3.25), `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 27 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
@@ -3590,7 +3590,7 @@ plugin, ChatGPT and Codex connect to) and on `/mcp/notes`.
 | --- | --- | --- |
 | `list_note_folders` | Finds a folder by `name` (part of it) or `path` (`Genos Dev/Marketing/Articles`), or pages through one folder's notes with `folder_id`, `cursor` and `note_title` (50 a page). Read from the database, so a folder made a moment ago is found at once; `search_workspace` sees it only after the next reindex | none (read) |
 | `manage_note_folder` | `create` a folder (`space` `personal` for My Notes, `team` for Team Notes, at the top or inside `parent_folder_id`; the space follows the parent), `rename` one, `move` one under another folder or to the top | a write: asks first; not a delete tool |
-| `get_note`, `create_note`, `update_note`, `edit_note_block`, `save_html_note` | Read a note, make one, change it (`update_note` with `folder_id` files it in a folder or moves it), change one block, save an HTML page | writes ask first |
+| `get_note`, `create_note`, `update_note`, `edit_note_block`, `save_html_note`, `upload_html_note` | Read a note, make one, change it (`update_note` with `folder_id` files it in a folder or moves it), change one block, save an HTML page (from text, or from a file: §3.25) | writes ask first |
 | `delete_note`, `delete_note_folder` | Delete a note, or a folder (with `include_contents` when it holds anything), for good | the connection's delete option, **and** asks first |
 
 **Recipe: file a note in a named folder.**
@@ -3616,3 +3616,58 @@ person disconnects the app and connects it again with the box ticked (it is not 
 project or approving a request to join, and sharing notes (§3.3). Genos does not ask a second time before a delete, and the tool's own rules
 hold: a note's author or Owner only, no note with sub-notes, a folder with contents only with `include_contents`. A
 delete cannot be undone from the connector.
+
+### 3.25 An HTML note from a file: `upload_html_note` (MIP-3440)
+
+`save_html_note` takes the page as text in the tool call. `upload_html_note` saves a page that is already a file on the
+agent's machine, so the page is not copied into the conversation, and the saved page is the file, byte for byte. It is
+on `core`, `/mcp/notes` and the full address, for a connection that may write.
+
+**Switch.** `HTML_NOTE_UPLOAD` on the API (off by default). It needs `HTML_NOTES`, and `API_PUBLIC_BASE_URL` for the
+address. Off, the tool is not listed, the route answers 404 and `save_html_note`'s description does not name it. On,
+`upload_html_note` or `save_html_note` on the operator's kill list also turns the route off.
+
+**Two steps.**
+
+1. `upload_html_note` with what `save_html_note` takes except `html`: `note_type` with `title` and the target, or
+   `note_id` to replace the page of an HTML note. It saves nothing. It answers with `upload_url`, the `Authorization`
+   header, a ready `curl` command, `expires_in_seconds` (600) and `max_bytes` (the plan's page size). A plan without
+   HTML notes, a note that cannot be replaced, a wrong target or folder and an unknown tag are refused here, before a
+   file is sent.
+2. Run the command with the file's path:
+
+```bash
+curl -sS -X POST -H "Authorization: Upload <token>" \
+  -H "Content-Type: text/html; charset=utf-8" --data-binary @page.html \
+  "<API_PUBLIC_BASE_URL>/api/public/v1/mcp/html-upload"
+```
+
+The answer is plain text. On 200 it is what `save_html_note` answers, its `warnings` and `suggestions` included; read
+it, since a plan that lost HTML notes in between also answers 200, with `saved` false. To
+fix a warning, fix the file, call `upload_html_note` again with that `note_id` and send it to the new address.
+
+**The token.**
+
+- It is the only credential of the route, and it does one thing: save that file to the target fixed when the token was
+  made. Nothing is read from the address's query.
+- It goes in the header, never in the address, which servers and proxies log. Redis holds only its SHA-256.
+- It lives 10 minutes and works once. A save that is refused spends it too.
+- The upload acts as the key or connected app that asked. At the moment of the upload that credential must still be
+  live and allowed to write, the member must still be in the team, the plan must still include MCP, and every check of
+  `save_html_note` runs again (rights, HTML notes on the plan, size, storage, saves per hour).
+
+**Refusals** (one sentence each, saying what to do):
+
+| Status | When |
+| --- | --- |
+| 400 | the file is not UTF-8 text, or `save_html_note` refused the save |
+| 401 | the token is unknown, expired or used, or its credential may no longer act |
+| 403 | the member left the team, or the plan no longer includes MCP |
+| 404 | the switch is off, or one of the two tools is on the kill list |
+| 411 | no `Content-Length` |
+| 413 | larger than any plan's page size; the address is not spent |
+| 415 | sent as a form (`-F`) and not as the body; the address is not spent |
+| 429 | too many requests, as for any MCP call |
+| 503 | MCP is turned off |
+
+It helps only an agent that can run a command reaching the network. Another app passes the page as `html`.
