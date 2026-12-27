@@ -38,6 +38,8 @@ make, so it is kept here.
 9. **Return and deletion on termination:** Article 11 of the Terms promises an export window on
    service stop; no deletion certificate is offered.
 10. **Liability and governing law** for the addendum: counsel.
+11. **Reports of content (MIP-3634):** a team's owner or editors answer a report first; Genos support answers
+    some (`Article 13` of the Terms). In whose name each of them acts is open, and belongs to point 1.
 
 ## Open facts for the operator (before counsel can finish)
 

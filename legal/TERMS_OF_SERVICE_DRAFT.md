@@ -2,6 +2,12 @@
 
 > **Status 2026-11-21:** the interim v1 is live at https://genosai.dev/terms (genos-frontend `src/lp/TermsPage.tsx`), approved by Ken; counsel review is due at the first paying user (MIP-1844). This file stays the counsel draft.
 
+> **Status 2026-12-27 (MIP-3634):** the wording about reports, blocks, the check before sending, the
+> minimum age and the Community Rules is approved. It is written into this
+> draft below (1-2, 3-2, 第7条, 8-4, 8-5, 第13条 and 第13条の2). The live page has other article
+> numbers; its text is in genos-frontend `src/lp/termsContent.ts` and `src/lp/communityRulesContent.ts`,
+> and it wins. It takes effect on 2027-01-03.
+
 > ⚠️ **DRAFT — 弁護士レビュー前。公開禁止。**
 > This is a working draft for counsel review, NOT legal advice and NOT
 > yet publishable. Decisions embedded here (Japanese operative text +
@@ -64,8 +70,9 @@
 1. 本規約は、本サービスの提供条件及び当社と利用者との間の権利義務関係を
    定めることを目的とし、利用者と当社との間の本サービスの利用に関わる
    一切の関係に適用されます。
-2. 当社が本サービス上に掲載するプライバシーポリシー及び特定商取引法に
-   基づく表記は、本規約の一部を構成します。
+2. 当社が本サービス上に掲載するプライバシーポリシー、特定商取引法に
+   基づく表記及びコミュニティルールは、本規約の一部を構成します。
+   コミュニティルールと本規約の内容が異なる場合は、本規約が優先します。
 
 ### 第2条（定義）
 
@@ -81,8 +88,9 @@
 ### 第3条（アカウント登録）
 
 1. アカウント登録は、正確かつ最新の情報をもって行うものとします。
-2. 未成年者は、法定代理人の同意を得た上で本サービスを利用するものと
-   します。
+2. 本サービスを利用できるのは、16歳以上の方です。お住まいの国や地域の
+   法令で未成年に当たる方は、法定代理人の同意を得た上で本サービスを
+   利用してください。
 3. 当社は、登録申請者が本規約に違反したことがある場合その他当社が
    不適当と判断した場合、登録を拒否することがあります。
 4. 登録申請者は、アカウントの登録に際し、本規約及びプライバシーポリシーに
@@ -146,9 +154,20 @@
 3. 本サービスのサーバー・ネットワークに過度の負荷をかける行為、不正
    アクセス、リバースエンジニアリングその他本サービスの運営を妨害する行為
 4. 他の利用者の認証情報の使用、なりすまし行為
-5. 迷惑メール送信、マルウェア配布その他第三者に損害を与える行為
-6. AI機能を用いた違法・有害コンテンツの生成又は拡散
-7. その他当社が合理的に不適切と判断する行為
+5. 嫌がらせ、いじめ、脅迫、暴力の呼びかけ、又は出自、宗教、障害、性別、
+   ジェンダー、性的指向などの属性を理由に人を攻撃する行為
+6. 性的なコンテンツを共有する行為。本人の同意がない性的な画像や動画（AIで
+   作成又は加工したものを含みます。）及び18歳未満の者を性的に扱うものを
+   含みます
+7. 正当な権利なく、他人の私的な情報を共有する行為
+8. スパムや詐欺に当たるものの送信、又はマルウェアその他の危険なファイルの
+   配布
+9. AI機能を使って、違法又は有害なコンテンツその他この条で禁止するものを
+   作成・拡散すること
+10. 虚偽と知りながら通報する行為
+11. その他当社が合理的に不適切と判断する行為
+
+コミュニティルールは、この条の内容を分かりやすく説明するものです。
 
 ### 第8条（ユーザーコンテンツの権利）
 
@@ -160,6 +179,15 @@
    AIモデルの学習（トレーニング）に使用しません。
    【弁護士確認：委託先AI事業者による学習の有無は、各事業者との契約条件に
    依存します（第9条第2項）】
+4. 本サービスは、メッセージ又はコメントが送信される前に、既知の詐欺ページ
+   へのリンク、危険な種類のファイル及び短いリストに定めた語句が含まれて
+   いないかを自動で確認します。確認は当社のサーバー上で行い、そのために
+   他の事業者が本文を受け取ることはありません。該当するものがあった場合は
+   送信されず、本文は入力欄に残ります。当社が保存するのは件数のみで、本文は
+   保存しません。チームのオーナー及び編集者は、特定の語句を許可することが
+   できます。
+5. 第7条に反するコンテンツは、通報を受けて、第13条の2のとおり削除される
+   ことがあります。
 
 ### 第9条（AI機能）
 
@@ -239,8 +267,9 @@
 ### 第13条（利用停止・登録抹消）
 
 1. 当社は、利用者が本規約に違反した場合その他本サービスの運営上不適切と
-   判断した場合、事前通知なく、当該利用者による本サービスの利用を停止し、
-   又はアカウントを抹消することがあります。
+   判断した場合、当該利用者による本サービスの利用を停止し、又はアカウントを
+   抹消することがあります。違反が重大でない場合は、その理由を事前にお知らせ
+   します。
 2. 利用者は、本サービス所定の方法により、いつでも有料プランを解約し、
    又は自己のアカウントを削除することができます。【弁護士確認：2026-11-14
    提案。「解約」をプランの解約とアカウントの削除に分けました】
@@ -257,6 +286,34 @@
 5. アカウントの削除後も、セキュリティ監査の記録及び決済代行事業者が保持する
    顧客情報・請求履歴は、プライバシーポリシーに定めるところにより保持される
    ことがあります。【弁護士確認：2026-11-14 提案】
+
+### 第13条の2（通報とブロック）
+
+1. 利用者は、メッセージ、コメント、ノート、他の利用者又はGenosのAIアシスタント
+   の回答を通報することができます。当社は、通報された時点の内容で判断できる
+   よう、通報された内容の写しを保存します。
+2. 通報には、まずチームのオーナー及び編集者が対応します。24時間以内に対応が
+   ない場合、通報がオーナー若しくは編集者に関するものである場合、チーム内に
+   他に対応できる者がいない場合、GenosのAIアシスタントの回答に関するもので
+   ある場合、脅迫、属性を理由にした攻撃（ヘイト）若しくは性的なコンテンツに
+   関するものである場合、又は通報した利用者がGenosサポートを選んだ場合は、
+   Genosサポートが対応します。Genosサポートは、24時間以内に対応することを
+   目標とします。
+3. 通報に対応する者には、通報された内容の写しと、通報した利用者の名前が表示
+   されます。通報された内容が非公開のチャットのものである場合も同じです。その
+   チャットのその他の内容が、通報によって表示されることはありません。当社は、
+   誰が通報したかを、通報された利用者に知らせません。
+4. 通報を受けて、通報された内容が削除され、又は通報された利用者がチームから
+   外されることがあります。通報した利用者には、結果をお知らせします。
+5. 通報を受けてユーザーコンテンツが削除された場合は、その利用者に、削除された
+   ものとその理由をお知らせします。ただし、法令で禁じられている場合又は誰かに
+   危険が及ぶおそれがある場合を除きます。異議がある場合は、下記のお問い合わせ先
+   へご連絡ください。担当者が改めて確認します。
+6. 利用者は、他の利用者をブロックすることができます。ブロックの効果は、
+   ブロックした利用者にのみ生じます。ブロックされた利用者には知らせません。
+   ブロック中に送られたダイレクトメッセージは、ブロックした利用者に届かず、
+   解除した後も届きません。一覧に表示される名前や、共有のノートに書かれた
+   内容など、引き続き表示されるものもあります。
 
 ### 第14条（個人情報）
 
@@ -294,7 +351,7 @@ provided for convenience; if they differ, the Japanese text governs.*
   commercial disclosure page.
 - **Accounts.** Register with accurate information, keep your
   credentials to yourself, and tell us immediately about unauthorized
-  use. Minors need parental consent. *(Proposed 3-4, for counsel:)* sign-up
+  use. You must be at least 16; minors need parental consent. *(Proposed 3-4, for counsel:)* sign-up
   needs an explicit tick of "I agree to the Terms of Service and the Privacy
   Policy", and Genos records when you agreed and to which version.
 - **Teams and roles.** Access to content follows the roles configured in
@@ -310,9 +367,21 @@ provided for convenience; if they differ, the Japanese text governs.*
   refunds follow the commercial disclosure page. AI usage (daily asks,
   credits) is plan-limited and subject to fair use.
 - **Prohibited conduct.** No illegal activity, infringement,
-  impersonation, abuse of the infrastructure, reverse engineering,
-  malware, spam, or using the AI features to generate or spread illegal
-  or harmful content.
+  impersonation, abuse of the infrastructure or reverse engineering; no
+  harassment, threats or attacks on people for who they are; no sexual
+  content; no sharing of private information without a right to; no spam,
+  scams, malware or dangerous files; no use of the AI features for any of
+  this; no report you know is false. The Community Rules explain this in
+  plain words and are part of the terms.
+- **The check before sending.** A message or comment is checked on our own
+  server for known scam links, dangerous types of files and listed words.
+  If something is found it is not sent. Only a count is stored.
+- **Reports and blocks.** You can report a message, comment, note, person
+  or AI answer. The team's owner and editors answer first; Genos support
+  answers after 24 hours, for reports about an owner or editor, about
+  threats, hate or sexual content, or when you choose it. The reported
+  person is not told who reported them. If your content is deleted we tell
+  you what and why, and you can object. A block has an effect only for you.
 - **Your content.** You own your content. You grant us only the license
   needed to run, back up, index, and improve the service — including
   feeding it to the AI features you invoke. **We do not use your content
@@ -340,7 +409,7 @@ provided for convenience; if they differ, the Japanese text governs.*
   months before the damage arose, and excludes indirect and
   consequential damages.
 - **Termination.** We may suspend or delete accounts that violate these
-  terms. *(Proposed 13-2 to 13-5, for counsel:)* you may cancel a paid
+  terms; unless the breach is serious, we tell you the reason first. *(Proposed 13-2 to 13-5, for counsel:)* you may cancel a paid
   plan (effective at the end of the period, then the Free plan applies;
   hidden history is not deleted) or delete your account at any time.
   Deletion anonymizes you and deletes your private data; work shared with
