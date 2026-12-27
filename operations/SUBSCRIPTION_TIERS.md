@@ -120,7 +120,8 @@ number is also the switch. It replaces the per-team limits (`HUDDLES_TEAM_MONTHL
   `huddle_total_minutes_used`, with `minutesOf`: `you` or `starter`). Running calls of theirs, and only
   theirs, end at `HUDDLES_END_CALLS_AT_PERCENT` (default 110). They can still join what others start.
 - **A plan that ends during a call** leaves 0 minutes: the call ends within minutes.
-- **Calls from before 2026-12-27** have no starter and count only for the total.
+- **Calls without a starter** (from before this, or whose starter deleted the account) count only for
+  the total.
 - **The last limit** is `HUDDLES_TOTAL_MONTHLY_MINUTES`, for all of Genos.
 
 The effort ceiling **clamps, never 403s** (a saved preference outlives
