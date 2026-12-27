@@ -47,8 +47,8 @@ still private.
 2. A grouped patch or minor PR with green CI: the master session reviews it,
    and Ken merges it or tells the session to. Read the checks before merging.
 3. A major (an Actions major, or a security fix that needs one): Ken decides.
-4. A merge into an app repo's `main` deploys production. Treat it like any
-   other release.
+4. A merge into an app repo's `main` goes live with the next daily release.
+   Read it as you would any other release.
 5. A red group: find the package at fault, comment `@dependabot ignore
    <package> minor version` (or `patch version`) on the PR, and file a task.
 6. The `.railway/` SDK is in genos-api and genos-platform: move both to the

@@ -59,7 +59,9 @@ For the full plan of one file, run `railway config plan` in that repo's root
 1. Change the file in a pull request and plan it. genos-platform pull requests
    are planned by CI; genos-api ones are not, so paste your own plan into it.
 2. Merge, pull `main`, plan again, and get Ken's go for that output. Do it the
-   same day: the daily check compares `main` with production.
+   same day: the daily check compares `main` with production. **Does the change
+   need code that is merged but not live** (a new start command, a new job)?
+   Release first, or apply it right after the 13:00 release.
 3. In **genos-platform** (web services):
 
    ```bash

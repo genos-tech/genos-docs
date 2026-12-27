@@ -4,7 +4,7 @@ Every product claim in a post gets a row. A claim without evidence is removed fr
 
 ## How to check
 1. Find the code that does it: the UI component and its i18n string in `genos-frontend` (`src/i18n/locales/en|ja/`), the endpoint or job in `genos-api`, the manual page in `genos-frontend/src/manual/<lang>/`. Read it; do not rely on a PR title, a Genos note or an earlier post (reviewers and old notes exaggerate).
-2. Check it is on `origin/main` and merged (`gh pr view <n> --json state,mergedAt`), and not behind a switch that is off by default (search for the flag name; read its default and its production value only through a variable read that names no secret, or leave the claim out).
+2. Check it is on `origin/release` (merged is not live; for genos-docs and genos-platform: `origin/main`) and merged (`gh pr view <n> --json state,mergedAt`), and not behind a switch that is off by default (search for the flag name; read its default and its production value only through a variable read that names no secret, or leave the claim out).
 3. Check numbers (limits, windows, counts) in the code. Check plan names against the app's wording.
 4. If the claim is about a screen, read the component and, when a picture is reused, look at the picture file.
 5. Doubt left? Leave the claim out and list it under "Left out, and why". Never soften a doubtful claim into vague wording; remove it.
