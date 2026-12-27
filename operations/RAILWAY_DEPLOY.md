@@ -2406,6 +2406,8 @@ Every `backend-django` deploy runs in two steps (since MIP-938).
 
 Because the old code is still live at this point, a migration that drops or renames a column in use breaks the old container until the swap.
 
+**Add first, remove in a later release.** A migration only adds: a new column is nullable or has `db_default` (Django's `default` is not in the database), and what the code uses is removed or renamed only after a release in which it stopped using it (released, not only merged). genos-api's `migration-leaf` check fails a pull request that does otherwise ([`scripts/check_migration_compat.py`](https://github.com/genos-tech/genos-api/blob/main/scripts/check_migration_compat.py)); once the live code has stopped, a line `# unused-since: #1987` (that pull request, or the release date) in the migration file passes it. It only notes `RunSQL` and `RunPython`: read those yourself.
+
 **2. Container start** (the `CMD` of genos-api [`Dockerfile`](https://github.com/genos-tech/genos-api/blob/main/Dockerfile)):
 
 1. Decode Vertex AI service-account (if `GEMINI_SA_BASE64` is set)
