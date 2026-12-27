@@ -3,7 +3,7 @@
 > **Status 2026-11-21:** the interim v1 is live at https://genosai.dev/terms (genos-frontend `src/lp/TermsPage.tsx`), approved by Ken; counsel review is due at the first paying user (MIP-1844). This file stays the counsel draft.
 
 > **Status 2026-12-27 (MIP-3634):** the wording about reports, blocks, the check before sending, the
-> minimum age and the Community Rules was read by counsel and approved by Ken. It is written into this
+> minimum age and the Community Rules is approved. It is written into this
 > draft below (1-2, 3-2, 第7条, 8-4, 8-5, 第13条 and 第13条の2). The live page has other article
 > numbers; its text is in genos-frontend `src/lp/termsContent.ts` and `src/lp/communityRulesContent.ts`,
 > and it wins. It takes effect on 2027-01-12.
