@@ -577,13 +577,13 @@ If the tick says `Not checked: OpenSearch capacity`, it can't reach the node
 ## Huddle minutes
 
 **`Huddles have used N% of this month's minutes of all teams (used of
-total)`** (MIP-3553). All teams' huddles together have used
+total)`** (MIP-3553). All huddles together have used
 `HUDDLES_WARN_AT_PERCENT` (default 80) of `HUDDLES_TOTAL_MONTHLY_MINUTES`
 (default 5000) for this calendar month (UTC). Minutes are added up per person:
 four people for ten minutes is 40.
 
-- **At the total:** nobody new gets into a huddle, also when their team has
-  minutes left.
+- **At the total:** nobody new gets into a huddle, also when the person who
+  started it has minutes left.
 - **At `HUDDLES_END_CALLS_AT_PERCENT` of it** (default 110): the running calls
   end.
 
