@@ -15,6 +15,7 @@ alert go dead.
 | `OpenSearch … certificate expires in …`, `… no longer verifies` | [Certificate expiring](#certificate-expiring) |
 | `OpenSearch disk is N% full`, `OpenSearch heap has been over N%`, `OpenSearch index holds N documents` | [OpenSearch capacity](#opensearch-capacity) |
 | `Huddles have used N% of this month's minutes of all teams` | [Huddle minutes](#huddle-minutes) |
+| `Stripe rejected STRIPE_SECRET_KEY: …` | [Stripe key rejected](#stripe-key-rejected) |
 | A failed `uptime` run in genos-frontend | [Uptime](#uptime) |
 
 ---
@@ -600,6 +601,31 @@ Choose one:
 
 The alert goes out once a month for one value of the total: a new total warns
 again when that share of it is used. It resolves by itself.
+
+---
+
+## Stripe key rejected
+
+**`Stripe rejected STRIPE_SECRET_KEY: <code>`** (MIP-1062). Stripe answered 401:
+the key is expired, revoked or wrong. Checkout, the billing portal, credit packs
+and team billing all fail until it is replaced. `api_key_expired` means the key
+expired; `authentication_error` means Stripe gave no code, which is the usual
+answer to a wrong or deleted key. The same sentence is in backend-django's log
+as one ERROR line per process. Stripe's own message is left out, because it can
+quote part of the key.
+
+1. In the Stripe dashboard (**Developers → API keys**), look at the key: expired,
+   rolled or deleted, and by whom.
+2. Make a new one and set it with the `rotate` tool (genos-platform
+   `tools/rotate`, `STRIPE_SECRET_KEY`; [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)).
+3. **Check:** the alert resolves on the next call Stripe accepts. Open the plans
+   page, or wait: backend-django asks Stripe within an hour.
+
+A network error or a Stripe outage raises nothing. backend-django asks once a
+day, and once an hour while the key is rejected or Stripe can't be reached. The
+outside probe's call to `health/alerting` starts that check, so if the probe
+stops, only real billing calls report a dead key (the probe's silence has its
+own alert).
 
 ---
 
