@@ -57,11 +57,12 @@ scheduled-report and webhook counts are live (MIP-1960).
 
 Decided by Ken. **Starting** a huddle takes Core or higher; **joining** one is on every plan. The plan of
 the person who starts decides (their own plan, a paid plan of a team they are in, or the first-month Core
-trial). Going into a chat's call while nobody is in it is starting. Whoever was in a call with others a
-moment ago (60 seconds) can go back in, so a restart of the media server locks nobody out. The check is
-`huddles.join`; the refusal uses the code `huddle_minutes_used` with `monthlyMinutes: 0` and
-`needsPlan`, which the apps read as "not in the plan". The monthly minute limits are unchanged by this
-rule.
+trial). Going into a chat's call while nobody is in it is starting. If a break takes everybody out, a
+paid plan has to be first back in; the web app keeps trying, so the others follow by themselves. The
+check is `huddles.join` (before anything is written, again under the huddle's lock, and before a retry
+makes a new huddle); the refusal uses the code `huddle_minutes_used` with `monthlyMinutes: 0` and
+`needsPlan`, which the apps read as "not in the plan". The monthly minute limits are checked first and
+are unchanged by this rule.
 
 #### The adopted v2 ladder (MCP-first), 2026-11-22
 
