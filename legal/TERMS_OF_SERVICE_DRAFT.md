@@ -6,7 +6,7 @@
 > minimum age and the Community Rules is approved. It is written into this
 > draft below (1-2, 3-2, 第7条, 8-4, 8-5, 第13条 and 第13条の2). The live page has other article
 > numbers; its text is in genos-frontend `src/lp/termsContent.ts` and `src/lp/communityRulesContent.ts`,
-> and it wins. It takes effect on 2027-01-12.
+> and it wins. It takes effect on 2027-01-03.
 
 > ⚠️ **DRAFT — 弁護士レビュー前。公開禁止。**
 > This is a working draft for counsel review, NOT legal advice and NOT
