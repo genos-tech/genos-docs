@@ -88,7 +88,7 @@ descriptions, schemas and annotations are the same on every URL.
 | URL | Tools | Use it for |
 |---|---|---|
 | `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
-| `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `upload_html_note` needs `HTML_NOTE_UPLOAD` (§3.25), `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
+| `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `upload_html_note` needs `HTML_NOTE_UPLOAD` (§3.25), `manage_task_repeat` needs `TASK_REPEATS_ENABLED` (§3.26), `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 27 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
 - A URL only answers for the names it lists. A name outside it is refused as an unknown tool.
@@ -3671,3 +3671,34 @@ fix a warning, fix the file, call `upload_html_note` again with that `note_id` a
 | 503 | MCP is turned off |
 
 It helps only an agent that can run a command reaching the network. Another app passes the page as `html`.
+
+### 3.26 Repeating project tasks: `manage_task_repeat` (MIP-4107)
+
+One tool to set, pause, resume and stop the repeat of a project task, and a `repeat` field on `get_task`. MCP only:
+Genos's own assistant has neither. It is on `core`, `/mcp/tasks` and the full address.
+
+**Switch.** `TASK_REPEATS_ENABLED` on the API (off by default), the same switch as the repeats themselves. Off, the
+tool is not listed, a call is answered as for a name nobody published, and `get_task`, its description included, is
+what it was. It is not in the counts at the top of §3, like the other tools behind a switch.
+
+| Argument | What it takes |
+| --- | --- |
+| `task_id` | any task of the repeat: display id, URL or number |
+| `action` | `set`, `pause`, `resume` or `stop` |
+| `frequency` | `set` only: `daily`, `weekdays`, `weekly` or `monthly` |
+| `weekdays` | weekly: 0 (Monday) to 6 (Sunday) |
+| `month_day` | monthly: 1 to 31 |
+| `days_before` | weekly and monthly: 0, 1, 3 or 7 |
+
+`set` writes the whole rule, so a change sends every part again. It answers with `repeat` as `get_task` shows it:
+`frequency`, `weekdays`, `month_day`, `days_before`, `state` (`active` or `paused`), `paused_reason`, `date` (the date
+this task is for), `next_date`, `time_zone`, `owner` and `earlier_open`.
+
+**Rights and limits are the app's**, from the same service functions (`origin/services/task_repeats.py`): whoever can
+edit the task may act on its repeat; setting and resuming also need the right to create tasks in the project and a plan
+with repeating tasks; 20 active repeats per project; a repeat with 10 open tasks pauses itself. An archived project and
+a View only share are refused. No new argument on `update_task`. It is not a schedule (§3.10): a schedule reads and
+reports, and creates no task.
+
+The developers page of the web app does not list the tool while the switch is off. Whoever switches it on in
+production adds it there (genos-frontend `src/lp/mcpTools.tsx` and its copy of the catalog snapshot).
