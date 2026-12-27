@@ -70,6 +70,8 @@ an alert stops, nothing is sent: check the state in the Django shell (below).
   `security:<action>:<caller>`, `server_errors`, `cert:opensearch-ca`,
   `cert:opensearch-node`. While it's open, a recurrence adds to its count
   (the state query below shows it) and isn't sent again.
+- **A rejected Stripe key** is a state too, resolved by the next call Stripe
+  accepts. It never reopens: rejected again, it is a new incident and mails.
 - **Crons and certificates** are states. A cron's incident resolves on its next
   successful run; a certificate's, on the first check that finds it fine. One
   that fires again within six hours of resolving reopens the same incident,
@@ -619,7 +621,8 @@ quote part of the key.
 2. Make a new one and set it with the `rotate` tool (genos-platform
    `tools/rotate`, `STRIPE_SECRET_KEY`; [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md)).
 3. **Check:** the alert resolves on the next call Stripe accepts. Open the plans
-   page, or wait: backend-django asks Stripe within an hour.
+   page, or wait: backend-django asks Stripe within an hour. Removing the key
+   doesn't close the alert.
 
 A network error or a Stripe outage raises nothing. backend-django asks once a
 day, and once an hour while the key is rejected or Stripe can't be reached. The
