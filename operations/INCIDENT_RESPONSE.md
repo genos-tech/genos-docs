@@ -389,7 +389,7 @@ a time, and check each.
 | Lever | Effect | How |
 | --- | --- | --- |
 | `AI_AGENT_KILL_SWITCH=true` | New agent asks are refused (503); in-flight runs finish | Set on backend-django, redeploy (`apis/settings.py`) |
-| `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 (use the Railway lines; the GCP ones are stale) |
+| `AGENT_DISABLED_TOOLS=<names>` | Hides named tools from new model turns, e.g. `search_web,create_task` | [`ROLLBACK.md`](ROLLBACK.md) §1 |
 | Revoke the MCP/REST key | Cuts one outside agent | §5.1 |
 | Read-scope the keys | A read key cannot write | Mint a new read key; revoke the write key |
 | `PUBLIC_API_DISABLED=true` / `MCP_DISABLED=true` | Turns off all API-key access (REST v1 and MCP), or MCP only, connected apps included. Answers 503 **before** any key lookup, so good, bad and missing keys get the same answer. Default off. Any value other than empty, `0`, `false`, `no` or `off` turns it on, so a typo shuts the surface rather than leaving it open (genos-api #464, MIP-865) | Set on backend-django and **restart or redeploy**: the environment is read at process start. *Run 2026-11-29* for `MCP_DISABLED` (503) on a local server |
@@ -614,10 +614,11 @@ when the next update comes.
 
 ### 8.1 Roll back a bad deploy
 
-Dashboard, `backend-django`, **Deployments**, the previous good one,
-**Redeploy** ([`ROLLBACK.md`](ROLLBACK.md) §3). A rollback does not undo a
-migration. Durable fix: revert the PR (§4 there). The GCP/Cloud Run sections
-of `ROLLBACK.md` describe an environment that is paused; ignore them.
+`release rollback <service>`, or by hand in the dashboard: the service,
+**Deployments**, the previous good one, **Rollback**
+([`ROLLBACK.md`](ROLLBACK.md) §3). A rollback does not undo a migration, and it
+brings that version's variables back (§2 there: not after a secret rotation).
+Durable fix: revert the PR (§4 there).
 
 ### 8.2 Restore data
 
