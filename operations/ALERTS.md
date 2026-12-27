@@ -610,7 +610,7 @@ The volume of `backend-django` that holds every uploaded file (MIP-4075). The li
 not add up to its size, so it is watched as a whole. The outside probe's request to
 `health/alerting` measures it every 10 minutes.
 
-- **`The uploads disk is N% full (alert at 80%)`**: nothing is refused yet. Plan more room now.
+- **`The uploads disk is N% full (alert at 70%)`**: nothing is refused yet. Plan more room now.
 - **`The uploads disk is N% full: uploads are refused until it has room`**: an upload would have
   left less than 5% of the disk free (1 GB on a disk over 20 GB). That upload got a 507 and the
   person reads that Genos can't take new files right now. Smaller files may still fit. Nothing stored
