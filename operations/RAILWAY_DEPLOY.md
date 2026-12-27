@@ -2342,7 +2342,7 @@ does is in the genos-api README.
 | --- | --- | --- |
 | `HUDDLES_ONLY_TEAMS` | `backend-django` | A pilot (MIP-3703): team ids (UUIDs), comma separated. Set, only those teams have huddles, and only their members and owners; everyone else is answered as if huddles were off. Empty or unset: **every team**. Any other value refuses the start, so the old deployment keeps serving |
 | `HUDDLES_ENABLED`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | `backend-django`; `reminder-tick` refers to them | All four or none: with the switch on and one missing, no Django process starts. `LIVEKIT_URL` is the `wss://` address |
-| `HUDDLES_*_MINUTES*`, `HUDDLES_WARN_AT_PERCENT`, `HUDDLES_END_CALLS_AT_PERCENT`, `HUDDLES_MAX_CALL_HOURS` | `backend-django`; `reminder-tick` refers to them | The limits. Empty is the default |
+| `HUDDLES_TOTAL_MONTHLY_MINUTES`, `HUDDLES_WARN_AT_PERCENT`, `HUDDLES_END_CALLS_AT_PERCENT`, `HUDDLES_MAX_CALL_HOURS` | `backend-django`; `reminder-tick` refers to them | The limits of all huddles together, and when a call ends. Empty is the default. The minutes of each plan are in the code ([SUBSCRIPTION_TIERS.md](./SUBSCRIPTION_TIERS.md)); if `TIER_QUOTAS_JSON` is ever set, `reminder-tick` needs it too. `HUDDLES_TEAM_MONTHLY_MINUTES` and `HUDDLES_TEAM_MONTHLY_MINUTES_BY_PLAN` are not read any more (MIP-4074) |
 | `VITE_LIVEKIT_URL` | `frontend` | The same address as `LIVEKIT_URL`. Read at **build** time, for the page's Content-Security-Policy: rebuild the web app after setting it |
 
 In LiveKit, set the webhook address to
