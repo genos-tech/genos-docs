@@ -49,6 +49,7 @@ per the conversational-only standing rule):
 | **Start a huddle** (`huddle_start_enabled`; joining one is on every plan) | — | ✓ | ✓ | ✓ | ✓ |
 | **Scheduled reports** (`schedules_enabled`, `schedules_max`) | — | ✓, up to 5 | ✓, up to 20 | ✓, up to 20 | ✓, up to 20 |
 | **Webhook endpoints per team** (`webhooks_max`) | 0 | 3 | 10 | 25 | unlimited |
+| **Huddles a person starts** (`huddle_minutes_month`), minutes a month | 0: joins, starts none | 800 | 1,500 | 3,000 | 3,000 (a contract can raise it) |
 
 The MCP row's key and app counts are among the MCP limits in §1.2 (**live in `TIER_QUOTAS` since MIP-1614; binding when `MCP_TIER_LIMITS_MODE=enforce`**); the
 scheduled-report and webhook counts are live (MIP-1960).
@@ -114,6 +115,27 @@ ONE charge to the credit ledger (surface `schedule`, exactly once per request), 
 surfaces. When the member has no credits left the report still runs, without the AI sentences, and the
 report says so. A report whose AI part is off, or that has nothing to explain, costs nothing.
 
+**Huddles** (`huddle_minutes_month`, MIP-4071 and MIP-4074, decided by Ken on 2026-12-27). Starting a
+huddle takes Core or higher; joining one is on every plan. The number is minutes in a calendar month
+(UTC), for the huddles that person STARTS, in all their teams together: everybody's time in the call
+counts for the starter (four people for ten minutes is 40). 0 means the plan starts none, so the one
+number is also the switch. It replaces the per-team limits (`HUDDLES_TEAM_MONTHLY_MINUTES` and
+`HUDDLES_TEAM_MONTHLY_MINUTES_BY_PLAN`), which the code does not read any more.
+
+- **Whose plan:** the starter's effective tier (§3): their own plan, a paying team of theirs, or the
+  first-month Core trial. So each member of a paying team has the team plan's minutes of their own.
+- **Who the starter is:** whoever comes in first after asking to join an empty call, not who asked first.
+  When everybody drops out, somebody on Core or higher has to be first back. If they were in it and are
+  back within 60 seconds, it is still the call of the same starter, unless that starter has no minutes
+  left: then it is theirs.
+- **Used up:** nobody new gets into the calls that person started, and they start no new one (403
+  `huddle_total_minutes_used`, with `minutesOf`: `you` or `starter`). Running calls of theirs, and only
+  theirs, end at `HUDDLES_END_CALLS_AT_PERCENT` (default 110). They can still join what others start.
+- **A plan that ends during a call** leaves 0 minutes: the call ends within minutes.
+- **Calls without a starter** (from before this, or whose starter deleted the account) count only for
+  the total.
+- **The last limit** is `HUDDLES_TOTAL_MONTHLY_MINUTES`, for all of Genos.
+
 The effort ceiling **clamps, never 403s** (a saved preference outlives
 a downgrade); agent-history windows **hide, never delete** (§5's rule,
 applied to agent sessions; erasing is the owner's own action since
@@ -162,7 +184,7 @@ tightened 10 → 5 MB.
 (incl. the capability ladder above), `test_creation_caps`,
 `test_message_retention`, `test_upload_size_tiers`,
 `test_agent_features_endpoint`, `test_stripe_billing`,
-`test_credit_benchmark`, `test_tier_plan_v2_caps` (webhook and schedule counts), and, for the MCP volume numbers below (proposed,
+`test_credit_benchmark`, `test_tier_plan_v2_caps` (webhook and schedule counts), `test_huddle_start_plan` (huddle minutes), and, for the MCP volume numbers below (proposed,
 dark), `test_mcp_tier_limits` and `test_mcp_key_connection_caps`. Changing one means changing the doc AND the
 tests, on purpose.
 
@@ -179,6 +201,7 @@ tests, on purpose.
 | `note_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 5 | 25 | 50 | 95 | 95 | per-file media storage |
+| `huddle_minutes_month` | 0 | 800 | 1,500 | 3,000 | 3,000 | the media server's minutes and data |
 
 **MCP volume limits (LIVE values: MIP-1367 phase 3, switched on by MIP-1614).** Volume and reach only; which tools a plan gets is MIP-1825 and is not in this table. The live values in `TIER_QUOTAS` equal the numbers below (pinned in `MCP_TIER_LIMITS_PROPOSED`, `genos-api/origin/services/mcp_tier_limits.py`, and a test compares the two); `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) decides whether they bind: `enforce` applies them. Every call weighs 1 and there is no separate search cap (MIP-1214 decisions, 2026-11-22). Ken may tune the numbers after asking pilot users. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
 
