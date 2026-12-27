@@ -2850,6 +2850,8 @@ HTTP method here.
 Note the asymmetry with REST, which is intended: `POST
 /api/public/v1/tasks/` has **no** tier gate, so a Free workspace can
 still automate Genos — it just cannot hand the workspace to an AI agent.
+Its REST task creates do count toward the monthly task limit
+([PUBLIC_API.md](PUBLIC_API.md) §3).
 The refusal message says so, because someone told "your plan doesn't
 include this" will otherwise assume their key is dead.
 

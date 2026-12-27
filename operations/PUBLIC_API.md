@@ -230,6 +230,34 @@ the whole team. `limit` caps at 100. The envelope carries
 **allowlist, not a passthrough**: forwarding arbitrary keys would let
 every new model field silently join this contract.
 
+### The monthly task limit
+
+A task made with `POST /tasks/` counts toward the monthly task limit of the
+plan of the person who made the key, as a task made in the app or by an AI
+tool does (MIP-4115). The month is the UTC calendar month.
+
+At the limit no task is made, nothing is counted, and the answer is `429` with
+the app's own body plus `resets_at`:
+
+```json
+{
+  "error": "You've created all 50 tasks for this month. Upgrade your plan to keep going.",
+  "limit_reached": true,
+  "used": 50,
+  "limit": 50,
+  "category": "task_create",
+  "resets_at": "2027-01-01T00:00:00+00:00"
+}
+```
+
+A client tells it from a rate limit (§4) by `limit_reached`. Sending the request
+again does not help before `resets_at` or a change of plan. There is no
+`Retry-After` header: the wait can be weeks, and many HTTP clients sleep for that
+header by themselves. A request with a wrong argument is still a `400` at the
+limit. The API has no idempotency key: each `201` is a new task, counted once.
+
+The other REST routes make nothing that has a monthly limit.
+
 ---
 
 ## 4. Rate limits
@@ -237,7 +265,8 @@ every new model field silently join this contract.
 **120 requests/minute per KEY** (`PUBLIC_API_RATE`, env-overridable).
 
 Per key rather than per user, so one noisy integration cannot spend
-another's budget — and revoking a key frees it. Over the limit is `429`.
+another's budget — and revoking a key frees it. Over the limit is `429`
+(not the monthly task limit of §3, whose body has `limit_reached`).
 
 **A daily cap per KEY on REST v1** (`PUBLIC_API_DAILY_RATE`, for example
 `3000/day`), off while the variable is unset. It counts per UTC day, beside the
