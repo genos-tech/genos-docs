@@ -11,7 +11,7 @@ Read next to this file: `references/reply-format.md` (file layout, voice, commen
 
 ## Parameters
 - `date`: the run date, `YYYY-MM-DD`. Default: today in Asia/Tokyo.
-- `threads`: a list of thread URLs. Default: the URLs in Ken's comments on the newest "CMO weekly" note's task (`search_workspace` "CMO weekly", then `get_task` and read the comments newer than the note), plus the thread URLs the root passes from its own "posted" list. Only URLs Ken or the root gave. Never add a thread you found yourself to the drafting list.
+- `threads`: a list of thread URLs. Default: the URLs in Ken's comments on the CMO milestone task (`2578`) since the newest "CMO weekly" report (`search_workspace` "CMO weekly" for the date in its title, then `get_task` and read the comments newer than that date), plus the thread URLs the root passes from its own "posted" list. Only URLs Ken or the root gave. Never add a thread you found yourself to the drafting list.
 - `threads_n`: the most threads to read. Default 6.
 - `replies_n`: the most reply drafts per thread. Default 5 (the rest are listed as "not drafted: <why>").
 - `dry_run`: no effect on the writes (this skill writes only under `$CMO_DRAFTS`); the seen-list is not updated, so a dry run can be repeated.
