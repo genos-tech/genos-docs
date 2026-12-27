@@ -386,11 +386,13 @@ endpoint is counted as soon as it goes through the upload gate.
 - **Existing files are never touched.** Only a new upload over the limit is refused, also after a
   downgrade.
 - **Freed at once:** a file removed from a task or a note, a deleted note, a deleted chat message, a
-  deleted emoji, a replaced avatar. **Freed after about 30 days:** the files of a deleted task, when
+  deleted emoji, a deleted group chat (for everybody who sent files to it), a replaced avatar. **Freed after about 30 days:** the files of a deleted task, when
   the task is purged.
+- **Still shown elsewhere** (a picture of a deleted message that a note or another message shows):
+  still counts, because it can still be opened.
 - **Deleted but still on the disk** (a deleted message's files): out of the person's total at once.
-  What a person holds plus what they deleted this way in the last 30 days may be at most twice the
-  limit; over that the 413 has `category: "upload_storage_deleted"`.
+  What a person holds plus what they both uploaded and deleted this way in the last 30 days may be at
+  most twice the limit; over that the 413 has `category: "upload_storage_deleted"`.
 - **Files from before the ledger** count for nobody until `backfill_stored_files` has run (a dry run
   unless `--apply --yes`; it prints counts only).
 - **The disk as a whole** is watched too: [Uploads disk](./ALERTS.md#uploads-disk).
