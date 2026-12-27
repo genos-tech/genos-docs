@@ -75,6 +75,7 @@ recorded on MIP-2266 and not re-read since; changing the switch is a production 
 | Bulk items per call / list page | none | 10 / 50, live (MIP-1614) | 30 / 100, live (MIP-1614) | 30 / 100, live (MIP-1614) | unlimited |
 | Chat history (MCP reads follow it) | 180 days | 365 days | unlimited | unlimited | unlimited |
 | Upload size per file | 5 MB | 25 MB | 50 MB | 95 MB | 95 MB |
+| All uploads together, per person (MIP-4075) | 500 MB | 5 GB | 10 GB | 20 GB | 20 GB |
 | Total storage per team | n/a | no cap yet (byte accounting first) | no cap yet | no cap yet | no cap yet |
 | **Webhook endpoints per team** (live, MIP-1960) | 0 | 3 | 10 | 25 | unlimited |
 | **Scheduled reports per person** (live, MIP-1960) | none | 5 | 20 | 20 | 20 |
@@ -167,6 +168,7 @@ tests, on purpose.
 | `note_create_monthly` | 50 | 200 | 500 | ∞ | ∞ | notes are bigger docs → more chunks/embeddings + Yjs storage |
 | `message_retention_days` | 180 | 365 | ∞ | ∞ | ∞ | Slack-style upgrade lever; also bounds RAG search surface |
 | `upload_max_mb` | 5 | 25 | 50 | 95 | 95 | per-file media storage |
+| `upload_total_mb` | 500 | 5,120 | 10,240 | 20,480 | 20,480 | all of one person's uploads together (MIP-4075; see section 4, "File storage per person") |
 
 **MCP volume limits (LIVE values: MIP-1367 phase 3, switched on by MIP-1614).** Volume and reach only; which tools a plan gets is MIP-1825 and is not in this table. The live values in `TIER_QUOTAS` equal the numbers below (pinned in `MCP_TIER_LIMITS_PROPOSED`, `genos-api/origin/services/mcp_tier_limits.py`, and a test compares the two); `MCP_TIER_LIMITS_MODE` (off / shadow / enforce) decides whether they bind: `enforce` applies them. Every call weighs 1 and there is no separate search cap (MIP-1214 decisions, 2026-11-22). Ken may tune the numbers after asking pilot users. Free has no MCP and its REST keys are not capped by these. Details and the flip order: [`MCP_SERVER.md`](./MCP_SERVER.md) §6, "Limits by plan".
 
@@ -346,6 +348,7 @@ Behaviour on an infra error is set per check; open items are tracked in Genos.
 | Task creations (monthly) | `TaskMasterView.post`, `create_task` tool, `create_task_plan` tool (batch-aware: checks `len(tasks)+1` for a new milestone's backing task up front) | 429 (REST) / `ToolError` (agent) |
 | Note creations (monthly) | personal/task/chat note REST creates + `create_note` tool (one shared cap) | 429 / `ToolError` |
 | Upload size | every attachment endpoint **and all four avatar endpoints** (api #293) via `views/utils/upload_limits.check_upload_size`; the client guard resolves the same tier value (fe #371) | 413 with the same `limit_reached` payload |
+| All uploads of a person | the same endpoints and custom emoji, via `views/utils/upload_limits.check_upload_room`; the number comes from `services/stored_files.py` | 413 `{error, limit_reached, category, used_bytes, limit_bytes}`; 507 `{error, code: "storage_full"}` when the disk itself has no room |
 | MCP volume limits (live values, applied in `enforce` mode; see §1.2) | `views/public/mcp/limit_gate.py` (`McpView._dispatch`: per minute, per day, search per day; `_call_tool`: bulk size, page size, chat window), `history_window.py` (`get_chat_thread`), `api_key_views.ApiKeyListCreateView.post` and `mcp_consent_views.McpConsentDecisionView.post` (new keys and connected apps only); accessors in `services/mcp_tier_limits.py` | 429 `{limit_reached, used, limit, category}` (JSON-RPC shaped with `Retry-After` on the MCP route), or an `isError` tool result; a plan that cannot be looked up is Core's row |
 | Message retention | `MessagesDeltaView` / `ThreadMessagesDeltaView` (filter + `retention` envelope key), `MessageDetailView` (404), and the RAG retrieval filter (§6) | hidden rows + frontend banner |
 
@@ -370,6 +373,27 @@ Behaviour on an infra error is set per check; open items are tracked in Genos.
 > Note the `fallback_bytes` arm of `check_upload_size` (chat's historical
 > 25 MiB) is now unreachable: it applies only when the tier supplies no
 > cap, and every tier supplies one.
+
+### File storage per person (MIP-4075)
+
+Each file on the media volume has a row in `StoredFile`: who uploaded it and its size. The default
+storage writes the row when it saves a file and removes it when it deletes one, so a new upload
+endpoint is counted as soon as it goes through the upload gate.
+
+- **Counts:** every upload, in every team: chats, tasks, notes, pasted pictures, custom emoji,
+  avatars. **Does not count:** the smaller copies the server makes, a file that is only read (an
+  import), and HTML notes, which have their own storage (`html_note_storage_mb`).
+- **Existing files are never touched.** Only a new upload over the limit is refused, also after a
+  downgrade.
+- **Freed at once:** a file removed from a task or a note, a deleted note, a deleted chat message, a
+  deleted emoji, a replaced avatar. **Freed after about 30 days:** the files of a deleted task, when
+  the task is purged.
+- **Deleted but still on the disk** (a deleted message's files): out of the person's total at once.
+  What a person holds plus what they deleted this way in the last 30 days may be at most twice the
+  limit; over that the 413 has `category: "upload_storage_deleted"`.
+- **Files from before the ledger** count for nobody until `backfill_stored_files` has run (a dry run
+  unless `--apply --yes`; it prints counts only).
+- **The disk as a whole** is watched too: [Uploads disk](./ALERTS.md#uploads-disk).
 
 ### Counting semantics (monthly caps)
 
@@ -980,9 +1004,7 @@ channel's cache once (dropping out-of-window rows).
 
 ## 10. v2 backlog
 
-- **Total-storage quota** per user/team — needs byte-size columns on
-  the task/note attachment tables (only `MessageAttachment.size_bytes`
-  exists today) or upload-time accounting.
+- **Total-storage quota per team.** The one per person is in place (section 4, MIP-4075).
 - **Index pruning / ILM** for out-of-window chat chunks, and/or
   skip-(re)indexing them — retention currently filters at query time
   only, so index storage still grows.
