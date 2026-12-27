@@ -46,11 +46,22 @@ per the conversational-only standing rule):
 | **Genos history** (`agent_history_retention_days`) | 30 d | 180 d | 365 d | ∞ | ∞ |
 | **What it can see** (`integrations`) | workspace only | + web, + Google Calendar | + GitHub | + GitHub | + GitHub (custom later) |
 | **Hand it to an AI agent** (`mcp_enabled`) | — (the first-month Core trial, §3.1, includes it) | MCP, 3 keys and apps | MCP, 10 keys and apps | MCP, 25 keys and apps | MCP, unlimited |
+| **Start a huddle** (`huddle_start_enabled`; joining one is on every plan) | — | ✓ | ✓ | ✓ | ✓ |
 | **Scheduled reports** (`schedules_enabled`, `schedules_max`) | — | ✓, up to 5 | ✓, up to 20 | ✓, up to 20 | ✓, up to 20 |
 | **Webhook endpoints per team** (`webhooks_max`) | 0 | 3 | 10 | 25 | unlimited |
 
 The MCP row's key and app counts are among the MCP limits in §1.2 (**live in `TIER_QUOTAS` since MIP-1614; binding when `MCP_TIER_LIMITS_MODE=enforce`**); the
 scheduled-report and webhook counts are live (MIP-1960).
+
+#### Huddles: who can start one, 2026-12-27
+
+Decided by Ken. **Starting** a huddle takes Core or higher; **joining** one is on every plan. The plan of
+the person who starts decides (their own plan, a paid plan of a team they are in, or the first-month Core
+trial). Going into a chat's call while nobody is in it is starting. Whoever was in a call with others a
+moment ago (60 seconds) can go back in, so a restart of the media server locks nobody out. The check is
+`huddles.join`; the refusal uses the code `huddle_minutes_used` with `monthlyMinutes: 0` and
+`needsPlan`, which the apps read as "not in the plan". The monthly minute limits are unchanged by this
+rule.
 
 #### The adopted v2 ladder (MCP-first), 2026-11-22
 
