@@ -51,7 +51,9 @@ The same policy as policy 03 §4, in one list. An agent must:
 
 A breach of these rules by a person is handled by the owner (with counsel if
 needed); by an agent, by tightening its brief and its access. Suspected misuse
-by a customer is handled under the terms of service and policy 12.
+by a customer is handled under the terms of service and policy 12. Reports from
+users follow the Community Rules (<https://genosai.dev/community-rules>) and
+Article 13 of the terms.
 
 ## 5. Known gaps
 
