@@ -1879,7 +1879,7 @@ in `unattached`; it is never guessed onto an item.
 | Its own id | history rows (a comment's rows are told once, from the comment), comments, reactions to comments | `task` |
 | A merged PR | `TaskDelivery` rows in state `merged` (linking and unlinking are history rows) | `task` |
 | A task note | the versions of the notes whose `task` is this task; each event carries a short fenced `text` snippet (the start of the version, 140 characters, read now through the note rule and never stored; MIP-1286) | `note_task` |
-| The linked chat thread | `TaskMaster.thread_id`: the root message, its replies, the reactions on them. A thread claimed by two live tasks attaches to neither; a thread id that is not a root message links nothing | `thread` |
+| The linked chat thread | `TaskMaster.thread_id`: the root message, its replies, the reactions on them. A thread can have several tasks: its events are listed on each of them (the thread's own timeline links to the 20 newest). The line that says another task was closed stays with that task; a thread id that is not a root message links nothing | `thread` |
 | A `#` task chip | a `hashTask` chip with a `taskId` (string or number) in a chat message, a task comment or a note version. A chip with only a display id is **not** followed: display ids are renumbered when a task moves project (this timeline does not read the old-id aliases) | `chip` |
 | The member's AI-app markers | `MemberEvent` of the member by item id: a task, a milestone (its backing task), a task note, a thread linked to a task. **Any `kind`** is read, so new kinds appear with no change here | `marker` |
 
