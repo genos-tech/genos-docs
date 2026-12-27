@@ -16,6 +16,7 @@ alert go dead.
 | `OpenSearch disk is N% full`, `OpenSearch heap has been over N%`, `OpenSearch index holds N documents` | [OpenSearch capacity](#opensearch-capacity) |
 | `Huddles have used N% of this month's minutes of all teams` | [Huddle minutes](#huddle-minutes) |
 | `Stripe rejected STRIPE_SECRET_KEY: …` | [Stripe key rejected](#stripe-key-rejected) |
+| `The uploads disk is N% full` | [Uploads disk](#uploads-disk) |
 | A failed `uptime` run in genos-frontend | [Uptime](#uptime) |
 
 ---
@@ -603,6 +604,30 @@ Choose one:
 
 The alert goes out once a month for one value of the total: a new total warns
 again when that share of it is used. It resolves by itself.
+
+---
+
+## Uploads disk
+
+The volume of `backend-django` that holds every uploaded file (MIP-4075). The limits per person do
+not add up to its size, so it is watched as a whole. The outside probe's request to
+`health/alerting` measures it every 10 minutes.
+
+- **`The uploads disk is N% full (alert at 70%)`**: nothing is refused yet. Plan more room now.
+- **`The uploads disk is N% full: uploads are refused until it has room`**: an upload would have
+  left less than 5% of the disk free (1 GB on a disk over 20 GB). That upload got a 507 and the
+  person reads that Genos can't take new files right now. Smaller files may still fit. Nothing stored
+  is lost, and everything but uploads works.
+
+Choose one:
+
+- **More room:** make the volume of `backend-django` larger in the Railway dashboard. The limits
+  follow the new size by themselves.
+- **Find what grew:** `python manage.py team_storage_report` prints the bytes of each team by kind of
+  file. It leaves out pictures pasted into chats.
+
+Never delete files from the volume by hand: their rows stay behind. Both alerts resolve by
+themselves, the second one when the largest allowed upload fits again.
 
 ---
 
