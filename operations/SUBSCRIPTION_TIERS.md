@@ -113,8 +113,9 @@ number is also the switch. It replaces the per-team limits (`HUDDLES_TEAM_MONTHL
 - **Whose plan:** the starter's effective tier (§3): their own plan, a paying team of theirs, or the
   first-month Core trial. So each member of a paying team has the team plan's minutes of their own.
 - **Who the starter is:** whoever comes in first after asking to join an empty call, not who asked first.
-  When everybody drops out and somebody of them is back within 60 seconds, it is still the call of the
-  same starter. If that starter has no minutes left, a person on a paid plan starts on their own.
+  When everybody drops out, somebody on Core or higher has to be first back. If they were in it and are
+  back within 60 seconds, it is still the call of the same starter, unless that starter has no minutes
+  left: then it is theirs.
 - **Used up:** nobody new gets into the calls that person started, and they start no new one (403
   `huddle_total_minutes_used`, with `minutesOf`: `you` or `starter`). Running calls of theirs, and only
   theirs, end at `HUDDLES_END_CALLS_AT_PERCENT` (default 110). They can still join what others start.
