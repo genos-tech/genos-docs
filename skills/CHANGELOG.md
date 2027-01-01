@@ -4,6 +4,15 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## A first record without a project of their own, and no reminder when the record is complete (2027-01-02, MIP-4267, MIP-4266; `genos` 0.8.34, not published)
+
+`plan-project`, `create-task` and `setup`: a person with no project of their own (none, or only Genos's samples) gets the
+plan as a personal note, then the offer of a project; nothing is filed in a sample and no project is made for them.
+`hooks/stop.sh`: the "before you finish" line shows only when something is left to wrap up (a task moved and neither
+commented on nor closed, or a commit with no record after it), not after any Genos write; the extra turn is unchanged.
+Real situation: a new person's first job ended in a question with nothing saved, and a saved decision note was followed
+by a line asking for a comment on a task that did not exist. Core rules changed: no.
+
 ## A person's answer comes back with the next prompt, and questions are asked as questions (2027-01-01, MIP-4196, MIP-4234; `genos` 0.8.33, not published)
 
 Two new hooks call `hook_answers`: with each prompt Claude gets the answers people gave in Genos to its questions, and

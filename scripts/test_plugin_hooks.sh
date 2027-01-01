@@ -368,20 +368,59 @@ for t in get_current_user get_my_briefing list_my_tasks search_workspace fetch_n
     tool_call "mcp__plugin_genos_genos__$t"
 done > "$T/reads.jsonl"
 expect_out "stop: a session of Genos reads only is silent" "" stop.sh "$(stop_in r1 "$T/reads.jsonl" false)"
+# MIP-4266: a write alone is not work to wrap up. No line after writes that leave nothing open: a comment, a
+# note, a task filed and not started, a milestone, a reply on a task's body.
 n=0
-for t in mcp__plugin_genos_genos__update_task mcp__claude_ai_Genos_MCP__add_comment mcp__genos__create_task \
-    mcp__plugin_genos_genos__create_task_plan mcp__plugin_genos_genos__save_html_note mcp__plugin_genos_genos__edit_note_block \
+for t in mcp__claude_ai_Genos_MCP__add_comment mcp__genos__create_task mcp__plugin_genos_genos__create_task_plan \
+    mcp__plugin_genos_genos__save_html_note mcp__plugin_genos_genos__edit_note_block mcp__plugin_genos_genos__create_note \
     mcp__plugin_genos_genos__manage_milestone mcp__plugin_genos_genos__comment_on_task_body; do
     n=$((n+1)); { cat "$T/reads.jsonl"; tool_call "$t"; } > "$T/w$n.jsonl"
-    expect_out "stop: reads plus ${t##*__} -> reminder" '"systemMessage"' stop.sh "$(stop_in "w$n" "$T/w$n.jsonl" false)"
+    expect_out "stop: reads plus ${t##*__} -> silent" "" stop.sh "$(stop_in "w$n" "$T/w$n.jsonl" false)"
 done
+# A call with its input, and the answer that names a new task.
+made=0
+call() { made=$((made+1)); printf '{"type":"assistant","message":{"model":"m","id":"msg_1","content":[{"type":"tool_use","id":"toolu_k%s","name":"mcp__plugin_genos_genos__%s","input":{%s}}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$made" "$1" "$2" "$made"; }
+answer() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_k%s","content":[{"type":"text","text":"{\\"task_id\\":%s,\\"display_id\\":\\"MW-%s\\"}"}]}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$made" "$1" "$1" "$made"; }
+reminds() { made=0; eval "$3" > "$T/$2.jsonl"; expect_out "stop: $1 -> reminder" '"systemMessage":"Genos:' stop.sh "$(stop_in "$2" "$T/$2.jsonl" false)"; }
+silent() { made=0; eval "$3" > "$T/$2.jsonl"; expect_out "stop: $1 -> silent" "" stop.sh "$(stop_in "$2" "$T/$2.jsonl" false)"; }
+silent "a decision note and nothing else" k1 'call create_note "\"note_type\":\"personal\",\"title\":\"Decision: launch on the 22nd\""'
+reminds "a task set in progress" k2 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""'
+reminds "a task set in progress with a reason" k3 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\",\"reason\":\"starting\""'
+reminds "a task created in progress" k4 'call create_task "\"title\":\"t\",\"status\":\"WIP\""; answer 101'
+reminds "a project status in progress" k5 'call update_task "\"task_id\":\"7\",\"custom_status\":\"In Progress\""'
+reminds "a status moved with no reason" k6 'call update_task "\"task_id\":\"7\",\"status\":\"Pending\""'
+reminds "a bulk update that starts a task" k7 'call update_tasks_bulk "\"updates\":[{\"task_id\":\"7\",\"status\":\"WIP\",\"rationale\":\"go\"}]"'
+reminds "a comment on another task" k8 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; call add_comment "\"task_id\":\"8\""'
+silent "closed with a reason" k9 'call create_task "\"title\":\"t\",\"status\":\"WIP\""; answer 101; call update_task "\"task_id\":\"101\",\"status\":\"Closed\",\"reason\":\"done\""'
+silent "closed with no reason" k10 'call update_task "\"task_id\":\"7\",\"status\":\"Closed\""'
+silent "a comment after, naming the new task by its display id" k11 'call create_task "\"title\":\"t\",\"status\":\"WIP\""; answer 101; call add_comment "\"task_id\":\"MW-101\""'
+silent "waiting, and the reason said" k12 'call update_task "\"task_id\":\"7\",\"status\":\"Pending\",\"reason\":\"waits for a date\""'
+silent "moved, then commented on" k13 'call update_task "\"task_id\":\"7\",\"status\":\"Pending\""; call add_comment "\"task_id\":\"7\""'
+silent "a priority changed" k14 'call update_task "\"task_id\":\"7\",\"priority\":\"High\""'
+silent "a task filed and not started" k15 'call create_task "\"title\":\"t\",\"status\":\"Open\""; answer 101'
+silent "a plan, its note and its comment" k16 'call create_task_plan "\"tasks\":[{\"title\":\"a\",\"custom_status\":\"Ready\"}]"; call create_note "\"title\":\"Plan: x\""; call add_comment "\"task_id\":\"9\""'
+silent "a failed move" k17 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; printf "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_k1\",\"is_error\":true}]}}\n"'
+commit_at() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_m%s","name":"Bash","input":{"command":"git commit -m x"}}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$1" "$1"; }
+silent "a commit, then a comment" k18 'commit_at 0; call add_comment "\"task_id\":\"7\""'
+silent "a commit, then a note" k19 'commit_at 0; call create_note "\"title\":\"Findings\""'
+reminds "a commit after the comment" k20 'call add_comment "\"task_id\":\"7\""; commit_at 30'
+# Claude Code gives every call of one message the same message id, before the call's own id.
+silent "two calls of one message: a note and a close" k21 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; call create_note "\"title\":\"x\""; call update_task "\"task_id\":\"7\",\"status\":\"Closed\""'
+reminds "two calls of one message: one task closed, another started" k22 'call update_task "\"task_id\":\"7\",\"status\":\"Closed\""; call update_task "\"task_id\":\"8\",\"status\":\"WIP\""'
+reminds "two new tasks in progress, a comment on one" k23 'call create_task "\"status\":\"WIP\""; answer 101; call create_task "\"status\":\"WIP\""; answer 102; call add_comment "\"task_id\":\"101\""'
+reminds "a comment on another task after a new one in progress" k24 'call create_task "\"status\":\"WIP\""; answer 101; call add_comment "\"task_id\":\"55\""'
+silent "an old task started by display id, commented on by number" k25 'call update_task "\"task_id\":\"MW-7\",\"status\":\"WIP\""; answer 7; call add_comment "\"task_id\":\"7\""'
+silent "an old task started by number, closed by a lower-case display id" k26 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; answer 7; call update_task "\"task_id\":\"mw-7\",\"status\":\"Closed\""'
+reminds "a commit, then another task filed" k27 'commit_at 0; call create_task "\"title\":\"bug\",\"status\":\"Open\""; answer 101'
+reminds "a commit, then a note deleted" k28 'commit_at 0; call delete_note "\"note_id\":\"3\""'
+silent "a commit, then a task filed as done" k29 'commit_at 0; call create_task "\"title\":\"fix\",\"status\":\"Closed\""; answer 101'
 tool_call mcp__other__create_task > "$T/other.jsonl"
 expect_out "stop: another server's write is silent" "" stop.sh "$(stop_in x1 "$T/other.jsonl" false)"
-expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in w1 "$T/w1.jsonl" false)"
+expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in k2 "$T/k2.jsonl" false)"
 # Loading a tool's schema writes its name into the transcript without calling it.
 printf '%s\n' '{"type":"attachment","attachment":{"tools":[{"name":"mcp__plugin_genos_genos__create_task","description":"d"}]}}' > "$T/schema.jsonl"
 expect_out "stop: a loaded write tool that was not called is silent" "" stop.sh "$(stop_in s1 "$T/schema.jsonl" false)"
-printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__plugin_genos_genos__update_task","input":{"status":"WIP"},"caller":{"type":"direct"}}]}}' > "$T/real.jsonl"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__plugin_genos_genos__update_task","input":{"task_id":"1","status":"WIP"},"caller":{"type":"direct"}}]}}' > "$T/real.jsonl"
 expect_out "stop: a call as Claude Code writes it (with an id) -> reminder" '"systemMessage"' stop.sh "$(stop_in s2 "$T/real.jsonl" false)"
 # MIP-3235: a subagent's calls are in <session>/subagents/, not in the main transcript.
 sub_session() { # name subagent-file: a main transcript that only spawned an agent, plus that agent's file
@@ -389,16 +428,21 @@ sub_session() { # name subagent-file: a main transcript that only spawned an age
     tool_call Agent > "$T/$1.jsonl"
     cat > "$T/$1/subagents/$2"
 }
-tool_call mcp__plugin_genos_genos__update_task | sub_session sub1 agent-a1.jsonl
+wip_call() { call update_task '"task_id":"7","status":"WIP"'; }
+wip_call | sub_session sub1 agent-a1.jsonl
 expect_out "stop: a subagent's Genos write -> reminder" '"systemMessage"' stop.sh "$(stop_in sa1 "$T/sub1.jsonl" false)"
 bash_call 'git commit -m x' 'commit' | sub_session sub2 agent-a2.jsonl
 expect_out "stop: a subagent's commit -> reminder" '"systemMessage"' stop.sh "$(stop_in sa2 "$T/sub2.jsonl" false)"
-tool_call mcp__plugin_genos_genos__add_comment | sub_session sub3 workflows/wf_1/agent-a3.jsonl
+wip_call | sub_session sub3 workflows/wf_1/agent-a3.jsonl
 expect_out "stop: a workflow agent's Genos write -> reminder" '"systemMessage"' stop.sh "$(stop_in sa3 "$T/sub3.jsonl" false)"
 tool_call mcp__plugin_genos_genos__get_task | sub_session sub4 agent-a4.jsonl
 expect_out "stop: a subagent that only read Genos is silent" "" stop.sh "$(stop_in sa4 "$T/sub4.jsonl" false)"
-tool_call mcp__plugin_genos_genos__update_task | sub_session "sub 5" agent-a5.jsonl
+wip_call | sub_session "sub 5" agent-a5.jsonl
 expect_out "stop: a transcript path with a space" '"systemMessage"' stop.sh "$(stop_in sa5 "$T/sub 5.jsonl" false)"
+mkdir -p "$T/sub6/subagents"; made=0
+call update_task '"task_id":"7","status":"WIP"' > "$T/sub6.jsonl"
+call add_comment '"task_id":"7"' > "$T/sub6/subagents/agent-a6.jsonl"
+expect_out "stop: a subagent's comment after the move -> silent" "" stop.sh "$(stop_in sa6 "$T/sub6.jsonl" false)"
 expect_out "stop_hook_active true is silent (no loop)" "" stop.sh "$(stop_in c9 "$T/commit.jsonl" true)"
 expect_out "stop: missing transcript is silent" "" stop.sh "$(stop_in m1 "$T/nope.jsonl" false)"
 expect_out "stop: empty input is silent" "" stop.sh ''
