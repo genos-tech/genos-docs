@@ -15,6 +15,8 @@ States: `not submitted` · `on hold` (decision or prerequisite) · `submitted by
 | 5 | `awesome-claude-code` | hesreallyhim/awesome-claude-code | yes | the plugin repo must meet the list's age or stars rule; Ken files the form (the list treats a sign-up barrier as a review blocker, so the text states the free first 30 days exactly) | not submitted | 2026-12-18 |
 | 6 | `anthropic-connector` | Anthropic connector directory | no (done) | none | listed | 2026-12-13 |
 | 7 | `anthropic-plugin` | Anthropic plugin directory | no (done) | none | listed | 2026-12-14 |
+| 8 | `chatgpt-directory` | ChatGPT plugin directory | yes | OpenAI publisher check (MIP-1111) and the review video (MIP-3220) | on hold (not submitted) | 2027-01-02 |
+| 9 | `cursor-directory` | cursor.directory | yes | a person reads the submit page in a browser (it refuses automated reading) | not submitted | 2027-01-02 |
 
 Not used (research, 2026-12-18): Smithery (no submissions since its 2026-10-31 shutdown of connection services), PulseMCP (not accepting submissions; points to the official registry), mcp.so ($69 and $99), claudemarketplaces.com ($9 and $42), LobeHub (CLI after a login), the archived appcypher list. Paid listings and the MCP Contributor Discord (no marketing allowed) stay out unless Ken asks. State of each: `skipped`.
 
@@ -124,3 +126,18 @@ Every sentence has its source on the claims line. Change a word only to fit a fi
 ## 6 and 7. Anthropic directories (done)
 
 Connector approved 2026-12-13 (MIP-1842), plugin live 2026-12-14 (MIP-3127). Submitted through https://claude.ai/directory/manage. Not checked by the weekly run.
+
+## 8. `chatgpt-directory`: ChatGPT plugin directory
+
+- **Where:** OpenAI's developer portal (a reviewed submission). The submission package is a Genos note on MIP-1108.
+- **Needs first:** the OpenAI publisher check (MIP-1111), then the plugin in the portal, the reviewer account and the review video (MIP-3220). MIP-1548 holds the order.
+- **Live check:** none (manual). 2027-01-02: a web search of the public directory pages found no Genos entry.
+- **State:** on hold, not submitted (read 2027-01-02).
+
+## 9. `cursor-directory`: cursor.directory
+
+- **Where:** https://cursor.directory/plugins/new. Rules page: the same URL, not read yet.
+- **How:** not checked. The home page, the plugin list and the submit page all answered 429 to an automated read on 2027-01-02. Do not work around that: a person opens it in a browser.
+- **Text:** the **Short** block, until the form's fields are known.
+- **Live check:** none in `checks.tsv` (the site refuses scripts). 2027-01-02: a web search limited to cursor.directory found no Genos listing, which does not prove there is none.
+- **State:** not submitted (by Genos's own records; nothing was sent).
