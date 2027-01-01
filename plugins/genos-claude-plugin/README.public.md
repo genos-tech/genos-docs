@@ -15,8 +15,8 @@ gives it eighteen skills for working there, so plans, decisions and progress are
   - Plans and tasks: `/genos:plan-project`, `/genos:create-task`, `/genos:tidy-board`, `/genos:handoff`
   - Writing things down: `/genos:record-decision`, `/genos:meeting-notes`, `/genos:write-summary`,
     `/genos:write-html-summary`, `/genos:html-page`, `/genos:dashboard-page`
-- **Small hooks** for Claude Code. They suggest, or bring Claude something from your own Genos; they never block you
-  or Claude.
+- **Small hooks** for Claude Code. They suggest, or bring Claude something from your own Genos. None blocks a tool call;
+  one may give Claude one more turn, once per session, to record work.
 
 ## What you need
 
@@ -53,7 +53,7 @@ The hooks are short `bash` scripts in `hooks/`. They run only in Claude Code.
 | A session starts | Your Claude memory files, only to see whether the Genos rules are there and which version | Adds a short note to Claude's context: use the Genos tools when they are connected. After a plugin update, shows you one line with what is new |
 | After `git commit` or `gh pr create` | The command that ran, not its output | Suggests linking the work to its Genos task |
 | Claude writes an HTML page outside a git repository | The file's path, and whether it is a whole page | Suggests saving a page made for a person in Genos, once per file and session |
-| Claude finishes a turn | This session's transcript on your computer, only to count commits, pull requests and changes made in Genos | Reminds you to leave a completion comment on the task |
+| Claude finishes a turn | This session's transcript on your computer, to count commits, pull requests and changes made in Genos; for the one extra turn also the paths of edited files and the task statuses set | Reminds you to leave a completion comment on the task. Once per session, with the Genos rules installed and a Genos connection that can write: if a file change or commit was not written to Genos, or a task is still marked in progress, Claude gets one more turn to record it |
 
 What these four hooks read stays on your computer. Turn them off with `GENOS_HOOKS=off`, in your shell or in the `env`
 block of `~/.claude/settings.json`.
@@ -87,6 +87,10 @@ the pages it named), so a reminder is not repeated.
   account and no version of yours; GitHub sees your IP address, as for any web request. `GENOS_HOOKS=off` or
   `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` turns it off. Installed from anywhere else, the plugin does not make this
   request.
+
+- **To Genos, from Claude Code:** with each request, a short number for the window, so that two of your windows see
+  each other on a task. `mcp-headers.sh` makes it when Claude Code connects (it is not a hook): a checksum of the
+  Claude Code process's id and start time, and on Linux your computer's boot id. It carries nothing about you or your files.
 
 Nothing else is sent anywhere.
 

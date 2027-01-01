@@ -19,7 +19,7 @@ of earlier versions are retired; if you copied them by hand, delete them. Detail
 ## Hooks (on by default, suggestions only)
 
 The plugin also ships small hooks (`hooks/hooks.json`), so Genos gets used without anyone calling a
-skill. Four run on your machine, read no Genos data and never block you or Claude: each script ends with exit 0.
+skill. Four run on your machine, read no Genos data and never block a tool call: each script ends with exit 0.
 One of them makes one network request a day, to see whether a newer plugin version is published (below); everything
 else is local. The other two read Genos, with your own sign-in: one after `/compact` or `/clear`, one with each prompt
 (the last two rows below).
@@ -31,7 +31,7 @@ else is local. The other two read Genos, with your own sign-in: one after `/comp
 | Session start, once after an update | Shows you one line: "Genos plugin updated from X to Y. New: /genos:…" (the skills that were not there before). Local only. |
 | After `git commit` or `gh pr create` (`PostToolUse`, `Bash`) | Adds one line suggesting to link the work to its Genos task (`add_task_delivery`, or the task id in the branch or PR title). It reads the command only, never its output, so a command that merely mentions them is silent, as is every other command. |
 | After a page is written to disk (`PostToolUse`, `Write`; and `cat > page.html <<EOF` in `Bash`) | When the file is a whole HTML page (`.html`, `.htm`) outside a git repository, adds one line: if a person will open the page, save it with `save_html_note` and give the Genos link, not the file path. Once per file and session. Silent for a page inside a git repository (that is source code), for a fragment and for any other file. It looks at the file on your machine only. A page written by a script (Python, Node), by `curl` or to a path in a variable is not noticed. |
-| When Claude finishes a turn (`Stop`) | If the session, its subagents included, made commits or PRs, or changed something in Genos (reading it does not count), shows you one line: leave the completion comment and keep the task status true. It is a message to you, not a forced continuation, and it appears once per new piece of work (a commit or PR) per session. It does nothing when `stop_hook_active` is set, so it cannot loop. |
+| When Claude finishes a turn (`Stop`) | If the session, its subagents included, made commits or PRs, or changed something in Genos (reading it does not count), shows you one line: leave the completion comment and keep the task status true. That line is a message to you and appears once per new piece of work (a commit or PR) per session. **Once per session it can instead give Claude one more turn** (non-error feedback on the stop, `additionalContext`, shown to you as "Stop hook says"), only when the Genos rules are installed and the session has a Genos connection that can write: a file change or commit is not written in Genos (nothing was written at all, or the change came after the last write), or a task still has WIP as the last status the session set on it (the status WIP only, not a project's own name for it). A call that failed or that you declined does not count. Claude then records it, or says in one line why not. It does nothing when `stop_hook_active` is set, so it cannot loop. Changes made inside a subagent are only checked for "nothing written at all". Files under your Claude settings folder (memory) and the session scratch folder do not count; a file changed by a shell command without a commit is not noticed. |
 | After `/compact` or `/clear` (`SessionStart`, an MCP tool hook) | Asks Genos, through this plugin's own Genos connection and your own sign-in, for **your tasks in progress** (status WIP, assigned to you, in projects you belong to): up to eight, each with its id, title, link and the newest comment cut to one line, under about 1,000 tokens. Claude gets it as context, so after a long chat is compacted it works from the true statuses instead of an old summary. **Sent to Genos:** the session id and the word `compact` or `clear`, nothing you typed and nothing from your files. It changes nothing in Genos, does not move your `/genos:catchup` window, and uses no AI credits. It says "your tasks in progress" because Genos cannot know which tasks this chat worked on. Not signed in, Genos down or slow (it gives up after 4 seconds): the hook is skipped and the chat goes on as usual. It does not run when a session starts, only after those two. |
 | With each prompt (`UserPromptSubmit`, an MCP tool hook), and after `add_comment` (`PostToolUse`) | When Claude asked you a question in a Genos task comment and you answered it (on the web or the phone), gives Claude the answer with your next prompt: the task, the question, your answer and a link, up to three at a time, marked as data from a person. Genos then shows "Picked up by Claude" with the time on that answer. A new session gets answers nobody has picked up with its first prompt; another session that is already running leaves an answer to the session that asked. Nothing to say: it adds nothing. **Sent to Genos:** the session id (kept only as a hash) with each prompt, never the prompt's text; and after an `add_comment` that asked a question, that question's words, so Genos knows which session asked (after any other comment, the session id and an empty text). It uses no AI credits. Genos slow (it gives up after 2 seconds): skipped, and the next prompt asks again. A plan without the connector gets nothing. Not signed in or Genos unreachable: Claude Code shows a one-line hook error and the prompt goes through. |
 
@@ -47,6 +47,18 @@ else is local. The other two read Genos, with your own sign-in: one after `/comp
 
 Hooks need `bash` (macOS and Linux have it). Change them in `plugins/genos-claude-plugin/hooks/` in
 `genos-docs` and run `bash scripts/test_plugin_hooks.sh`.
+
+## The window name (not a hook)
+
+`mcp-headers.sh` is the `headersHelper` of the connector in `.mcp.json`: Claude Code runs it each time it connects
+to Genos and adds what it prints as headers. It prints one, `X-Genos-Session`: a checksum of the Claude Code process's
+id and start time (on Linux also the boot id). Claude Code sends no session id, so without it two windows on
+one sign-in cannot be told apart, and Genos then shows neither of them to the other (MIP-4240). With it, each sees
+the other in `agents_recently_on_it` and no window is told about itself. It must never print `Authorization`
+(that would replace the sign-in). When it fails (no `bash`, native Windows), the connection is made as before.
+Known limit: a session that goes on in a new process (the window closed and opened again, `--resume`,
+`--continue`) has a new name, so for 30 minutes it sees its own earlier work as another session of yours. The directory edition and the upload zips leave it out.
+Test: `bash scripts/test_plugin_mcp_headers.sh`.
 
 ## Install
 

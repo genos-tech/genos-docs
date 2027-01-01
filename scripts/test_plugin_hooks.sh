@@ -404,5 +404,77 @@ expect_out "stop: missing transcript is silent" "" stop.sh "$(stop_in m1 "$T/nop
 expect_out "stop: empty input is silent" "" stop.sh ''
 GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences stop" "" stop.sh "$(stop_in o1 "$T/commit.jsonl" false)"
 
+# MIP-4222: one more turn, once, when the record is missing. Only with the rules installed. It is non-error
+# feedback (additionalContext), never a "block".
+edit_call() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_e","name":"%s","input":{"file_path":"%s","old_string":"a","new_string":"b"}}]}}\n' "$1" "$2"; }
+calls_made=0
+status_call() { calls_made=$((calls_made+1)); printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_s%s","name":"mcp__plugin_genos_genos__%s","input":{"task_id":"%s","status":"%s"}}]}}\n' "$calls_made" "$1" "${3:-1}" "$2"; }
+LISTED='{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__plugin_genos_genos__create_task","mcp__plugin_genos_genos__update_task"]}}'
+export CLAUDE_CONFIG_DIR="$T/cfg" CLAUDE_PROJECT_DIR="$T/proj"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$CLAUDE_PROJECT_DIR"
+{ echo "$LISTED"; edit_call Edit /home/x/site/index.html; } > "$T/edit.jsonl"
+expect_out "nudge: rules not installed -> silent" "" stop.sh "$(stop_in u0 "$T/edit.jsonl" false)"
+echo '<!-- genos-rules:begin v17 -->' > "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+expect_out "nudge: files changed, nothing in Genos -> one more turn" '"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"Genos: a file change or commit' stop.sh "$(stop_in u1 "$T/edit.jsonl" false)"
+expect_out "nudge: never twice in a session" "" stop.sh "$(stop_in u1 "$T/edit.jsonl" false)"
+out=$(run stop.sh "$(stop_in u2 "$T/edit.jsonl" false)")
+if command -v python3 > /dev/null 2>&1; then
+    printf '%s' "$out" | python3 -I -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null && ok "nudge: valid JSON" || bad "nudge: valid JSON" "$out"
+fi
+expect_out "nudge: stop_hook_active -> silent (no loop)" "" stop.sh "$(stop_in u3 "$T/edit.jsonl" true)"
+GENOS_HOOKS=off expect_out "nudge: GENOS_HOOKS=off -> silent" "" stop.sh "$(stop_in u4 "$T/edit.jsonl" false)"
+edit_call Edit /home/x/site/index.html > "$T/nogenos.jsonl"
+expect_out "nudge: no Genos connection -> silent" "" stop.sh "$(stop_in u5 "$T/nogenos.jsonl" false)"
+{ echo "$LISTED"; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"42"}]}}'; } > "$T/chat.jsonl"
+expect_out "nudge: nothing changed (a question) -> silent" "" stop.sh "$(stop_in u6 "$T/chat.jsonl" false)"
+{ echo "$LISTED"; edit_call Write "$CLAUDE_CONFIG_DIR/projects/p/memory/a.md"; edit_call Write /tmp/claude-1000/s/scratchpad/x.py; } > "$T/own.jsonl"
+expect_out "nudge: memory and scratch files do not count" "" stop.sh "$(stop_in u7 "$T/own.jsonl" false)"
+{ echo "$LISTED"; edit_call Write /home/x/repo/.claude/worktrees/w/a.py; } > "$T/wt.jsonl"
+expect_out "nudge: a file in a worktree under .claude counts" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in u8 "$T/wt.jsonl" false)"
+{ echo "$LISTED"; bash_call 'git commit -m x' 'commit'; } > "$T/nc.jsonl"
+expect_out "nudge: a commit with nothing in Genos" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in u9 "$T/nc.jsonl" false)"
+{ echo "$LISTED"; edit_call Edit /home/x/a.py; status_call create_task WIP; status_call update_task Closed; } > "$T/done.jsonl"
+out=$(run stop.sh "$(stop_in v1 "$T/done.jsonl" false)"); case "$out" in *'"additionalContext"'*) bad "nudge: record there and moved on -> no extra turn" "$out" ;; *) ok "nudge: record there and moved on -> no extra turn" ;; esac
+{ echo "$LISTED"; edit_call Edit /home/x/a.py; status_call create_task WIP; tool_call mcp__plugin_genos_genos__add_comment; } > "$T/wip.jsonl"
+expect_out "nudge: a task left in progress -> one more turn" '"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"Genos: a task this session set to WIP' stop.sh "$(stop_in v2 "$T/wip.jsonl" false)"
+expect_out "nudge: after it, the usual reminder to the person as before" '"systemMessage"' stop.sh "$(stop_in v2 "$T/wip.jsonl" false)"
+{ echo "$LISTED"; status_call update_task Closed 1; status_call update_task WIP 2; status_call update_task Closed 3; } > "$T/two.jsonl"
+expect_out "nudge: one task left in progress between two closed ones -> one more turn" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in v3 "$T/two.jsonl" false)"
+{ echo "$LISTED"; edit_call Edit /home/x/a.py; status_call update_task Closed; edit_call Edit /home/x/a.py; } > "$T/later.jsonl"
+expect_out "nudge: a change after the last Genos write -> one more turn" '"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"Genos: a file change or commit' stop.sh "$(stop_in v4 "$T/later.jsonl" false)"
+{ echo "$LISTED"; status_call update_task Closed; bash_call 'git commit -m x' 'commit'; } > "$T/latec.jsonl"
+expect_out "nudge: a commit after the last Genos write -> one more turn" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in v5 "$T/latec.jsonl" false)"
+{ echo "$LISTED"; edit_call Edit /home/x/a.py; status_call update_task Closed; bash_call 'git log --grep commit' 'read'; } > "$T/read.jsonl"
+out=$(run stop.sh "$(stop_in v6 "$T/read.jsonl" false)"); case "$out" in *'"additionalContext"'*) bad "nudge: reading git history after the record -> no extra turn" "$out" ;; *) ok "nudge: reading git history after the record -> no extra turn" ;; esac
+# A real transcript holds a call's input twice in one line, and repeats calls later in a blob entry.
+real_status() { printf '{"parentUuid":"x","message":{"content":[{"type":"tool_use","id":"toolu_%s","name":"mcp__plugin_genos_genos__update_task","input":{"task_id":"1","status":"%s"}}]},"wireToolInputs":{"toolu_%s":{"status":"%s"}},"type":"assistant"}\n' "$1" "$2" "$1" "$2"; }
+{ echo "$LISTED"; real_status a WIP; edit_call Edit /home/x/a.py; real_status b Pending
+  printf '{"type":"api-request-blob","hash":"h","message":{"content":[%s,%s]}}\n' '{"type":"tool_use","id":"toolu_a","name":"mcp__plugin_genos_genos__update_task","input":{"status":"WIP"}}' '{"type":"tool_use","id":"toolu_e","name":"Edit","input":{"file_path":"/home/x/a.py"}}'
+} > "$T/blob.jsonl"
+out=$(run stop.sh "$(stop_in v7 "$T/blob.jsonl" false)"); case "$out" in *'"additionalContext"'*) bad "nudge: repeated entries of a real transcript are counted once" "$out" ;; *) ok "nudge: repeated entries of a real transcript are counted once" ;; esac
+{ echo "$LISTED"; status_call create_task WIP; status_call update_task Pending; edit_call Edit /home/x/a.py; status_call update_task WIP; } > "$T/again.jsonl"
+expect_out "nudge: set back to WIP as the last status -> one more turn" '"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"Genos: a task this session set to WIP' stop.sh "$(stop_in v8 "$T/again.jsonl" false)"
+no_block() { out=$(run stop.sh "$(stop_in "$2" "$3" false)"); case "$out" in *'"additionalContext"'*) bad "$1" "$out" ;; *) ok "$1" ;; esac; }
+create_call() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_c%s","name":"mcp__plugin_genos_genos__create_task","input":{"title":"t","status":"WIP"}}]}}\n' "$1"
+    printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_c%s","content":[{"type":"text","text":"{\\"task_id\\":%s,\\"display_id\\":\\"MW-%s\\"}"}]}]}}\n' "$1" "$2" "$2"; }
+{ echo "$LISTED"; create_call 1 101; status_call update_task WIP MW-101; status_call update_task Closed 101; } > "$T/made.jsonl"
+no_block "nudge: a new task closed under either of its ids" w1 "$T/made.jsonl"
+{ echo "$LISTED"; create_call 1 101; create_call 2 102; status_call update_task Closed MW-101; } > "$T/made2.jsonl"
+expect_out "nudge: two new tasks, one closed -> one more turn" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in w2 "$T/made2.jsonl" false)"
+{ echo "$LISTED"; status_call update_task WIP 1; status_call update_task WIP 1; status_call update_task WIP 2
+  printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_b","name":"mcp__plugin_genos_genos__update_tasks_bulk","input":{"updates":[{"task_id":"1","status":"Closed","rationale":"done"},{"rationale":"done","status":"Pending","task_id":"2"}]}}]}}\n'; } > "$T/bulk.jsonl"
+no_block "nudge: one bulk update moves several tasks" w3 "$T/bulk.jsonl"
+{ edit_call Edit /home/x/a.py; printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_t","content":"see mcp__plugin_genos_genos__create_task and \\"type\\":\\"deferred_tools_delta\\""}]}}\n'; } > "$T/text.jsonl"
+no_block "nudge: a tool name in plain text is not a connection" w4 "$T/text.jsonl"
+failed_result() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"%s","is_error":true,"content":"no"}]}}\n' "$1"; }
+{ echo "$LISTED"; edit_call Edit /home/x/a.py; failed_result toolu_e; } > "$T/refused.jsonl"
+no_block "nudge: a declined edit is no change" w5 "$T/refused.jsonl"
+{ echo "$LISTED"; edit_call Edit /home/x/a.py
+  printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_f","name":"mcp__plugin_genos_genos__create_task","input":{"title":"t"}}]}}\n'; failed_result toolu_f; } > "$T/failed.jsonl"
+expect_out "nudge: a failed Genos write records nothing -> one more turn" '"hookEventName":"Stop","additionalContext"' stop.sh "$(stop_in w6 "$T/failed.jsonl" false)"
+{ echo "$LISTED"; edit_call Write "$CLAUDE_CONFIG_DIR/memory/a.md"; } > "$T/slash.jsonl"
+CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR/" no_block "nudge: a settings folder written with a trailing slash" w7 "$T/slash.jsonl"
+unset CLAUDE_CONFIG_DIR CLAUDE_PROJECT_DIR
+
 echo "passed $pass, failed $failn"
 [ "$failn" -eq 0 ]

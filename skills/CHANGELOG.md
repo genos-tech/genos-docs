@@ -4,6 +4,30 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## A person's answer comes back with the next prompt, and questions are asked as questions (2027-01-01, MIP-4196, MIP-4234; `genos` 0.8.33, not published)
+
+Two new hooks call `hook_answers`: with each prompt Claude gets the answers people gave in Genos to its questions, and
+after `add_comment` Genos learns which session asked. Rules template v18: a question about a task goes in
+`add_comment`'s `question` field, and a decision note carries `decision` and `replaces` for the team's Decisions list.
+Real situation: an answer given on the phone was saved, and Claude saw it only when it read that task again; in a test
+the faster model asked in a plain comment, which nothing can bring back. Core rules changed: no.
+
+## The end of a turn gives Claude one more try when the record is missing (2027-01-01, MIP-4222; `genos` 0.8.31, not published)
+
+`hooks/stop.sh`, once per session and only with the Genos rules installed and a Genos connection that can write: a file
+change or commit that is not written in Genos, or a task the session left marked in progress, gives Claude one more
+turn to record it. It stays silent otherwise, and `GENOS_HOOKS=off` turns it off. Real situation: in a measured run the
+faster model finished work and left the task in progress, or changed a file and recorded nothing. Core rules changed: no.
+
+## A small change is recorded the short way, and one agent works in your own files (2027-01-01, MIP-4221; `genos` 0.8.31, not published)
+
+Rules template v17. A small change with nothing to choose is recorded in three steps (search, create the task as in
+progress, one update with the result), with no skill or second comment; a feature, a choice or a changed request is
+not small and keeps its Decision note. "Work on your own branch or
+worktree" moved from the software add-on to the add-on for several agents. Real situation: in a measured run a one-line
+fix cost 10 to 11 Genos calls, and the fix sat in a branch the person did not see. Core rules changed: no (the
+connector's recording paragraph changes in genos-api, MIP-4220).
+
 ## A page that is a file is sent as a file (2026-12-25, MIP-3440; `genos` 0.8.30, not published)
 
 `html-page` names `upload_html_note`: for a page that is already a file, in an app that can run a command, the agent
