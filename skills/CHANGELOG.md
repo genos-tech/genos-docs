@@ -4,6 +4,14 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## A person's answer comes back with the next prompt, and questions are asked as questions (2027-01-01, MIP-4196, MIP-4234; `genos` 0.8.33, not published)
+
+Two new hooks call `hook_answers`: with each prompt Claude gets the answers people gave in Genos to its questions, and
+after `add_comment` Genos learns which session asked. Rules template v18: a question about a task goes in
+`add_comment`'s `question` field, and a decision note carries `decision` and `replaces` for the team's Decisions list.
+Real situation: an answer given on the phone was saved, and Claude saw it only when it read that task again; in a test
+the faster model asked in a plain comment, which nothing can bring back. Core rules changed: no.
+
 ## The end of a turn gives Claude one more try when the record is missing (2027-01-01, MIP-4222; `genos` 0.8.31, not published)
 
 `hooks/stop.sh`, once per session and only with the Genos rules installed and a Genos connection that can write: a file
