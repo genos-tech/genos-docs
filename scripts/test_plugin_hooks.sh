@@ -45,7 +45,7 @@ expect_out() {
 
 # hooks.json is valid JSON and names real scripts (python3 is on every CI runner; skipped when absent).
 if command -v python3 > /dev/null 2>&1; then
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert set(d["hooks"])=={"SessionStart","PostToolUse","Stop"}' "$H/hooks.json" > "$T/hj" 2>&1 && ok "hooks.json parses" || bad "hooks.json parses" "$(cat "$T/hj")"
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert set(d["hooks"])=={"SessionStart","UserPromptSubmit","PostToolUse","Stop"}' "$H/hooks.json" > "$T/hj" 2>&1 && ok "hooks.json parses" || bad "hooks.json parses" "$(cat "$T/hj")"
 fi
 # The after-compact read (MIP-3263): an mcp_tool hook on the plugin's own server, only the session id and source sent.
 if command -v python3 > /dev/null 2>&1; then
@@ -60,6 +60,27 @@ h = h[0]
 assert h["server"] == "plugin:genos:genos" and h["tool"] == "hook_wip_tasks", h
 assert h["input"] == {"session_id": "${session_id}", "source": "${source}"}, h["input"]
 assert 0 < h["timeout"] <= 5, h
+PY
+fi
+# The answers to Claude's questions (MIP-4196): with the prompt, and a note of which session asked.
+# Both on the plugin's own server, 2 seconds at most, and neither sends the prompt or the comment.
+if command -v python3 > /dev/null 2>&1; then
+    python3 - "$H/hooks.json" > "$T/hj4" 2>&1 <<'PY' && ok "hooks.json: answers come with the prompt" || bad "hooks.json: answers come with the prompt" "$(cat "$T/hj4")"
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+[prompt] = d["hooks"]["UserPromptSubmit"]
+[asked] = [e for e in d["hooks"]["PostToolUse"] if "add_comment" in e["matcher"]]
+for entry, sent in ((prompt, {"session_id": "${session_id}"}),
+                    (asked, {"session_id": "${session_id}", "asked": "${tool_input.question.text}"})):
+    [h] = entry["hooks"]
+    assert h["type"] == "mcp_tool" and h["server"] == "plugin:genos:genos", h
+    assert h["tool"] == "hook_answers" and h["input"] == sent, h
+    assert 0 < h["timeout"] <= 2 and "onFailure" not in h, h
+m = asked["matcher"]
+for name in ("mcp__plugin_genos_genos__add_comment", "mcp__claude_ai_Genos__add_comment"):
+    assert re.search(m, name), name
+for name in ("mcp__github__add_comment", "mcp__plugin_genos_genos__add_comment_reaction"):
+    assert not re.search(m + "$", name), name
 PY
 fi
 for s in lib.sh session-start.sh post-bash.sh post-write.sh stop.sh; do
@@ -260,7 +281,7 @@ GENOS_HOOKS=off expect_out "GENOS_HOOKS=off silences post-bash" "" post-bash.sh 
 
 # A page written to disk (MIP-3407): a page for a person speaks, source code and everything else is silent.
 if command -v python3 > /dev/null 2>&1; then
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert [(g["matcher"], g["hooks"][0]["command"].split("/")[-1].strip("\"")) for g in d["hooks"]["PostToolUse"]]==[("Bash","post-bash.sh"),("Write","post-write.sh")]' "$H/hooks.json" > "$T/hj3" 2>&1 && ok "hooks.json: Bash and Write each run their script" || bad "hooks.json: Bash and Write each run their script" "$(cat "$T/hj3")"
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert [(g["matcher"], g["hooks"][0]["command"].split("/")[-1].strip("\"")) for g in d["hooks"]["PostToolUse"] if g["hooks"][0]["type"]=="command"]==[("Bash","post-bash.sh"),("Write","post-write.sh")]' "$H/hooks.json" > "$T/hj3" 2>&1 && ok "hooks.json: Bash and Write each run their script" || bad "hooks.json: Bash and Write each run their script" "$(cat "$T/hj3")"
 fi
 PAGE='<!DOCTYPE html>\n<html lang=\"en\"><body><button>Copy</button> \"file_path\": \"/x/y.html\"</body></html>'
 put() { mkdir -p "$(dirname "$1")"; printf '%b' "${2:-$PAGE}" > "$1"; } # file [text]
