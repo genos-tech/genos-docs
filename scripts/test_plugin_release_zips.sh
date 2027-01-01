@@ -38,6 +38,17 @@ for z in genos-claude-plugin genos-engineering-plugin genos-product-plugin genos
 done
 unzip -p "$T/o1/genos-claude-plugin.zip" .mcp.json > /dev/null && { pass=$((pass+1)); echo "ok   genos zip has .mcp.json"; } || { failn=$((failn+1)); echo "FAIL .mcp.json in zip"; }
 
+
+repo "$R"
+echo '{"mcpServers":{"genos":{"type":"http","url":"https://example.test/mcp","headersHelper":"bash x.sh"}}}' > "$R/plugins/genos/.mcp.json"
+echo 'echo {}' > "$R/plugins/genos/mcp-headers.sh"
+expect "zips build with a connect command" 0 bash "$Z" "$R" v0.5.1 "$T/oh"
+unzip -p "$T/oh/genos-claude-plugin.zip" .mcp.json | python3 -c 'import json,sys; s=json.load(sys.stdin)["mcpServers"]["genos"]; sys.exit(0 if s=={"type":"http","url":"https://example.test/mcp"} else 1)' \
+    && { pass=$((pass+1)); echo "ok   genos zip keeps the connector without the connect command"; } || { failn=$((failn+1)); echo "FAIL headersHelper in zip"; }
+unzip -l "$T/oh/genos-claude-plugin.zip" | grep -q mcp-headers.sh \
+    && { failn=$((failn+1)); echo "FAIL mcp-headers.sh in zip"; } || { pass=$((pass+1)); echo "ok   genos zip has no mcp-headers.sh"; }
+repo "$R"
+
 expect "tag differs from genos version" 1 bash "$Z" "$R" v0.5.2 "$T/o2"
 expect "tag without v" 1 bash "$Z" "$R" 0.5.1 "$T/o2"
 repo "$R"; echo '{ nope' > "$R/plugins/genos-product/.claude-plugin/plugin.json"

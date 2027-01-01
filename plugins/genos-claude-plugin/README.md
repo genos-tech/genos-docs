@@ -46,6 +46,18 @@ else is local. The fifth is the one hook that reads Genos, with your own sign-in
 Hooks need `bash` (macOS and Linux have it). Change them in `plugins/genos-claude-plugin/hooks/` in
 `genos-docs` and run `bash scripts/test_plugin_hooks.sh`.
 
+## The window name (not a hook)
+
+`mcp-headers.sh` is the `headersHelper` of the connector in `.mcp.json`: Claude Code runs it each time it connects
+to Genos and adds what it prints as headers. It prints one, `X-Genos-Session`: a checksum of the Claude Code process's
+id and start time (on Linux also the boot id). Claude Code sends no session id, so without it two windows on
+one sign-in cannot be told apart, and Genos then shows neither of them to the other (MIP-4240). With it, each sees
+the other in `agents_recently_on_it` and no window is told about itself. It must never print `Authorization`
+(that would replace the sign-in). When it fails (no `bash`, native Windows), the connection is made as before.
+Known limit: a session that goes on in a new process (the window closed and opened again, `--resume`,
+`--continue`) has a new name, so for 30 minutes it sees its own earlier work as another session of yours. The directory edition and the upload zips leave it out.
+Test: `bash scripts/test_plugin_mcp_headers.sh`.
+
 ## Install
 
 The public copy of this plugin lives in [genos-tech/genos-claude-plugin](https://github.com/genos-tech/genos-claude-plugin)

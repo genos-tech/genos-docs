@@ -26,6 +26,7 @@ on:
       - scripts/plugin_publish_summary.sh
       - .github/workflows/publish-plugin.yml
       - scripts/test_plugin_hooks.sh
+      - scripts/test_plugin_mcp_headers.sh
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
       - scripts/test_plugin_release_zips.sh
@@ -47,6 +48,7 @@ on:
       - scripts/plugin_publish_summary.sh
       - .github/workflows/publish-plugin.yml
       - scripts/test_plugin_hooks.sh
+      - scripts/test_plugin_mcp_headers.sh
       - scripts/plugin_release_zips.sh
       - scripts/plugin_release_upload.sh
       - scripts/test_plugin_release_zips.sh
@@ -93,3 +95,6 @@ jobs:
 
       - name: Test the plugin hooks (SessionStart, PostToolUse on Bash, Stop; MIP-2019)
         run: bash scripts/test_plugin_hooks.sh
+
+      - name: Test the window name the plugin sends when it connects (MIP-4240)
+        run: bash scripts/test_plugin_mcp_headers.sh
