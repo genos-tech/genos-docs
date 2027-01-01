@@ -133,11 +133,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 110 are offered by default: 108 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 111 are offered by default: 109 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 25 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 10 reads and 15 writes, so 57 reads and 51 writes), and the two below. The cut from the
+`search_workspace`) — and 26 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, §3.22, §3.27, and the task-body comment tools of §3.9), 11 reads and 15 writes, so 58 reads and 51 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -3704,3 +3704,29 @@ reports, and creates no task.
 
 The developers page of the web app does not list the tool while the switch is off. Whoever switches it on in
 production adds it there (genos-frontend `src/lp/mcpTools.tsx` and its copy of the catalog snapshot).
+
+### 3.27 Where the open work stands: `get_open_work` (MIP-4215)
+
+A session that resumes work had to read every open task to learn why each one waits. This read
+takes one of `milestone_id`, `folder_id` or `project_id` and answers for every open task at once.
+MCP only, on `/mcp`, `/mcp/core` and `/mcp/projects`. No model runs and no credits are used.
+
+| In the answer | From |
+| --- | --- |
+| `state` | status (or the project's own name for it), assignee, due date |
+| `handoff` | the newest comment that holds a hand-off: Why, Who, What, When, Next |
+| `newer` | comments written after it, and a later status change |
+| `wrong` | all pull requests merged but still open; a check date, date under When, due date or question date that passed; nobody assigned; Blocked with no open blocker; Open while waiting; all sub-tasks done; Pending or Blocked with no hand-off |
+| `decisions` | task notes of the whole project titled "Decision:" (or 決定:) or tagged Decision, since the earlier of the caller's last visit and 7 days ago (`since` overrides) |
+
+**A hand-off is found by rules** (`origin/services/handoff_text.py`). The five points count where
+they read as labels: at the start of a line, in bold, or as a heading, in English or Japanese.
+Quoted lines and code are left out. It needs "who" and one of why, when and next, or three points
+with "next" among them. The newest such comment wins; two are never merged. When there is none the
+answer says so. A date with no year is not judged. Dates are in the caller's time zone.
+
+**Size.** The answer stays under 22,000 characters: long hand-offs are cut to a common length (the
+check date is kept), then rows are left for `offset`. At most 300 open tasks are read in one scope.
+Pass `milestone_id` to read longer hand-offs.
+
+`get_milestone_summary` names this tool in its answer when 3 or more tasks are open.
