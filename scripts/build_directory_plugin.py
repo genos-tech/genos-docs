@@ -136,7 +136,11 @@ def main() -> None:
     (out / ".claude-plugin").mkdir(parents=True)
 
     shutil.copy(SRC / ".claude-plugin/icon.png", out / ".claude-plugin/icon.png")
-    shutil.copy(SRC / ".mcp.json", out / ".mcp.json")
+    # The directory takes no programs: its edition connects without the window-name script.
+    connector = json.loads((SRC / ".mcp.json").read_text())
+    for server in connector["mcpServers"].values():
+        server.pop("headersHelper", None)
+    (out / ".mcp.json").write_text(json.dumps(connector, indent=2, ensure_ascii=False) + "\n")
     shutil.copy(OWN / "README.md", out / "README.md")
     shutil.copytree(SRC / "skills", out / "skills", ignore=shutil.ignore_patterns(".DS_Store"))
     for name in DROPPED + ("setup",):
