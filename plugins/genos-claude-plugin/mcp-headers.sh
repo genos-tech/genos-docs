@@ -6,8 +6,8 @@
 # JSON printed here as HTTP headers. It prints X-Genos-Session only, never Authorization: your
 # sign-in is not touched.
 #
-# The value is a checksum of this computer's boot id and of the Claude Code process's id and start
-# time: the same each time one window connects, different between windows, and it says nothing
+# The value is a checksum of the Claude Code process's id and start time (and, on Linux, the boot
+# id): the same each time one window connects, different between windows, and it says nothing
 # about you. Where these cannot be read (native Windows) it prints {} and Genos behaves as before.
 
 nothing() { echo '{}'; exit 0; }
@@ -28,6 +28,8 @@ while :; do
         read -r parent name <<< "$(ps -o ppid=,comm= -p "$pid" 2> /dev/null)"
         start=$(LC_ALL=C TZ=UTC0 ps -o lstart= -p "$pid" 2> /dev/null)
     fi
+    # No name read: stop. The shell's own id would give this window a new name at every connection.
+    [ -n "$name" ] || nothing
     name=${name##*/}
     case ${name#-} in
         sh | bash | dash | zsh | ksh | ash | fish) pid=$parent ;;
@@ -36,11 +38,8 @@ while :; do
 done
 [ -n "$start" ] || nothing
 
-if [ -r /proc/sys/kernel/random/boot_id ]; then
-    boot=$(< /proc/sys/kernel/random/boot_id)
-else
-    boot=$(/usr/sbin/sysctl -n kern.bootsessionuuid 2> /dev/null)
-fi
+boot=
+[ -r /proc/sys/kernel/random/boot_id ] && boot=$(< /proc/sys/kernel/random/boot_id)
 
 read -r sum length <<< "$(printf '%s %s %s' "$boot" "$pid" "$start" | cksum 2> /dev/null)"
 [ -n "$sum" ] || nothing

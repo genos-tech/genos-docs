@@ -30,8 +30,8 @@ print(d["X-Genos-Session"] if ok else "BAD " + sys.argv[1])' "$1"; }
 
 run() { # label script
     local one two
-    mapfile -t one < <(window "$2")
-    mapfile -t two < <(window "$2")
+    one=($(window "$2")) # one word per line: the JSON holds no space (bash 3.2 has no mapfile)
+    two=($(window "$2"))
     local a b; a=$(name_of "${one[0]-null}"); b=$(name_of "${two[0]-null}")
     case $a in BAD*|'') bad "$1: prints one header with a number: $a" ;; *) ok "$1: prints one header with a number" ;; esac
     check "$1: the same window gets the same name when it connects again" "${one[1]-}" "${one[0]-}"
@@ -47,6 +47,9 @@ run "ps" "$T/mcp-headers.sh"
 # Nothing to read: it must print an empty object, never a made-up or shared name.
 sed 's#/proc/#/no-proc/#g; s#ps -o#false -o#g' "$P/mcp-headers.sh" > "$T/none.sh"
 check "prints {} when the process cannot be read" "$(bash "$T/none.sh")" "{}"
+# Its name cannot be read but its start time can: never the short-lived shell's id as a name.
+sed 's#/proc/#/no-proc/#g; s#ps -o ppid=,comm=#false -o#g' "$P/mcp-headers.sh" > "$T/noname.sh"
+check "prints {} when the parent's name cannot be read" "$(bash "$T/noname.sh")" "{}"
 
 # .mcp.json runs this script and sends no credential of its own.
 python3 - "$P" <<'PY' && ok ".mcp.json runs the script and holds no credential" || bad ".mcp.json"
