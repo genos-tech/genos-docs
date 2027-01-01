@@ -87,7 +87,7 @@ descriptions, schemas and annotations are the same on every URL.
 
 | URL | Tools | Use it for |
 |---|---|---|
-| `/api/public/v1/mcp` | all 110 (what your key may see) | everything; the default, unchanged |
+| `/api/public/v1/mcp` | all 112 (what your key may see) | everything; the default, unchanged |
 | `/api/public/v1/mcp/core` | 45 when this table was written, then `list_note_folders` and `manage_note_folder` (MIP-3354) and `delete_note` and `delete_note_folder` (MIP-3357); count the live `tools/list` for today's number (the three skill tools need `GENOS_SKILLS`, `save_html_note` needs `HTML_NOTES`, `upload_html_note` needs `HTML_NOTE_UPLOAD` (§3.25), `manage_task_repeat` needs `TASK_REPEATS_ENABLED` (§3.26), `delete_comment`, `delete_note` and `delete_note_folder` need the opt-in of §3.3) | day-to-day work: briefing, tasks, notes, search, inbox, to-dos, calendar, projects, saved skills |
 | `/api/public/v1/mcp/tasks` · `/notes` · `/projects` · `/me` · `/calendar-chat` · `/analytics` · `/github` · `/skills` | 3 to 27 each | one area; connect it alone or with `core`. The task-body comment tools (`comment_on_task_body`, `reply_to_task_body_comment`, `resolve_task_body_comment`) are on `/tasks` and the full URL, not on `core` |
 
@@ -133,11 +133,11 @@ curl -s -X POST https://api.genosai.dev/api/public/v1/mcp \
 
 ## 3. The tools
 
-Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 110 are offered by default: 108 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
+Each tool below is listed on the full endpoint (`/api/public/v1/mcp`) and on the URL or URLs that §2.2a gives for it. 112 are offered by default: 110 that no flag gates (83 of the 88 in the agent registry — 47 reads and 36 writes,
 **every write tool the registry has except one**, plus 47 of its 51 reads, a few
 under another name (`fetch_task` is `get_task`, `search_knowledge_base` is
-`search_workspace`) — and 25 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
-§3.14, §3.15, §3.16, §3.19, §3.22, and the task-body comment tools of §3.9), 10 reads and 15 writes, so 57 reads and 51 writes), and the two below. The cut from the
+`search_workspace`) — and 27 more that exist **on MCP only** (§3.1, §3.9, §3.10, §3.12,
+§3.14, §3.15, §3.16, §3.19, §3.22, §3.27, §3.28, and the task-body comment tools of §3.9), 12 reads and 15 writes, so 59 reads and 51 writes), and the two below. The cut from the
 registry is still
 deliberate on the read side: every tool costs the connected agent context
 on **every** request it makes, so a read is published when a question
@@ -147,9 +147,9 @@ says why.
 
 Two more tools are published by `AGENT_PARITY_TOOLS` (§3.2), **on by default since 2026-11-15**:
 `delete_task_attachment` (MIP-1563), a write, and `get_calendar_event` (MIP-1059), a read. That makes
-110 offered (58 reads and 52 writes). A whole tool cannot be laid over another as a parameter, so
+112 offered (60 reads and 52 writes). A whole tool cannot be laid over another as a parameter, so
 with the flag switched off (rollback: `AGENT_PARITY_TOOLS=false`) each is absent from `tools/list`,
-a call is answered as for a name nobody published, and the count is the 108 (this said 99, which had drifted from
+a call is answered as for a name nobody published, and the count is the 110 (this said 99, which had drifted from
 the pinned 100). `test_mcp_tool_counts.py`
 pins both numbers.
 
@@ -3704,3 +3704,49 @@ reports, and creates no task.
 
 The developers page of the web app does not list the tool while the switch is off. Whoever switches it on in
 production adds it there (genos-frontend `src/lp/mcpTools.tsx` and its copy of the catalog snapshot).
+
+### 3.27 Pictures: `get_pictures` (MIP-4212)
+
+The text an AI app reads holds a picture as a `/media/` address, which answers 401 to it. `get_pictures`
+takes a `task_id` (description and comments; `comment_id` for one comment) or a note (`note_id` and
+`note_type`, or its URL) and returns the pictures as MCP image content. `get_task` and `get_note` add a
+`pictures` line only when the text has one, so nothing else grows.
+
+- **No address from the caller.** The server reads the addresses from that text; the caller picks by
+  number (`numbers`, at most 4 a call).
+- **Access.** The text is read through `fetch_task` / `fetch_note`. A body can hold any address, so each
+  file is then checked by the `/media/` rule and must belong to the connection's team or a project shared
+  with it. An address on another site is listed as not sent and never requested.
+- **Limits.** PNG, JPEG, GIF (first frame) and WebP; 25 MB a file; 50 M pixels for JPEG, 25 M otherwise,
+  12.6 M for WebP. Always re-encoded (no metadata), at most 1568 px a side, about 1.15 M pixels and
+  600 KB: roughly 1,500 tokens each. Attachments that are not in the text are not included.
+- **No `structuredContent`** on an answer with pictures: with it, Claude Code (tried with 2.1.358)
+  shows the images but replaces the text blocks with the JSON.
+- **Clients.** Claude Code shows the images (tried against a local server, 2.1.358). OpenAI's documentation
+  does not say that ChatGPT gives a tool result's images to the model; not tried.
+
+### 3.28 Where the open work stands: `get_open_work` (MIP-4215)
+
+A session that resumes work had to read every open task to learn why each one waits. This read
+takes one of `milestone_id`, `folder_id` or `project_id` and answers for every open task at once.
+MCP only, on `/mcp`, `/mcp/core` and `/mcp/projects`. No model runs and no credits are used.
+
+| In the answer | From |
+| --- | --- |
+| `state` | status (or the project's own name for it), assignee, due date |
+| `handoff` | the newest comment that holds a hand-off: Why, Who, What, When, Next |
+| `newer` | comments written after it, and a later status change |
+| `wrong` | all pull requests merged but still open; a check date, date under When, due date or question date that passed; nobody assigned; Blocked with no open blocker; Open while waiting; all sub-tasks done; Pending or Blocked with no hand-off |
+| `decisions` | task notes of the whole project titled "Decision:" (or 決定:) or tagged Decision, since the earlier of the caller's last visit and 7 days ago (`since` overrides) |
+
+**A hand-off is found by rules** (`origin/services/handoff_text.py`). The five points count where
+they read as labels: at the start of a line, in bold, or as a heading, in English or Japanese.
+Quoted lines and code are left out. It needs "who" and one of why, when and next, or three points
+with "next" among them. The newest such comment wins; two are never merged. When there is none the
+answer says so. A date with no year is not judged. Dates are in the caller's time zone.
+
+**Size.** The answer stays under 22,000 characters: long hand-offs are cut to a common length (the
+check date is kept), then rows are left for `offset`. At most 300 open tasks are read in one scope.
+Pass `milestone_id` to read longer hand-offs.
+
+`get_milestone_summary` names this tool in its answer when 3 or more tasks are open.
