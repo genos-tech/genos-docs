@@ -1,0 +1,86 @@
+[
+  {
+    "policy": "00",
+    "title": "ISMS framework (clauses 4 to 10, SOC 2 scope)",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "01",
+    "title": "Information security policy",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "02",
+    "title": "Access control",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "03",
+    "title": "Change management and secure development (incl. AI coding agents)",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "04",
+    "title": "Cryptography and key management",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "05",
+    "title": "Logging and monitoring",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "06",
+    "title": "Vulnerability management",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "07",
+    "title": "Vendor management",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "08",
+    "title": "Data classification and handling",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "09",
+    "title": "Retention and deletion",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "10",
+    "title": "Backup and recovery",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "11",
+    "title": "Business continuity",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "12",
+    "title": "Incident response",
+    "next_review": "2027-11-24",
+    "overdue": false
+  },
+  {
+    "policy": "13",
+    "title": "Acceptable use",
+    "next_review": "2027-11-24",
+    "overdue": false
+  }
+]
