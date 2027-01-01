@@ -4,8 +4,9 @@
 # 1. Once per session, give Claude one more turn when the record is missing: a file change or commit
 #    that is not written in Genos, or a task this session set to WIP that still reads so. Only for a
 #    person who installed the Genos rules, with a Genos connection that can write (MIP-4222).
-# 2. Otherwise, when the session wrote to Genos or made commits, remind the person (once per new piece of
-#    work) to leave the completion comment and keep statuses true.
+# 2. Otherwise, when something is left to wrap up (a task the session moved and neither commented on nor
+#    closed, or a commit after the last record), remind the person (once per new piece of work) to leave
+#    the completion comment and keep statuses true. A complete record gets no line (MIP-4266).
 . "$(dirname "$0")/lib.sh" 2>/dev/null || exit 0
 genos_hooks_off && exit 0
 genos_read_input
@@ -136,13 +137,112 @@ genos_left_in_progress() {
         }'
 }
 
-# The one extra turn. The marker must be writable first: without it, once could not be promised.
-nudge=$(genos_marker nudge)
-if [ -n "$nudge" ] && [ ! -f "$nudge" ] && genos_rules_installed; then
+# Puts transcript lines in the order they happened, by their timestamp: a subagent's calls come from its
+# own file. Lines without one keep their place.
+genos_in_time_order() {
+    local tab
+    tab=$(printf '\t')
+    awk '{
+        when = ""
+        if (match($0, /.*"timestamp"[[:space:]]*:[[:space:]]*"/)) { when = substr($0, RLENGTH + 1); sub(/".*/, "", when) }
+        print when "\t" $0
+    }' | sort -s -t "$tab" -k1,1 | cut -f2-
+}
+
+# For the reminder to the person (MIP-4266). Succeeds when something is left to wrap up: a task this session
+# set in progress, or moved without saying why, and has not commented on or closed since; or a commit or
+# pull request with no record in Genos after it. Notes, a task filed and not started, and a change of a
+# field other than the status leave nothing to wrap up.
+genos_left_to_wrap_up() {
+    printf '%s\n' "$calls" | genos_in_time_order |
+        WRITE="$GENOS_RE_WRITE_CALL" RUNS="$GENOS_RE_PR_CREATE|$GENOS_RE_COMMIT" awk '
+        function text(s, key,    v) {
+            if (!match(s, "\"" key "\"[[:space:]]*:[[:space:]]*\"[^\"]*\"")) return ""
+            v = substr(s, RSTART, RLENGTH); sub(/"$/, "", v); sub(/.*"/, "", v); return v
+        }
+        function number(s, key,    v) {
+            if (!match(s, "\"" key "\"[[:space:]]*:[[:space:]]*\"?[^\",}]+")) return ""
+            v = substr(s, RSTART, RLENGTH); sub(/^[^:]*:[[:space:]]*"?/, "", v); sub(/.*\//, "", v)
+            return (v in alias) ? alias[v] : v
+        }
+        function starts(status, custom) {
+            return toupper(status) == "WIP" || toupper(custom) == "WIP" || tolower(custom) ~ /progress/
+        }
+        # A record: it covers the commits before it, and a new task whose id was never read.
+        function record(key,    k) {
+            commits = 0
+            if (key == "") return
+            delete need[key]
+            for (k in unnamed) delete need[k]
+        }
+        function move(key, status, custom, why) {
+            if (key == "" || status custom == "") return
+            status = toupper(status)
+            if (status == "CLOSED" || status == "REJECTED" || (why != "" && !starts(status, custom))) record(key)
+            else need[key] = 1
+        }
+        $0 ~ ENVIRON["WRITE"] {
+            line = $0; sub(/"wireToolInputs".*/, "", line)
+            if (!match(line, /"type"[[:space:]]*:[[:space:]]*"tool_use"[[:space:]]*,[[:space:]]*("id"[[:space:]]*:[[:space:]]*"[^"]*"[[:space:]]*,[[:space:]]*)?"name"[[:space:]]*:[[:space:]]*"[^"]*"/)) next
+            name = substr(line, RSTART, RLENGTH); sub(/"$/, "", name); sub(/.*__/, "", name)
+            id = text(line, "id")
+            if (id != "" && seen[id]++) next
+            if (id == "") id = "call" NR
+            if (name == "create_task" || name == "create_task_plan") {
+                if (starts(text(line, "status"), text(line, "custom_status"))) { need[id] = 1; unnamed[id] = 1 }
+                else record("")
+            } else if (name == "update_task") {
+                move(number(line, "task_id"), text(line, "status"), text(line, "custom_status"), text(line, "reason"))
+            } else if (name == "update_tasks_bulk") {
+                n = split(line, part, /[}][[:space:]]*,[[:space:]]*[{]/)
+                for (i = 1; i <= n; i++) move(number(part[i], "task_id"), text(part[i], "status"), text(part[i], "custom_status"), text(part[i], "rationale"))
+            } else if (name == "add_comment" || name == "update_comment") {
+                key = number(line, "task_id")
+                record(key != "" ? key : number(line, "milestone_id"))
+            } else if (name ~ /note/) record("")
+            next
+        }
+        /"name"[[:space:]]*:[[:space:]]*"Bash"/ {
+            if (match($0, /"command"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/)) {
+                run = substr($0, RSTART, RLENGTH); sub(/^"command"[[:space:]]*:[[:space:]]*"/, "", run); sub(/"$/, "", run)
+                if (run ~ ENVIRON["RUNS"]) commits = 1
+            }
+            next
+        }
+        # The answer to a create call names the new task: later calls use either of its two ids.
+        {
+            for (id in unnamed) {
+                if (!index($0, "\"tool_use_id\":\"" id "\"")) continue
+                if (match($0, /task_id[\\": ]*[0-9]+/)) { n = substr($0, RSTART, RLENGTH); sub(/.*[^0-9]/, "", n); alias[n] = id }
+                if (match($0, /display_id[\\": ]*[A-Za-z][A-Za-z0-9]*-[0-9]+/)) {
+                    d = substr($0, RSTART, RLENGTH); sub(/^display_id[\\": ]*/, "", d); alias[d] = id
+                }
+                if (n != "" || d != "") delete unnamed[id]
+                n = ""; d = ""
+            }
+        }
+        END {
+            if (commits) exit 0
+            for (key in need) exit 0
+            exit 1
+        }'
+}
+
+# The calls that did not fail, for both parts below. Read once.
+genos_read_calls() {
+    [ -n "${calls_read:-}" ] && return 0
+    local lines
     lines=$(genos_session_lines | genos_telling_lines)
     failed=$(printf '%s\n' "$lines" | grep -E '"is_error"[[:space:]]*:[[:space:]]*true' |
         grep -Eo '"tool_use_id"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/"$//; s/.*"//')
     calls=$(printf '%s\n' "$lines" | genos_drop_failed)
+    calls_read=1
+}
+
+# The one extra turn. The marker must be writable first: without it, once could not be promised.
+nudge=$(genos_marker nudge)
+if [ -n "$nudge" ] && [ ! -f "$nudge" ] && genos_rules_installed; then
+    genos_read_calls
     reason=''
     # A connection that can write: the tool list names a write tool, or one was called. Text that only
     # mentions such a name does not count.
@@ -163,6 +263,8 @@ if [ -n "$nudge" ] && [ ! -f "$nudge" ] && genos_rules_installed; then
 fi
 total=$((work + genos))
 [ "$total" -gt 0 ] || exit 0
+genos_read_calls
+genos_left_to_wrap_up || exit 0
 
 # Say it once for each new piece of work: remember how much work the last reminder covered.
 marker=$(genos_marker stop)
