@@ -379,8 +379,8 @@ for t in mcp__claude_ai_Genos_MCP__add_comment mcp__genos__create_task mcp__plug
 done
 # A call with its input, and the answer that names a new task.
 made=0
-call() { made=$((made+1)); printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_k%s","name":"mcp__plugin_genos_genos__%s","input":{%s}}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$made" "$1" "$2" "$made"; }
-answer() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_k%s","content":[{"type":"text","text":"{\\"task_id\\":%s,\\"display_id\\":\\"MW-%s\\"}"}]}]}}\n' "$made" "$1" "$1"; }
+call() { made=$((made+1)); printf '{"type":"assistant","message":{"model":"m","id":"msg_1","content":[{"type":"tool_use","id":"toolu_k%s","name":"mcp__plugin_genos_genos__%s","input":{%s}}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$made" "$1" "$2" "$made"; }
+answer() { printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_k%s","content":[{"type":"text","text":"{\\"task_id\\":%s,\\"display_id\\":\\"MW-%s\\"}"}]}]},"timestamp":"2027-01-02T10:00:%02dZ"}\n' "$made" "$1" "$1" "$made"; }
 reminds() { made=0; eval "$3" > "$T/$2.jsonl"; expect_out "stop: $1 -> reminder" '"systemMessage":"Genos:' stop.sh "$(stop_in "$2" "$T/$2.jsonl" false)"; }
 silent() { made=0; eval "$3" > "$T/$2.jsonl"; expect_out "stop: $1 -> silent" "" stop.sh "$(stop_in "$2" "$T/$2.jsonl" false)"; }
 silent "a decision note and nothing else" k1 'call create_note "\"note_type\":\"personal\",\"title\":\"Decision: launch on the 22nd\""'
@@ -404,6 +404,16 @@ commit_at() { printf '{"type":"assistant","message":{"content":[{"type":"tool_us
 silent "a commit, then a comment" k18 'commit_at 0; call add_comment "\"task_id\":\"7\""'
 silent "a commit, then a note" k19 'commit_at 0; call create_note "\"title\":\"Findings\""'
 reminds "a commit after the comment" k20 'call add_comment "\"task_id\":\"7\""; commit_at 30'
+# Claude Code gives every call of one message the same message id, before the call's own id.
+silent "two calls of one message: a note and a close" k21 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; call create_note "\"title\":\"x\""; call update_task "\"task_id\":\"7\",\"status\":\"Closed\""'
+reminds "two calls of one message: one task closed, another started" k22 'call update_task "\"task_id\":\"7\",\"status\":\"Closed\""; call update_task "\"task_id\":\"8\",\"status\":\"WIP\""'
+reminds "two new tasks in progress, a comment on one" k23 'call create_task "\"status\":\"WIP\""; answer 101; call create_task "\"status\":\"WIP\""; answer 102; call add_comment "\"task_id\":\"101\""'
+reminds "a comment on another task after a new one in progress" k24 'call create_task "\"status\":\"WIP\""; answer 101; call add_comment "\"task_id\":\"55\""'
+silent "an old task started by display id, commented on by number" k25 'call update_task "\"task_id\":\"MW-7\",\"status\":\"WIP\""; answer 7; call add_comment "\"task_id\":\"7\""'
+silent "an old task started by number, closed by a lower-case display id" k26 'call update_task "\"task_id\":\"7\",\"status\":\"WIP\""; answer 7; call update_task "\"task_id\":\"mw-7\",\"status\":\"Closed\""'
+reminds "a commit, then another task filed" k27 'commit_at 0; call create_task "\"title\":\"bug\",\"status\":\"Open\""; answer 101'
+reminds "a commit, then a note deleted" k28 'commit_at 0; call delete_note "\"note_id\":\"3\""'
+silent "a commit, then a task filed as done" k29 'commit_at 0; call create_task "\"title\":\"fix\",\"status\":\"Closed\""; answer 101'
 tool_call mcp__other__create_task > "$T/other.jsonl"
 expect_out "stop: another server's write is silent" "" stop.sh "$(stop_in x1 "$T/other.jsonl" false)"
 expect_out "stop: Genos only, second stop is silent" "" stop.sh "$(stop_in k2 "$T/k2.jsonl" false)"
