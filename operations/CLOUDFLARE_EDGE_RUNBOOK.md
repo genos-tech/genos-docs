@@ -9,7 +9,7 @@ holds a socket goes behind it. The chat server (`app.genosai.dev`) was tested an
 
 | What | State |
 | --- | --- |
-| Proxy | `api.genosai.dev` since 2026-12-11 about 20:41 JST, `genosai.dev` since about 20:55 JST the same day, `app.genosai.dev` (chat) since 2026-12-25 about 20:50 JST. Collab is served on Railway's own host name ([`ASSET_INVENTORY.md`](ASSET_INVENTORY.md)) |
+| Proxy | `api.genosai.dev` since 2026-12-11 about 20:41 JST, `genosai.dev` since about 20:55 JST the same day, `app.genosai.dev` (chat) since 2026-12-25 about 20:50 JST |
 | CAA records | Added 2027-01-02 on `genosai.dev` (§11) |
 | Edge header check | Enforcing on `api.genosai.dev` since 2026-12-14 (§10) |
 | SSL/TLS mode | **Full** (not Full (strict), see §3) |
@@ -268,7 +268,7 @@ rebuild the frontend only if the widget itself is the problem.
 load the widget at all sends no token and **is refused**: switch `TURNSTILE_ENFORCE` off. Neither log
 line carries the token or an address.
 
-## 10. Edge header check on the API (MIP-3088, off until switched on)
+## 10. Edge header check on the API (MIP-3088)
 
 A hardening switch: Cloudflare adds a header to each request it forwards to `api.genosai.dev`,
 and the API requires it.
@@ -314,8 +314,6 @@ proxy off (§7) or deleting the rule, do the same: without the header every requ
 **Change the value:** set `GENOS_EDGE_SECRET` to `new,old` and **wait for the deploy to be
 live** (Cloudflare applies a rule change at once). Then change the rule to `new`, and then set
 the variable to `new`.
-
-This check covers the API only.
 
 ## 11. CAA records (added 2027-01-02)
 

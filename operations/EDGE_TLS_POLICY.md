@@ -10,8 +10,8 @@ Production runs only on Railway ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)). DNS
 is at Cloudflare.
 
 **Decision D3 (Ken, 2026-11-24, MIP-2235): the Cloudflare free plan goes in
-front of `genosai.dev` and `api.genosai.dev`; sockets and collab wait until
-WebSockets are tested.** The chat host, `app.genosai.dev`, was tested and
+front of `genosai.dev` and `api.genosai.dev`; a host that holds WebSockets is
+proxied only after a test.** The chat host, `app.genosai.dev`, was tested and
 proxied on 2026-12-25. The exact dashboard steps, rule
 list, checks and rollback are in
 [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md); the api reads the
