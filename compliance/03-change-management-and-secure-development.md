@@ -34,7 +34,9 @@ pressed merge.
    and merge only when it is green; a red PR goes back to draft.
 5. Before it is marked ready, `main` is merged into the branch and CI runs on
    that result.
-6. Ken merges (or a delegated agent, §1). Production deploys from `main` on Railway. A migration is
+6. Ken merges (or a delegated agent, §1). A merge does not deploy: Railway
+   deploys the branch `release`, which one release a day moves to `main` when the
+   required checks are green (genos-platform `tools/release`). A migration is
    numbered after checking `origin/main` and the other open PRs, and a CI
    check (`migration-leaf`, `migration-guard`) refuses a second leaf.
 7. Rollback: redeploy the previous Railway deployment, or revert the PR

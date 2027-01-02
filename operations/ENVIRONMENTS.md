@@ -1,6 +1,8 @@
 # Environments: production is Railway only
 
-**Railway is the only environment.** Production deploys from Railway on merge
+**Railway is the only environment.** Merged is not live: Railway deploys the
+branch `release`, which the [release command](https://github.com/genos-tech/genos-platform/blob/main/tools/release/README.md)
+moves to `main` once a day, at 13:00 Japan time
 ([`RAILWAY_DEPLOY.md`](./RAILWAY_DEPLOY.md)).
 
 There used to be a second, parallel copy of Genos on Google Cloud. It is retired:

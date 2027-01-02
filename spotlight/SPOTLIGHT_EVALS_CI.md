@@ -17,7 +17,7 @@ improving the agent.
 > page describes the original design; four things changed.** Read the sections below with these in mind.
 >
 > 1. **No deploy job, no push trigger** (#803 removed the push trigger and the smoke; #857 the deploy
->    job). The Cloud Run `deploy` job described in section 3 is gone (the GCP environment was destroyed on 2026-07-30; production deploys from Railway on merge), and
+>    job). The Cloud Run `deploy` job described in section 3 is gone (the GCP environment was destroyed on 2026-07-30; production deploys from Railway, from the branch `release`), and
 >    the workflow no longer runs on a push to `main`: it runs on a PR that changes a retrieval
 >    file or the workflow, weekly on `main`, by hand, or on a PR labelled `run-evals`
 >    (`skip-evals` forces the skip). The one-case behaviour-and-judge smoke of section 3 step 4

@@ -3123,7 +3123,8 @@ railway variables --service backend-flask \
 #   - opensearch-maintenance: set Root Directory=/ and Config Path=railway-opensearch-maintenance.toml
 railway open
 
-# Deploy (or just push to GitHub — Railway auto-deploys on push)
+# Deploy again what is live. A new version goes live with genos-platform tools/release
+# (Railway deploys the branch `release`, not `main`)
 for svc in backend-django backend-flask backend-collab frontend; do
   railway redeploy --service "$svc" --yes
 done
