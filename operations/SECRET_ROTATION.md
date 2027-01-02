@@ -37,6 +37,9 @@ or a GitHub App's private key (not every page of their documentation was read).
 
 ## What a run does
 
+0. **Check from this machine.** Every server the run will check is asked before anything changes. No
+   answer at all refuses the run (nothing was changed); an unhealthy answer is a warning and a
+   question, because a rotation can be the repair. The dry run with `-e` says the same.
 1. **Prepare.** Get the new value and prove that it works with one real, free call. Nothing is set yet.
 2. **Round(s).** Set it on every service that holds it, deploy those services, wait, check health, and
    ask the running api which value it loaded (`rotation_check`: fingerprints, never values).
@@ -123,6 +126,9 @@ broken by a key shows there).
 | The tool says | What it means | Do |
 | --- | --- | --- |
 | `failed_rolled_back` | The variables are what they were | Read the line after `FAILED`, fix it, run again |
+| `this machine cannot check the health of …` | Nothing was changed: this machine got no answer from that server | Do what the message says (certificates of this Python, or the network), then run again |
+| `could not check the health of …` | No answer after a change, so the round was undone. This is not "unhealthy" | Open the server's health address, then read the result line |
+| `failed_rollback_unchecked` | The undo was made, but this machine could not ask the server afterwards | **Revoke nothing.** Open the address it names; when it answers, run again |
 | `stopped_after_round_N` | Earlier rounds stand, and are safe to leave for days | Fix it, run the same command again: a keyring resumes with the same new key |
 | `done_revoke_pending` | The new value is live, the old one still works | Revoke it, then `rotate finish NAME -e production --apply` |
 | `done_overlap_open` | By design (`JWT`) | `rotate finish JWT -e production --apply` after 7 days |
