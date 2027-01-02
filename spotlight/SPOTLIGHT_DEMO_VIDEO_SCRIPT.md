@@ -86,7 +86,7 @@ Two seeder decisions do the work, and both are worth knowing so you don't accide
 | `framer-motion` | 1. task *Spike: framer-motion vs native CSS animations* · 2. todo *Review framer-motion vs CSS animations spike notes* · 3. chat *Bob Martinez* | One keyword, three surfaces — task, todo, chat |
 | `Plausible` | 1. task *Set up Plausible events tracker* · 2. todo *Set up Plausible events tracker on the marketing site* · 3. chat (your self-DM) | Per-row entity icons: task vs todo vs chat |
 | `synthesis` | 1. task *Roadmap proposal v1* · 2. note *Customer interview synthesis methodology* · 3. todo *Draft customer interview synthesis outline* | Three entity types from one query — task / note / todo |
-| `Cmd-K` | The *How to get the most out of Spotlight (Cmd-K)* personal note, ranked #1 | Meta moment: Spotlight finds itself |
+| `Cmd-K` | The *How to get the most out of quick ask (Cmd-K)* personal note, ranked #1 | Meta moment: quick ask finds itself |
 
 > **⚠ Measured — the old version of this table was wrong on three of four rows.** It promised "Bob's DM appears at the top" for `framer-motion` (the task ranks first; Bob is third), a "GM thread message" for `Plausible` (**the group channel does not rank for `Plausible` at any threshold** — with the score floor removed entirely it's 12 rows and still no GM), and "Alice's DM" for `synthesis` (a todo takes that slot). The rankings above are what the overlay actually shows.
 >
@@ -313,7 +313,7 @@ Why this whole act shines:
 - Approve → open the note; that task link is **clickable** and deep-links to the task (note-body entity links). This is a *document*, so the agent picks `create_note`, **not** `create_task_plan`.
 - Why it shines: notes the agent writes can now link back into the workspace, exactly like its chat citations — no more plain-text task titles.
 
-**Prompt 24 — `Refine my "How to get the most out of Spotlight" note — tighten the structure but keep all the content.`**
+**Prompt 24 — `Refine my "How to get the most out of quick ask" note — tighten the structure but keep all the content.`**
 
 - **Setup:** open that personal note first (Act I's `Cmd-K` → type *Cmd-K* finds it at rank 1). For the money shot, open it in a **second browser tab** too.
 - Tools fired: `fetch_note` → `update_note` (paused). The approval card shows the full proposed body as formatted markdown.
@@ -510,7 +510,7 @@ Pure search (Cmd-K then type) — 3 rows each, in this order:
   framer-motion   — spike task / todo / Bob's DM
   Plausible       — tracker task / todo / your self-DM
   synthesis       — Roadmap proposal task / methodology note / todo
-  Cmd-K           — the Spotlight tips note
+  Cmd-K           — the quick ask tips note
 
 AI ask (Enter) — Acts II–III:
   1  What's the perf budget for the marketing site?
@@ -548,7 +548,7 @@ Work Agent — plan / organize / notes (Acts VII–IX, one-click approval):
   21 Reprioritize the tasks in the "Billing & Plans Revamp" milestone: blockers first, fix due dates that contradict the dependency order, and explain each change.
   22 Research best practices for accessible color contrast and save it as a note called "Contrast research".
   23 Write a plan document for the mobile Safari task and save it as a note on that task.
-  24 Refine my "How to get the most out of Spotlight" note — tighten the structure but keep all the content.
+  24 Refine my "How to get the most out of quick ask" note — tighten the structure but keep all the content.
 
 Decision history (Act X — NO AI, no prompts, just clicks):
   open a task -> 4th tab "Activity"
