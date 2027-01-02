@@ -280,6 +280,24 @@ everywhere).
   everybody, keys included. `MCP_OAUTH_ENABLED` off pauses OAuth only; tokens
   that are still valid work again when it is back on.
 
+### 5.1b Telling the people affected
+
+`api-key`, `team-keys`, `mcp-connection`, `team-connections` and `webhooks`
+can email the key or app holder (the team owner for webhooks). No mail goes
+out unless you ask.
+
+- **With the cut:** add `--notify`.
+- **Later:** run the same command with `--notify-only` (genos-api, MIP-4331).
+  **It never cuts anything.** It mails for what support's cut took, with that
+  cut's date: the key or app you name, or, for the three team commands, the
+  latest team-wide cut. A key or app you cut one at a time is sent with
+  `api-key` or `mcp-connection`.
+- Add `--dry-run` to see who would get it, and `--to <user_id>` (repeatable) to
+  mail only those people, for instance after a failed send.
+- Nothing records that a mail was sent: a second run sends it again.
+- Do not use `--notify` to send later: a run with it also cuts off whatever is
+  live by then.
+
 ### 5.2 A user
 
 Mechanism: `CustomUser.is_active = False`. It is re-checked on every
