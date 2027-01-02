@@ -44,7 +44,7 @@ marketing/cmo-agent/
       scripts/replies.sh         offline helper: dir, readable, key, seen, mark, lint
     cmo-crosspost/               child skill: blog posts as drafts for dev.to, Hashnode, Medium, Zenn, note
       SKILL.md                   the steps, parameters and guards
-      references/                platforms.md (rules and sources), older-drafts.tsv (note/Zenn drafts linked to JA posts)
+      references/                platforms.md (rules and sources)
       scripts/crosspost.py       pending / build / mark; writes only under $CMO_DRAFTS/crosspost
     cmo/                         interactive skill: talk to the CMO any time (/cmo), drafts only
       SKILL.md                   what it loads, how it talks, the guards, the end-of-talk offers

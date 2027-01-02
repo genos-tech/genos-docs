@@ -7,7 +7,7 @@ description: Child skill of the CMO agent (cmo-weekly). For each published blog 
 
 You get: for every post that has not been cross-posted, one draft file per platform, and a short list for the weekly note. Nothing is posted, sent or submitted. Ken copies each draft by hand.
 
-Read next to this file: `references/platforms.md` (each platform's rules with the quote and URL that prove them, and what is not stated), `references/older-drafts.tsv` (the earlier note/Zenn drafts and the Japanese post each links to). Script: `scripts/crosspost.py`. Contract with the root: `../cmo-weekly/references/children.md`. Guards: `../cmo-weekly/references/guards.md`.
+Read next to this file: `references/platforms.md` (each platform's rules with the quote and URL that prove them, and what is not stated). Script: `scripts/crosspost.py`. Contract with the root: `../cmo-weekly/references/children.md`. Guards: `../cmo-weekly/references/guards.md`.
 
 ## Parameters
 - `slug`: only this post (EN slug; its `-ja` twin is handled too). Default: every pending post.
@@ -20,8 +20,7 @@ Read next to this file: `references/platforms.md` (each platform's rules with th
 3. **Build.** `python3 -I scripts/crosspost.py build <slug> --tags a,b,c` for the EN post, then the same for `<slug>-ja` with Japanese tags. The script converts the body (relative image and blog links become `https://genosai.dev/...`, `flow` blocks become one quoted line, the first picture becomes the cover) and writes `devto.md`, `hashnode.md`, `medium.md` (EN) or `zenn.md`, `note.txt` (JA). Never edit the post's facts: the draft is the post. You may cut words; you may not add a claim.
 4. **Read each draft once.** Check: title is the post's; every link is absolute; the canonical URL is `https://genosai.dev/blog/<slug>`; no "use only Genos", no number or customer that the post does not have; the footer says the author builds Genos and links the demo (`https://genosai.dev`). A post marked HOLD stays drafted but the note tells Ken not to post it before it is live.
 5. **Record.** `python3 -I scripts/crosspost.py mark <slug> <platform> drafted` for each file written. Ken (or a later run, when he says so) marks `posted <url>` or `skipped`. A post with all platforms marked is never drafted again.
-6. **Older drafts.** `references/older-drafts.tsv` lists the earlier note/Zenn drafts in `marketing/articles/` and the Japanese post each now links to. List them in the output with their path; do not rewrite them. A draft whose product claims were not re-checked against today's product is listed as "claims not re-checked".
-7. **Return** (contract): a table `post | platforms drafted | live? | files`, proposal candidates (0 to 1, e.g. "post X first: it has a live canonical and search interest"), `Not checked / failed` lines, links created (none: files are in `$CMO_DRAFTS`).
+6. **Return** (contract): a table `post | platforms drafted | live? | files`, proposal candidates (0 to 1, e.g. "post X first: it has a live canonical and search interest"), `Not checked / failed` lines, links created (none: files are in `$CMO_DRAFTS`).
 
 ## Per platform in one line (details and quotes: `references/platforms.md`)
 - **dev.to:** front matter with `canonical_url` and `cover_image`, `published: false`, at most 4 tags.

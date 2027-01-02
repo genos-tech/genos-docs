@@ -91,7 +91,7 @@ A channel's `status` decides what the weekly step writes:
 - **Rules:** the guidelines page returned 403; search snippets only: no spam, no misleading advertising (景品表示法). No rule against introducing your own product was found. Not first-hand.
 - **Format:** a story post in Ken's voice: the problem, what he built, what it cannot do.
 - **Landed:** [MCP for posting to note](https://note.com/musicflow/n/n7bdc8299c643) 184; [saving Claude chat logs with MCP](https://note.com/toka_tonton/n/n1a5fea4f077b) 88; a typical app announcement 6. The Genos account's own posts got 4 and 5 likes.
-- **Status:** `outline` (story posts are Ken's own; the existing Japanese drafts under `marketing/articles/NOTE_*` are the older positioning: do not reuse their sentences).
+- **Status:** `outline` (story posts are Ken's own; the older Japanese drafts were removed and are not to be reused).
 - **Genos listed?** yes, an account exists.
 
 ## awesome-claude-code: hesreallyhim/awesome-claude-code
