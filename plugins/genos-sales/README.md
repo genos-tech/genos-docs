@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-sales --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-sales under Plugins.
+
 (After `marketplace add`, `/plugin install genos-sales@genos` does the same.)
 
 Meeting times in `account-brief` come from the calendar (`list_calendar_events`, Google connected in Genos);

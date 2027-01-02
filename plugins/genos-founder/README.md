@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-founder --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-founder under Plugins.
+
 (After `marketplace add`, `/plugin install genos-founder@genos` does the same.)
 
 `weekly-priorities` reads the workload counts from the `analytics` Genos address when it is connected (one more

@@ -25,11 +25,14 @@ users. Sign up at <https://genosai.dev>.
 
 ## Install
 
-In Claude Code, install it from our own marketplace, in one step:
+In Claude Code, in a terminal, install it from our own marketplace, in one step:
 
 ```
 /plugin install genos --marketplace genos-tech/genos-claude-plugin
 ```
+
+The VS Code panel has no `/plugin` command. There, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then under Plugins install genos (from genos) and choose **Install for you**.
 
 In claude.ai or Claude Desktop, add [the Genos plugin from Claude's directory](https://claude.ai/customize/plugins/id/b148d850-07a6-453e-9d75-ac961d86c1fa%40anthropic-plugin-directory?via=directory).
 That is the directory's edition of this plugin: seventeen skills, no hooks, and its setup writes no files. If you cannot

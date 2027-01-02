@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-marketing --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-marketing under Plugins.
+
 (After `marketplace add`, `/plugin install genos-marketing@genos` does the same.)
 
 The skills plan and report; they never publish, schedule or send anything outside Genos. Results in `campaign-recap`
