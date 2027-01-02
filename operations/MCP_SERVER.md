@@ -153,6 +153,8 @@ a call is answered as for a name nobody published, and the count is the 110 (thi
 the pinned 100). `test_mcp_tool_counts.py`
 pins both numbers.
 
+`finish_ask` (§3.29) is one of the switch-gated tools, which these numbers do not count.
+
 These numbers are held by a test, `origin/tests/test_mcp_tool_counts.py` in genos-api:
 it fails when a tool is added, removed or moved, and the change that makes it fail updates
 this paragraph and the test's constants together.
@@ -3750,3 +3752,16 @@ check date is kept), then rows are left for `offset`. At most 300 open tasks are
 Pass `milestone_id` to read longer hand-offs.
 
 `get_milestone_summary` names this tool in its answer when 3 or more tasks are open.
+
+### 3.29 A person's asks: `your_user_asks`, `answers_ask`, `finish_ask` (MIP-4335, MIP-4343, MIP-4344)
+
+While `AI_APP_ASKS` is on, a person can type "@AI app" in a task comment, a note comment, a comment
+on a task's description, a chat message or a thread reply. Only their own AI apps are told, in
+`your_user_asks` on `get_task`, `get_note`, `get_chat_thread` and `get_my_briefing`. An ask is made
+only from what a signed-in person typed in Genos.
+
+- A comment ask is answered with a reply and `answers_ask` (`add_comment`,
+  `reply_to_note_comment`, `reply_to_task_body_comment`).
+- A chat ask is finished with `finish_ask(ask_id, result)`: the asker sees the result under their
+  message, and nothing is posted to the chat. It is published only while the switch is on, on
+  `core` and `calendar-chat`.
