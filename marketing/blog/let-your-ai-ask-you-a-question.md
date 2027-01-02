@@ -39,7 +39,7 @@ Answering is optional. A question you ignore changes nothing: the task's status 
 
 ## How to start
 
-1. Connect your AI app in **Settings → Developer** (Core plan or above). [Connect Claude without an API key](/blog/connect-claude-without-an-api-key) shows how.
+1. Connect your AI app in **Settings → AI apps** (Core plan or above). [Connect Claude without an API key](/blog/connect-claude-without-an-api-key) shows how.
 2. Ask it to work on a task, and to ask you when a choice is yours.
 3. Open **Inbox → Requests** and tap an option, or answer in your AI app.
 

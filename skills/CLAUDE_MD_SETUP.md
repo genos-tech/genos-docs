@@ -40,7 +40,7 @@ Claude Code can also do this from the shell with `claude mcp login <name> --no-b
 ([Claude Code's MCP docs](https://code.claude.com/docs/en/mcp)); we have not tried that command with the plugin's
 connector.
 
-Without the plugin, run the `claude mcp add` command shown in Genos under Settings > Developer > Connect your AI,
+Without the plugin, run the `claude mcp add` command shown in Genos under Settings > AI apps > Connect your AI,
 then `/mcp`. This gives the tools and no skills.
 
 **claude.ai and Claude Desktop.** Open [Genos in the Claude directory](https://claude.ai/directory/connectors/genos)
@@ -49,7 +49,7 @@ choose the team and what Claude may do, and press **Allow**.
 
 If you cannot find Genos, or your organization limits the directory, add it by address instead. Open Plugins (or
 Customize, then Connectors, if your sidebar shows that). Press **Add**, then **Add custom connector**, and paste the
-address shown under Settings > Developer > Connect your AI, exactly: the whole path, no trailing slash, no query
+address shown under Settings > AI apps > Connect your AI, exactly: the whole path, no trailing slash, no query
 string. Press **Continue**, then **Add**, then sign in as above.
 
 **ChatGPT:** see [`../operations/MCP_OAUTH_CLIENTS.md`](../operations/MCP_OAUTH_CLIENTS.md) (verified by probe

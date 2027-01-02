@@ -42,6 +42,6 @@ Connected apps need the Core plan or above.
 
 ## How to start
 
-1. Open **Settings → Developer → Connected apps → Connect your AI** and choose **Claude Code**.
+1. Open **Settings → AI apps → Connect your AI** and choose **Claude Code**.
 2. Run the two commands shown, then `/mcp` to sign in.
 3. Run `/genos:setup`, start a new session, and ask it to pick up one real task.

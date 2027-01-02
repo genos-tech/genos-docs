@@ -2,7 +2,7 @@
 
 "Quick start: Genos with Claude" (MIP-2692) is the public page that takes a new person from no connection to the
 first piece of work: connect, `/genos:setup`, what Claude then keeps in Genos, skills, troubleshooting. The home page
-("Connect Claude", "See how to connect"), Settings > Developer > Connect your AI, the manual's Connecting topic, the
+("Connect Claude", "See how to connect"), Settings > AI apps > Connect your AI, the manual's Connecting topic, the
 docs hub and the "Start here" note of a new account link to it.
 
 ## Where it lives

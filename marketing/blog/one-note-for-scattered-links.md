@@ -44,4 +44,4 @@ A note is visible to whoever can open it where you save it, so keep private mate
 
 1. Choose the decision people keep asking you about.
 2. Make a note with the four headings above and paste the links.
-3. To have Claude draft the next one, connect Genos under **Settings → Developer → Connected apps** (Core plan or above).
+3. To have Claude draft the next one, connect Genos under **Settings → AI apps → Connected apps** (Core plan or above).

@@ -294,7 +294,7 @@ tell them not to, if the app itself is the problem
 ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md) §5 for ending one client
 everywhere).
 
-- **Its owner:** Settings, **Developer**, **Connected apps**, disconnect. Works
+- **Its owner:** Settings, **AI apps**, **Connected apps**, disconnect. Works
   from a phone (*run 2027-01-02* on a phone-sized screen).
 - **Operator, one connection** (after #1414; *run 2026-11-29*):
   `python manage.py operator_cutoff mcp-connection <connection_id> --reason "<why>"`

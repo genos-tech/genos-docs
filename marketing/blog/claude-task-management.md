@@ -42,7 +42,7 @@ Connecting an AI app needs the Core plan or above. Genos AI, the assistant insid
 
 ## How to start
 
-1. In Genos, open **Settings → Developer → Connected apps → Connect your AI**.
+1. In Genos, open **Settings → AI apps → Connect your AI**.
 2. Pick **Claude Code** or **claude.ai & Desktop** and follow the steps shown.
 3. Choose the team and what Claude may do, then ask: "What is waiting on me?"
 

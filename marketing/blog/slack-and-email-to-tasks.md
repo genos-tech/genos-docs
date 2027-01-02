@@ -42,5 +42,5 @@ No connector? Paste the text and the link into Claude, or into Genos yourself.
 ## How to start
 
 1. Add the Slack or Gmail connector in Claude. Company accounts may need an admin to allow it.
-2. Connect Genos under **Settings → Developer → Connected apps** (Core plan or above).
+2. Connect Genos under **Settings → AI apps → Connected apps** (Core plan or above).
 3. Try it on one request you are afraid of forgetting.

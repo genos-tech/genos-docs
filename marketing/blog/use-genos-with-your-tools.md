@@ -43,4 +43,4 @@ These posts use Claude. ChatGPT has not been tested end to end with Genos yet.
 
 1. Pick one thing you keep searching for.
 2. Write a short note in Genos with the answer and its links.
-3. To let Claude do it, open **Settings → Developer → Connected apps → Connect your AI**. This needs the Core plan or above. Company accounts may need an admin to allow Claude's connectors.
+3. To let Claude do it, open **Settings → AI apps → Connect your AI**. This needs the Core plan or above. Company accounts may need an admin to allow Claude's connectors.

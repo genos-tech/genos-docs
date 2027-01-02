@@ -43,7 +43,7 @@ Connected AI apps and scheduled reports need the Core plan or above.
 
 ## How to start
 
-1. Open **Settings → Developer → Connected apps → Connect your AI**.
+1. Open **Settings → AI apps → Connect your AI**.
 2. Choose your app, sign in, and pick the team and access.
 3. Tomorrow morning, ask what needs you before you open anything else.
 

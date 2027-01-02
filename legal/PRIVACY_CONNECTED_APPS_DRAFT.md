@@ -103,7 +103,7 @@ If the page and this copy differ, the page is right.
 >
 > **Who in your team sees it:** the owner and editors of a team you chose can see that you connected the app, what you allowed and when it was last used (the owner also sees your email address), and can end the app’s access to that team, as their role allows. The team’s owner can also read security log entries about the connection, with the IP address and browser.
 >
-> **Ending it:** Settings → Developer → Connected apps → Revoke. The app’s tokens are deleted and it is refused from its next request. What it already received stays with that company. What it wrote stays in Genos, except chat drafts you have not sent, which are deleted. Resetting your password or deleting your account also ends every connection. An app you connected with an API key is ended by revoking that key under Settings → Developer → API keys.
+> **Ending it:** Settings → AI apps → Connected apps → Revoke. The app’s tokens are deleted and it is refused from its next request. What it already received stays with that company. What it wrote stays in Genos, except chat drafts you have not sent, which are deleted. Resetting your password or deleting your account also ends every connection. An app you connected with an API key is ended by revoking that key under Settings → Developer → API keys.
 >
 > **What we keep:** to check each request and to show you your connections, we keep the app’s name and registered address, what you allowed, the teams and when it was last used. This record is deleted 90 days after you disconnect the app, or when you delete your account. The AI-app call log and the security records are described under Retention & deletion.
 >
@@ -257,7 +257,7 @@ from the connection for good (about once an hour, when the connection is used; l
 as `mcp.updated` with reason `left_team`); rejoining does not restore it by itself, but the
 member can add it back in Settings.
 
-**Changing teams afterwards.** In Settings → Developer → Connected apps (**Change**) the
+**Changing teams afterwards.** In Settings → AI apps → Connected apps (**Change**) the
 member can add any team they belong to, remove one, pick the default, and turn "Make
 changes" and deleting on or off (`PATCH /api/v2/mcp/connections/<id>/`; the client sends the
 full scope set, so widening is possible, not only narrowing). Logged as `mcp.updated`.
@@ -540,7 +540,7 @@ applies to the next call without waiting for a token to expire (section 4 of tha
 ### 3.7 Disconnecting, and deletion
 
 - **A team's manager** can end an app's access to that team only (section 3.3).
-- **Member:** Settings → Developer → Connected apps → **Revoke**, then confirm
+- **Member:** Settings → AI apps → Connected apps → **Revoke**, then confirm
   ("Revoke {name}? It stops working immediately."). The screen's own text: "Revoke one
   and it stops working on its next request." Server side, `revoke_connection` marks the
   connection revoked, **deletes** the member's refresh tokens, access tokens and

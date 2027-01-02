@@ -42,4 +42,4 @@ If your current setup already answers the four questions, keep it.
 
 Genos has no live link to Notion. To try it with real work, use **Import tasks from CSV…** in a project's menu, which reads a Notion database export (project owner or editor). Notes can come over from a Notion export folder through **Import** in Notes.
 
-Then open **Settings → Developer → Connected apps → Connect your AI**. Connecting needs the Core plan or above.
+Then open **Settings → AI apps → Connect your AI**. Connecting needs the Core plan or above.

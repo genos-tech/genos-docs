@@ -102,7 +102,7 @@ Nothing else is sent anywhere.
 Genos does not show a confirmation card for changes made through this connector. The skills tell Claude to ask you
 before a change that cannot be undone or that touches other people, so check what Claude is about to do. Genos marks
 each change with the app it came through. Review or disconnect an app at any time in Genos, under
-**Settings → Developer → Connected apps**.
+**Settings → AI apps → Connected apps**.
 
 Claude can find or create a note folder and file a note in it. Deleting a note or a folder is available only if you
 tick "Also allow actions that can't be undone or that change who has access" on the approval page when you connect the app (off by default; to add it later, disconnect the app and connect it again;

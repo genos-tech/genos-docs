@@ -92,7 +92,7 @@ The steps below are the same for every install.
 **claude.ai and Claude Desktop:** the connection alone is enough. Open [Genos in the Claude directory](https://claude.ai/directory/connectors/genos)
 (a Community connector) and press Connect to Claude or Add, whichever the page shows. If you cannot find it, or your
 organization limits the directory, add it by address instead (Plugins, or Customize then Connectors; Add, then Add
-custom connector, with the address under Genos **Settings → Developer → Connect your AI**). With the plugin added, open its
+custom connector, with the address under Genos **Settings → AI apps → Connect your AI**). With the plugin added, open its
 **Connectors** tab: **Connected** means there is nothing more to do; otherwise connect **Genos** there and sign in.
 "set up Genos" then checks the connection and suggests a one-line preference.
 
@@ -127,7 +127,7 @@ refuses to list its tools, and upgrading makes the same connection start working
 When you use the plugin, Claude sends your request and the Genos data it needs for that request to the
 Genos MCP server, which runs the request with your permissions. Genos keeps tasks, notes, comments and chat
 under the rules of your workspace, and it tags each change with the app it came through. You can review,
-change or disconnect a connected app at any time in Genos under **Settings → Developer → Connected apps**.
+change or disconnect a connected app at any time in Genos under **Settings → AI apps → Connected apps**.
 Disconnecting revokes that app's access to your Genos account. The plugin keeps no Genos data on your machine; its
 own data folder holds only the time of the last version check, the plugin version you had and the names of its skills. Besides the Genos MCP
 server above and the Claude client you use, it contacts one service: the once-a-day version check on
@@ -157,7 +157,7 @@ update the plugin.
   `get_note_history` and `restore_note_version` on `/mcp/notes`; the skills say so. The full address
   (`/api/public/v1/mcp`) is one connector with all of them. Each connector counts as one connected app on the plan.
 - Upgrading from 0.1.1 moves the connection from the full address to core, which needs a new sign-in; revoke the old
-  one under Settings > Developer > Connected apps.
+  one under Settings > AI apps > Connected apps.
 - Eleven plugins are published from this repository (`plugins/genos-claude-plugin/` as `genos`, and the role packs
   `plugins/genos-<role>/`) and listed in the public marketplace. Each has its own `version`; bump the one whose content
   changed (shared templates in `skills/_shared/` change every plugin). 0.5.0 retired the rule-book skills

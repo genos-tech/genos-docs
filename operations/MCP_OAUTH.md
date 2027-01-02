@@ -17,7 +17,7 @@ it sends was recorded by a probe, passes 2 and 3, 2026-11-07; the real check is 
 waits for the directory listing) and Claude on mobile. The switch was on in production when last
 read, on 2026-12-14.
 
-**Where a member connects:** Settings, Developer, Connected apps has a "Connect an AI app" panel
+**Where a member connects:** Settings, AI apps, Connected apps has a "Connect an AI app" panel
 (genos-frontend #960) and the public Developers page leads with it (#961); a new account's "Start
 here" note and the two MCP guide notes lead with it too (genos-api #844, #848).
 
@@ -47,7 +47,7 @@ before.
 | Consent decision | genos-api: `origin/views/common/mcp_consent_views.py` | Two endpoints the consent page calls **as the member** (JWT). |
 | Connections | genos-api: `McpConnection`, `mcp_connection_views.py`, `services/mcp_connections.py` | What each member allowed each app; list, change, disconnect. |
 | MCP authentication | genos-api: `origin/views/common/mcp_oauth_auth.py`, `services/mcp_credential.py` | Turns a Bearer token into the credential MCP already understands. |
-| Consent page, Settings → Connected apps | **genos-frontend**: route `/oauth/consent`, `ConnectedAppsSection` (Settings → Developer) | The person's side. |
+| Consent page, Settings → AI apps → Connected apps | **genos-frontend**: route `/oauth/consent`, `ConnectedAppsSection` (Settings → AI apps) | The person's side. |
 
 Why DOT and not hand-rolled or Authlib: it is the one library that ships PKCE,
 both metadata documents, dynamic registration, client-ID metadata documents with
@@ -118,7 +118,7 @@ answer 404.
    endpoint then applies scope, team and plan exactly as for a key.
 10. **Refresh:** `POST /oauth/token/` with `grant_type=refresh_token`. Each refresh
     returns a new access **and** a new refresh token.
-11. **Disconnect:** the member, in Settings → Connected apps
+11. **Disconnect:** the member, in Settings → AI apps → Connected apps
     (`DELETE /api/v2/mcp/connections/<id>/`); or the client, `POST /oauth/revoke_token/`.
 
 Member-facing management, all JWT-only, own connections only (someone else's, a
