@@ -2331,7 +2331,8 @@ mirrors it in `categories.ts` and `aiAppNotice.ts`):
 | Switch | Key | Default |
 | --- | --- | --- |
 | Task created | `ai_app_task_created` | on |
-| Task status changed (closing and deleting included) | `ai_app_task_status` | on |
+| Task status changed (closing included) | `ai_app_task_status` | on |
+| Task deleted (MIP-4324) | `ai_app_task_deleted` | on |
 | Task commented | `ai_app_task_commented` | on |
 | Task comment deleted | `ai_app_comment_deleted` | on |
 | Milestone created | `ai_app_milestone_created` | on |
@@ -2343,6 +2344,9 @@ mirrors it in `categories.ts` and `aiAppNotice.ts`):
 | Note deleted | `ai_app_note_deleted` | on |
 | To-do added | `ai_app_todo_created` | on |
 | To-do deleted | `ai_app_todo_deleted` | on |
+
+**Task deleted (MIP-4324)** was split from "Task status changed". Migration `0366` keeps it off for a
+member who had turned off every AI-app switch that started on.
 
 **Note commented (MIP-1669)** covers `comment_on_note` and `reply_to_note_comment` under one switch (to the
 person reading their feed, starting a thread and answering one are the same act), is on by default like
