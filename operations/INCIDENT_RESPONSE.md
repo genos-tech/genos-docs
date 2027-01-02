@@ -90,10 +90,12 @@ destroys evidence.
 
 3. **Preserve first.** Rolling or deleting something can destroy the trail.
    Export before you change:
-   - the alert and heartbeat state, and the `SecurityEvent` rows around the
-     event (the two queries in [`ALERTS.md`](ALERTS.md), *Looking at the
-     state* and *Security alerts* step 1). A team owner also sees their own
-     team's events in Settings, **Security log**.
+   - the alert and heartbeat state
+     ([`ALERTS.md`, *Looking at the state*](ALERTS.md#looking-at-the-state)),
+     and the `SecurityEvent` rows around the event
+     ([`ALERTS.md`, *Responding to a security alert*](ALERTS.md#responding-to-a-security-alert),
+     step 1: the query is there, with the steps that follow it). A team owner
+     also sees their own team's events in Settings, **Security log**.
    - Railway logs for the affected services (`railway logs --service <name>`).
      Export them early. If a log archive is in use
      ([`LOG_ARCHIVE_AND_STATUS_PAGE.md`](LOG_ARCHIVE_AND_STATUS_PAGE.md)),
@@ -200,10 +202,18 @@ inside the container, from the laptop with the `railway` CLI:
 (and `… manage.py shell -c \"…\"` where there is no command, as
 [`ALERTS.md`](ALERTS.md) does). What can be done from a phone is §5.6.
 
+**Expect alert mail from your own commands.** A `shell`, a `python -c`,
+`skills_moderate` with any argument and every other command off the allowlist
+mails *operator ran a command*
+([`ALERTS.md`](ALERTS.md#operator-ran-a-command-outside-the-allowlist)).
+`operator_cutoff` and `operator_access_report` do not: they write their own
+rows. While you respond, check each such mail against what you ran, then move
+on.
+
 **How a step below is marked.** *Run 2026-11-29* means it was run on a local
 database against genos-api `main` plus the pull requests named, not on
 production. *Untested* means read in the code or the docs only. *After PR n*
-means the command came with that pull request. All four are in production
+means the command came with that pull request. The first four are in production
 (checked 2026-12-14: the deployed commit contains them):
 
 | Mark | Pull request |
@@ -212,6 +222,23 @@ means the command came with that pull request. All four are in production
 | after #1418 | [genos-api #1418](https://github.com/genos-tech/genos-api/pull/1418): `operator_access_report` |
 | after #1416 | [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416): alerts on reading under the plan limits |
 | after #1415 | [genos-api #1415](https://github.com/genos-tech/genos-api/pull/1415): the operator is told about held, reported and hidden skills |
+| after #2101 | [genos-api #2101](https://github.com/genos-tech/genos-api/pull/2101): `operator_cutoff user --show`, `webhooks`, `find-webhooks`; the takedown dry run checks `--operator`; a holder sees a revoke in their own Security log; `--notify` emails them. **Not in production until it is merged and deployed** |
+
+**Telling the person (`--notify`, after #2101).** `api-key`, `team-keys`,
+`mcp-connection`, `team-connections` and `webhooks` take `--notify`: it emails
+the holder of the key or app, or the team's owner for webhooks, who to write to
+(never the reason or your name). Without it nothing is sent. While you are still
+looking into an incident, cut first; later run the **same command with
+`--notify`** and it mails for what support cut off. A later run also cuts off
+whatever is live by then, so run it with `--dry-run --notify` first: "already
+revoked" or "already clear" means it only sends mail. Nothing records that a mail
+went out, so a second run sends it again. With `--dry-run` it says who would get
+one. A mail that fails leaves the cut-off in place and the command ends with an
+error that says so.
+
+*Run 2027-01-02* marks a step the second drill ran, on a local database against
+genos-api `main` (record:
+[MIP-2262](https://genosai.dev/workspace/tasks/project/1/task/3354)).
 
 ### 5.1 An API key (`gnos_…`)
 
@@ -222,8 +249,8 @@ database on every request, never cached
 A key authenticates only under `/api/public/` (including MCP), never on the
 app's own endpoints (MIP-718).
 
-- **Its owner:** Settings, **API keys**, or `DELETE /api/v2/api-keys/<id>/`
-  with a session JWT.
+- **Its owner:** Settings, **Developer**, **API keys** (*run 2027-01-02* on a
+  phone-sized screen), or `DELETE /api/v2/api-keys/<id>/` with a session JWT.
 - **A team owner, for any team key:** `DELETE /api/v2/team/api-keys/<id>/?team_id=<uuid>`.
 - **Operator, one key, with an audit row** (genos-api #464, MIP-865; *run
   2026-11-29*, a revoked key got 401 on its next call):
@@ -232,9 +259,13 @@ app's own endpoints (MIP-718).
   display prefix (`gnos_ab12cd`); a full key pasted by mistake is not looked
   up or echoed. It writes one `SecurityEvent` (source `operator`) with your
   reason, and a second run says "already revoked" without a second event.
+- **Then tell the owner.** No mail or notice goes out for an operator revoke.
+  After #2101 their own Security log (Settings) shows *API key revoked by
+  support*, but only if they look.
 - **Look first, without changing anything** (after #1414; *run 2026-11-29*):
   the same command with `--show` prints the owner id, team, scope, last use and
-  the addresses in the security log. The look is audited.
+  the addresses in the security log. The look is audited. "Last used" is written
+  at most once an hour, so a key can have been used after the time shown.
 - **Operator, one key, shell fallback** (when the command cannot be used;
   note the time in the incident record; verbatim from [`ALERTS.md`](ALERTS.md)):
   `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`
@@ -243,9 +274,9 @@ app's own endpoints (MIP-718).
   not stamp the keys as revoked, so the key list still shows them live; the
   account-deletion code does both (`origin/services/account_deletion.py`).
 - **All of one team's keys:** `python manage.py operator_cutoff team-keys
-  <team_id> --reason "<why>"` (genos-api #464). It reuses
+  <team_id> --reason "<why>"` (genos-api #464; *run 2027-01-02*). It reuses
   `revoke_team_api_keys` once per key holder, leaves personal tokens and other
-  teams' keys alone, and writes an audit row per target.
+  teams' keys alone, and writes an audit row per target. Tell the holders.
 - **All keys on the install:** use the switch
   in §5.4 (`PUBLIC_API_DISABLED`) or the cut in §6: keys work only through
   backend-django.
@@ -264,14 +295,15 @@ tell them not to, if the app itself is the problem
 everywhere).
 
 - **Its owner:** Settings, **Developer**, **Connected apps**, disconnect. Works
-  from a phone. *Untested here.*
+  from a phone (*run 2027-01-02* on a phone-sized screen).
 - **Operator, one connection** (after #1414; *run 2026-11-29*):
   `python manage.py operator_cutoff mcp-connection <connection_id> --reason "<why>"`
   (`--dry-run` first; `--show` to look without changing anything). The id is
   the `target_id` of `mcp.connected` / `mcp.used` rows in the security log, and
   the alert gives `oauth:<id>`.
 - **Operator, every app that can use a team** (after #1414; *run 2026-11-29*
-  on a team with none left; the ending itself is covered by tests only):
+  on a team with none left, and *2027-01-02* on live connections: the next
+  call got 401 and the team's Security log showed it):
   `python manage.py operator_cutoff team-connections <team_id> --reason "<why>"`.
   A connection that also grants other teams is ended **whole**, and the output
   says how many.
@@ -294,6 +326,10 @@ tokens stop working too ([`AUTH_SECURITY_PLAN.md`](AUTH_SECURITY_PLAN.md)
 ```
 python manage.py operator_cutoff user <user_id> --reason "<why>" [--dry-run]
 ```
+
+*Run 2027-01-02*, cut off and restore: after the restore, sign-in works again
+and the keys stay revoked. After #2101, `--show` first lists their live keys
+and connected apps and changes nothing.
 
 It sets `is_active=False`, blacklists the user's unexpired refresh tokens and
 revokes their live API keys, and writes one `SecurityEvent` (source
@@ -367,18 +403,26 @@ a time, and check each.
    `origin/services/team_membership.py` revokes one member's keys for one
    team. Connected AI apps are separate (after #1414):
    `operator_cutoff team-connections <team_id>` (§5.1a).
-3. **Outbound webhooks:** this is done from a shell
-   (*run 2026-11-29*, on a local database), so `webhook-deliver` stops sending
-   the team's content out:
+3. **Outbound webhooks** (after #2101), so `webhook-deliver` stops sending
+   the team's content out. List them first, then switch them off:
 
    ```
-   railway ssh --service backend-django "python manage.py shell -c \"
-   from origin.models.common.webhook_models import WebhookEndpoint as W
-   print(W.objects.filter(team_id='<team_id>', is_active=True).update(is_active=False))
-   \""
+   railway ssh --service backend-django "python manage.py operator_cutoff webhooks <team_id> --reason '<why>' --dry-run"
+   railway ssh --service backend-django "python manage.py operator_cutoff webhooks <team_id> --reason '<why>'"
    ```
 
-   It prints how many it switched off. Note the time in the incident record. The team's owner can also delete a webhook in Settings.
+   The list shows each webhook's id, host, events and who added it, never the
+   full address. The team's Security log shows each one as paused by support,
+   and in Settings the webhook reads **Paused**.
+
+   - **Which team sends to a host?**
+     `operator_cutoff find-webhooks <host> --reason "<why>"` (the host name
+     only, never the whole address).
+   - **Switching on again:** there is no switch. Once it is safe, the team's
+     owner or an editor deletes the webhook and adds it again; the signing
+     secret is new.
+   - The team's owner can also delete a webhook in Settings (*run 2027-01-02*
+     on a phone-sized screen).
 4. **Connected accounts and GitHub hooks:** the team's members' OAuth
    connections and registered GitHub webhooks stay until removed; see §4.2.
 5. **Invites:** check pending invites to the team (open item, tracked in
@@ -414,10 +458,20 @@ AI app does with it, so act on the skill and tell the people who ran it.
   `--harmful` also makes copies taken earlier ask their owner to confirm
   before they run; without it copies are untouched.
 - **A decision needs an active staff account.** Check one exists before you
-  need it (the queue prints the count).
+  need it (the queue prints the count). To make one (as in
+  [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §7):
+
+  ```bash
+  railway ssh --service backend-django \
+    "python manage.py createsuperuser --noinput --email you@example.com --username you"
+  ```
+
+  Pass `--operator` on the dry run too. After #2101 the dry run refuses a name
+  that is not a staff account; before it, only `--apply` checks.
 - **Hide every public skill at once:** `GENOS_SKILLS_PUBLIC=false` on
-  backend-django, then redeploy. It does **not** hide team skills or copies.
-  *Untested here.*
+  backend-django, then redeploy. Public skills leave the Hub and stop running,
+  **copies of them included**. Team skills that never were public keep running.
+  *Run 2027-01-02* on a local server.
 - **A skill from a compromised teammate:** cut the account off first (§5.2).
 - **A new public skill waits first** (MIP-2665): each one's first public
   version from a non-official author is held for you even with a clean scan
@@ -426,7 +480,7 @@ AI app does with it, so act on the skill and tell the people who ran it.
   that had the skill keeps running it (MIP-2676), so to stop one at once, take
   it down.
 - **Put it back, or release a held one:** `skills_moderate --restore <skill_id> --operator <staff> --apply`.
-  *Untested here.*
+  *Run 2027-01-02*. The takedown notice already sent is not taken back.
 - **Who ran it:** `skills_moderate --show <skill_id>` prints installs and runs
   by surface, in Genos and from a member's own AI app (counts only). A harmful
   takedown sends one inbox notice to each account that installed or ran it
@@ -474,7 +528,11 @@ targets, not measurements.
    show otherwise, **assume everything the key's owner could see was read.**
 6. **Look wider:** other keys and apps of the same person (a password reset
    ends all of them), and `alert.forbidden_burst` / `alert.write_volume` rows.
-   Writes can be undone from task and note history.
+   Writes can be undone from task and note history. After #2101:
+
+   ```
+   python manage.py operator_cutoff user <user_id> --reason "<why>" --show
+   ```
 7. **Decide and tell** (§7).
 
 ### 5.8 Playbook: a harmful skill
@@ -488,7 +546,8 @@ Scenario B of the drill.
 3. **Stop it** (§5.5): take it down with `--harmful`. If you do not yet know
    which skill, or several are bad, `GENOS_SKILLS_PUBLIC=false`.
 4. **The author:** if the account looks compromised or hostile, §5.2.
-5. **The destination it names:** if it is a Genos webhook, §5.3 step 3.
+5. **The destination it names:** if it is a Genos webhook, §5.3 step 3
+   (`find-webhooks <host>` says which team has it).
    Anything a member's own AI app sent from their machine is outside Genos's
    sight.
 6. **Scope:** who installed or ran it (`--show`, §5.5); copies made before the
@@ -584,10 +643,13 @@ fast, and what the notice must contain are for **legal review**.
 Resend sends transactional mail. The recipients' emails are encrypted in
 Postgres; the cron and send code reads them through the model.
 
-Telling users means writing a one-off script that uses
-`origin/services/email.py`, reviewed by a second pair of eyes (an AI agent
-can draft it; Ken runs it), after the wording is agreed. Draft the template
-before an incident:
+There is no command that mails one team. `origin/services/email.py` needs a
+template file that ships with a deploy, so during an incident use the send
+script in the 2027-01-02 drill record (a note on
+[MIP-2262](https://genosai.dev/workspace/tasks/project/1/task/3354)): it takes
+the text inline, is a dry run by default and prints ids and counts only. Have a
+second pair of eyes read it (an AI agent can draft it; Ken runs it), after the
+wording is agreed. Draft the text before an incident:
 
 1. What happened, in plain words, and when it was found.
 2. What data was involved, and what was not.
