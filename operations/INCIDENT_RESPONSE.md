@@ -222,7 +222,17 @@ means the command came with that pull request. The first four are in production
 | after #1418 | [genos-api #1418](https://github.com/genos-tech/genos-api/pull/1418): `operator_access_report` |
 | after #1416 | [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416): alerts on reading under the plan limits |
 | after #1415 | [genos-api #1415](https://github.com/genos-tech/genos-api/pull/1415): the operator is told about held, reported and hidden skills |
-| after #2101 | [genos-api #2101](https://github.com/genos-tech/genos-api/pull/2101): `operator_cutoff user --show`, `webhooks`, `find-webhooks`; the takedown dry run checks `--operator`; a holder sees a revoke in their own Security log. **Not in production until it is merged and deployed** |
+| after #2101 | [genos-api #2101](https://github.com/genos-tech/genos-api/pull/2101): `operator_cutoff user --show`, `webhooks`, `find-webhooks`; the takedown dry run checks `--operator`; a holder sees a revoke in their own Security log; `--notify` emails them. **Not in production until it is merged and deployed** |
+
+**Telling the person (`--notify`, after #2101).** `api-key`, `team-keys`,
+`mcp-connection`, `team-connections` and `webhooks` take `--notify`: it emails
+the holder of the key or app, or the team's owner for webhooks, who to write to
+(never the reason or your name). Without it nothing is sent. While you are still
+looking into an incident, cut first; later run the **same command with
+`--notify`** and it mails for what support cut off. Nothing records that a mail
+went out, so a second run sends it again. With `--dry-run` it says who would get
+one. A mail that fails leaves the cut-off in place and the command ends with an
+error that says so.
 
 *Run 2027-01-02* marks a step the second drill ran, on a local database against
 genos-api `main` (record:
