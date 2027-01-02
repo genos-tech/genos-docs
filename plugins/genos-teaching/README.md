@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-teaching --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-teaching under Plugins.
+
 (After `marketplace add`, `/plugin install genos-teaching@genos` does the same.)
 
 Student names, grades and personal details stay out of Genos: `grading-tracker` keeps counts and checklists only.

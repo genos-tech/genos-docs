@@ -66,7 +66,9 @@ The public copy of this plugin lives in [genos-tech/genos-claude-plugin](https:/
 Install from there; this folder is the source, and `.github/workflows/publish-plugin.yml` copies it
 to that repo on each change to `skills/` or this plugin.
 
-- **Claude Code:** `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos`.
+- **Claude Code in a terminal:** `/plugin marketplace add genos-tech/genos-claude-plugin`, then `/plugin install genos@genos`.
+- **Claude Code in VS Code** (no `/plugin` there): type `/plugins`, add `genos-tech/genos-claude-plugin` under
+  Marketplaces, then under Plugins install genos (from genos).
 - **claude.ai or Claude Desktop:** add [the Genos plugin from Claude's directory](https://claude.ai/customize/plugins/id/b148d850-07a6-453e-9d75-ac961d86c1fa%40anthropic-plugin-directory?via=directory).
   If you cannot add it from there, download `genos-claude-plugin.zip` from the public repo's latest release instead and
   upload it (Plugins, or Customize then Plugins; Add, then Upload plugin). One or the other, not both.

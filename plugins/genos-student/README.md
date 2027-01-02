@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-student --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-student under Plugins.
+
 (After `marketplace add`, `/plugin install genos-student@genos` does the same.)
 
 If you have no project in Genos yet, `assignment-plan` and `exam-prep` make dated to-dos instead of tasks; they never

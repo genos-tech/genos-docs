@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-support --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-support under Plugins.
+
 (After `marketplace add`, `/plugin install genos-support@genos` does the same.)
 
 The skills keep customers' personal data out of Genos: a task carries the ticket reference from your support tool,

@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-research --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-research under Plugins.
+
 (After `marketplace add`, `/plugin install genos-research@genos` does the same.)
 
 The skills use the numbers and sources you give them: they never look up a citation or fill in a figure.
