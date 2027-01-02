@@ -222,7 +222,7 @@ means the command came with that pull request. The first four are in production
 | after #1418 | [genos-api #1418](https://github.com/genos-tech/genos-api/pull/1418): `operator_access_report` |
 | after #1416 | [genos-api #1416](https://github.com/genos-tech/genos-api/pull/1416): alerts on reading under the plan limits |
 | after #1415 | [genos-api #1415](https://github.com/genos-tech/genos-api/pull/1415): the operator is told about held, reported and hidden skills |
-| after #APIPR | [genos-api #APIPR](https://github.com/genos-tech/genos-api/pull/APIPR): `operator_cutoff user --show`, `webhooks`, `find-webhooks`; the takedown dry run checks `--operator`; a holder sees a revoke in their own Security log. **Not in production until it is merged and deployed** |
+| after #2101 | [genos-api #2101](https://github.com/genos-tech/genos-api/pull/2101): `operator_cutoff user --show`, `webhooks`, `find-webhooks`; the takedown dry run checks `--operator`; a holder sees a revoke in their own Security log. **Not in production until it is merged and deployed** |
 
 *Run 2027-01-02* marks a step the second drill ran, on a local database against
 genos-api `main` (record:
@@ -248,7 +248,7 @@ app's own endpoints (MIP-718).
   up or echoed. It writes one `SecurityEvent` (source `operator`) with your
   reason, and a second run says "already revoked" without a second event.
 - **Then tell the owner.** No mail or notice goes out for an operator revoke.
-  After #APIPR their own Security log (Settings) shows *API key revoked by
+  After #2101 their own Security log (Settings) shows *API key revoked by
   support*, but only if they look.
 - **Look first, without changing anything** (after #1414; *run 2026-11-29*):
   the same command with `--show` prints the owner id, team, scope, last use and
@@ -316,7 +316,7 @@ python manage.py operator_cutoff user <user_id> --reason "<why>" [--dry-run]
 ```
 
 *Run 2027-01-02*, cut off and restore: after the restore, sign-in works again
-and the keys stay revoked. After #APIPR, `--show` first lists their live keys
+and the keys stay revoked. After #2101, `--show` first lists their live keys
 and connected apps and changes nothing.
 
 It sets `is_active=False`, blacklists the user's unexpired refresh tokens and
@@ -391,7 +391,7 @@ a time, and check each.
    `origin/services/team_membership.py` revokes one member's keys for one
    team. Connected AI apps are separate (after #1414):
    `operator_cutoff team-connections <team_id>` (§5.1a).
-3. **Outbound webhooks** (after #APIPR), so `webhook-deliver` stops sending
+3. **Outbound webhooks** (after #2101), so `webhook-deliver` stops sending
    the team's content out. List them first, then switch them off:
 
    ```
@@ -454,7 +454,7 @@ AI app does with it, so act on the skill and tell the people who ran it.
     "python manage.py createsuperuser --noinput --email you@example.com --username you"
   ```
 
-  Pass `--operator` on the dry run too. After #APIPR the dry run refuses a name
+  Pass `--operator` on the dry run too. After #2101 the dry run refuses a name
   that is not a staff account; before it, only `--apply` checks.
 - **Hide every public skill at once:** `GENOS_SKILLS_PUBLIC=false` on
   backend-django, then redeploy. Public skills leave the Hub and stop running,
@@ -516,7 +516,7 @@ targets, not measurements.
    show otherwise, **assume everything the key's owner could see was read.**
 6. **Look wider:** other keys and apps of the same person (a password reset
    ends all of them), and `alert.forbidden_burst` / `alert.write_volume` rows.
-   Writes can be undone from task and note history. After #APIPR:
+   Writes can be undone from task and note history. After #2101:
 
    ```
    python manage.py operator_cutoff user <user_id> --reason "<why>" --show
