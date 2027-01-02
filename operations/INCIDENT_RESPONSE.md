@@ -229,7 +229,9 @@ means the command came with that pull request. The first four are in production
 the holder of the key or app, or the team's owner for webhooks, who to write to
 (never the reason or your name). Without it nothing is sent. While you are still
 looking into an incident, cut first; later run the **same command with
-`--notify`** and it mails for what support cut off. Nothing records that a mail
+`--notify`** and it mails for what support cut off. A later run also cuts off
+whatever is live by then, so run it with `--dry-run --notify` first: "already
+revoked" or "already clear" means it only sends mail. Nothing records that a mail
 went out, so a second run sends it again. With `--dry-run` it says who would get
 one. A mail that fails leaves the cut-off in place and the command ends with an
 error that says so.
