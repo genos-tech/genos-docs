@@ -11,6 +11,9 @@ Install it next to the `genos` plugin, which carries the connector, then run `/g
 /plugin install genos-designer --marketplace genos-tech/genos-claude-plugin
 ```
 
+Those two work in a terminal. In VS Code, type `/plugins`, add `genos-tech/genos-claude-plugin` under
+Marketplaces, then install genos-designer under Plugins.
+
 (After `marketplace add`, `/plugin install genos-designer@genos` does the same.)
 
 Answering and settling comment threads on a note (`reply_to_note_comment`, `resolve_note_comment`) uses the `notes`
