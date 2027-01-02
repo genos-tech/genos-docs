@@ -10,8 +10,9 @@ Production runs only on Railway ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)). DNS
 is at Cloudflare.
 
 **Decision D3 (Ken, 2026-11-24, MIP-2235): the Cloudflare free plan goes in
-front of `genosai.dev` and `api.genosai.dev`; sockets and collab stay
-unproxied until WebSockets are tested.** The exact dashboard steps, rule
+front of `genosai.dev` and `api.genosai.dev`; a host that holds WebSockets is
+proxied only after a test.** The chat host, `app.genosai.dev`, was tested and
+proxied on 2026-12-25. The exact dashboard steps, rule
 list, checks and rollback are in
 [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md); the api reads the
 real client address through `RealClientIPMiddleware`. **The proxy is on for
@@ -21,13 +22,13 @@ those two hosts since 2026-12-11**, with TLS mode **Full** (§4).
 
 From the records in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) (last
 checked 2026-08-13; re-check before relying on them; the proxy column is as of
-2026-12-11):
+2027-01-03):
 
 | Host | Serves | Record | Cloudflare proxy |
 | --- | --- | --- | --- |
 | `genosai.dev` | frontend (`serve -s dist`) | A `69.46.46.71` | On |
 | `api.genosai.dev` | backend-django | CNAME to a Railway name | On |
-| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | Off (DNS only) |
+| `app.genosai.dev` | backend-flask (sockets), **not** the web client | CNAME to a Railway name | On (since 2026-12-25) |
 | collab | backend-collab | none: still on its generated `*.up.railway.app` domain | n/a (Railway's own) |
 | `www.genosai.dev` | a 301 redirect to `genosai.dev` at Cloudflare; no app service. Not in sockets' CORS list | Proxied CNAME | On (since 2026-12-13) |
 
@@ -85,7 +86,7 @@ host that accepts 1.1 is behind a proxy with a lower minimum; fix it there.
 ### 2. Cloudflare proxy (orange cloud) per host
 
 On since 2026-12-11: `api.genosai.dev` (about 20:41 JST) and `genosai.dev`
-(about 20:55 JST). DNS only: `app.genosai.dev` and collab. Check the current
+(about 20:55 JST). On since 2026-12-25: `app.genosai.dev`. Check the current
 state with `curl -sI https://<host>/ | grep -i cf-ray`. A `cf-ray` header means
 the proxy is on.
 
@@ -93,7 +94,7 @@ the proxy is on.
 | --- | --- | --- |
 | `genosai.dev` | **Proxied** | Static files. Cloudflare's cache, DDoS absorption and WAF all fit, and nothing here holds a long connection. |
 | `api.genosai.dev` | **Proxied**, with the exceptions below | The surface worth a WAF. Watch three things: (a) Cloudflare's 100 MB request-body limit on Free/Pro, which the api's absolute upload ceiling stays **below** (95 MiB, `origin/views/utils/upload_limits.py`), so a too-large file gets the api's own answer; raise a plan's file size only together with this limit; (b) the Stripe, Resend and GitHub webhook paths and (c) `/api/public/v1/mcp` are called with no browser, so they must never get a challenge page. |
-| `app.genosai.dev` (sockets) | **DNS only**; proxying it is fine once tested | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. If it is turned on, re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and expect `cf-ray` in the answers. |
+| `app.genosai.dev` (sockets) | **Proxied** (since 2026-12-25, after a test) | Cloudflare proxies WebSockets on every plan. The limits that matter: an idle connection is closed after 100 s, and Socket.IO's 25 s ping keeps it alive. Every Cloudflare deploy restart drops sockets, which the client reconnects from. The steps and checks are in [`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) §3. |
 | collab | Leave on the Railway domain, or give it `collab.genosai.dev` with proxy on | Same WebSocket terms as sockets. A custom domain means a frontend rebuild (`VITE_COLLAB_URL`). |
 
 ### 3. WAF rules
@@ -111,6 +112,12 @@ It is not Full (strict), because Railway's
 [custom domain docs](https://docs.railway.com/networking/domains/working-with-domains)
 say strict "will not work as intended" behind the proxy. Flexible would send
 the second hop in plaintext, which is the problem MIP-621 exists to remove.
+
+### 5. CAA records
+
+Added on `genosai.dev` on 2027-01-02: they limit which certificate authorities
+may issue for the domain. The list and the check are in
+[`CLOUDFLARE_EDGE_RUNBOOK.md`](CLOUDFLARE_EDGE_RUNBOOK.md) §11.
 
 ## Internal hops
 

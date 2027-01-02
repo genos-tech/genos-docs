@@ -81,7 +81,7 @@ in `railway.ts`. The `.railway/README.md` in genos-api is current.
 | --- | --- | --- | --- | --- |
 | `genosai.dev` | `frontend` | Cloudflare DNS. Record `A 69.46.46.71` when last recorded (2026-08-13) | Cloudflare, on since 2026-12-11 | Cloudflare Registrar, registered 2026-05-20, **expires 2027-05-20** ([`ALERTS.md`](ALERTS.md)) |
 | `api.genosai.dev` | `backend-django` | CNAME to a Railway name | Cloudflare, on since 2026-12-11 | same |
-| `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | DNS only | same |
+| `app.genosai.dev` | `backend-flask` (the sockets host, **not** the web client) | CNAME to a Railway name | Cloudflare, on since 2026-12-25 | same |
 | `www.genosai.dev` | A 301 redirect to `genosai.dev` that keeps the path (checked 2026-12-14). No app service behind it | Cloudflare DNS, proxied CNAME | Cloudflare, on since 2026-12-13 | same |
 | `backend-collab-production.up.railway.app` | `backend-collab` | Railway's own domain | n/a | Railway |
 | Email sending domain (`DEFAULT_FROM_EMAIL`) | Resend sender | SPF on `send.genosai.dev`, DKIM `resend._domainkey` and a DMARC record ([`EMAIL_DOMAIN_SETUP.md`](EMAIL_DOMAIN_SETUP.md)). Added and checked by DNS lookup 2026-12-11 (MIP-2686). Remaining DNS policy items: tracked in Genos | n/a | same |
@@ -166,7 +166,7 @@ names are in [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md).
 | Railway | Hosting; the whole production project | Ken | **Every variable (every member reads all), logs, deploys, volumes** | CLI and API tokens (Railway says it revoked all of them after the incident) | In Genos |
 | GitHub org `genos-tech` | Source, CI (Actions), PRs | Ken | All six repos; Actions logs and secrets; GitHub audit log | GitHub OAuth App client (see below) | In Genos |
 | GitHub OAuth App | "Connect GitHub" for users. Asks the `repo` scope when connecting, read-only is enforced by the app (`origin/services/oauth/github.py`) | Ken | Users' stored GitHub tokens (encrypted) can act on their private repos | `GITHUB_OAUTH_CLIENT_ID/SECRET` | In Genos |
-| Cloudflare | DNS for `genosai.dev`; proxy and edge rules for the apex and api (since 2026-12-11); Turnstile; registrar | Ken | DNS (a hijack redirects every host); all web and api traffic through the proxy; registration | none | In Genos |
+| Cloudflare | DNS for `genosai.dev`; proxy and edge rules for the apex and api (since 2026-12-11) and the chat host (since 2026-12-25); CAA records (since 2027-01-02); Turnstile; registrar | Ken | DNS (a hijack redirects every host); all web, api and chat traffic through the proxy; registration | none | In Genos |
 | Stripe | Billing: customers, subscriptions, invoices | Ken | Customer emails and names, plan and payment state (no card numbers on Genos) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | In Genos |
 | Resend | Outbound email (sign-up, reset, notifications, ops alerts) | Ken | Sent-mail log with recipients and message excerpts; the sending domain | `RESEND_API_KEY`, `ANYMAIL_RESEND_SIGNING_SECRET` | In Genos |
 | OpenAI | Embeddings (code default) and optional LLM | Ken | Usage log; whatever content its retention keeps | `OPENAI_API_KEY` | In Genos |
