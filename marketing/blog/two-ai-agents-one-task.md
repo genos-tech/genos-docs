@@ -35,6 +35,6 @@ This is about AI sessions only. Work done by people alone shows no mark, and a m
 
 ## How to start
 
-1. Connect your AI app in **Settings → Developer** (Core plan or above). [Connect Claude without an API key](/blog/connect-claude-without-an-api-key) shows how.
+1. Connect your AI app in **Settings → AI apps** (Core plan or above). [Connect Claude without an API key](/blog/connect-claude-without-an-api-key) shows how.
 2. Let two sessions work on tasks of the same team, then look for the mark on the task.
 3. Ask your AI: "What changed on this task since you last looked?"

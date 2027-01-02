@@ -36,6 +36,6 @@ Know one thing before you start: a connected app writes at once, within the acce
 
 ## How to start
 
-1. Open **Settings → Developer** and connect your AI (Core and above).
+1. Open **Settings → AI apps** and connect your AI (Core and above).
 2. Work with it as usual. Genos asks the connected app to record tasks, decisions and progress.
 3. Open a task it touched and read its **Activity** tab.

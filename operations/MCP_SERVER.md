@@ -3226,7 +3226,7 @@ reaches SUCCESS, and read a failed one with
   authorization server is built in Django (MIP-1077; [`MCP_OAUTH.md`](MCP_OAUTH.md)). It answers
   only while `MCP_OAUTH_ENABLED` is on, which it is not by default
   ([`MCP_OAUTH_RUNBOOK.md`](MCP_OAUTH_RUNBOOK.md)). A member connects an app from Settings,
-  Developer, Connected apps (genos-frontend #960) or from the Developers page (#961), and a new
+  AI apps, Connected apps (genos-frontend #960) or from the Developers page (#961), and a new
   account's "Start here" note and the two MCP guide notes lead with it (genos-api #844, #848); it
   needs Core or above, as a key does. claude.ai was seen connecting to production and making tool
   calls on 2026-11-07; **ChatGPT is verified only by a probe, not against the real server**, and

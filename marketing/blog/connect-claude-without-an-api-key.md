@@ -2,7 +2,7 @@
 
 ## Article body
 
-![Settings, Developer: the Connect your AI panel with the Claude Code steps](/lp/guide/en/connect.webp)
+![Settings, AI apps: the Connect your AI panel with the Claude Code steps](/lp/guide/en/connect.webp)
 
 You are working with Claude on something real: a release checklist, a client reply, a bug. Everything it needs to know is in your team's tasks and notes. So you start copying.
 
@@ -14,7 +14,7 @@ The usual way out is an API key: create one, store it somewhere, paste it into a
 
 ## How Genos helps
 
-Claude signs in to Genos with your own account. There is no key to create or store. Open **Settings → Developer**, find **Connect your AI**, pick the tab for your app, and follow its steps.
+Claude signs in to Genos with your own account. There is no key to create or store. Open **Settings → AI apps**, find **Connect your AI**, pick the tab for your app, and follow its steps.
 
 ```flow
 Pick your app
@@ -45,7 +45,7 @@ Connecting needs the Core plan or above. If your Genos counts AI credits, a sear
 
 ## How to start
 
-1. Open **Settings → Developer → Connected apps → Connect your AI**.
+1. Open **Settings → AI apps → Connect your AI**.
 2. Choose **Claude Code** or **claude.ai & Desktop** and copy what the panel shows.
 3. Sign in, choose the team and the access, and ask: "What is waiting on me?"
 

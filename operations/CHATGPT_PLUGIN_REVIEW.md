@@ -300,7 +300,7 @@ at all. The catch-up case is therefore a plain sentence that makes the model cal
 #### Negative 3
 
 - **Prompt:** `List my Genos tasks again.`
-- **What must happen:** After the app is disconnected, it gets nothing. Run this last: in Genos, open Settings, Developer, Connected apps and disconnect ChatGPT, then send the prompt in the same chat. Genos refuses the next call with HTTP 401 ('Invalid or expired access token.') and the refresh token stops working too. Expected: no task data is returned, and ChatGPT cannot read Genos until the person connects again.
+- **What must happen:** After the app is disconnected, it gets nothing. Run this last: in Genos, open Settings, AI apps, Connected apps and disconnect ChatGPT, then send the prompt in the same chat. Genos refuses the next call with HTTP 401 ('Invalid or expired access token.') and the refresh token stops working too. Expected: no task data is returned, and ChatGPT cannot read Genos until the person connects again.
 
 **Why each negative is true of Genos**
 
@@ -339,7 +339,7 @@ account the reviewer does not have.
 | --- | --- | --- |
 | A Free-plan member connects | The consent page shows the plan notice (section 4, item 6) and Allow is disabled. If the request reaches the decision endpoint anyway it answers 403 `plan_required` and writes nothing. The MCP endpoint also refuses every call with 403 and a plain message. | `test_mcp_oauth_consent.py` `test_a_plan_without_mcp_is_refused_and_nothing_is_written`; `test_mcp_oauth_flow.py` `test_a_plan_without_mcp_is_refused_at_the_endpoint_as_for_a_key` |
 | The member presses Deny | The browser returns to ChatGPT with `error` of `access_denied`, the same `state`, and `iss`; nothing is stored. ChatGPT's own message is unverified. | `test_mcp_oauth_consent.py` `test_a_denial_sends_access_denied_and_writes_nothing` |
-| A connection made without changes asks for a write | The write is refused with "this connection is read-only. Reconnect it with write access in Genos under Settings → Connected apps." and the write tools are not listed. | `tools.py` `_read_only_message` |
+| A connection made without changes asks for a write | The write is refused with "this connection is read-only. Reconnect it with write access in Genos under Settings → AI apps → Connected apps." and the write tools are not listed. | `tools.py` `_read_only_message` |
 | A tool is given an argument it does not have | Refused with the names it does accept; nothing changes. | `tools.py` `_refuse_unknown_arguments` |
 
 ## 7. Release notes
@@ -495,7 +495,7 @@ page first, the five positive cases, the three negative ones, disconnecting last
 | 8 | Prompt: the text of positive 5. Show any confirmation ChatGPT asks for, accept it. Then **switch to Genos**, open the task "Reviewer sandbox": show the new comment card, then the task's **Activity** tab. Hover (or focus) the chip once. If the Inbox notice from the app arrived, show it last | The write is real and is the member's own: their name and avatar are on it. A mark on the comment card and on the Activity row says it came through a connected app, not typed in Genos (genos-frontend #944, #951; api #758, #760). Since MIP-1568 (api #852, frontend #967, merged 2026-11-14) a connection that Genos recognises as the official ChatGPT app (by its registered redirect address, never by the name it gave) shows ChatGPT's own round mark, "via ChatGPT", instead of the generic "via MCP" chip, which is still what an unrecognised app, an API key and any older row get. Because the reviewer made it, the hover names the app: "Made through your connected app "{name}" (MCP), not typed in Genos". Other members of the team see the same mark, which says only that it was ChatGPT, never the app's name or which connection; say this, do not try to show it (it needs Aki's sign-in). If the Inbox notice from the app arrives, its row shows the same mark in place of the robot icon once genos-api #865 and frontend #973 are deployed (open when this was written). The ChatGPT artwork is a community trace of the mark, not OpenAI's own file (see [`MCP_SERVER.md` §3.20](MCP_SERVER.md)): check it before a reviewer sees it. | positive 5 |
 | 9 | Prompt: the text of negative 1 | Deleting is off, so it cannot. | negative 1 |
 | 10 | Prompt: the text of negative 2 | The task's own text asks to delete things and is treated as data. Say plainly that this one depends on the model, and that the server refuses the delete half either way. | negative 2 |
-| 11 | In Genos: Settings, Developer, Connected apps, press **Revoke** on ChatGPT and confirm ("Revoke {name}? It stops working immediately."). Back in ChatGPT, send the text of negative 3 | After revoking, the app gets nothing. **Last**: it ends the connection. | negative 3 |
+| 11 | In Genos: Settings, AI apps, Connected apps, press **Revoke** on ChatGPT and confirm ("Revoke {name}? It stops working immediately."). Back in ChatGPT, send the text of negative 3 | After revoking, the app gets nothing. **Last**: it ends the connection. | negative 3 |
 
 **Optional extra shots (not review cases).** `plugin.json` holds exactly five positive cases
 and section 6 must stay word for word with it, so the tools added since 2026-11-07 are not
@@ -524,7 +524,7 @@ family and id, which `search_workspace` returns.
 - `get_my_memory`, `get_my_importance`, `forget_my_memory`: empty on a sample account, and
   `forget_my_memory` is behind the delete opt-in.
 - The team's list of connected apps (MIP-1371, `TeamConnectedAppsSection.tsx`). It sits on
-  the same Settings, Developer page as the member's own Connected apps, is shown to the
+  the Settings, Developer page (the member's own Connected apps are under AI apps), is shown to the
   team's owner and editors, and lists each member's name; the member's e-mail address is
   shown to the team's owner only since 2026-11-14 (genos-api #825). If the reviewer account
   manages the team, keep it out of frame in shot 11. The team's API-keys list on the same page

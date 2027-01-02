@@ -2,7 +2,7 @@
 
 ## Article body
 
-![設定の接続済みアプリ、AI を接続する:Claude Code タブに、Genos プラグインを追加してインストールする2行のコマンド](/lp/guide/ja/connect.webp)
+![設定の AIアプリ、AI を接続する:Claude Code タブに、Genos プラグインを追加してインストールする2行のコマンド](/lp/guide/ja/connect.webp)
 
 Claude Code に、貼り付けた文章ではなく、実際のタスクを見て作業してほしい。Genos には、すぐ使えるコマンドの入ったプラグインがあると聞きました。ただ、プラグインは入れて満足すると、気づいたときには何版も古くなっているものです。
 
@@ -43,7 +43,7 @@ claude.ai と Claude Desktop では、**AI を接続する** のパネルが Cla
 
 ## 始め方
 
-1. **設定 → Developer → 接続済みアプリ → AI を接続する** を開き、**Claude Code** を選びます。
+1. **設定 → AIアプリ → AI を接続する** を開き、**Claude Code** を選びます。
 2. 上の方法でプラグインを追加し、`/mcp`、`/genos:setup` の順に実行します。ターミナルでは自動更新を一度オンにします。
 3. `/genos:catchup` と入力してみます。
 

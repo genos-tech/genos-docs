@@ -25,7 +25,7 @@ The connector needs a Genos plan that includes it (Core or higher).
 **claude.ai and Claude Desktop** (two steps): open [Genos in the Claude directory](https://claude.ai/directory/connectors/genos)
 (a Community connector), press **Connect to Claude** or **Add**, then sign in to Genos and press Allow. If you cannot find it,
 or your organization limits the directory, use Plugins (or Customize, then Connectors), **Add**, **Add custom connector** with
-the address from Genos (Settings > Developer > Connect your AI).
+the address from Genos (Settings > AI apps > Connect your AI).
 
 **Optional extras:** a role pack (`/plugin install genos-engineering@genos`, `/plugin install genos-product@genos`,
 or `genos-designer`, `genos-sales`, `genos-marketing`, `genos-support`, `genos-research`, `genos-teaching`,

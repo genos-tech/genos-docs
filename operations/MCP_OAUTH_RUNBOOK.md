@@ -8,7 +8,7 @@ works and why: [`MCP_OAUTH.md`](MCP_OAUTH.md). Per-client steps:
 
 Everything below is **dark until the flag is on**: merging and deploying the code
 changes nothing a user can see (every OAuth route is a 404, the MCP 401 is
-unchanged). The one exception is deliberate: Settings → Connected apps
+unchanged). The one exception is deliberate: Settings → AI apps → Connected apps
 (`/api/v2/mcp/connections/`) works even with OAuth off, so a member can always see
 and end what they connected (the list is empty until something was). So the order
 matters only at the moment you flip the flag.
@@ -147,7 +147,7 @@ Expect `access_token`, `refresh_token`, `expires_in: 3600`, `token_type: Bearer`
 tool list sized by the scope you granted. Refresh:
 `-d grant_type=refresh_token -d client_id=$CLIENT_ID -d refresh_token=<refresh_token>`
 returns a **new** access and refresh token; repeating the old refresh token is
-`invalid_grant` and kills the new one too. Then open Settings → Developer →
+`invalid_grant` and kills the new one too. Then open Settings → AI apps →
 Connected apps: "manual check" is listed; disconnect it and repeat the `tools/list`
 call: `401`.
 
@@ -157,7 +157,7 @@ Set `MCP_OAUTH_ENABLED` to anything but an on value (or unset `API_PUBLIC_BASE_U
 and redeploy. **Every issued access token is refused on its next call** (the
 authenticator goes silent; the 401 returns to `Bearer realm="api"`), every OAuth
 route is a 404 again, and the two consent endpoints are 404 after sign-in (a stranger
-sees 401). Settings → Connected apps keeps working so people can still disconnect.
+sees 401). Settings → AI apps → Connected apps keeps working so people can still disconnect.
 API keys are unaffected.
 
 **This is a pause, not a purge.** Nothing is deleted: connections, tokens and clients
@@ -169,7 +169,7 @@ For a total stop of the MCP endpoint, whatever the caller used, turn the `MCP_DI
 
 ## 5. Cutting off one person's app
 
-- **The person:** Settings → Developer → Connected apps → disconnect. Takes effect
+- **The person:** Settings → AI apps → Connected apps → disconnect. Takes effect
   on the app's next call and also deletes its tokens, refresh token and pending
   codes. This works even while OAuth is switched off. If they approve the same app
   again later, the old tokens are deleted first, so nothing comes back.
