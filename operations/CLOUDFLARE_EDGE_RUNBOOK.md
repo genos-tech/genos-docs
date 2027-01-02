@@ -1,14 +1,17 @@
 # Cloudflare in front of the app and API: runbook (MIP-2235, decision D3)
 
 Ken decided on 2026-11-24 (D3 on MIP-2200): put the **Cloudflare free plan** in front of
-`genosai.dev` and `api.genosai.dev`. Sockets (`app.genosai.dev`) and collab stay unproxied
-(DNS only) until WebSockets are tested through the edge.
+`genosai.dev` and `api.genosai.dev`, and test WebSockets through the edge before anything that
+holds a socket goes behind it. The chat server (`app.genosai.dev`) was tested and proxied on
+2026-12-25.
 
-## Live since 2026-12-11
+## What is live
 
 | What | State |
 | --- | --- |
-| Proxy | `api.genosai.dev` since about 20:41 JST, `genosai.dev` since about 20:55 JST. `app.genosai.dev` and collab: DNS only |
+| Proxy | `api.genosai.dev` since 2026-12-11 about 20:41 JST, `genosai.dev` since about 20:55 JST the same day, `app.genosai.dev` (chat) since 2026-12-25 about 20:50 JST. Collab is served on Railway's own host name ([`ASSET_INVENTORY.md`](ASSET_INVENTORY.md)) |
+| CAA records | Added 2027-01-02 on `genosai.dev` (§11) |
+| Edge header check | Enforcing on `api.genosai.dev` since 2026-12-14 (§10) |
 | SSL/TLS mode | **Full** (not Full (strict), see §3) |
 | Edge certificates | Minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS on, Cloudflare HSTS off |
 | Rules | Custom rules `machines: skip` and `api: block obvious scanners`; rate limiting rule `api: sign-in burst` (§5) |
@@ -29,8 +32,8 @@ Cloudflare's docs on 2026-12-11 and may change.
 | --- | --- | --- |
 | Real client address | genos-api `origin/middleware/real_client_ip.py` | Behind Cloudflare, Railway sees a Cloudflare edge address as the peer. The middleware trusts `CF-Connecting-IP` **only when the last `X-Forwarded-For` entry (written by Railway, unforgeable by a client) is inside a published Cloudflare range**, and then rewrites `X-Forwarded-For` to that one address. `NUM_PROXIES = 1`, every throttle, `SecurityEvent.ip` and the alerts keep working with no other change. A request that bypasses Cloudflare and sends `CF-Connecting-IP` itself is ignored. |
 | Kill switch | env `TRUST_CLOUDFLARE_IP=0` on `backend-django` | Turns the middleware off (default on). Only needed if the range list is wrong. |
-| Edge header check (MIP-3088) | genos-api `origin/middleware/edge_secret.py` | **Off** until `GENOS_EDGE_SECRET` is set on `backend-django`: see §10. |
-| Sockets, same rule | genos-sockets `utils/cloudflare.py` | The same check for the sockets per-address limits. Does nothing while `app.genosai.dev` is unproxied. |
+| Edge header check (MIP-3088) | genos-api `origin/middleware/edge_secret.py` | Does nothing until `GENOS_EDGE_SECRET` is set on `backend-django`. Set and enforcing since 2026-12-14: see §10. |
+| Sockets, same rule | genos-sockets `utils/cloudflare.py` | The same check for the sockets per-address limits. On: `TRUST_CLOUDFLARE_IP=1` on `backend-flask` since 2026-12-25. |
 | Collab, same rule | genos-collab `cloudflare.js` | The same check for the collab connect limit. Off unless `TRUST_CLOUDFLARE_IP=1` is set on the collab service. |
 | Range check | genos-api and genos-sockets, each `scripts/check_cloudflare_ranges.py`; genos-collab `scripts/check-cloudflare-ranges.mjs` | Compares the code's list with `cloudflare.com/ips-v4` and `ips-v6`. Run monthly. A range missing from the code makes real visitors share one address, so a mismatch is a PR, not a note. |
 
@@ -66,7 +69,26 @@ Do the API host first, check, then the apex.
    proxied. Then **DNS** → `api.genosai.dev` → click the grey cloud to **orange (Proxied)**. Keep the record
    value unchanged.
 4. Do §4 for the API. If it passes, repeat step 3 for `genosai.dev`.
-5. Leave `app.genosai.dev` (sockets) and the collab host **grey**.
+5. The chat host, `app.genosai.dev`, came later, with its own steps below.
+
+### The chat host (`app.genosai.dev`), 2026-12-25
+
+For a host that holds WebSockets, in this order:
+
+1. Give the service the visitor-address rule first: `TRUST_CLOUDFLARE_IP=1` on `backend-flask`, and
+   wait for the deploy. It changes nothing while the record is grey.
+2. **Network → WebSockets** is on. No rule or cache rule matches the host by accident.
+3. Save the answers of the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5, and note
+   `pingInterval` and `pingTimeout` from
+   `curl -s "https://app.genosai.dev/socket.io/?EIO=4&transport=polling"`.
+4. **DNS** → `app` → **Proxied**. Keep the record value.
+5. Check: `curl -sI https://app.genosai.dev/health` answers 200 with `cf-ray`; the CORS probes
+   answer as before; the browser's socket upgrades (101); a message arrives live between two
+   clients, phone app included; a connection left idle for 150 s stays open (the pings keep it
+   inside Cloudflare's 100 s idle limit); the chat log shows no refused connects and the API log
+   no failed push.
+
+Way back: set the record to **DNS only**. Open clients reconnect by themselves.
 
 ## 4. Checks after the flip (all read-only)
 
@@ -92,7 +114,8 @@ Real client address (the one that matters; do it right after the flip):
 Functional checks (a minute each): web app loads and signs in; a file upload; a Spotlight
 (AI) answer streams to the end (long responses must not be cut: Cloudflare's 100 s proxy timeout
 applies to a response that sends no byte for 100 s); the MCP connection from claude.ai still
-answers; the Stripe webhook test event (Stripe Dashboard → Webhooks → send test) returns 200.
+answers; the Stripe webhook test event (Stripe Dashboard → Webhooks → send test) returns 200;
+a chat message arrives live in a second window.
 
 ## 5. Rules (free plan)
 
@@ -163,10 +186,6 @@ On `genosai.dev` the default is fine (the build files are fingerprinted).
 
 * Requests that do not come through Cloudflare. The real-IP middleware ignores `CF-Connecting-IP`
   on them. Further edge items are tracked in Genos.
-* Sockets and collab. They stay unproxied. Turning them on later: Cloudflare proxies WebSockets
-  on every plan; re-run the CORS probes in [`RAILWAY_DEPLOY.md`](RAILWAY_DEPLOY.md) §4.5 and test a
-  WebSocket through the edge first. Sockets already has the real-IP handling (§1); that path has not
-  yet been exercised behind Cloudflare.
 * The Turnstile check (§9, on since 2026-12-06, first switched on 2026-11-29) and per-account
   throttling (MIP-2237, shipped) are separate from the proxy.
 
@@ -182,7 +201,7 @@ proxy, another rule or the app. Do not disable or delete it: it has to be in pla
 `api.genosai.dev` is proxied.
 
 1. Cloudflare → DNS → click the orange cloud on `api.genosai.dev` (and `genosai.dev`) back to
-   **grey (DNS only)**. Traffic goes straight to Railway again within the record's TTL (Auto = 5
+   **grey (DNS only)**. `app.genosai.dev` can go back on its own, the same way. Traffic goes straight to Railway again within the record's TTL (Auto = 5
    minutes at most; most clients move in under one). Keep the records as they are.
 2. Nothing in the app needs changing: with no Cloudflare in front, the last `X-Forwarded-For`
    entry is not a Cloudflare address and the middleware does nothing.
@@ -201,6 +220,9 @@ proxy, another rule or the app. Do not disable or delete it: it has to be in pla
   in genos-api and in genos-sockets, and `node scripts/check-cloudflare-ranges.mjs` in genos-collab
   (each repo keeps its own copy of the list). Exit 1 = open a PR in that repo updating
   `CLOUDFLARE_RANGES`.
+* Railway may flag a proxied record on a custom domain. Before a Railway certificate ends, check
+  in Railway that it renewed: visitors get Cloudflare's certificate while the proxy is on, and
+  Railway's again if it is turned off.
 * A change to the proxied hosts, the TLS settings, the rules or the cache rule updates this page,
   [`EDGE_TLS_POLICY.md`](EDGE_TLS_POLICY.md) §2, [`THREAT_MODEL.md`](THREAT_MODEL.md)
   (the "Cloudflare proxy / WAF" row) and [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
@@ -261,8 +283,8 @@ liveness probe `/api/v2/health/`, and calls over Railway's private network. On 2
 collab, the orphan sweep and the file purge all called `https://api.genosai.dev`, so Cloudflare
 adds the header for them. Step 5 confirms it for every caller.
 
-**State on 2026-12-14:** steps 1 to 3 are done (Ken added the rule, for all incoming requests,
-and set the variable). The check is not enforcing.
+**State:** on and enforcing since 2026-12-14. Ken added the rule, for all incoming requests, and
+the variables are set on `backend-django`. The steps below are for setting it up again.
 
 **Switch on, in this order:**
 
@@ -293,4 +315,26 @@ proxy off (§7) or deleting the rule, do the same: without the header every requ
 live** (Cloudflare applies a rule change at once). Then change the rule to `new`, and then set
 the variable to `new`.
 
-**When sockets or collab are proxied**, they need their own check; this one covers the API only.
+This check covers the API only.
+
+## 11. CAA records (added 2027-01-02)
+
+CAA records say which certificate authorities may issue for `genosai.dev` and its subdomains. Ken
+added them in Cloudflare → DNS: name `@`, flags `0`, one record per line below.
+
+| Tag | CA domain name |
+| --- | --- |
+| `issue` and `issuewild` | `letsencrypt.org` |
+| `issue` and `issuewild` | `pki.goog; cansignhttpexchanges=yes` |
+| `issue` and `issuewild` | `ssl.com` |
+
+Let's Encrypt issues what visitors get today and what Railway holds; the other two are issuers
+Cloudflare may switch to. Cloudflare adds records for its other issuers by itself (`comodoca.com`,
+`digicert.com`); they show in `dig` and not in the dashboard.
+
+* Check: `dig +short CAA genosai.dev`.
+* **Before** pointing a `genosai.dev` name at a new vendor (a status page, a mail tracker), ask
+  which authority issues its certificate. If it is not listed, add its record first, or the
+  certificate is not issued.
+* If a certificate stops renewing after a CAA change, delete the CAA records (all of them), wait a
+  few minutes and let the issuer retry.
