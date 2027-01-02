@@ -215,6 +215,11 @@ variables on backend-django, read at process start, and **none has to be set**):
   `SECURITY_NEW_ADDRESS_SHADOW=false` turns it off. Residual risk accepted
   (2026-12-11); detail in Genos.
 
+### Responding to a security alert
+
+For an export, a burst of refused requests or a volume alert. The wider order
+of work is [`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §3.
+
 1. **Read the event.** The email gives the `SecurityEvent id`. From
    backend-django:
 
@@ -236,17 +241,19 @@ variables on backend-django, read at process start, and **none has to be set**):
    a password change or before closing their account, is them. For an
    export with no context, ask the account owner.
 
-3. **If it wasn't, cut access off.**
-   - An API key: revoke it. Its owner can in Settings → **API keys**, or from
-     a backend-django shell:
-     `from origin.models.common.api_key_models import ApiKey; ApiKey.objects.get(id="<id>").revoke()`.
-     A revoked key is refused on its next request.
-   - A user: deactivate them, from a backend-django shell:
-     `from origin.models.common.user_models import CustomUser; CustomUser.objects.filter(id="<id>").update(is_active=False)`.
-     Their existing tokens are refused on the next request, and so is each of
-     their API keys (a 401, logged with the reason `account_inactive`). Once
-     the account is theirs again, have them reset their password, then set
-     `is_active=True`.
+3. **If it wasn't, cut access off** with `operator_cutoff`, which writes the
+   audit row. Add `--dry-run` first.
+   - An API key: `operator_cutoff api-key <id> --reason "<why>"`
+     ([`INCIDENT_RESPONSE.md`](INCIDENT_RESPONSE.md) §5.1). Its owner can also
+     revoke it in Settings → **Developer** → **API keys**. A revoked key is
+     refused on its next request. An operator revoke sends no notice: tell the
+     owner.
+   - A connected app: `operator_cutoff mcp-connection <id> --reason "<why>"`
+     (§5.1a).
+   - A user: `operator_cutoff user <id> --reason "<why>"` (§5.2). Their
+     existing tokens are refused on the next request, and their API keys are
+     revoked. Once the account is theirs again, have them reset their password,
+     then set `is_active=True` from a shell.
    - A leaked credential behind either one: [`SECRETS_INVENTORY.md`](SECRETS_INVENTORY.md),
      *When a secret leaks*.
 
@@ -301,7 +308,8 @@ many exist; if it is 0, make one before an incident.
    dismisses the open reports. The decision raises an unlisted-command alert
    too. Taking one down stops installs, team runs and the picker at once.
 4. **Many at once, or you cannot decide yet:** `GENOS_SKILLS_PUBLIC=false` hides
-   every public skill (not copies) until you set it back.
+   every public skill, and stops copies of public skills from running, until
+   you set it back.
 
 ### First public versions
 
@@ -744,7 +752,7 @@ appear in the state query above. Allow five minutes for the tick.
    (user:<your id>)`. A second export within the hour doesn't mail again.
    (The export is throttled to five an hour.)
 2. **Security, refused burst.** Create an API key with the **Read** scope in
-   Settings → **API keys**, then POST with it 20 times to an endpoint that
+   Settings → **Developer** → **API keys**, then POST with it 20 times to an endpoint that
    needs write access:
 
    ```bash
