@@ -355,7 +355,7 @@ sequenceDiagram
   the request leaves no schedule; a slow one runs in the background and keeps its row (see
   [Run now](#run-now-where-it-runs-mip-2457)). The name check applies as for any schedule
   ([genos-api #1284](https://github.com/genos-tech/genos-api/pull/1284), MIP-2407).
-- **In the app** ([genos-frontend](https://github.com/genos-tech/genos-frontend)): Task Stats, "Custom
+- **In the app** ([genos-frontend](https://github.com/genos-tech/genos-frontend)): Tasks > Home, "Custom
   dashboards by AI", has New dashboard, Run now, Open note, Share (the note's own sharing window, with a
   warning), Edit and Delete. Delete removes the schedule and keeps the page as an ordinary note.
 

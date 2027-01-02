@@ -18,6 +18,10 @@ Blocked, Pending, Closed, Rejected, plus Deleted as a tombstone). Every automati
 the category. `custom_status` points at a `ProjectStatus` row of that category that says what to
 call it in this project.
 
+People read **In progress** for the built-in `WIP`, in the app and in what the server writes for them
+(status comments, notices, reports, chat cards). `WIP` stays the stored value: the API, the AI tools,
+filters and this file's tables use it.
+
 A label is, in order: the item's `custom_status`, while that row's category equals its `status`;
 otherwise the project's default row of that category; otherwise the built-in label.
 

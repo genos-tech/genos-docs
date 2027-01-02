@@ -198,7 +198,7 @@ ChatGPT before relying on it.
 
 | Item | Setup | Used by |
 | --- | --- | --- |
-| Task **Prepare launch checklist** | Assignee Review Account, status WIP, priority High, due **2026-10-01** (in the past, so it is overdue for as long as the review runs). A comment by Aki with a real @mention of Review Account: "Can you confirm the legal footer link is final?" | Positive 1, 2 |
+| Task **Prepare launch checklist** | Assignee Review Account, status In progress, priority High, due **2026-10-01** (in the past, so it is overdue for as long as the review runs). A comment by Aki with a real @mention of Review Account: "Can you confirm the legal footer link is final?" | Positive 1, 2 |
 | Task **Review pricing page copy** | Assignee Review Account, status Open, priority Normal, due 2030-12-31. Body: "Check that the page says the beta is invite-only and that the footer links to the privacy page." | Positive 1, 3 |
 | Task **Write release notes** | Assignee Aki, status Open, due 2030-12-31. | Fills the project |
 | Task **Reviewer sandbox** | Assignee Review Account, status Open. Body: "This task exists for review testing. Comments on it are expected." **The one safe write target:** assigned to the reviewer so the comment notifies only them, and nothing depends on it. Delete any comments on it before each review. | Positive 1, 5; negative 2 |

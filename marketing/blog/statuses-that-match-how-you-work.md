@@ -21,7 +21,7 @@ Say what each counts as
 Show a column for each
 ```
 
-Every status **counts as** Open, WIP, Blocked, Pending, Closed or Rejected. That is what keeps the rest of the project honest. "In QA" counted as WIP is still not done, so progress, overdue and filters treat it that way.
+Every status **counts as** Open, In progress, Blocked, Pending, Closed or Rejected. That is what keeps the rest of the project honest. "In QA" counted as In progress is still not done, so progress, overdue and filters treat it that way.
 
 Turn on **Show a column for each status** and the board gets one column per step, for everyone in the project. Drag a card into a column and it takes that status. The table's **Status** filter lists your names, and you can save the filter for the whole project.
 

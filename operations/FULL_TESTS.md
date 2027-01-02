@@ -320,7 +320,7 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [x] Drag a card between columns → task status updates
 - [x] Card click → opens task details
 
-### 8-7. Task Dashboard
+### 8-7. Tasks > Home
 - [x] `TaskHomeContent` renders dashboard metrics/summary
 
 ### 8-8. Task Creation
@@ -374,10 +374,10 @@ Work through each section top-to-bottom. Mark items `[x]` as you verify them.
 - [ ] Task table status filter: statuses under their categories; ticking one narrows to it; it survives a reload and a saved filter; a project without statuses has the flat menu
 
 ### 8-12b. Quick status actions (MIP-2603)
-- [ ] Task and milestone preview: Open shows "Start Task/Milestone" (with a menu holding "Mark Ready" once statuses are set up), WIP "Complete", Blocked and Pending "Resume", Closed and Rejected "Reopen"; pressing one changes the status as the picker does (history entry, rules, notifications)
+- [ ] Task and milestone preview: Open shows "Start Task/Milestone" (with a menu holding "Mark Ready" once statuses are set up), In progress "Complete", Blocked and Pending "Resume", Closed and Rejected "Reopen"; pressing one changes the status as the picker does (history entry, rules, notifications)
 - [ ] No button in an archived project or in a project shared with your team as View only
 - [ ] "Statuses and automation" → Quick actions: a project without statuses shows the defaults read-only with "Set up statuses"
-- [ ] Add a QA → Closed "Ship it" action: it appears on a task in QA and not on a plain WIP task
+- [ ] Add a QA → Closed "Ship it" action: it appears on a task in QA and not on a plain In progress task
 - [ ] A duplicate pair and before = after are refused with a message; a pair with no default title asks for one
 - [ ] Edit a default title (shown as typed to everyone, marked "Custom title"), then reset it (translated again)
 - [ ] Reorder by drag, menu and Alt+Up/Down: the first action of a status is the button; turn one off; delete one

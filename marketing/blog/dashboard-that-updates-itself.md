@@ -43,4 +43,4 @@ Dashboards are on Core and above.
 3. Pick the days and time, for example the morning of your status meeting.
 4. Choose who can read it under **Save to**.
 
-You will find your dashboards again under **Custom dashboards by AI** in Task Stats.
+You will find your dashboards again under **Custom dashboards by AI** in Tasks > Home.

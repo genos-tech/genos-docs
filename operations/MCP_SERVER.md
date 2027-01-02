@@ -32,7 +32,7 @@ works your Genos tasks directly.
 The loop this removes:
 
 1. Write a milestone and its tasks in Genos.
-2. Set one to WIP.
+2. Set one to In progress.
 3. **Copy the description out of Genos and paste it into the agent.**
 4. The agent works. You update the task by hand afterwards.
 

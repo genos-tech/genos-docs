@@ -4,6 +4,12 @@ Newest first. One line per change: what changed, and the real situation that cau
 
 ## Unreleased
 
+## Where the address is, and "In progress" (2027-01-03, MIP-4391; `genos` 0.8.35, not published)
+
+`setup` sends a person with another app to Settings > AI apps > Connect your AI for the address, and the plugin README
+says "In progress" for what the app shows for the stored status `WIP`. Real situation: connecting moved to its own
+Settings tab and the app's words changed, so the old path led to a page without the address. Core rules changed: no.
+
 ## A first record without a project of their own, and no reminder when the record is complete (2027-01-02, MIP-4267, MIP-4266; `genos` 0.8.34, not published)
 
 `plan-project`, `create-task` and `setup`: a person with no project of their own (none, or only Genos's samples) gets the
