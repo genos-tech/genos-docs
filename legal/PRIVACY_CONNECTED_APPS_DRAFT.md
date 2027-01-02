@@ -216,14 +216,15 @@ on a new connection (`destructive: false`) and "stays off unless the member tick
 from the existing connection's settings, not from the request. Deleting needs changes:
 the checkbox is disabled while "Make changes" is off, and turning changes off clears it.
 The published tools, counted from `CATALOG` in `origin/views/public/mcp/tools.py` at
-`ec672e44` (2027-01-02): 122, of which 65 reads, 43 writes without the delete opt-in, 14
+`ec672e44` (2027-01-02): 123, of which 65 reads, 44 writes without the delete opt-in, 14
 behind it. The 14 are `delete_comment`, `delete_task_attachment`, `delete_todo_item`,
 `delete_calendar_event`, `delete_milestone`, `delete_sprint`, `delete_note`,
 `delete_note_folder`, `delete_my_schedule`, `manage_project_members`, `manage_group_access`,
 `approve_join_request`, `manage_note_sharing` and `forget_my_memory`. That is why the checkbox
 says "deleting **and changing who has access**". The same opt-in is also required for
 `update_task` with status Deleted and `edit_note_block` with the delete operation
-(`DELETING_ARGUMENTS`). An operator can hide tools, so a running server may offer fewer.
+(`DELETING_ARGUMENTS`), and for a calendar create or update that reaches a guest outside the
+team or uses a calendar other than the member's main one (`mcp/outside_calendar.py`). An operator can hide tools, so a running server may offer fewer.
 
 ### 3.2 What read reaches
 
@@ -517,7 +518,7 @@ task-file attachments (the row records no uploader, so they cannot be told from 
 **Retention.** The security log is deleted by a scheduled job once a row is older than
 a number of days that defaults to **365** and can never be set below **90**
 (`origin/services/security_events.py`, `apis/settings.py`, the `security-event-prune` service in `.railway/railway.ts`).
-Two shorter periods are retention policies of their own (`origin/services/retention_purge.py`),
+Two shorter periods are retention policies of their own (`origin/services/retention.py`),
 each acting only when its period is configured: the IP address and user agent are blanked after
 90 days, and the repetitive entries (`api_key.used`, `api_key.rejected`, `mcp.used`,
 `mcp.rejected`) can be removed after 90 days. The live page states the first; the production
